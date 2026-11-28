@@ -2,6 +2,11 @@ name: Salesforce validation
 
 on:
     workflow_call:
+        inputs:
+            force_fresh:
+                type: boolean
+                required: false
+                default: false
         secrets:
             CRM_PROD_SFDX_URL:
                 required: true
@@ -19,6 +24,7 @@ jobs:
     changes:
         name: Detect relevant changes
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         outputs:
             salesforce: ${{ steps.changes.outputs.salesforce }}
         steps:
@@ -55,6 +61,7 @@ jobs:
             pull-requests: read
             actions: read
         with:
+            force_fresh: ${{ inputs.force_fresh }}
             pull_number: ${{ github.event.pull_request.number }}
             head_sha: ${{ github.event.pull_request.head.sha }}
             base_sha: ${{ github.event.pull_request.base.sha }}
@@ -69,6 +76,7 @@ jobs:
         needs: [changes, salesforce]
         if: always()
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Require successful or unnecessary Salesforce validation
               env:
@@ -99,6 +107,7 @@ jobs:
         needs: compile
         if: always()
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Require successful Salesforce validation gate
               env:
@@ -110,6 +119,7 @@ jobs:
         needs: compile
         if: always()
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
             - name: Require successful Salesforce validation gate
               env:
