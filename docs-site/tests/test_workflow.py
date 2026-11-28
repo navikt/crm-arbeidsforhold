@@ -182,8 +182,16 @@ class PagesWorkflowTest(unittest.TestCase):
             {"contents": "read", "pages": "write", "id-token": "write"},
         )
 
-    def test_only_deploy_serializes_without_replacing_queued_jobs(self):
-        self.assertNotIn("concurrency", self.workflow)
+    def test_pr_runs_cancel_older_runs_while_deploys_are_serialized(self):
+        workflow_concurrency = self.workflow["concurrency"]
+        self.assertEqual(
+            workflow_concurrency["group"],
+            "docs-pages-${{ github.event.pull_request.number || github.run_id }}",
+        )
+        self.assertEqual(
+            workflow_concurrency["cancel-in-progress"],
+            "${{ github.event_name == 'pull_request' }}",
+        )
         self.assertNotIn("concurrency", self.workflow["jobs"]["build"])
         deploy = self.workflow["jobs"]["deploy"]
         self.assertIn("concurrency", deploy)
