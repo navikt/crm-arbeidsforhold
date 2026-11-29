@@ -110,7 +110,6 @@ public with sharing class AAREG_contactSupportController {
             if (Test.isRunningTest() && forceUpdateDraftRecordException) {
                 Integer fail = 1 / 0;
             }
-            AAREG_MessageUploadService.validateDraftForUpdate(draftId);
             Map<String, Object> meta = metadataJson == null
                 ? new Map<String, Object>()
                 : (Map<String, Object>) JSON.deserializeUntyped(metadataJson);
@@ -158,7 +157,6 @@ public with sharing class AAREG_contactSupportController {
             if (Test.isRunningTest() && forceCreateFinalInquiryException) {
                 Integer fail = 1 / 0;
             }
-            AAREG_MessageUploadService.validateDraftForUpdate(draftId);
             Map<String, Object> meta = metadataJson == null
                 ? new Map<String, Object>()
                 : (Map<String, Object>) JSON.deserializeUntyped(metadataJson);
@@ -209,9 +207,6 @@ public with sharing class AAREG_contactSupportController {
         try {
             if (Test.isRunningTest() && forceEnrichUploadedFilesException) {
                 Integer fail = 1 / 0;
-            }
-            if (recordId.getSObjectType() == Inquiry__c.SObjectType) {
-                AAREG_MessageUploadService.validateDraftForUpdate(recordId);
             }
             Set<Id> alreadyLinked = new Set<Id>();
             for (ContentDocumentLink cdl : [
