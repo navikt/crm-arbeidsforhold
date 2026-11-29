@@ -339,6 +339,152 @@ private class AAREG_MessageUploadServiceTest {
     }
 
     /**
+     * Rejects final submission of a bound draft after the uploader selects another organization.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void changedOrganizationCannotSubmitBoundDraft() {
+        enablePortal('Permit');
+        User uploader = uploader();
+        insert as system new Account(Name = 'Synthetic organization', INT_OrganizationNumber__c = ORGANIZATION);
+        AAREG_MessageUploadService.DraftContext context;
+        System.runAs(uploader) {
+            context = AAREG_MessageUploadService.beginDraft('Employer', ORGANIZATION);
+        }
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update as system new User(Id = uploader.Id, LastUsedOrganization__c = '920000002');
+        }
+
+        AAREG_contactSupportController.forceSkipFinalInquiryThreadCreation = true;
+        Boolean rejected = false;
+        System.runAs(uploader) {
+            System.Test.startTest();
+            try {
+                AAREG_contactSupportController.createFinalInquiry(
+                    uploader.Id,
+                    context.draftId,
+                    JSON.serialize(new Map<String, Object>{ 'InquiryDescription__c' => 'Must not be submitted' })
+                );
+            } catch (AuraHandledException error) {
+                rejected = true;
+            }
+            System.Test.stopTest();
+        }
+
+        Inquiry__c draft = [
+            SELECT Status__c, InquiryDescription__c
+            FROM Inquiry__c
+            WHERE Id = :context.draftId
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.isTrue(rejected, 'A draft bound to the previous organization must not be submitted.');
+        System.Assert.areEqual('Draft', draft.Status__c, 'A rejected submission must leave the draft unchanged.');
+        System.Assert.isNull(draft.InquiryDescription__c, 'Rejected submission text must not be persisted.');
+    }
+
+    /**
+     * Submits a bound draft when the uploader remains in the originally authorized organization.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void activeOrganizationCanSubmitBoundDraft() {
+        enablePortal('Permit');
+        User uploader = uploader();
+        insert as system new Account(Name = 'Synthetic organization', INT_OrganizationNumber__c = ORGANIZATION);
+        AAREG_MessageUploadService.DraftContext context;
+        System.runAs(uploader) {
+            System.Test.startTest();
+            context = AAREG_MessageUploadService.beginDraft('Employer', ORGANIZATION);
+            System.Test.stopTest();
+        }
+
+        AAREG_contactSupportController.forceSkipFinalInquiryThreadCreation = true;
+        System.runAs(uploader) {
+            AAREG_contactSupportController.createFinalInquiry(
+                uploader.Id,
+                context.draftId,
+                JSON.serialize(new Map<String, Object>{ 'InquiryDescription__c' => 'Submitted text' })
+            );
+        }
+
+        Inquiry__c submitted = [
+            SELECT Status__c, InquiryDescription__c
+            FROM Inquiry__c
+            WHERE Id = :context.draftId
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.areEqual('New', submitted.Status__c);
+        System.Assert.areEqual('Submitted text', submitted.InquiryDescription__c);
+    }
+
+    /**
+     * Rejects linking uploaded files to a bound draft after the uploader selects another organization.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void changedOrganizationCannotLinkFilesToBoundDraft() {
+        enablePortal('Permit');
+        User uploader = uploader();
+        insert as system new Account(Name = 'Synthetic organization', INT_OrganizationNumber__c = ORGANIZATION);
+        List<NetworkMember> memberships = [
+            SELECT NetworkId
+            FROM NetworkMember
+            WHERE MemberId = :uploader.Id
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.isFalse(memberships.isEmpty(), 'The test uploader must be a member of an Experience site.');
+        AAREG_MessageUploadService.DraftContext context;
+        ContentVersion version;
+        System.runAs(uploader) {
+            context = AAREG_MessageUploadService.beginDraft('Employer', ORGANIZATION);
+            version = new ContentVersion(
+                Title = 'Synthetic attachment',
+                PathOnClient = 'synthetic.txt',
+                VersionData = Blob.valueOf('synthetic'),
+                NetworkId = memberships[0].NetworkId
+            );
+            insert as user version;
+        }
+        Id documentId = [
+            SELECT ContentDocumentId
+            FROM ContentVersion
+            WHERE Id = :version.Id
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ]
+        .ContentDocumentId;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update as system new User(Id = uploader.Id, LastUsedOrganization__c = '920000002');
+        }
+
+        Boolean rejected = false;
+        System.runAs(uploader) {
+            System.Test.startTest();
+            try {
+                AAREG_contactSupportController.enrichUploadedFiles(new List<Id>{ documentId }, context.draftId);
+            } catch (AuraHandledException error) {
+                rejected = true;
+            }
+            System.Test.stopTest();
+        }
+
+        Integer links = [
+            SELECT COUNT()
+            FROM ContentDocumentLink
+            WHERE ContentDocumentId = :documentId AND LinkedEntityId = :context.draftId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.isTrue(rejected, 'Files must not be linked to a draft bound to the previous organization.');
+        System.Assert.areEqual(0, links, 'A rejected link request must not create a file link.');
+    }
+
+    /**
      * Rejects a bound draft whose account is changed to another organization.
      *
      * @since 2026-11
