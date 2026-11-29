@@ -38,6 +38,10 @@ Ingen metadata blir sletta eller omdøypt, så det trengst ingen opprydding ette
 
 Kontrollert med berre lesing før merge:
 
+- Orgen er stadfesta som sandkasse: `Organization.IsSandbox = true` og domenet er `*.sandbox.my.salesforce.com`.
+  Org-ID-en vart kontrollert før vidare spørjingar, men er ikkje lagra her.
+- Tildelingar av løyvesett: `AAREG_CommunityPermission` 28, `AAREG_Arbeidsforhold_Saksbehandling` 7 og
+  `AAREG_Admin_Viewer` 1. Ingen `AAREG_ContactModel_*`-løyvesett finst, så dei har ingen tildelingar.
 - `crm-arbeidsforhold` 0.318.0.1 er installert. Brytaren `P360_Archive_Processing` er av.
 - Ingen `AAREG_ContactModel_*`-brytarar og ingen av dei tre nye løyvesetta finst enno. Dei kjem med pakka.
 - Contacts to Multiple Accounts er på (R11 er oppfylt).
