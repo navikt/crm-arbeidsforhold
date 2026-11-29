@@ -271,6 +271,8 @@ class PagesWorkflowTest(unittest.TestCase):
             "docs-pages-${{ github.event.pull_request.number || github.ref }}",
         )
         self.assertEqual(concurrency["cancel-in-progress"], "true")
+        for name, job in self.workflow["jobs"].items():
+            self.assertNotIn("concurrency", job, f"{name} must not shield superseded runs")
 
     def test_deploy_requires_protected_pages_environment(self):
         deploy = self.workflow["jobs"]["deploy"]
