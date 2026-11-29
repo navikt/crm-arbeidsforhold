@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const { ADMIN_SOURCES, ADMIN_TESTS, TESTLAB_SCENARIOS, main } = require('../aareg-admin-scratch.cjs');
 
@@ -72,7 +74,7 @@ function run(mode, sf, scenario, expectedOrgId = SCRATCH.orgId) {
     return { code, output: output.join('\n') };
 }
 
-test('verify identifies the scratch target from local authorizations without listing Dev Hubs', () => {
+test('verify uses cached authorizations instead of querying a Dev Hub', () => {
     const sf = fakeSf();
     const { code, output } = run('verify', sf);
 
@@ -138,6 +140,21 @@ test('verify previews before deploying, assigns the viewer, then runs the admin 
     for (const name of ADMIN_TESTS) assert.ok(testRun.includes(name), `runs ${name}`);
 });
 
+test('verify requests only admin test classes available in this checkout', () => {
+    const sf = fakeSf();
+    const { code, output } = run('verify', sf);
+    assert.equal(code, 0, output);
+
+    const testRun = sf.calls.find((args) => args.slice(0, 3).join(' ') === 'apex run test');
+    const requested = testRun.flatMap((arg, index) => (arg === '--tests' ? [testRun[index + 1]] : []));
+    const missing = requested.filter(
+        (name) => !fs.existsSync(path.resolve(__dirname, '../../force-app/tests/classes/internalAdmin', `${name}.cls`))
+    );
+    assert.deepEqual(missing, [], 'The runner must not request admin tests that are not in the checkout');
+    const missingSources = ADMIN_SOURCES.filter((source) => !fs.existsSync(path.resolve(__dirname, '../..', source)));
+    assert.deepEqual(missingSources, [], 'The runner must not deploy sources that are not in the checkout');
+});
+
 test('verify fails when the admin tests fail', () => {
     const { code, output } = run('verify', fakeSf({ testsPass: false }));
 
@@ -173,6 +190,32 @@ test('seed refuses a target that does not confirm IsSandbox and writes nothing',
     assert.ok(!sf.calls.some((args) => args[0] === 'apex' || args[0] === 'project'));
 });
 
+test('testlab deploys and tests the lab without creating persistent scenario data', () => {
+    const sf = fakeSf();
+
+    const { code, output } = run('testlab', sf);
+
+    assert.equal(code, 0, output);
+    const deploys = sf.calls.filter((args) => args.slice(0, 3).join(' ') === 'project deploy start');
+    assert.equal(deploys.length, 2);
+    assert.ok(deploys[0].includes('--dry-run'));
+    assert.ok(deploys.every((args) => args.includes('--metadata-dir')));
+    const tests = sf.calls.filter((args) => args.slice(0, 3).join(' ') === 'apex run test');
+    assert.equal(tests.length, 1);
+    assert.ok(tests[0].includes('AAREG_AdminTestLabTest'));
+    assert.ok(!sf.calls.some((args) => args.slice(0, 2).join(' ') === 'apex run' && args[2] !== 'test'));
+});
+
+test('testlab reports a failing Apex test without creating scenario data', () => {
+    const sf = fakeSf({ testsPass: false });
+
+    const { code, output } = run('testlab', sf);
+
+    assert.equal(code, 1);
+    assert.match(output, /Apex tests did not pass/);
+    assert.ok(!sf.calls.some((args) => args.slice(0, 2).join(' ') === 'apex run' && args[2] !== 'test'));
+});
+
 test('seed deploys the scratch-only test lab, then runs the named scenario against the verified username', () => {
     const sf = fakeSf({ apexResult: apexOk({ scenario: 'p360-feila', applicationName: 'S-1', callouts: 0 }) });
 
@@ -202,13 +245,30 @@ test('seed fails when the scenario made a callout', () => {
     assert.match(output, /callout/i);
 });
 
-test('reset and inspect run the matching test lab operation', () => {
-    for (const mode of ['reset', 'inspect']) {
-        const sf = fakeSf({ apexResult: apexOk({ callouts: 0, deleted: {} }) });
+test('reset runs only through the verified scratch target', () => {
+    const sf = fakeSf({ apexResult: apexOk({ callouts: 0, deleted: {} }) });
+    const { code, output } = run('reset', sf);
+    assert.equal(code, 0, output);
+    assert.match(sf.scripts[0], /AAREG_AdminTestLab\.reset\(\)/);
+    assert.ok(
+        sf.calls.every(
+            (args, index) => !args.includes('--target-org') || sf.options[index]?.target === SCRATCH.username
+        )
+    );
+});
 
-        const { code } = run(mode, sf);
+test('reset refuses a target that does not confirm IsSandbox and makes no Apex call', () => {
+    const sf = fakeSf({ isSandbox: false });
 
-        assert.equal(code, 0, mode);
-        assert.match(sf.scripts[0], new RegExp(`AAREG_AdminTestLab\\.${mode}\\(\\)`));
-    }
+    const { code } = run('reset', sf);
+
+    assert.equal(code, 1);
+    assert.ok(!sf.calls.some((args) => args[0] === 'apex'));
+});
+
+test('inspect runs the matching test lab operation', () => {
+    const sf = fakeSf({ apexResult: apexOk({ callouts: 0, applications: [] }) });
+    const { code } = run('inspect', sf);
+    assert.equal(code, 0);
+    assert.match(sf.scripts[0], /AAREG_AdminTestLab\.inspect\(\)/);
 });

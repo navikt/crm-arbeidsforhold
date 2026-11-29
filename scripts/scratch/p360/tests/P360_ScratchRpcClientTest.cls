@@ -202,63 +202,6 @@ private class P360_ScratchRpcClientTest {
     }
 
     /**
-     * Gives receipts captured before the readable fields existed the same summary from their stored raw data.
-     *
-     * @since 2026-11
-     */
-    @IsTest
-    static void shouldBackfillReadableSummaryOfEarlierCapture() {
-        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
-        insert new PermissionSetAssignment(
-            AssigneeId = minimumAccessUser.Id,
-            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'P360_Scratch_Capture_Access']
-            .Id
-        );
-        String sourceRecordId = minimumAccessUser.Id;
-        System.runAs(minimumAccessUser) {
-            P360ScratchCapture__c earlier = new P360ScratchCapture__c(
-                RequestKey__c = 'earlier-capture-key',
-                Operation__c = 'DocumentService/CreateDocument',
-                RequestBody__c = documentRequest('APPLICATION_DOCUMENT:' + sourceRecordId, 'synthetic attachment').body,
-                ResponseBody__c = JSON.serialize(
-                    new Map<String, Object>{ 'Successful' => true, 'DocumentNumber' => 'SCRATCH-000044' }
-                ),
-                PayloadHash__c = 'earlier-hash',
-                Outcome__c = 'Accepted',
-                Attempts__c = 0
-            );
-            insert as user earlier;
-
-            System.Test.startTest();
-            Integer described = P360_ScratchRpcClient.describeExisting();
-            System.Test.stopTest();
-
-            P360ScratchCapture__c receipt = [
-                SELECT
-                    Title__c,
-                    ExternalSystem__c,
-                    SourceRecordId__c,
-                    P360Number__c,
-                    ParentCaseNumber__c,
-                    FileCount__c,
-                    FileDetails__c
-                FROM P360ScratchCapture__c
-                WHERE Id = :earlier.Id
-                WITH USER_MODE
-            ];
-            System.Assert.areEqual(1, described, 'Only the receipt without a summary is described.');
-            System.Assert.areEqual('Synthetic scratch document', receipt.Title__c);
-            System.Assert.areEqual('Scratch P360', receipt.ExternalSystem__c);
-            System.Assert.areEqual(sourceRecordId, receipt.SourceRecordId__c);
-            System.Assert.areEqual('SCRATCH-000044', receipt.P360Number__c, 'The returned number is read back.');
-            System.Assert.areEqual('SCRATCH-CASE-1', receipt.ParentCaseNumber__c);
-            System.Assert.areEqual(1, receipt.FileCount__c);
-            System.Assert.isTrue(receipt.FileDetails__c.contains('synthetic attachment'), receipt.FileDetails__c);
-            System.Assert.areEqual(0, P360_ScratchRpcClient.describeExisting(), 'Backfill is idempotent.');
-        }
-    }
-
-    /**
      * Preserves an accepted but unacknowledged document for explicit recovery by external identity.
      *
      * @since 2026-11

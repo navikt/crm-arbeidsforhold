@@ -144,53 +144,6 @@ public with sharing class P360_ScratchRpcClient implements P360_IRpcClient {
         return externalSystem + '\n' + identity;
     }
 
-    /**
-     * Fills the readable fields, case links and openable files of receipts captured before those existed.
-     * Reads only the stored synthetic request and response; it never contacts Public 360.
-     *
-     * @return Number of receipts that received a summary.
-     */
-    public static Integer describeExisting() {
-        List<P360ScratchCapture__c> described = new List<P360ScratchCapture__c>();
-        List<ContentVersion> files = new List<ContentVersion>();
-        for (P360ScratchCapture__c receipt : [
-            SELECT Id, RequestBody__c, ResponseBody__c, RequestFields__c, ParentCaseNumber__c
-            FROM P360ScratchCapture__c
-            WITH USER_MODE
-            ORDER BY Name
-            LIMIT 200
-        ]) {
-            if (receipt.RequestFields__c != null) {
-                continue;
-            }
-            P360_RpcRequest stored = new P360_RpcRequest();
-            stored.body = receipt.RequestBody__c;
-            try {
-                Map<String, Object> parameter = requireParameter(stored);
-                describe(receipt, parameter);
-                receipt.P360Number__c = returnedNumber(receipt.ResponseBody__c);
-                files.addAll(openableFiles(receipt.Id, parameter));
-            } catch (Exception unreadable) {
-                continue;
-            }
-            described.add(receipt);
-        }
-        linkParentCases(described);
-        update as user described;
-        insert as user files;
-        return described.size();
-    }
-
-    private static String returnedNumber(String responseBody) {
-        Object response = String.isBlank(responseBody) ? null : JSON.deserializeUntyped(responseBody);
-        if (!(response instanceof Map<String, Object>)) {
-            return null;
-        }
-        Map<String, Object> answer = (Map<String, Object>) response;
-        Object value = answer.containsKey('DocumentNumber') ? answer.get('DocumentNumber') : answer.get('CaseNumber');
-        return value instanceof String ? (String) value : null;
-    }
-
     private static void linkParentCases(List<P360ScratchCapture__c> receipts) {
         Set<String> caseNumbers = new Set<String>();
         for (P360ScratchCapture__c receipt : receipts) {

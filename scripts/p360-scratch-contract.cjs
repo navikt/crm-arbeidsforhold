@@ -241,13 +241,16 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
             '--json'
         ]);
         const records = result.result?.records ?? [];
-        const files = records
-            .flatMap((record) => JSON.parse(record.RequestBody__c).parameter?.Files ?? [])
+        const document = records.find((record) => record.Operation__c === 'DocumentService/CreateDocument');
+        const files = (document ? (JSON.parse(document.RequestBody__c).parameter?.Files ?? []) : [])
             .map((file) => Buffer.from(file.Base64Data, 'base64').toString('utf8'))
             .sort();
         const valid =
             result.status === 0 &&
             result.result?.totalSize === 2 &&
+            records.length === 2 &&
+            records.some((record) => record.Operation__c === 'CaseService/CreateCase') &&
+            records.some((record) => record.Operation__c === 'DocumentService/CreateDocument') &&
             records.every((record) => record.Outcome__c === 'Accepted') &&
             JSON.stringify(files) === JSON.stringify([...SMOKE_FILES].sort());
         if (!valid) {
