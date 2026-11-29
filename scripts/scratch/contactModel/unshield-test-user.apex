@@ -1,5 +1,8 @@
 // Scratch only. Removes the shielding added by shield-test-user.apex.
-if (![SELECT IsSandbox FROM Organization LIMIT 1].IsSandbox) {
+if (
+    !URL.getOrgDomainUrl().getHost().endsWith('.scratch.my.salesforce.com') ||
+    ![SELECT IsSandbox FROM Organization LIMIT 1].IsSandbox
+) {
     throw new IllegalArgumentException('Unshielding the test user is only allowed in a scratch org.');
 }
 String username = 'aareg.community.test.' + UserInfo.getOrganizationId().right(8).toLowerCase() + '@example.invalid';

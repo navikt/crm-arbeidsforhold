@@ -1,6 +1,9 @@
 // Scratch only. Shields the generic Experience test user for manual tests 8.4, 8.7 and 8.8 (ADR-0008).
 // Undo with unshield-test-user.apex.
-if (![SELECT IsSandbox FROM Organization LIMIT 1].IsSandbox) {
+if (
+    !URL.getOrgDomainUrl().getHost().endsWith('.scratch.my.salesforce.com') ||
+    ![SELECT IsSandbox FROM Organization LIMIT 1].IsSandbox
+) {
     throw new IllegalArgumentException('Shielding the test user is only allowed in a scratch org.');
 }
 // Synthetic ident that cannot be a real person; the Person trigger also creates a person account for it.
