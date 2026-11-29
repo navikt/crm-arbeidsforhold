@@ -431,26 +431,16 @@ private class AAREG_MessageUploadServiceTest {
         enablePortal('Permit');
         User uploader = uploader();
         insert as system new Account(Name = 'Synthetic organization', INT_OrganizationNumber__c = ORGANIZATION);
-        List<NetworkMember> memberships = [
-            SELECT NetworkId
-            FROM NetworkMember
-            WHERE MemberId = :uploader.Id
-            WITH SYSTEM_MODE
-            LIMIT 1
-        ];
-        System.Assert.isFalse(memberships.isEmpty(), 'The test uploader must be a member of an Experience site.');
         AAREG_MessageUploadService.DraftContext context;
-        ContentVersion version;
         System.runAs(uploader) {
             context = AAREG_MessageUploadService.beginDraft('Employer', ORGANIZATION);
-            version = new ContentVersion(
-                Title = 'Synthetic attachment',
-                PathOnClient = 'synthetic.txt',
-                VersionData = Blob.valueOf('synthetic'),
-                NetworkId = memberships[0].NetworkId
-            );
-            insert as user version;
         }
+        ContentVersion version = new ContentVersion(
+            Title = 'Synthetic attachment',
+            PathOnClient = 'synthetic.txt',
+            VersionData = Blob.valueOf('synthetic')
+        );
+        insert as system version;
         Id documentId = [
             SELECT ContentDocumentId
             FROM ContentVersion
@@ -482,6 +472,17 @@ private class AAREG_MessageUploadServiceTest {
         ];
         System.Assert.isTrue(rejected, 'Files must not be linked to a draft bound to the previous organization.');
         System.Assert.areEqual(0, links, 'A rejected link request must not create a file link.');
+        Integer organizationRejections = 0;
+        for (Application_Log__c log : [SELECT Log_Message__c FROM Application_Log__c WITH SYSTEM_MODE]) {
+            if (log.Log_Message__c?.contains('The selected organization has changed.') == true) {
+                organizationRejections++;
+            }
+        }
+        System.Assert.areEqual(
+            1,
+            organizationRejections,
+            'The bound organization must be validated before any file access is attempted.'
+        );
     }
 
     /**
