@@ -8,8 +8,8 @@ permissions:
     contents: read
 
 concurrency:
-    group: pr-lwc-validation-${{ github.event.pull_request.number || github.run_id }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    group: pr-lwc-validation-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
 
 jobs:
     lwc-validation:
@@ -44,7 +44,9 @@ jobs:
                   cache: 'npm'
             - run: npm ci
             - run: npm run test:node
-            - run: npm run test:dependency-report
+            - name: Dependency report tests
+              if: steps.changes.outputs.dependency_report != 'false'
+              run: npm run test:dependency-report
             - name: LWC Jest tests
               if: steps.changes.outputs.lwc == 'true'
               run: npm run test:unit

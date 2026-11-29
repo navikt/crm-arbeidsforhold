@@ -155,8 +155,9 @@ test('Salesforce validation calls the local workflow only for same-repository Sa
 test('offline CI runs cross-platform for script changes while every PR runs the workflow contracts', () => {
     const source = readWorkflow('scratch-org-offline.yml');
     for (const pattern of ['scripts/*.cjs', 'scripts/tests/**', '.github/workflows/scratch-org-offline.yml']) {
-        assert.equal(source.split(`'${pattern}'`).length - 1, 2, pattern);
+        assert.ok(source.includes(`'${pattern}'`), pattern);
     }
+    assert.match(source, /push:\n {8}branches: \[main\]\n {4}workflow_dispatch:/);
     assert.doesNotMatch(source, /'\.github\/workflows\/\*\*'/);
     assert.match(readWorkflow('pull_request-lwc-validation.yml'), /run: npm run test:node/);
 });
@@ -192,24 +193,119 @@ test('the broken shared scratch-org helper is removed in favour of the local and
     }
 });
 
-test('cheap PR checks cancel superseded PR runs but never main or Salesforce validation runs', () => {
-    const prOnly =
-        /^concurrency:\n {2,4}group: \S+-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n {2,4}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m;
+test('cheap checks cancel superseded runs per PR or branch without cancelling Salesforce validation', () => {
+    const newestWins =
+        /^concurrency:\n {2,4}group: \S+-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2,4}cancel-in-progress: true$/m;
     for (const name of ['pull_request-lwc-validation.yml', 'docs-pages.yml', 'scratch-org-offline.yml']) {
-        assert.match(readWorkflow(name), prOnly, name);
+        assert.match(readWorkflow(name), newestWins, name);
     }
     for (const name of ['pull_request-validation1.yml', 'salesforce-validation.yml', 'ci-reusable-scratch-org.yml']) {
         assert.doesNotMatch(readWorkflow(name), /cancel-in-progress: (true|\$\{\{)/, name);
     }
 });
 
+test('Linux offline PR tests do not duplicate the required Node contracts while push and manual runs retain them', () => {
+    const source = readWorkflow('scratch-org-offline.yml');
+    const linux = jobSection(source, 'bash');
+    assert.match(linux, /if: github\.event_name != 'pull_request'\n\s+run: npm run test:node/);
+    assert.match(linux, /run: bash bin\/tests\/create-scratch-org\.test\.sh/);
+    assert.match(jobSection(source, 'windows'), /run: npm run test:node/);
+    assert.ok(source.includes("'package-lock.json'"));
+});
+
+test('production deployment waits for local main-only approval and never cancels active deployments', () => {
+    const source = readWorkflow('helper_deploy_to_production.yml');
+    assert.match(source, /group: crm-arbeidsforhold-production-deploy/);
+    assert.match(source, /cancel-in-progress: false/);
+    assert.match(source, /queue: max/);
+    assert.match(source, /if: github\.ref == 'refs\/heads\/main'/);
+    assert.match(source, /environment: production/);
+    assert.match(source, /needs: approve-production/);
+    assert.match(source, /uses: navikt\/crm-workflows-base\/\.github\/workflows\/deployPackage\.yml@[a-f0-9]{40}/);
+    assert.match(source, /PACKAGE_ID: \$\{\{ inputs\.packageId \}\}/);
+    assert.doesNotMatch(source, /sf org|sf package|sf project/);
+});
+
 const reusableWorkflow = () => readWorkflow('ci-reusable-scratch-org.yml');
 const jobSection = (workflow, job) => {
     const start = workflow.indexOf(`\n    ${job}:\n`);
     assert.ok(start >= 0, `Missing job ${job}`);
-    const next = workflow.slice(start + 1).search(/\n {4}[a-z-]+:\n/);
+    const next = workflow.slice(start + 1).search(/\n {4}[a-z0-9_-]+:\n/);
     return next < 0 ? workflow.slice(start) : workflow.slice(start, start + 1 + next + 1);
 };
+
+test(
+    'offline main filtering retains untested tooling across unrelated pushes and fails closed on API errors',
+    { skip: process.platform === 'win32' },
+    (t) => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'offline-main-changes-'));
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        const git = (...args) =>
+            require('node:child_process')
+                .execFileSync(
+                    'git',
+                    [
+                        '-c',
+                        `core.hooksPath=${path.join(root, 'no-hooks')}`,
+                        '-c',
+                        'user.name=CI',
+                        '-c',
+                        'user.email=ci@example.invalid',
+                        ...args
+                    ],
+                    { cwd: root, encoding: 'utf8' }
+                )
+                .trim();
+        git('init', '--quiet');
+        fs.mkdirSync(path.join(root, 'bin'));
+        fs.writeFileSync(path.join(root, 'bin/tool.sh'), 'published');
+        git('add', '.');
+        git('commit', '--quiet', '-m', 'baseline');
+        const baseline = git('rev-parse', 'HEAD');
+        fs.writeFileSync(path.join(root, 'bin/tool.sh'), 'untested');
+        git('add', '.');
+        git('commit', '--quiet', '-m', 'tool');
+        const tooling = git('rev-parse', 'HEAD');
+        fs.writeFileSync(path.join(root, 'source.cls'), 'unrelated');
+        git('add', '.');
+        git('commit', '--quiet', '-m', 'source');
+        const head = git('rev-parse', 'HEAD');
+        const mock = path.join(root, 'gh');
+        fs.writeFileSync(mock, '#!/bin/sh\nprintf "%s\\n" "$LAST_SUCCESSFUL_SHA"\n', { mode: 0o755 });
+        const script = stepScript(
+            jobSection(readWorkflow('scratch-org-offline.yml'), 'changes'),
+            'Classify changes since the last successful main run'
+        );
+        const output = path.join(root, 'output');
+        const run = (previous) => {
+            fs.writeFileSync(output, '');
+            return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+                cwd: root,
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    PATH: `${root}${path.delimiter}${process.env.PATH}`,
+                    LAST_SUCCESSFUL_SHA: previous,
+                    GITHUB_OUTPUT: output,
+                    GITHUB_REPOSITORY: 'example/repository',
+                    HEAD_SHA: head
+                }
+            });
+        };
+        for (const [previous, relevant] of [
+            [baseline, true],
+            [tooling, false],
+            ['', true]
+        ]) {
+            const result = run(previous);
+            assert.equal(result.status, 0, result.stderr);
+            assert.equal(fs.readFileSync(output, 'utf8'), `offline=${relevant}\n`);
+        }
+        fs.writeFileSync(mock, '#!/bin/sh\nexit 1\n');
+        assert.notEqual(run(baseline).status, 0);
+        assert.equal(fs.readFileSync(output, 'utf8'), '');
+    }
+);
 const stepScript = (section, name) => {
     const start = section.indexOf(`- name: ${name}`);
     assert.ok(start >= 0, `Missing step ${name}`);

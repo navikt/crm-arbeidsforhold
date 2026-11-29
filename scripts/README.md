@@ -141,7 +141,7 @@ Begge Git-referansane må finnast lokalt. Miljøvariabelen `GITHUB_OUTPUT` må p
 på ei skrivbar fil. Programmet les trepunktsdiffen `<base>...<head>`, med
 slettingar og begge sider av omdøypingar, og les `sfdx-project.json` frå
 **base-revisjonen**. Han skriv `salesforce=true|false`, `lwc=true|false` og
-`package_version_only=true|false` til outputfila med append og viser resultatet i
+`package_version_only=true|false` og `dependency_report=true|false` til outputfila med append og viser resultatet i
 terminalen. Han endrar ikkje Git-indeks, kjeldekode eller org; ein ugyldig
 referanse, manglande base-konfigurasjon eller manglande outputfil-innstilling gir
 feil i staden for eit trygt-liknande resultat.
@@ -182,11 +182,19 @@ PR krev framleis full Salesforce-validering.
 | ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------ |
 | Dokumentasjon utanfor workflow-mappa eller `bin/`            | false                                             | false                                      |
 | Konfigurert pakkemappe eller `sfdx-project.json`             | true, med unntaket nedanfor                       | true                                       |
-| Npm-manifest/låsfil eller andre workflows                    | false, med mindre andre filer utløyser Salesforce | true                                       |
+| Npm-manifest/låsfil eller LWC-valideringsworkflowen          | false, med mindre andre filer utløyser Salesforce | true                                       |
+| Andre workflows utanfor Salesforce PR-validering             | false                                             | false                                      |
 | Workflowane for Salesforce PR-validering                     | true                                              | true                                       |
 | Filteret sjølv eller testane for det                         | true                                              | true                                       |
 | `config/`, `manifest/`, `scripts/apex/` eller `.forceignore` | true                                              | false, med mindre andre filer utløyser LWC |
 | Jest-konfigurasjon                                           | false, med mindre andre filer utløyser Salesforce | true                                       |
+
+Node-kontraktane køyrer framleis på alle PR-ar. Rapporttestane køyrer berre
+ved endringar i npm-manifest/låsfil, prosjektkonfigurasjon, rapportkjelda,
+rapporttestane, endringsfilteret eller LWC-valideringsworkflowen.
+Urelaterte workflowendringar utløyser ikkje LWC-testane.
+Når den godkjende baseversjonen av filteret enno ikkje skriv
+`dependency_report`, køyrer rapporttestane konservativt som før.
 
 Ein diff med berre ei gyldig endring av hovudpakkens `versionNumber` i
 `sfdx-project.json` krev ikkje Salesforce-validering. Salesforce PR-workflowane

@@ -59,7 +59,13 @@ function classifyChanges(files, packageDirectories) {
     const shared = files.some(
         (file) => sharedFiles.has(file) || packagePaths.some((directory) => file.startsWith(directory))
     );
-    const lwcFiles = new Set(['package.json', 'package-lock.json', 'jest.config.js', 'jest-sa11y-setup.js']);
+    const lwcFiles = new Set([
+        'package.json',
+        'package-lock.json',
+        'jest.config.js',
+        'jest-sa11y-setup.js',
+        '.github/workflows/pull_request-lwc-validation.yml'
+    ]);
     return {
         salesforce:
             shared ||
@@ -70,7 +76,7 @@ function classifyChanges(files, packageDirectories) {
                     file.startsWith('manifest/') ||
                     file.startsWith('scripts/apex/')
             ),
-        lwc: shared || files.some((file) => lwcFiles.has(file) || file.startsWith('.github/workflows/'))
+        lwc: shared || files.some((file) => lwcFiles.has(file))
     };
 }
 
@@ -98,6 +104,20 @@ if (require.main === module) {
         changes.salesforce = false;
     }
     changes.package_version_only = packageVersionOnly;
+    const reportFiles = new Set([
+        'package.json',
+        'package-lock.json',
+        'sfdx-project.json',
+        'sf-project.config.json',
+        'bin/package-dependencies.js',
+        'bin/package-dependency-report.js',
+        'scripts/ci-changes.cjs',
+        'scripts/tests/ci-changes.test.cjs',
+        '.github/workflows/pull_request-lwc-validation.yml'
+    ]);
+    changes.dependency_report = files.some(
+        (file) => reportFiles.has(file) || file.startsWith('bin/tests/package-dependency-report.')
+    );
     appendFileSync(
         process.env.GITHUB_OUTPUT,
         Object.entries(changes)
