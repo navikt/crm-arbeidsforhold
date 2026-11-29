@@ -164,8 +164,11 @@ private with sharing class AAREG_AdminMonitorControllerTest {
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
         insert new PermissionSetAssignment(AssigneeId = minimumAccessUser.Id, PermissionSetId = objectReadOnly.Id);
         AAREG_AdminMonitorController.Monitor monitor;
+        Boolean logFieldsReadable;
 
         System.runAs(minimumAccessUser) {
+            // Package installs with AllUsers security can grant dependency fields to every profile.
+            logFieldsReadable = canReadLogFields();
             System.Test.startTest();
             monitor = AAREG_AdminMonitorController.getMonitor();
             System.Test.stopTest();
@@ -176,10 +179,33 @@ private with sharing class AAREG_AdminMonitorControllerTest {
             monitor.jobsMessage.startsWith('Kunne ikkje lese P360-jobbar'),
             'The user is told that jobs could not be read'
         );
-        System.Assert.isFalse(monitor.logsAvailable, 'Logs are unavailable without field access');
-        System.Assert.isTrue(
-            monitor.logsMessage.startsWith('Kunne ikkje lese loggar'),
-            'The user is told that logs could not be read'
+        System.Assert.areEqual(
+            logFieldsReadable,
+            monitor.logsAvailable,
+            'Logs are available only when the user can read the log fields'
         );
+        if (!logFieldsReadable) {
+            System.Assert.isTrue(
+                monitor.logsMessage.startsWith('Kunne ikkje lese loggar'),
+                'The user is told that logs could not be read'
+            );
+        }
+    }
+
+    private static Boolean canReadLogFields() {
+        Map<String, Schema.SObjectField> fields = Schema.SObjectType.Application_Log__c.fields.getMap();
+        for (
+            String fieldName : new List<String>{
+                'Source_Class__c',
+                'Log_Level__c',
+                'Log_Message__c',
+                'Application_Domain__c'
+            }
+        ) {
+            if (!fields.get(fieldName).getDescribe().isAccessible()) {
+                return false;
+            }
+        }
+        return true;
     }
 }
