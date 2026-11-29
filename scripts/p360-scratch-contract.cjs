@@ -9,7 +9,7 @@ const path = require('node:path');
 const { ScratchTargetError, verifyScratchTarget } = require('./scratch-target.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const MODES = ['verify', 'test', 'regression', 'smoke', 'inspect', 'e2e'];
+const MODES = ['verify', 'test', 'regression', 'smoke', 'inspect', 'e2e', 'backfill'];
 const FLAG_SOURCE = path.join(
     ROOT,
     'force-app/integration/p360/customMetadata/Feature_Flag.P360_Archive_Processing.md-meta.xml'
@@ -228,6 +228,19 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
         }
     }
 
+    function backfill() {
+        const outcome = runApexScript('scripts/apex/p360ScratchBackfill.apex', 'P360_BACKFILL_RESULT=');
+        if (
+            outcome.simulationOnly !== true ||
+            outcome.callouts !== 0 ||
+            !Number.isSafeInteger(outcome.backfilledSummaries) ||
+            outcome.backfilledSummaries < 0
+        ) {
+            throw new ContractFailure('FAIL: The scratch backfill did not produce the expected evidence.');
+        }
+        log(JSON.stringify(outcome, null, 2));
+    }
+
     function inspect() {
         const caseKey = sha256('CaseService/CreateCase\nScratch P360\nscratch-p360-smoke-case-v1');
         const documentKey = sha256('DocumentService/CreateDocument\nScratch P360\nscratch-p360-smoke-document-v1');
@@ -359,6 +372,7 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
             if (mode === 'verify' || mode === 'smoke') smoke();
             if (mode === 'verify' || mode === 'smoke' || mode === 'inspect') inspect();
             if (mode === 'e2e') endToEnd();
+            if (mode === 'backfill') backfill();
         }
     };
 }
@@ -370,6 +384,7 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
  */
 function main({
     mode = process.argv[2] ?? 'verify',
+    confirmSynthetic = process.argv.length === 4 && process.argv[3] === '--confirm-synthetic',
     runSf = runSfProcess,
     expectedOrgId = process.env.AAREG_SCRATCH_ORG_ID,
     log = console.log,
@@ -378,6 +393,12 @@ function main({
 } = {}) {
     if (!MODES.includes(mode)) {
         logError(`Use ${MODES.join(', ')}.`);
+        return 2;
+    }
+    if (mode === 'backfill' && confirmSynthetic !== true) {
+        logError(
+            'STOP: Use --confirm-synthetic only after verifying that all scratch receipts contain synthetic data.'
+        );
         return 2;
     }
     const workDirectory = fs.mkdtempSync(path.join(tempRoot, 'p360-contract-'));

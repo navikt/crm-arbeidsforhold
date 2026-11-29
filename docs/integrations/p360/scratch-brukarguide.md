@@ -392,10 +392,40 @@ Historisk verifisert i scratch på `P360Test`: `e2e` bestod med søknad `a0jPw00
 | `smoke`             | Tilgang, smoke og kontroll, utan deploy                      | Ja: dei to syntetiske kvitteringane første gong, elles berre fleire `Attempts` |
 | `inspect`           | Les kvitteringane frå smoke og kontrollerer dei              | Nei                                                                            |
 | `e2e` på `P360Test` | Heile vegen frå innsending, sjå 7.3                          | Ja: syntetisk organisasjon, søknad, jobb og kvitteringar                       |
+| `backfill`          | Fyller ut eldre kvitteringar manuelt, sjå nedanfor           | Ja: lesbare felt og filer på eksisterande syntetiske kvitteringar              |
 
 Liksom-P360 gjenkjenner same førespurnad med ein nøkkel (SHA-256 av operasjon, system og identitet). Difor lagar ny køyring av `smoke` ikkje nye kvitteringar. I staden aukar `Attempts`.
 
 Kjem same identitet tilbake med _anna_ innhald, avviser liksom-P360 førespurnaden. Det er med vilje: P360 skal ikkje få to ulike dokument med same identitet.
+
+#### Manuell tilbakefylling av eldre kvitteringar
+
+Tilbakefylling er ikkje ein del av `verify` eller andre automatiske modus. Før
+du startar:
+
+1. Kontroller målet som i 7.1. Den oppdaterte scratch-mottakaren må vere
+   deployert, og `P360ScratchSetting__c` må vere aktiv og gyldig.
+2. Sørg for at brukaren kan sjå og endre alle kvitteringane som skal
+   behandlast, og kan lese og opprette filer. Sharing avgrensar kva kommandoen
+   ser; kommandoen kan ikkje bevise at brukaren ser alle postane i orga.
+3. Kontroller manuelt at alle aktuelle førespurnader, svar og filer er
+   syntetiske. Markøren `Scratch P360` og kontrollsummen åleine er ikkje
+   bevis for at innhaldet er syntetisk.
+4. Stopp anna oppretting og endring av scratch-kvitteringar og tilhøyrande
+   filer til kommandoen er ferdig. Kvitteringslåsane hindrar ikkje alle
+   samtidige filendringar eller nye postar.
+
+Deretter kan du starte den særskilde kommandoen:
+
+```bash
+npm run p360:scratch -- backfill --confirm-synthetic
+```
+
+Han deployerer ikkje metadata, tildeler ikkje tilgangar og gjer ingen P360-kall.
+Ved ulesbare eller delvis behandla kvitteringar stoppar køyringa utan å lagre
+delvise endringar og viser kva som må undersøkast. Ei ny køyring skal ikkje
+opprette doble filer. Salesforce sine transaksjonsgrenser kan stoppe store
+datamengder; kommandoen deler ikkje arbeidet opp automatisk.
 
 ### 7.5 Admin-testlab
 
