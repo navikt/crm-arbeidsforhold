@@ -245,11 +245,25 @@ test('seed fails when the scenario made a callout', () => {
     assert.match(output, /callout/i);
 });
 
-test('reset is unavailable without contacting an org or deleting data', () => {
+test('reset runs only through the verified scratch target', () => {
     const sf = fakeSf({ apexResult: apexOk({ callouts: 0, deleted: {} }) });
+    const { code, output } = run('reset', sf);
+    assert.equal(code, 0, output);
+    assert.match(sf.scripts[0], /AAREG_AdminTestLab\.reset\(\)/);
+    assert.ok(
+        sf.calls.every(
+            (args, index) => !args.includes('--target-org') || sf.options[index]?.target === SCRATCH.username
+        )
+    );
+});
+
+test('reset refuses a target that does not confirm IsSandbox and makes no Apex call', () => {
+    const sf = fakeSf({ isSandbox: false });
+
     const { code } = run('reset', sf);
-    assert.equal(code, 2);
-    assert.deepEqual(sf.calls, []);
+
+    assert.equal(code, 1);
+    assert.ok(!sf.calls.some((args) => args[0] === 'apex'));
 });
 
 test('inspect runs the matching test lab operation', () => {

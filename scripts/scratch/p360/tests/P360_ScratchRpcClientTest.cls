@@ -202,6 +202,519 @@ private class P360_ScratchRpcClientTest {
     }
 
     /**
+     * Gives an earlier synthetic receipt a readable summary and one openable file without duplicating it.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void shouldBackfillReadableSummaryOfEarlierCapture() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        insert new PermissionSetAssignment(
+            AssigneeId = minimumAccessUser.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'P360_Scratch_Capture_Access']
+            .Id
+        );
+        String identity = 'APPLICATION_DOCUMENT:' + minimumAccessUser.Id;
+        P360_RpcRequest request = documentRequest(identity, 'synthetic attachment');
+        System.runAs(minimumAccessUser) {
+            P360ScratchCapture__c earlier = new P360ScratchCapture__c(
+                RequestKey__c = EncodingUtil.convertToHex(
+                    Crypto.generateDigest(
+                        'SHA-256',
+                        Blob.valueOf('DocumentService/CreateDocument\nScratch P360\n' + identity)
+                    )
+                ),
+                Operation__c = 'DocumentService/CreateDocument',
+                RequestBody__c = request.body,
+                PayloadHash__c = EncodingUtil.convertToHex(
+                    Crypto.generateDigest('SHA-256', Blob.valueOf(request.body))
+                ),
+                Outcome__c = 'Accepted',
+                Attempts__c = 1
+            );
+            insert as user earlier;
+            earlier = [SELECT Id, Name FROM P360ScratchCapture__c WHERE Id = :earlier.Id WITH USER_MODE];
+            earlier.ResponseBody__c = JSON.serialize(
+                new Map<String, Object>{ 'Successful' => true, 'DocumentNumber' => earlier.Name }
+            );
+            update as user earlier;
+
+            System.Test.startTest();
+            Integer described = P360_ScratchRpcClient.describeExisting();
+            Integer repeated = P360_ScratchRpcClient.describeExisting();
+            System.Assert.areEqual(0, Limits.getCallouts(), 'Backfill must never send an HTTP request.');
+            System.Test.stopTest();
+
+            P360ScratchCapture__c receipt = [
+                SELECT
+                    Title__c,
+                    ExternalSystem__c,
+                    SourceRecordId__c,
+                    P360Number__c,
+                    ParentCaseNumber__c,
+                    FileCount__c,
+                    FileDetails__c
+                FROM P360ScratchCapture__c
+                WHERE Id = :earlier.Id
+                WITH USER_MODE
+            ];
+            System.Assert.areEqual(1, described, 'The earlier receipt receives a summary.');
+            System.Assert.areEqual(0, repeated, 'Repeated backfill does not process the same receipt.');
+            System.Assert.areEqual('Synthetic scratch document', receipt.Title__c);
+            System.Assert.areEqual('Scratch P360', receipt.ExternalSystem__c);
+            System.Assert.areEqual(String.valueOf(minimumAccessUser.Id), receipt.SourceRecordId__c);
+            System.Assert.areEqual(earlier.Name, receipt.P360Number__c);
+            System.Assert.areEqual('SCRATCH-CASE-1', receipt.ParentCaseNumber__c);
+            System.Assert.areEqual(1, receipt.FileCount__c);
+            System.Assert.isTrue(receipt.FileDetails__c.contains('synthetic attachment'), receipt.FileDetails__c);
+
+            List<ContentDocumentLink> links = [
+                SELECT ContentDocumentId, ContentDocument.Title
+                FROM ContentDocumentLink
+                WHERE LinkedEntityId = :earlier.Id
+                WITH USER_MODE
+            ];
+            System.Assert.areEqual(1, links.size(), 'Repeated backfill must not duplicate the file.');
+            System.Assert.areEqual('Synthetic attachment', links[0].ContentDocument.Title);
+            ContentVersion file = [
+                SELECT VersionData
+                FROM ContentVersion
+                WHERE ContentDocumentId = :links[0].ContentDocumentId AND IsLatest = TRUE
+                WITH USER_MODE
+                LIMIT 1
+            ];
+            System.Assert.areEqual('synthetic attachment', file.VersionData.toString());
+        }
+    }
+
+    @IsTest
+    static void shouldRecognizeMultipleFilesWithTheSameNameOnRepeatedBackfill() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360_RpcRequest request = documentRequest('multiple-files', 'first synthetic file');
+            Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(request.body);
+            Map<String, Object> parameter = (Map<String, Object>) body.get('parameter');
+            List<Object> files = (List<Object>) parameter.get('Files');
+            files.add(
+                new Map<String, Object>{
+                    'Title' => 'Synthetic attachment',
+                    'Format' => 'txt',
+                    'Base64Data' => EncodingUtil.base64Encode(Blob.valueOf('second synthetic file'))
+                }
+            );
+            request.body = JSON.serialize(body);
+            new P360_ScratchRpcClient().send(request);
+            P360ScratchCapture__c receipt = [
+                SELECT Id, FileCount__c
+                FROM P360ScratchCapture__c
+                WITH USER_MODE
+            ];
+
+            System.Test.startTest();
+            Integer count = P360_ScratchRpcClient.describeExisting();
+            System.Test.stopTest();
+
+            System.Assert.areEqual(0, count, 'An already summarized receipt must not be changed.');
+            System.Assert.areEqual(2, receipt.FileCount__c);
+            System.Assert.areEqual(
+                2,
+                [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :receipt.Id WITH USER_MODE],
+                'The existing files must not be duplicated.'
+            );
+        }
+    }
+
+    /**
+     * Refuses to link a document when earlier case receipts claim the same simulated case number.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void shouldStopBackfillWhenEarlierCasesHaveTheSameNumber() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        insert new PermissionSetAssignment(
+            AssigneeId = minimumAccessUser.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'P360_Scratch_Capture_Access']
+            .Id
+        );
+        System.runAs(minimumAccessUser) {
+            P360ScratchCapture__c firstCase = earlierCapture(caseRequest('earlier-case-1'), 'SCRATCH-SHARED');
+            P360ScratchCapture__c secondCase = earlierCapture(caseRequest('earlier-case-2'), 'SCRATCH-SHARED');
+            P360ScratchCapture__c document = earlierCapture(
+                documentRequest('earlier-document', 'synthetic attachment', 'SCRATCH-SHARED'),
+                'SCRATCH-DOCUMENT'
+            );
+            List<P360ScratchCapture__c> receipts = new List<P360ScratchCapture__c>{ firstCase, secondCase, document };
+            insert as user receipts;
+            Set<Id> receiptIds = new Set<Id>{ firstCase.Id, secondCase.Id, document.Id };
+
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('Ambiguous case numbers must stop the entire backfill.');
+            } catch (P360_ContractException expected) {
+                System.Assert.isTrue(expected.getMessage().contains('same simulated number'), expected.getMessage());
+            }
+            System.Test.stopTest();
+
+            for (P360ScratchCapture__c receipt : [
+                SELECT RequestFields__c, P360Number__c, ParentCapture__c
+                FROM P360ScratchCapture__c
+                WHERE Id IN :receiptIds
+                WITH USER_MODE
+            ]) {
+                System.Assert.isNull(receipt.RequestFields__c, 'No receipt may receive a partial summary.');
+                System.Assert.isNull(receipt.P360Number__c);
+                System.Assert.isNull(receipt.ParentCapture__c);
+            }
+            System.Assert.areEqual(
+                0,
+                [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :document.Id],
+                'No file may be created when the backfill is refused.'
+            );
+        }
+    }
+
+    @IsTest
+    static void shouldLinkAnEarlierDocumentToAnEarlierCaseInTheSameBackfill() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360ScratchCapture__c caseReceipt = earlierCapture(caseRequest('earlier-case'), 'SCRATCH-CASE');
+            P360ScratchCapture__c document = earlierCapture(
+                documentRequest('earlier-document', 'synthetic attachment', 'SCRATCH-CASE'),
+                'SCRATCH-DOCUMENT'
+            );
+            List<P360ScratchCapture__c> receipts = new List<P360ScratchCapture__c>{ caseReceipt, document };
+            insert as user receipts;
+
+            System.Test.startTest();
+            Integer count = P360_ScratchRpcClient.describeExisting();
+            System.Test.stopTest();
+
+            document = [
+                SELECT ParentCapture__c, ParentCaseNumber__c
+                FROM P360ScratchCapture__c
+                WHERE Id = :document.Id
+                WITH USER_MODE
+            ];
+            System.Assert.areEqual(2, count);
+            System.Assert.areEqual('SCRATCH-CASE', document.ParentCaseNumber__c);
+            System.Assert.areEqual(caseReceipt.Id, document.ParentCapture__c);
+        }
+    }
+
+    @IsTest
+    static void shouldStopBackfillWhenASummarizedReceiptHasAnUnreadableRequest() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            new P360_ScratchRpcClient().send(caseRequest('already-summarized'));
+            P360ScratchCapture__c unreadable = [
+                SELECT Name, RequestBody__c
+                FROM P360ScratchCapture__c
+                WITH USER_MODE
+            ];
+            unreadable.RequestBody__c = 'not-json';
+            update as user unreadable;
+            P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+            insert as user pending;
+
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('An unreadable receipt must stop the entire backfill.');
+            } catch (P360_ContractException expected) {
+                System.Assert.isTrue(expected.getMessage().contains(unreadable.Name), expected.getMessage());
+                System.Assert.isFalse(expected.getMessage().contains('not-json'));
+            }
+            System.Test.stopTest();
+
+            pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+            System.Assert.isNull(pending.RequestFields__c, 'No other receipt may be changed.');
+        }
+    }
+
+    @IsTest
+    static void shouldStopBackfillWhenASummarizedDocumentIsMissingFileDetails() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            new P360_ScratchRpcClient().send(documentRequest('already-summarized', 'synthetic attachment'));
+            P360ScratchCapture__c partial = [
+                SELECT Name, FileDetails__c
+                FROM P360ScratchCapture__c
+                WITH USER_MODE
+            ];
+            partial.FileDetails__c = null;
+            update as user partial;
+            P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+            insert as user pending;
+
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('A partially summarized receipt must stop the entire backfill.');
+            } catch (P360_ContractException expected) {
+                System.Assert.isTrue(expected.getMessage().contains(partial.Name), expected.getMessage());
+            }
+            System.Test.stopTest();
+
+            pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+            System.Assert.isNull(pending.RequestFields__c, 'No other receipt may be changed.');
+        }
+    }
+
+    @IsTest
+    static void shouldStopBackfillWhenAnExistingFileHasDifferentContent() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            new P360_ScratchRpcClient().send(documentRequest('already-summarized', 'synthetic attachment'));
+            P360ScratchCapture__c changed = [
+                SELECT Name
+                FROM P360ScratchCapture__c
+                WITH USER_MODE
+            ];
+            ContentDocumentLink link = [
+                SELECT ContentDocumentId
+                FROM ContentDocumentLink
+                WHERE LinkedEntityId = :changed.Id
+                WITH USER_MODE
+                LIMIT 1
+            ];
+            ContentVersion changedFile = new ContentVersion(
+                ContentDocumentId = link.ContentDocumentId,
+                Title = 'Synthetic attachment',
+                PathOnClient = 'Synthetic attachment.txt',
+                VersionData = Blob.valueOf('different synthetic content')
+            );
+            insert as user changedFile;
+            P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+            insert as user pending;
+
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('A changed file must stop the entire backfill.');
+            } catch (P360_ContractException expected) {
+                System.Assert.isTrue(expected.getMessage().contains(changed.Name), expected.getMessage());
+                System.Assert.isFalse(expected.getMessage().contains('different synthetic content'));
+            }
+            System.Test.stopTest();
+
+            pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+            System.Assert.isNull(pending.RequestFields__c, 'No other receipt may be changed.');
+        }
+    }
+
+    @IsTest
+    static void shouldStopBackfillWhenASummarizedDocumentHasTheWrongParentCase() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360_ScratchRpcClient receiver = new P360_ScratchRpcClient();
+            Map<String, Object> firstCase = (Map<String, Object>) JSON.deserializeUntyped(
+                receiver.send(caseRequest('first-case')).body
+            );
+            Map<String, Object> secondCase = (Map<String, Object>) JSON.deserializeUntyped(
+                receiver.send(caseRequest('second-case')).body
+            );
+            receiver.send(
+                documentRequest('already-summarized', 'synthetic attachment', (String) firstCase.get('CaseNumber'))
+            );
+            String wrongCaseNumber = (String) secondCase.get('CaseNumber');
+            P360ScratchCapture__c wrongCase = [
+                SELECT Id
+                FROM P360ScratchCapture__c
+                WHERE P360Number__c = :wrongCaseNumber
+                WITH USER_MODE
+            ];
+            P360ScratchCapture__c document = [
+                SELECT Name, ParentCapture__c
+                FROM P360ScratchCapture__c
+                WHERE Operation__c = 'DocumentService/CreateDocument'
+                WITH USER_MODE
+            ];
+            document.ParentCapture__c = wrongCase.Id;
+            update as user document;
+            P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+            insert as user pending;
+
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('A wrong parent case must stop the entire backfill.');
+            } catch (P360_ContractException expected) {
+                System.Assert.isTrue(expected.getMessage().contains(document.Name), expected.getMessage());
+            }
+            System.Test.stopTest();
+
+            pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+            document = [SELECT ParentCapture__c FROM P360ScratchCapture__c WHERE Id = :document.Id WITH USER_MODE];
+            System.Assert.isNull(pending.RequestFields__c, 'No other receipt may be changed.');
+            System.Assert.areEqual(wrongCase.Id, document.ParentCapture__c, 'The conflict must not be changed.');
+        }
+    }
+
+    @IsTest
+    static void shouldRollbackAllSummariesWhenAFileCannotBeSaved() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360ScratchCapture__c caseReceipt = earlierCapture(caseRequest('earlier-case'), 'SCRATCH-CASE');
+            P360_RpcRequest documentRequestWithLongFileName = documentRequest(
+                'earlier-document',
+                'synthetic attachment',
+                'SCRATCH-CASE'
+            );
+            documentRequestWithLongFileName.body = documentRequestWithLongFileName.body.replace(
+                'Synthetic attachment',
+                'x'.repeat(256)
+            );
+            P360ScratchCapture__c document = earlierCapture(documentRequestWithLongFileName, 'SCRATCH-DOCUMENT');
+            List<P360ScratchCapture__c> receipts = new List<P360ScratchCapture__c>{ caseReceipt, document };
+            insert as user receipts;
+            Set<Id> receiptIds = new Set<Id>{ caseReceipt.Id, document.Id };
+            document = [SELECT Name FROM P360ScratchCapture__c WHERE Id = :document.Id WITH USER_MODE];
+
+            String failure;
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('An invalid file must stop the entire backfill.');
+            } catch (P360_ContractException expected) {
+                failure = expected.getMessage();
+            }
+            System.Test.stopTest();
+
+            for (P360ScratchCapture__c receipt : [
+                SELECT RequestFields__c, P360Number__c, ParentCapture__c
+                FROM P360ScratchCapture__c
+                WHERE Id IN :receiptIds
+                WITH USER_MODE
+            ]) {
+                System.Assert.isNull(receipt.RequestFields__c, 'All summaries must be rolled back.');
+                System.Assert.isNull(receipt.P360Number__c);
+                System.Assert.isNull(receipt.ParentCapture__c);
+            }
+            System.Assert.areEqual(0, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :document.Id]);
+            System.Assert.isTrue(failure.contains(document.Name), failure);
+            System.Assert.isFalse(failure.contains('x'.repeat(256)), 'The failure must not expose file content.');
+        }
+    }
+
+    @IsTest
+    static void shouldRejectAnEarlierReceiptWithAChangedPayloadHash() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360ScratchCapture__c invalid = earlierCapture(caseRequest('bad-hash'), 'SCRATCH-BAD');
+            invalid.PayloadHash__c = '0'.repeat(64);
+            assertBackfillRejectsWithoutChanges(invalid, 'integrity');
+        }
+    }
+
+    @IsTest
+    static void shouldRejectAnEarlierReceiptWithoutTheSyntheticMarker() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360_RpcRequest request = caseRequest('other-system');
+            request.body = request.body.replace('Scratch P360', 'Other System');
+            assertBackfillRejectsWithoutChanges(earlierCapture(request, 'SCRATCH-BAD'), 'synthetic identity');
+        }
+    }
+
+    @IsTest
+    static void shouldRejectAnEarlierReceiptWithAnUnreadableResponse() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360ScratchCapture__c invalid = earlierCapture(caseRequest('bad-response'), 'SCRATCH-BAD');
+            invalid.ResponseBody__c = '{';
+            assertBackfillRejectsWithoutChanges(invalid, 'valid JSON');
+        }
+    }
+
+    @IsTest
+    static void shouldRejectAnEarlierReceiptWithAnExistingFile() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(captureUser) {
+            P360ScratchCapture__c invalid = earlierCapture(
+                documentRequest('existing-file', 'synthetic attachment'),
+                'SCRATCH-DOCUMENT'
+            );
+            insert as user invalid;
+            ContentVersion existingFile = new ContentVersion(
+                Title = 'Existing synthetic file',
+                PathOnClient = 'existing.txt',
+                VersionData = Blob.valueOf('synthetic'),
+                FirstPublishLocationId = invalid.Id
+            );
+            insert as user existingFile;
+            invalid = [SELECT Id, Name FROM P360ScratchCapture__c WHERE Id = :invalid.Id WITH USER_MODE];
+            P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+            insert as user pending;
+
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('An existing file without a summary must stop the entire backfill.');
+            } catch (P360_ContractException expected) {
+                System.Assert.isTrue(expected.getMessage().contains(invalid.Name), expected.getMessage());
+            }
+            System.Test.stopTest();
+
+            pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+            System.Assert.isNull(pending.RequestFields__c);
+            System.Assert.areEqual(1, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :invalid.Id]);
+        }
+    }
+
+    @IsTest
+    static void shouldRefuseBackfillWhenTheReceiverIsDisabled() {
+        User captureUser = userWithCapturePermission();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            P360ScratchSetting__c setting = P360ScratchSetting__c.getOrgDefaults();
+            setting.Enabled__c = false;
+            update setting;
+        }
+
+        System.runAs(captureUser) {
+            P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+            insert as user pending;
+
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('Backfill must require an enabled scratch receiver.');
+            } catch (P360_ContractException expected) {
+                System.Assert.areEqual('Synthetic capture must be explicitly enabled.', expected.getMessage());
+            }
+            System.Test.stopTest();
+
+            pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+            System.Assert.isNull(pending.RequestFields__c);
+        }
+    }
+
+    @IsTest
+    static void shouldDenyBackfillWithoutCapturePermissions() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as user pending;
+        }
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            try {
+                P360_ScratchRpcClient.describeExisting();
+                System.Assert.fail('Backfill must respect the caller object permissions.');
+            } catch (System.QueryException expected) {
+                System.Assert.isNotNull(expected.getMessage());
+            } catch (System.SecurityException expected) {
+                System.Assert.isNotNull(expected.getMessage());
+            }
+            System.Test.stopTest();
+        }
+
+        pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+        System.Assert.isNull(pending.RequestFields__c);
+    }
+
+    /**
      * Preserves an accepted but unacknowledged document for explicit recovery by external identity.
      *
      * @since 2026-11
@@ -418,6 +931,60 @@ private class P360_ScratchRpcClientTest {
         } catch (P360_ContractException expected) {
             System.Assert.areEqual(expectedMessage, expected.getMessage());
         }
+    }
+
+    private static User userWithCapturePermission() {
+        User user = P360_TestDataFactory.createMinimumAccessUser();
+        insert new PermissionSetAssignment(
+            AssigneeId = user.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'P360_Scratch_Capture_Access']
+            .Id
+        );
+        return user;
+    }
+
+    private static void assertBackfillRejectsWithoutChanges(P360ScratchCapture__c invalid, String reason) {
+        P360ScratchCapture__c pending = earlierCapture(caseRequest('pending-case'), 'SCRATCH-PENDING');
+        List<P360ScratchCapture__c> receipts = new List<P360ScratchCapture__c>{ invalid, pending };
+        insert as user receipts;
+        invalid = [SELECT Id, Name FROM P360ScratchCapture__c WHERE Id = :invalid.Id WITH USER_MODE];
+
+        System.Test.startTest();
+        try {
+            P360_ScratchRpcClient.describeExisting();
+            System.Assert.fail('The invalid receipt must stop the entire backfill.');
+        } catch (P360_ContractException expected) {
+            System.Assert.isTrue(expected.getMessage().contains(invalid.Name), expected.getMessage());
+            System.Assert.isTrue(expected.getMessage().contains(reason), expected.getMessage());
+        }
+        System.Test.stopTest();
+
+        pending = [SELECT RequestFields__c FROM P360ScratchCapture__c WHERE Id = :pending.Id WITH USER_MODE];
+        System.Assert.isNull(pending.RequestFields__c, 'No other receipt may be changed.');
+    }
+
+    private static P360ScratchCapture__c earlierCapture(P360_RpcRequest request, String returnedNumber) {
+        Map<String, Object> parameter = (Map<String, Object>) ((Map<String, Object>) JSON.deserializeUntyped(
+                request.body
+            ))
+            .get('parameter');
+        Map<String, Object> externalId = (Map<String, Object>) parameter.get('ExternalId');
+        String operation = request.serviceName + '/' + request.operationName;
+        String identity = (String) externalId.get('Type') + '\n' + (String) externalId.get('Id');
+        String responseField = request.operationName == 'CreateCase' ? 'CaseNumber' : 'DocumentNumber';
+        return new P360ScratchCapture__c(
+            RequestKey__c = EncodingUtil.convertToHex(
+                Crypto.generateDigest('SHA-256', Blob.valueOf(operation + '\n' + identity))
+            ),
+            Operation__c = operation,
+            RequestBody__c = request.body,
+            ResponseBody__c = JSON.serialize(
+                new Map<String, Object>{ 'Successful' => true, responseField => returnedNumber }
+            ),
+            PayloadHash__c = EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(request.body))),
+            Outcome__c = 'Accepted',
+            Attempts__c = 1
+        );
     }
 
     private static P360_RpcRequest caseRequest(String externalId) {

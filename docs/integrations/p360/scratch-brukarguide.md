@@ -342,8 +342,8 @@ Forventa slutt: ei JSON-oppsummering med `persistentReceipts: 2`, og exit-kode 0
 
 ### 7.3 Køyr `e2e` på `P360Test`
 
-Denne modusen finst ikkje på `main`. Han krev ei arbeidskopi av `P360Test`
-og den tilhøyrande produktkoden deployert i den verifiserte scratch-orga.
+Denne modusen finst på `main`, men skal berre køyrast mot den verifiserte
+`P360Test`-scratch-orga med tilhøyrande produktkode deployert.
 
 ```bash
 npm run p360:scratch -- e2e
@@ -392,10 +392,40 @@ Historisk verifisert i scratch på `P360Test`: `e2e` bestod med søknad `a0jPw00
 | `smoke`             | Tilgang, smoke og kontroll, utan deploy                      | Ja: dei to syntetiske kvitteringane første gong, elles berre fleire `Attempts` |
 | `inspect`           | Les kvitteringane frå smoke og kontrollerer dei              | Nei                                                                            |
 | `e2e` på `P360Test` | Heile vegen frå innsending, sjå 7.3                          | Ja: syntetisk organisasjon, søknad, jobb og kvitteringar                       |
+| `backfill`          | Fyller ut eldre kvitteringar manuelt, sjå nedanfor           | Ja: lesbare felt og filer på eksisterande syntetiske kvitteringar              |
 
 Liksom-P360 gjenkjenner same førespurnad med ein nøkkel (SHA-256 av operasjon, system og identitet). Difor lagar ny køyring av `smoke` ikkje nye kvitteringar. I staden aukar `Attempts`.
 
 Kjem same identitet tilbake med _anna_ innhald, avviser liksom-P360 førespurnaden. Det er med vilje: P360 skal ikkje få to ulike dokument med same identitet.
+
+#### Manuell tilbakefylling av eldre kvitteringar
+
+Tilbakefylling er ikkje ein del av `verify` eller andre automatiske modus. Før
+du startar:
+
+1. Kontroller målet som i 7.1. Den oppdaterte scratch-mottakaren må vere
+   deployert, og `P360ScratchSetting__c` må vere aktiv og gyldig.
+2. Sørg for at brukaren kan sjå og endre alle kvitteringane som skal
+   behandlast, og kan lese og opprette filer. Sharing avgrensar kva kommandoen
+   ser; kommandoen kan ikkje bevise at brukaren ser alle postane i orga.
+3. Kontroller manuelt at alle aktuelle førespurnader, svar og filer er
+   syntetiske. Markøren `Scratch P360` og kontrollsummen åleine er ikkje
+   bevis for at innhaldet er syntetisk.
+4. Stopp anna oppretting og endring av scratch-kvitteringar og tilhøyrande
+   filer til kommandoen er ferdig. Kvitteringslåsane hindrar ikkje alle
+   samtidige filendringar eller nye postar.
+
+Deretter kan du starte den særskilde kommandoen:
+
+```bash
+npm run p360:scratch -- backfill --confirm-synthetic
+```
+
+Han deployerer ikkje metadata, tildeler ikkje tilgangar og gjer ingen P360-kall.
+Ved ulesbare eller delvis behandla kvitteringar stoppar køyringa utan å lagre
+delvise endringar og viser kva som må undersøkast. Ei ny køyring skal ikkje
+opprette doble filer. Salesforce sine transaksjonsgrenser kan stoppe store
+datamengder; kommandoen deler ikkje arbeidet opp automatisk.
 
 ### 7.5 Admin-testlab
 
@@ -411,7 +441,7 @@ npm run admin:scratch -- testlab
 ```
 
 `verify` prøver og deployerer eksisterande admin-metadata, tildeler
-`AAREG_Admin_Viewer` og køyrer dei fire admin-testklassane på `main`.
+`AAREG_Admin_Viewer` og køyrer dei fem admin-testklassane på `main`.
 `testlab` prøver og deployerer scratch-metadata for testlaben og køyrer
 Apex-testane hans, utan å opprette varige scenario-data.
 Når feilen er retta og testane er verifiserte, vil `seed` deployere
@@ -421,11 +451,16 @@ data. Scenarioa er `soknad-ny`, `p360-arkivert`, `p360-feila`,
 jobbane ikkje veljast av workeren.
 
 `inspect` les testlab-data dersom testlaben alt er deployert.
-Automatisk `reset` er halden att på `P360Test`:
-sletting av ein merkt søknad kan òg slette tilhøyrande vedtak eller endre
-andre relasjonar. Identifiser eksakte testdata og alle avhengnader før
-eventuell manuell opprydding i scratch. Bruk aldri persondata eller live
-P360/Altinn i testlaben.
+`reset` slettar merkte testlab-jobbar og søknader, og slettar kontoar og
+tilgangsførespurnader berre når dei ikkje lenger er i bruk. Søknader som
+framleis har umerkte jobbar, blir haldne att. Køyr han berre mot den
+verifiserte scratch-orga:
+
+```bash
+npm run admin:scratch -- reset
+```
+
+Bruk aldri persondata eller live P360/Altinn i testlaben.
 
 ## 8. Sjå resultatet sjølv
 

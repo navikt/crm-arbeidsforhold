@@ -9,7 +9,7 @@ const { sfInvocation } = require('./p360-scratch-contract.cjs');
 const { ScratchTargetError, verifyScratchTarget } = require('./scratch-target.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const MODES = ['verify', 'test', 'testlab', 'seed', 'inspect'];
+const MODES = ['verify', 'test', 'testlab', 'seed', 'reset', 'inspect'];
 const TESTLAB_SCENARIOS = ['soknad-ny', 'p360-arkivert', 'p360-feila', 'p360-manuell', 'p360-utgatt-lease'];
 const TESTLAB_MARKER = 'AAREG_TESTLAB_RESULT=';
 const TESTLAB_BUNDLE = [
@@ -35,7 +35,8 @@ const ADMIN_TESTS = [
     'AAREG_AdminOverviewControllerTest',
     'AAREG_AdminConfigurationControllerTest',
     'AAREG_AdminMonitorControllerTest',
-    'AAREG_AdminAccessDiagnosisControllerTest'
+    'AAREG_AdminAccessDiagnosisControllerTest',
+    'AAREG_AdminJourneyControllerTest'
 ];
 const PERMISSION_SETS = ['AAREG_Admin_Viewer'];
 
@@ -218,8 +219,8 @@ function createRunner({ runSf, log, workDirectory, expectedOrgId }) {
                 if (mode === 'seed') runTestLab(`seed('${scenario}')`);
                 return;
             }
-            if (mode === 'inspect') {
-                runTestLab('inspect()');
+            if (mode === 'reset' || mode === 'inspect') {
+                runTestLab(`${mode}()`);
                 return;
             }
             if (mode === 'verify') {
@@ -233,7 +234,7 @@ function createRunner({ runSf, log, workDirectory, expectedOrgId }) {
 }
 
 /**
- * Deploys and tests the Arbeidsforhold Admin app, or seeds and inspects synthetic test lab scenarios,
+ * Deploys and tests the Arbeidsforhold Admin app, or seeds, inspects and resets synthetic test lab scenarios,
  * in the verified crm-arbeidsforhold scratch org only.
  *
  * @returns {number} 0 on success, 1 on a failed or refused check, 2 on an unknown mode or scenario.

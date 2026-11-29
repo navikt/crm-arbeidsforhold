@@ -144,6 +144,315 @@ public with sharing class P360_ScratchRpcClient implements P360_IRpcClient {
         return externalSystem + '\n' + identity;
     }
 
+    /**
+     * Completes earlier synthetic scratch receipts without making external calls.
+     * Receipts and files are changed together, or rolled back when a save fails.
+     *
+     * @return Number of receipts that received a summary.
+     * @throws P360_ContractException When a receipt cannot be safely backfilled.
+     * @since 2026-11
+     */
+    public static Integer describeExisting() {
+        P360ScratchSetting__c setting = requireConfiguration();
+        List<P360ScratchCapture__c> receipts = [
+            SELECT
+                Id,
+                Name,
+                Operation__c,
+                RequestKey__c,
+                PayloadHash__c,
+                RequestBody__c,
+                ResponseBody__c,
+                Outcome__c,
+                Title__c,
+                ExternalSystem__c,
+                ExternalId__c,
+                SourceRecordId__c,
+                P360Number__c,
+                ParentCaseNumber__c,
+                ParentCapture__c,
+                FileCount__c,
+                FileDetails__c,
+                RequestFields__c
+            FROM P360ScratchCapture__c
+            WITH USER_MODE
+            LIMIT 10001
+            FOR UPDATE
+        ];
+        if (receipts.size() > Limits.getLimitDmlRows()) {
+            throw new P360_ContractException('Too many scratch receipts to inspect in one transaction.');
+        }
+
+        Set<Id> receiptIds = new Map<Id, P360ScratchCapture__c>(receipts).keySet();
+        Map<Id, List<Id>> documentIdsByReceipt = new Map<Id, List<Id>>();
+        Set<Id> completedDocumentIds = new Set<Id>();
+        Map<Id, P360ScratchCapture__c> receiptsById = new Map<Id, P360ScratchCapture__c>(receipts);
+        if (!receiptIds.isEmpty()) {
+            for (ContentDocumentLink link : [
+                SELECT LinkedEntityId, ContentDocumentId
+                FROM ContentDocumentLink
+                WHERE LinkedEntityId IN :receiptIds
+                WITH USER_MODE
+            ]) {
+                if (!documentIdsByReceipt.containsKey(link.LinkedEntityId)) {
+                    documentIdsByReceipt.put(link.LinkedEntityId, new List<Id>());
+                }
+                documentIdsByReceipt.get(link.LinkedEntityId).add(link.ContentDocumentId);
+                if (receiptsById.get(link.LinkedEntityId).RequestFields__c != null) {
+                    completedDocumentIds.add(link.ContentDocumentId);
+                }
+            }
+        }
+        Map<Id, ContentVersion> latestFilesByDocument = new Map<Id, ContentVersion>();
+        if (!completedDocumentIds.isEmpty()) {
+            for (ContentVersion version : [
+                SELECT ContentDocumentId, Title, PathOnClient, VersionData
+                FROM ContentVersion
+                WHERE ContentDocumentId IN :completedDocumentIds AND IsLatest = TRUE
+                WITH USER_MODE
+            ]) {
+                latestFilesByDocument.put(version.ContentDocumentId, version);
+            }
+        }
+
+        List<P360ScratchCapture__c> described = new List<P360ScratchCapture__c>();
+        Map<Id, Id> recordedParents = new Map<Id, Id>();
+        List<ContentVersion> files = new List<ContentVersion>();
+        for (P360ScratchCapture__c receipt : receipts) {
+            List<Id> existingDocuments = documentIdsByReceipt.containsKey(receipt.Id)
+                ? documentIdsByReceipt.get(receipt.Id)
+                : new List<Id>();
+            Map<String, Object> parameter = validateStoredReceipt(receipt, setting.MaxFileBytes__c.intValue());
+            if (receipt.RequestFields__c != null) {
+                requireCompleteSummary(receipt, parameter, existingDocuments, latestFilesByDocument);
+                if (receipt.ParentCaseNumber__c == null && receipt.ParentCapture__c != null) {
+                    throw invalidReceipt(receipt, 'the parent case does not match the stored request');
+                }
+                recordedParents.put(receipt.Id, receipt.ParentCapture__c);
+                continue;
+            }
+            if (
+                receipt.Title__c != null ||
+                receipt.ExternalSystem__c != null ||
+                receipt.ExternalId__c != null ||
+                receipt.SourceRecordId__c != null ||
+                receipt.ParentCaseNumber__c != null ||
+                receipt.ParentCapture__c != null ||
+                receipt.FileCount__c != null ||
+                receipt.FileDetails__c != null ||
+                !existingDocuments.isEmpty()
+            ) {
+                throw invalidReceipt(receipt, 'the summary or files are partially populated');
+            }
+            try {
+                describe(receipt, parameter);
+                files.addAll(openableFiles(receipt.Id, parameter));
+            } catch (System.StringException error) {
+                throw invalidReceipt(receipt, 'the file content cannot be read');
+            }
+            described.add(receipt);
+        }
+
+        if (described.size() + files.size() > Limits.getLimitDmlRows() - Limits.getDmlRows()) {
+            throw new P360_ContractException('Too many scratch receipts or files to update in one transaction.');
+        }
+        linkParentCases(receipts);
+        for (P360ScratchCapture__c receipt : receipts) {
+            if (
+                recordedParents.containsKey(receipt.Id) && recordedParents.get(receipt.Id) != receipt.ParentCapture__c
+            ) {
+                throw invalidReceipt(receipt, 'the parent case does not match the stored request');
+            }
+        }
+        if (!described.isEmpty()) {
+            Savepoint beforeBackfill = Database.setSavepoint();
+            String saving = 'summary';
+            try {
+                update as user described;
+                if (!files.isEmpty()) {
+                    saving = 'file';
+                    insert as user files;
+                }
+            } catch (DmlException error) {
+                Database.rollback(beforeBackfill);
+                P360ScratchCapture__c failedReceipt;
+                if (error.getNumDml() > 0) {
+                    Integer index = error.getDmlIndex(0);
+                    if (index >= 0 && saving == 'summary' && index < described.size()) {
+                        failedReceipt = described[index];
+                    } else if (index >= 0 && saving == 'file' && index < files.size()) {
+                        failedReceipt = receiptsById.get(files[index].FirstPublishLocationId);
+                    }
+                }
+                if (failedReceipt != null) {
+                    throw invalidReceipt(failedReceipt, 'could not save ' + saving + '; no receipts were changed');
+                }
+                throw new P360_ContractException(
+                    'The scratch backfill could not be saved; no receipts were changed. Inspect access and records.'
+                );
+            }
+        }
+        return described.size();
+    }
+
+    private static void requireCompleteSummary(
+        P360ScratchCapture__c receipt,
+        Map<String, Object> parameter,
+        List<Id> existingDocuments,
+        Map<Id, ContentVersion> latestFilesByDocument
+    ) {
+        P360ScratchCapture__c expected = new P360ScratchCapture__c();
+        try {
+            describe(expected, parameter);
+        } catch (System.StringException error) {
+            throw invalidReceipt(receipt, 'the file content cannot be read');
+        }
+        if (
+            !sameText(receipt.Title__c, expected.Title__c) ||
+            !sameText(receipt.ExternalSystem__c, expected.ExternalSystem__c) ||
+            !sameText(receipt.ExternalId__c, expected.ExternalId__c) ||
+            !sameText(receipt.SourceRecordId__c, expected.SourceRecordId__c) ||
+            !sameText(receipt.ParentCaseNumber__c, expected.ParentCaseNumber__c) ||
+            !sameText(receipt.FileDetails__c, expected.FileDetails__c) ||
+            !sameText(receipt.RequestFields__c, expected.RequestFields__c) ||
+            receipt.FileCount__c != expected.FileCount__c ||
+            (expected.FileCount__c == null && !existingDocuments.isEmpty()) ||
+            (expected.FileCount__c != null &&
+            expected.FileCount__c != existingDocuments.size()) ||
+            !fileVersionsMatch(receipt.Id, parameter, existingDocuments, latestFilesByDocument)
+        ) {
+            throw invalidReceipt(receipt, 'the summary or files do not match the stored request');
+        }
+    }
+
+    private static Boolean fileVersionsMatch(
+        Id receiptId,
+        Map<String, Object> parameter,
+        List<Id> documentIds,
+        Map<Id, ContentVersion> latestFilesByDocument
+    ) {
+        Map<String, Integer> expectedCounts = new Map<String, Integer>();
+        for (ContentVersion file : openableFiles(receiptId, parameter)) {
+            String fingerprint = fileFingerprint(file);
+            Integer count = expectedCounts.containsKey(fingerprint) ? expectedCounts.get(fingerprint) : 0;
+            expectedCounts.put(fingerprint, count + 1);
+        }
+        for (Id documentId : documentIds) {
+            ContentVersion file = latestFilesByDocument.get(documentId);
+            if (file == null || file.VersionData == null) {
+                return false;
+            }
+            String fingerprint = fileFingerprint(file);
+            Integer count = expectedCounts.get(fingerprint);
+            if (count == null) {
+                return false;
+            }
+            if (count == 1) {
+                expectedCounts.remove(fingerprint);
+            } else {
+                expectedCounts.put(fingerprint, count - 1);
+            }
+        }
+        return expectedCounts.isEmpty();
+    }
+
+    private static String fileFingerprint(ContentVersion file) {
+        return JSON.serialize(
+            new List<String>{
+                file.Title,
+                file.PathOnClient,
+                EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', file.VersionData))
+            }
+        );
+    }
+
+    private static Boolean sameText(String actual, String expected) {
+        return actual == null ? expected == null : actual.equals(expected);
+    }
+
+    private static Map<String, Object> validateStoredReceipt(P360ScratchCapture__c receipt, Integer maximumBytes) {
+        P360_RpcRequest stored = new P360_RpcRequest();
+        stored.body = receipt.RequestBody__c;
+        try {
+            if (
+                receipt.Operation__c != 'CaseService/CreateCase' &&
+                receipt.Operation__c != 'DocumentService/CreateDocument'
+            ) {
+                throw new P360_ContractException('unsupported operation');
+            }
+            Map<String, Object> parameter = requireParameter(stored);
+            String identity = requireIdentity(parameter);
+            if (
+                !identity.startsWith('Scratch P360\n') ||
+                receipt.RequestKey__c != digest(receipt.Operation__c + '\n' + identity) ||
+                receipt.PayloadHash__c != digest(receipt.RequestBody__c)
+            ) {
+                throw new P360_ContractException(
+                    'synthetic identity or stored request integrity could not be verified'
+                );
+            }
+            requireString(parameter, 'Title');
+            if (receipt.Operation__c == 'DocumentService/CreateDocument') {
+                requireString(parameter, 'CaseNumber');
+                requireString(parameter, 'Category');
+                requireString(parameter, 'Status');
+                validateFiles(parameter, maximumBytes);
+            } else if (parameter.containsKey('Files')) {
+                throw new P360_ContractException('case receipts cannot contain files');
+            }
+            String returnedNumber = storedNumber(receipt);
+            if (
+                receipt.P360Number__c != returnedNumber &&
+                (receipt.RequestFields__c != null ||
+                receipt.P360Number__c != null)
+            ) {
+                throw new P360_ContractException('the stored number does not match the response');
+            }
+            receipt.P360Number__c = returnedNumber;
+            return parameter;
+        } catch (P360_ContractException error) {
+            throw invalidReceipt(receipt, error.getMessage());
+        } catch (System.JSONException error) {
+            throw invalidReceipt(receipt, 'the response is not valid JSON');
+        }
+    }
+
+    private static String storedNumber(P360ScratchCapture__c receipt) {
+        if (String.isBlank(receipt.ResponseBody__c)) {
+            if (receipt.Outcome__c == 'RetryableFailure') {
+                return null;
+            }
+            throw new P360_ContractException('the response is missing');
+        }
+        Object parsed = JSON.deserializeUntyped(receipt.ResponseBody__c);
+        if (!(parsed instanceof Map<String, Object>)) {
+            throw new P360_ContractException('the response is not an object');
+        }
+        Map<String, Object> response = (Map<String, Object>) parsed;
+        if (response.get('Successful') == false && receipt.Outcome__c == 'Rejected') {
+            return null;
+        }
+        if (
+            response.get('Successful') != true ||
+            (receipt.Outcome__c != 'Accepted' &&
+            receipt.Outcome__c != 'UnknownOutcome')
+        ) {
+            throw new P360_ContractException('the response does not match the stored outcome');
+        }
+        String returnedNumber = requireString(
+            response,
+            receipt.Operation__c == 'CaseService/CreateCase' ? 'CaseNumber' : 'DocumentNumber'
+        );
+        if (returnedNumber.length() > 80) {
+            throw new P360_ContractException('the returned number is too long');
+        }
+        return returnedNumber;
+    }
+
+    private static P360_ContractException invalidReceipt(P360ScratchCapture__c receipt, String reason) {
+        return new P360_ContractException('Cannot backfill ' + receipt.Name + ': ' + reason + '.');
+    }
+
     private static void linkParentCases(List<P360ScratchCapture__c> receipts) {
         Set<String> caseNumbers = new Set<String>();
         for (P360ScratchCapture__c receipt : receipts) {
@@ -154,18 +463,36 @@ public with sharing class P360_ScratchRpcClient implements P360_IRpcClient {
         if (caseNumbers.isEmpty()) {
             return;
         }
-        Map<String, Id> caseByNumber = new Map<String, Id>();
+        Map<String, P360ScratchCapture__c> caseByNumber = new Map<String, P360ScratchCapture__c>();
+        for (P360ScratchCapture__c receipt : receipts) {
+            if (receipt.Operation__c == 'CaseService/CreateCase' && caseNumbers.contains(receipt.P360Number__c)) {
+                addParentCase(caseByNumber, receipt);
+            }
+        }
         for (P360ScratchCapture__c caseCapture : [
-            SELECT Id, P360Number__c
+            SELECT Id, Name, P360Number__c
             FROM P360ScratchCapture__c
             WHERE Operation__c = 'CaseService/CreateCase' AND P360Number__c IN :caseNumbers
             WITH USER_MODE
         ]) {
-            caseByNumber.put(caseCapture.P360Number__c, caseCapture.Id);
+            addParentCase(caseByNumber, caseCapture);
         }
         for (P360ScratchCapture__c receipt : receipts) {
-            receipt.ParentCapture__c = caseByNumber.get(receipt.ParentCaseNumber__c);
+            if (receipt.ParentCaseNumber__c != null) {
+                P360ScratchCapture__c parentCase = caseByNumber.get(receipt.ParentCaseNumber__c);
+                receipt.ParentCapture__c = parentCase == null ? null : parentCase.Id;
+            }
         }
+    }
+
+    private static void addParentCase(Map<String, P360ScratchCapture__c> caseByNumber, P360ScratchCapture__c receipt) {
+        P360ScratchCapture__c existing = caseByNumber.get(receipt.P360Number__c);
+        if (existing != null && existing.Id != receipt.Id) {
+            throw new P360_ContractException(
+                'Multiple scratch cases have the same simulated number: ' + existing.Name + ' and ' + receipt.Name + '.'
+            );
+        }
+        caseByNumber.put(receipt.P360Number__c, receipt);
     }
 
     private static List<ContentVersion> openableFiles(Id receiptId, Map<String, Object> parameter) {

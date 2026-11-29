@@ -9,7 +9,13 @@ const path = require('node:path');
 const { ScratchTargetError, verifyScratchTarget } = require('./scratch-target.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const MODES = ['verify', 'test', 'regression', 'smoke', 'inspect'];
+const MODES = ['verify', 'test', 'regression', 'smoke', 'inspect', 'e2e', 'backfill'];
+const FLAG_SOURCE = path.join(
+    ROOT,
+    'force-app/integration/p360/customMetadata/Feature_Flag.P360_Archive_Processing.md-meta.xml'
+);
+const FLAG_DISABLED = '<value xsi:type="xsd:boolean">false</value>';
+const FLAG_ENABLED = '<value xsi:type="xsd:boolean">true</value>';
 const SCRATCH_BUNDLE = [
     ['scripts/scratch/p360/package.xml', 'package.xml'],
     ['scripts/scratch/p360/classes/P360_ScratchRpcClient.cls', 'classes'],
@@ -222,6 +228,19 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
         }
     }
 
+    function backfill() {
+        const outcome = runApexScript('scripts/apex/p360ScratchBackfill.apex', 'P360_BACKFILL_RESULT=');
+        if (
+            outcome.simulationOnly !== true ||
+            outcome.callouts !== 0 ||
+            !Number.isSafeInteger(outcome.backfilledSummaries) ||
+            outcome.backfilledSummaries < 0
+        ) {
+            throw new ContractFailure('FAIL: The scratch backfill did not produce the expected evidence.');
+        }
+        log(JSON.stringify(outcome, null, 2));
+    }
+
     function inspect() {
         const caseKey = sha256('CaseService/CreateCase\nScratch P360\nscratch-p360-smoke-case-v1');
         const documentKey = sha256('DocumentService/CreateDocument\nScratch P360\nscratch-p360-smoke-document-v1');
@@ -268,6 +287,73 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
         );
     }
 
+    function endToEnd() {
+        for (const name of ['P360_Scratch_Capture_Access', 'P360_Code_Table_Access']) {
+            assignPermissionSet(name);
+        }
+        const source = fs.readFileSync(FLAG_SOURCE, 'utf8');
+        if (!source.includes(FLAG_DISABLED)) {
+            throw new ContractFailure(
+                'STOP: The archive-processing flag in source is not disabled; refusing to toggle it.'
+            );
+        }
+        const flagDirectory = path.join(workDirectory, 'flag');
+        fs.mkdirSync(path.join(flagDirectory, 'customMetadata'), { recursive: true });
+        fs.writeFileSync(
+            path.join(flagDirectory, 'package.xml'),
+            [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<Package xmlns="http://soap.sforce.com/2006/04/metadata">',
+                '    <types><members>Feature_Flag.P360_Archive_Processing</members><name>CustomMetadata</name></types>',
+                '    <version>67.0</version>',
+                '</Package>',
+                ''
+            ].join('\n')
+        );
+        fs.writeFileSync(
+            path.join(flagDirectory, 'customMetadata', 'Feature_Flag.P360_Archive_Processing.md'),
+            source.replace(FLAG_DISABLED, FLAG_ENABLED)
+        );
+        let operationFailure;
+        try {
+            deploy(['--metadata-dir', flagDirectory], 'The temporary archive-processing flag');
+            log('Archive-processing flag temporarily enabled in the scratch org.');
+            const outcome = runApexScript('scripts/apex/p360ScratchSubmissionE2E.apex', 'P360_E2E_RESULT=');
+            log(JSON.stringify(outcome, null, 2));
+            const receipts = outcome.receipts ?? [];
+            if (!(
+                outcome.simulationOnly === true &&
+                outcome.claimedJobs === 1 &&
+                outcome.jobStatus === 'Succeeded' &&
+                outcome.filesVerified === 2 &&
+                outcome.callouts === 0 &&
+                receipts.length === 2 &&
+                receipts.every((receipt) => receipt.outcome === 'Accepted')
+            )) {
+                throw new ContractFailure(
+                    'FAIL: The submission did not produce two accepted receipts in the scratch receiver.'
+                );
+            }
+        } catch (error) {
+            operationFailure =
+                error instanceof ContractFailure || error instanceof ScratchTargetError
+                    ? error.message
+                    : error instanceof Error
+                      ? (error.stack ?? error.message)
+                      : String(error);
+            throw error;
+        } finally {
+            try {
+                deploy(['--source-dir', FLAG_SOURCE], 'The archive-processing flag from source');
+                log('Archive-processing flag restored from source (Is_Enabled__c=false).');
+            } catch (error) {
+                log(`WARNING: restore the archive-processing flag manually from ${FLAG_SOURCE}.`);
+                if (operationFailure !== undefined) log(`E2E operation also failed: ${operationFailure}`);
+                throw error;
+            }
+        }
+    }
+
     return {
         run(mode) {
             const verified = verifyScratchTarget(runSf, log, expectedOrgId);
@@ -285,6 +371,8 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
             }
             if (mode === 'verify' || mode === 'smoke') smoke();
             if (mode === 'verify' || mode === 'smoke' || mode === 'inspect') inspect();
+            if (mode === 'e2e') endToEnd();
+            if (mode === 'backfill') backfill();
         }
     };
 }
@@ -296,6 +384,7 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
  */
 function main({
     mode = process.argv[2] ?? 'verify',
+    confirmSynthetic = process.argv.length === 4 && process.argv[3] === '--confirm-synthetic',
     runSf = runSfProcess,
     expectedOrgId = process.env.AAREG_SCRATCH_ORG_ID,
     log = console.log,
@@ -304,6 +393,12 @@ function main({
 } = {}) {
     if (!MODES.includes(mode)) {
         logError(`Use ${MODES.join(', ')}.`);
+        return 2;
+    }
+    if (mode === 'backfill' && confirmSynthetic !== true) {
+        logError(
+            'STOP: Use --confirm-synthetic only after verifying that all scratch receipts contain synthetic data.'
+        );
         return 2;
     }
     const workDirectory = fs.mkdtempSync(path.join(tempRoot, 'p360-contract-'));
@@ -319,8 +414,9 @@ function main({
 }
 
 if (require.main === module) {
+    // Ctrl+C still stops the running sf command; ignoring it here lets cleanup and flag restore run.
     process.on('SIGINT', () => {});
     process.exitCode = main();
 }
 
-module.exports = { main, sfInvocation };
+module.exports = { FLAG_SOURCE, main, sfInvocation };

@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
-const { main, sfInvocation } = require('../p360-scratch-contract.cjs');
+const { FLAG_SOURCE, main, sfInvocation } = require('../p360-scratch-contract.cjs');
 
 const SCRATCH = {
     alias: 'crm-arbeidsforhold',
@@ -47,6 +47,21 @@ const SMOKE_RECEIPTS = [
     }
 ];
 
+const ACCEPTED_E2E = {
+    simulationOnly: true,
+    claimedJobs: 1,
+    jobStatus: 'Succeeded',
+    filesVerified: 2,
+    callouts: 0,
+    receipts: [{ outcome: 'Accepted' }, { outcome: 'Accepted' }]
+};
+
+const BACKFILL_RESULT = {
+    simulationOnly: true,
+    backfilledSummaries: 2,
+    callouts: 0
+};
+
 function fakeSf({
     scratchOrgs = [SCRATCH],
     aliases = [{ alias: SCRATCH.alias, value: SCRATCH.username }],
@@ -56,7 +71,10 @@ function fakeSf({
     queryOrgId = SCRATCH.orgId,
     testsPass = true,
     apexFails = false,
+    restoreFails = false,
+    e2eResult = ACCEPTED_E2E,
     smokeResult = SMOKE_RESULT,
+    backfillResult = BACKFILL_RESULT,
     receiptRecords = SMOKE_RECEIPTS,
     receiptTotal = receiptRecords.length
 } = {}) {
@@ -64,7 +82,15 @@ function fakeSf({
     let aliasReads = 0;
     const runSf = (args, options) => {
         const command = args.slice(0, 3).join(' ');
-        calls.push({ args, options });
+        const metadataDirectory = args[args.indexOf('--metadata-dir') + 1];
+        const flagPath = metadataDirectory
+            ? path.join(metadataDirectory, 'customMetadata', 'Feature_Flag.P360_Archive_Processing.md')
+            : null;
+        const flagEnabled =
+            flagPath &&
+            fs.existsSync(flagPath) &&
+            fs.readFileSync(flagPath, 'utf8').includes('<value xsi:type="xsd:boolean">true</value>');
+        calls.push({ args, options, flagEnabled });
         if (args[0] === 'alias' && args[1] === 'list') {
             return { status: aliasStatus, result: typeof aliases === 'function' ? aliases(aliasReads++) : aliases };
         }
@@ -80,18 +106,27 @@ function fakeSf({
             throw new Error(`Unexpected query: ${query}`);
         }
         if (command === 'org assign permset') return { status: 0, result: { successes: [{}], failures: [] } };
-        if (command === 'project deploy start') return { status: 0, result: { success: true } };
+        if (command === 'project deploy start') {
+            return restoreFails && args.includes(FLAG_SOURCE)
+                ? { status: 1, result: { success: false } }
+                : { status: 0, result: { success: true } };
+        }
         if (command === 'apex run test') {
             return { status: testsPass ? 0 : 1, result: { summary: { outcome: testsPass ? 'Passed' : 'Failed' } } };
         }
         if (command.startsWith('apex run --target-org')) {
             if (apexFails) return { status: 1, result: { compiled: true, success: false, exceptionMessage: 'boom' } };
+            const script = args[args.indexOf('--file') + 1] ?? '';
+            const endToEnd = script.includes('p360ScratchSubmissionE2E.apex');
+            const backfill = script.includes('p360ScratchBackfill.apex');
+            const marker = endToEnd ? 'P360_E2E_RESULT=' : backfill ? 'P360_BACKFILL_RESULT=' : 'P360_SCRATCH_RESULT=';
+            const result = endToEnd ? e2eResult : backfill ? backfillResult : smokeResult;
             return {
                 status: 0,
                 result: {
                     compiled: true,
                     success: true,
-                    logs: `x|USER_DEBUG|[1]|INFO|P360_SCRATCH_RESULT=${JSON.stringify(smokeResult)}`
+                    logs: `x|USER_DEBUG|[1]|INFO|${marker}${JSON.stringify(result)}`
                 }
             };
         }
@@ -100,7 +135,7 @@ function fakeSf({
     return { runSf, calls };
 }
 
-function run(t, mode, sf, expectedOrgId = SCRATCH.orgId) {
+function run(t, mode, sf, expectedOrgId = SCRATCH.orgId, confirmSynthetic = false) {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'p360-contract-test-'));
     t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
     const output = [];
@@ -108,6 +143,7 @@ function run(t, mode, sf, expectedOrgId = SCRATCH.orgId) {
         mode,
         runSf: sf.runSf,
         expectedOrgId,
+        confirmSynthetic,
         log: (line) => output.push(line),
         logError: (line) => output.push(line),
         tempRoot
@@ -115,12 +151,97 @@ function run(t, mode, sf, expectedOrgId = SCRATCH.orgId) {
     return { exitCode, output: output.join('\n'), leftovers: fs.readdirSync(tempRoot) };
 }
 
-test('submission end-to-end mode is unavailable without contacting an org', (t) => {
+test('backfill refuses to access Salesforce without explicit confirmation of synthetic data', (t) => {
+    const sf = fakeSf();
+    const result = run(t, 'backfill', sf);
+
+    assert.equal(result.exitCode, 2);
+    assert.match(result.output, /confirm-synthetic/);
+    assert.deepEqual(sf.calls, []);
+});
+
+test('the backfill CLI requires explicit confirmation', () => {
+    const execution = spawnSync(process.execPath, [path.join(__dirname, '../p360-scratch-contract.cjs'), 'backfill'], {
+        encoding: 'utf8'
+    });
+
+    assert.equal(execution.status, 2);
+    assert.match(execution.stderr, /confirm-synthetic/);
+});
+
+test('confirmed backfill runs only its own script on the verified scratch target', (t) => {
+    const sf = fakeSf();
+    const result = run(t, 'backfill', sf, SCRATCH.orgId, true);
+
+    assert.equal(result.exitCode, 0, result.output);
+    assert.match(result.output, /"backfilledSummaries": 2/);
+    const apex = sf.calls.filter((call) => call.args[0] === 'apex');
+    assert.equal(apex.length, 1);
+    assert.match(apex[0].args[apex[0].args.indexOf('--file') + 1], /p360ScratchBackfill\.apex$/);
+    assert.ok(!sf.calls.some((call) => call.args[0] === 'project' || call.args[1] === 'assign'));
+    assert.deepEqual(result.leftovers, []);
+});
+
+test('confirmed backfill refuses a non-sandbox target before running Apex', (t) => {
+    const sf = fakeSf({ isSandbox: false });
+    const result = run(t, 'backfill', sf, SCRATCH.orgId, true);
+
+    assert.equal(result.exitCode, 1);
+    assert.ok(!sf.calls.some((call) => call.args[0] === 'apex'));
+});
+
+test('backfill reports an Apex failure instead of claiming success', (t) => {
+    const result = run(t, 'backfill', fakeSf({ apexFails: true }), SCRATCH.orgId, true);
+
+    assert.equal(result.exitCode, 1);
+    assert.match(result.output, /FAIL:/);
+});
+
+for (const backfillResult of [
+    { ...BACKFILL_RESULT, callouts: 1 },
+    { ...BACKFILL_RESULT, backfilledSummaries: -1 },
+    { ...BACKFILL_RESULT, simulationOnly: false }
+]) {
+    test('backfill rejects invalid success evidence', (t) => {
+        const result = run(t, 'backfill', fakeSf({ backfillResult }), SCRATCH.orgId, true);
+        assert.equal(result.exitCode, 1);
+        assert.match(result.output, /did not produce the expected evidence/);
+    });
+}
+
+test('submission end-to-end mode restores the disabled flag after a successful synthetic submission', (t) => {
     const sf = fakeSf();
     const result = run(t, 'e2e', sf);
 
-    assert.equal(result.exitCode, 2);
-    assert.deepEqual(sf.calls, []);
+    assert.equal(result.exitCode, 0, result.output);
+    assert.ok(sf.calls.some((call) => call.flagEnabled));
+    assert.deepEqual(sf.calls.at(-1).args.slice(0, 5), ['project', 'deploy', 'start', '--source-dir', FLAG_SOURCE]);
+    assert.deepEqual(result.leftovers, []);
+});
+
+test('submission end-to-end mode restores the flag after the synthetic submission fails', (t) => {
+    const sf = fakeSf({ apexFails: true });
+    const result = run(t, 'e2e', sf);
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(sf.calls.at(-1).args.slice(0, 5), ['project', 'deploy', 'start', '--source-dir', FLAG_SOURCE]);
+    assert.match(result.output, /flag restored from source/);
+});
+
+test('submission end-to-end mode reports a failed flag restore', (t) => {
+    const sf = fakeSf({ restoreFails: true });
+    const result = run(t, 'e2e', sf);
+
+    assert.equal(result.exitCode, 1);
+    assert.match(result.output, /restore the archive-processing flag manually/);
+});
+
+test('submission end-to-end mode refuses non-sandbox targets before deploying or running Apex', (t) => {
+    const sf = fakeSf({ isSandbox: false });
+    const result = run(t, 'e2e', sf);
+
+    assert.equal(result.exitCode, 1);
+    assert.ok(!sf.calls.some((call) => call.args[0] === 'project' || call.args[0] === 'apex'));
 });
 
 test('scratch metadata and scripts are outside every Salesforce package directory', () => {
@@ -353,6 +474,10 @@ test('verify deploys the receiver and checks both persistent synthetic files', (
     assert.ok(deploys.every((call) => call.args.includes('--metadata-dir') && !call.args.includes('--source-dir')));
     assert.match(verified.output, /"persistentReceipts": 2/);
     assert.match(verified.output, /"filesVerifiedAfterCommit": 2/);
+    assert.ok(
+        !sf.calls.some((call) => call.args.some((arg) => String(arg).includes('p360ScratchBackfill.apex'))),
+        'verify must not run backfill automatically'
+    );
     assert.deepEqual(verified.leftovers, []);
 });
 
