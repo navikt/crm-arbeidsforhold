@@ -33,6 +33,9 @@
     margin-bottom: var(--a-spacing-4);
     padding: var(--a-spacing-5);
 }
+.selector-content {
+    display: grid;
+}
 .refresh {
     justify-self: start;
 }

@@ -1,5 +1,6 @@
-import { LightningElement, api } from 'lwc';
-import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
+import { LightningElement, api, wire } from 'lwc';
+import { CurrentPageReference } from 'lightning/navigation';
+import { getPortalEnabled } from 'c/aaregPortalFlag';
 
 /**
  * Shows the legacy c-breadcrumbs trail only while the new entry portal is off.
@@ -10,13 +11,51 @@ export default class AaregLegacyBreadcrumbs extends LightningElement {
     @api numPops = 1;
 
     showLegacy = false;
+    pageUrl;
+    pageReferenceKey;
+    requestVersion = 0;
 
-    async connectedCallback() {
-        try {
-            const portal = await getPortal();
-            this.showLegacy = !portal?.enabled;
-        } catch (error) {
-            this.showLegacy = true;
+    connectedCallback() {
+        this.pageUrl = window.location.href;
+        this.pageReferenceKey = undefined;
+        this.loadPortal();
+    }
+
+    disconnectedCallback() {
+        this.requestVersion++;
+    }
+
+    @wire(CurrentPageReference)
+    setPageReference(pageReference) {
+        if (!pageReference || !this.isConnected) {
+            return;
         }
+        const key = JSON.stringify(pageReference);
+        const changed = this.pageReferenceKey !== undefined && this.pageReferenceKey !== key;
+        this.pageReferenceKey = key;
+        if (changed || this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.loadPortal();
+        }
+    }
+
+    async loadPortal() {
+        const requestVersion = ++this.requestVersion;
+        this.showLegacy = false;
+        let enabled;
+        try {
+            enabled = await getPortalEnabled(this.pageReferenceKey);
+        } catch (error) {
+            enabled = false;
+        }
+        if (requestVersion !== this.requestVersion || !this.isConnected) {
+            return;
+        }
+        if (this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.loadPortal();
+            return;
+        }
+        this.showLegacy = !enabled;
     }
 }

@@ -147,6 +147,10 @@ export default class AaregRolePage extends NavigationMixin(LightningElement) {
         return this.isOrganizationRole || this.state === 'select';
     }
 
+    get showOrganizationChoices() {
+        return !this.loadingOrganizations && !this.organizationsError;
+    }
+
     get showSelectHint() {
         return this.state === 'select' && !this.selectedOrganization && !this.message;
     }

@@ -45,10 +45,11 @@ describe('c-aareg-entry-portal', () => {
 
     it('shows the current home page when the portal is off', async () => {
         getPortal.mockResolvedValue({ enabled: false, roles: [] });
-        const element = await mount();
+        const element = await mount({ c__message: 'no-access' });
 
         expect(byId(element, 'current-home')).not.toBeNull();
         expect(byId(element, 'roles')).toBeNull();
+        expect(element.shadowRoot.querySelector('[role="status"]').textContent).toBe('');
     });
 
     it('falls back to the current home page when the portal cannot load', async () => {
@@ -99,6 +100,58 @@ describe('c-aareg-entry-portal', () => {
 
         const unknown = await mount({ c__message: '<script>' });
         expect(byId(unknown, 'message')).toBeNull();
+    });
+
+    it('announces an initial navigation warning after the live region is ready', async () => {
+        let resolvePortal;
+        getPortal.mockReturnValue(
+            new Promise((resolve) => {
+                resolvePortal = resolve;
+            })
+        );
+        const element = createElement('c-aareg-entry-portal', { is: AaregEntryPortal });
+        document.body.appendChild(element);
+        CurrentPageReference.emit({
+            type: 'comm__namedPage',
+            attributes: { name: 'Home' },
+            state: { c__message: 'no-access' }
+        });
+        await flush();
+
+        const status = element.shadowRoot.querySelector('[role="status"]');
+        expect(status).not.toBeNull();
+        expect(status.textContent).toBe('');
+        expect(byId(element, 'message')).toBeNull();
+
+        resolvePortal({ enabled: true, roles: ROLES });
+        await flush();
+        await flush();
+
+        expect(element.shadowRoot.querySelector('[role="status"]')).toBe(status);
+        expect(status.textContent).toBe(byId(element, 'message').textContent);
+        await expect(element).toBeAccessible();
+    });
+
+    it('announces a navigation warning that arrives after the portal loads', async () => {
+        getPortal.mockResolvedValue({ enabled: true, roles: ROLES });
+        const element = await mount();
+        const status = element.shadowRoot.querySelector('[role="status"]');
+        expect(status).not.toBeNull();
+        expect(status.textContent).toBe('');
+
+        CurrentPageReference.emit({
+            type: 'comm__namedPage',
+            attributes: { name: 'Home' },
+            state: { c__message: 'no-access' }
+        });
+        await flush();
+        const warning = byId(element, 'message');
+        expect(warning.textContent).toContain('Du har ikke tilgang');
+        expect(status.textContent).toBe(warning.textContent);
+
+        CurrentPageReference.emit({ type: 'comm__namedPage', attributes: { name: 'Home' }, state: {} });
+        await flush();
+        expect(status.textContent).toBe('');
     });
 
     it('follows a direct link to an available role with a valid organization number', async () => {

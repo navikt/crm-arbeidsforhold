@@ -1,4 +1,16 @@
 <template>
+    <div role="alert" aria-atomic="true">
+        <template lwc:if={showNavigationError}>
+            <div class="context-wrap">
+                <c-aareg-alert variant="error" data-id="navigation-error">
+                    <p>Vi kunne ikke laste navigasjonen.</p>
+                    <button class="navds-button navds-button--secondary navds-button--small" onclick={handleRetry}>
+                        Prøv igjen
+                    </button>
+                </c-aareg-alert>
+            </div>
+        </template>
+    </div>
     <template lwc:if={visible}>
         <nav class="portal-nav" aria-label="Brødsmulesti">
             <ol class="crumbs navds-body-short">

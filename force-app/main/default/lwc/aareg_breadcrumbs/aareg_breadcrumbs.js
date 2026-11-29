@@ -1,5 +1,6 @@
-import { LightningElement, api } from 'lwc';
-import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
+import { LightningElement, api, wire } from 'lwc';
+import { CurrentPageReference } from 'lightning/navigation';
+import { getPortalEnabled } from 'c/aaregPortalFlag';
 
 export default class Aareg_breadcrumbs extends LightningElement {
     @api firstHref;
@@ -8,9 +9,37 @@ export default class Aareg_breadcrumbs extends LightningElement {
     urlListToShow = [];
     replacedByPortalNav = true;
     numPops = 3;
+    pageUrl;
+    pageReferenceKey;
+    requestVersion = 0;
 
     connectedCallback() {
+        this.pageUrl = window.location.href;
+        this.pageReferenceKey = undefined;
         this.checkPortalNav();
+        this.buildBreadcrumbs();
+    }
+
+    disconnectedCallback() {
+        this.requestVersion++;
+    }
+
+    @wire(CurrentPageReference)
+    setPageReference(pageReference) {
+        if (!pageReference || !this.isConnected) {
+            return;
+        }
+        const key = JSON.stringify(pageReference);
+        const changed = this.pageReferenceKey !== undefined && this.pageReferenceKey !== key;
+        this.pageReferenceKey = key;
+        if (changed || this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.checkPortalNav();
+            this.buildBreadcrumbs();
+        }
+    }
+
+    buildBreadcrumbs() {
         const urlList = [];
         urlList.push({ label: this.firstHref, href: '' });
         urlList.push({ label: this.secondHref, href: 'mine-meldinger' });
@@ -27,12 +56,24 @@ export default class Aareg_breadcrumbs extends LightningElement {
 
     // c/aaregPortalNav draws the trail while the new entry portal is on; this legacy trail is the rollback view.
     async checkPortalNav() {
+        const requestVersion = ++this.requestVersion;
+        this.replacedByPortalNav = true;
+        let enabled;
         try {
-            const portal = await getPortal();
-            this.replacedByPortalNav = Boolean(portal?.enabled);
+            enabled = await getPortalEnabled(this.pageReferenceKey);
         } catch (error) {
-            this.replacedByPortalNav = false;
+            enabled = false;
         }
+        if (requestVersion !== this.requestVersion || !this.isConnected) {
+            return;
+        }
+        if (this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.checkPortalNav();
+            this.buildBreadcrumbs();
+            return;
+        }
+        this.replacedByPortalNav = enabled;
     }
 
     removeElementsAfterIndex() {

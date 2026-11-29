@@ -7,9 +7,11 @@
             <c-aareg-loader data-id="loading" label="Hentar …"></c-aareg-loader>
         </template>
 
-        <template lwc:if={error}>
-            <c-aareg-alert class="block" variant="error" data-id="error">{error}</c-aareg-alert>
-        </template>
+        <div role="alert" aria-atomic="true">
+            <template lwc:if={error}>
+                <c-aareg-alert class="block" variant="error" data-id="error">{error}</c-aareg-alert>
+            </template>
+        </div>
 
         <template lwc:if={disabled}>
             <c-aareg-alert class="block" variant="info" data-id="disabled"
@@ -17,13 +19,15 @@
             >
         </template>
 
-        <template lwc:if={enabled}>
+        <div role="status" aria-atomic="true">
             <template lwc:if={organizationsError}>
                 <c-aareg-alert class="block" variant="warning" data-id="organizations-error">
                     {organizationsError} Du kan framleis endre adressa for «Meg selv».
                 </c-aareg-alert>
             </template>
+        </div>
 
+        <template lwc:if={enabled}>
             <c-aareg-org-selector
                 organizations={organizations}
                 include-self
@@ -38,9 +42,13 @@
                 </p>
             </template>
 
-            <template lwc:if={organizationDenied}>
-                <c-aareg-alert class="block" variant="warning" data-id="denied">{organizationMessage}</c-aareg-alert>
-            </template>
+            <div role="status" aria-atomic="true">
+                <template lwc:if={organizationDenied}>
+                    <c-aareg-alert class="block" variant="warning" data-id="denied"
+                        >{organizationMessage}</c-aareg-alert
+                    >
+                </template>
+            </div>
 
             <template lwc:if={organizationMissing}>
                 <c-aareg-alert class="block" variant="info" data-id="missing">{organizationMessage}</c-aareg-alert>

@@ -96,6 +96,10 @@ export default class AaregEntryPortal extends NavigationMixin(LightningElement) 
         return this.loaded && !this.enabled;
     }
 
+    get announcement() {
+        return this.showPortal ? this.message : undefined;
+    }
+
     get hasRoles() {
         return this.roles.length > 0;
     }

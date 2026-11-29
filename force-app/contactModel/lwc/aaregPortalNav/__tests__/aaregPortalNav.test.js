@@ -1,5 +1,7 @@
 import { createElement } from 'lwc';
 import AaregPortalNav from 'c/aaregPortalNav';
+import Aareg_mainBanner from 'c/aareg_mainBanner';
+import Aareg_breadcrumbs from 'c/aareg_breadcrumbs';
 import { CurrentPageReference, getNavigateCalls, resetNavigateCalls } from 'lightning/navigation';
 import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
 import { rememberContext } from 'c/aaregPortalContext';
@@ -29,7 +31,7 @@ describe('c-aareg-portal-nav', () => {
         while (document.body.firstChild) {
             document.body.removeChild(document.body.firstChild);
         }
-        jest.clearAllMocks();
+        getPortal.mockReset();
     });
 
     it('renders the breadcrumb trail with the current page marked', async () => {
@@ -88,6 +90,171 @@ describe('c-aareg-portal-nav', () => {
             { type: 'comm__namedPage', attributes: { name: 'Arbeidsgiver__c' }, state: { org: '910000001' } }
         ]);
     });
+
+    it('refreshes the organization on navigation and ignores the earlier page response', async () => {
+        rememberContext({ roleKey: 'Employer', organizationNumber: '910000001' });
+        const resolveRequests = [];
+        getPortal.mockImplementation(() => new Promise((resolve) => resolveRequests.push(resolve)));
+        window.history.pushState({}, '', '/s/mine-soknader');
+        const element = createElement('c-aareg-portal-nav', { is: AaregPortalNav });
+        document.body.appendChild(element);
+        CurrentPageReference.emit({ type: 'comm__namedPage', attributes: { name: 'Old' }, state: {} });
+        await flush();
+
+        window.history.pushState({}, '', '/s/mine-avtaler');
+        CurrentPageReference.emit({ type: 'comm__namedPage', attributes: { name: 'New' }, state: {} });
+        await flush();
+        const requestsAfterNavigation = getPortal.mock.calls.length;
+        resolveRequests[2]({ enabled: true });
+        resolveRequests[3]({
+            enabled: true,
+            organization: { organizationNumber: '910000002', name: 'Ny bedrift' }
+        });
+        await flush();
+        resolveRequests[0]({ enabled: true });
+        resolveRequests[1]({
+            enabled: true,
+            organization: { organizationNumber: '910000001', name: 'Gammal bedrift' }
+        });
+        await flush();
+
+        expect(requestsAfterNavigation).toBe(4);
+        expect(element.shadowRoot.querySelector('[data-id="context"]').textContent).toContain('Ny bedrift');
+        expect(element.shadowRoot.querySelector('[data-id="context"]').textContent).not.toContain('Gammal bedrift');
+    });
+
+    it('does not show the old organization while the new page is loading', async () => {
+        rememberContext({ roleKey: 'Employer', organizationNumber: '910000001' });
+        let resolveNewPage;
+        getPortal
+            .mockResolvedValueOnce({ enabled: true })
+            .mockResolvedValueOnce({ enabled: true, organization: { organizationNumber: '910000001', name: 'Førre' } })
+            .mockResolvedValueOnce({ enabled: true })
+            .mockImplementationOnce(() => new Promise((resolve) => (resolveNewPage = resolve)));
+        const element = await render('/s/mine-soknader');
+        expect(element.shadowRoot.querySelector('[data-id="context"]').textContent).toContain('Førre');
+
+        window.history.pushState({}, '', '/s/mine-avtaler');
+        CurrentPageReference.emit({ type: 'comm__namedPage', attributes: { name: 'New' }, state: {} });
+        await flush();
+        const contextWhileWaiting = element.shadowRoot.querySelector('[data-id="context"]');
+        resolveNewPage({ enabled: true, organization: { organizationNumber: '910000002', name: 'Ny' } });
+        await flush();
+
+        expect(contextWhileWaiting).toBeNull();
+        expect(element.shadowRoot.querySelector('[data-id="context"]').textContent).toContain('Ny');
+    });
+
+    it('refreshes the organization when the page reference changes before the URL', async () => {
+        rememberContext({ roleKey: 'Employer', organizationNumber: '910000001' });
+        getPortal
+            .mockResolvedValueOnce({ enabled: true })
+            .mockResolvedValueOnce({ enabled: true, organization: { organizationNumber: '910000001', name: 'Førre' } })
+            .mockResolvedValueOnce({ enabled: true })
+            .mockResolvedValueOnce({ enabled: true, organization: { organizationNumber: '910000002', name: 'Ny' } });
+        const element = await render('/s/mine-soknader');
+        CurrentPageReference.emit({ type: 'comm__namedPage', attributes: { name: 'New' }, state: {} });
+        await flush();
+
+        expect(getPortal).toHaveBeenCalledTimes(4);
+        expect(element.shadowRoot.querySelector('[data-id="context"]').textContent).toContain('Ny');
+    });
+
+    it('reads organization separately from the shared flag-only request', async () => {
+        rememberContext({ roleKey: 'Employer', organizationNumber: '910000001' });
+        const resolveRequests = [];
+        getPortal.mockImplementation(() => new Promise((resolve) => resolveRequests.push(resolve)));
+        window.history.pushState({}, '', '/s/mine-soknader');
+        const banner = createElement('c-aareg-main-banner', { is: Aareg_mainBanner });
+        const element = createElement('c-aareg-portal-nav', { is: AaregPortalNav });
+        document.body.appendChild(banner);
+        document.body.appendChild(element);
+        await flush();
+        const callCount = getPortal.mock.calls.length;
+        resolveRequests[0]({
+            enabled: true,
+            organization: { organizationNumber: '910000001', name: 'Flag response' }
+        });
+        if (resolveRequests[1]) {
+            resolveRequests[1]({
+                enabled: true,
+                organization: { organizationNumber: '910000002', name: 'Fresh organization' }
+            });
+        }
+        await flush();
+
+        expect(callCount).toBe(2);
+        expect(banner.shadowRoot.querySelector('.page-title')).not.toBeNull();
+        expect(element.shadowRoot.querySelector('[data-id="context"]').textContent).toContain('Fresh organization');
+        expect(element.shadowRoot.querySelector('[data-id="context"]').textContent).not.toContain('Flag response');
+    });
+
+    it.each(['rejected', 'disabled'])(
+        'shows an actionable error when the pilot is on but the separate navigation lookup is %s',
+        async (failure) => {
+            rememberContext({ roleKey: 'Employer', organizationNumber: '910000001' });
+            getPortal.mockResolvedValueOnce({ enabled: true, roles: [] });
+            if (failure === 'rejected') {
+                getPortal.mockRejectedValueOnce(new Error('Navigation unavailable'));
+            } else {
+                getPortal.mockResolvedValueOnce({ enabled: false, roles: [] });
+            }
+            window.history.pushState({}, '', '/s/mine-soknader');
+            const banner = createElement('c-aareg-main-banner', { is: Aareg_mainBanner });
+            const legacy = createElement('c-aareg-breadcrumbs', { is: Aareg_breadcrumbs });
+            const navigation = createElement('c-aareg-portal-nav', { is: AaregPortalNav });
+            document.body.appendChild(banner);
+            document.body.appendChild(legacy);
+            document.body.appendChild(navigation);
+            await flush();
+
+            expect(legacy.shadowRoot.querySelector('nav')).toBeNull();
+            expect(navigation.shadowRoot.querySelector('[data-id="context"]')).toBeNull();
+            const error = navigation.shadowRoot.querySelector('[data-id="navigation-error"]');
+            expect(error).not.toBeNull();
+            expect(error.closest('[role="alert"]')).not.toBeNull();
+            expect(error.textContent).toContain('Vi kunne ikke laste navigasjonen');
+            const retry = error.querySelector('button');
+            expect(retry.textContent.trim()).toBe('Prøv igjen');
+
+            getPortal.mockResolvedValueOnce({ enabled: false });
+            retry.click();
+            await flush();
+            const stillUnavailable = navigation.shadowRoot.querySelector('[data-id="navigation-error"]');
+            expect(stillUnavailable).not.toBeNull();
+
+            getPortal.mockResolvedValue({
+                enabled: true,
+                organization: { organizationNumber: '910000001', name: 'Bedrift' }
+            });
+            stillUnavailable.querySelector('button').click();
+            await flush();
+            expect(navigation.shadowRoot.querySelector('[data-id="navigation-error"]')).toBeNull();
+            expect(navigation.shadowRoot.querySelector('nav')).not.toBeNull();
+        }
+    );
+
+    it.each(['disabled', 'rejected'])(
+        'keeps legacy navigation when the shared flag is %s and the separate lookup is on',
+        async (flag) => {
+            if (flag === 'disabled') {
+                getPortal.mockResolvedValueOnce({ enabled: false });
+            } else {
+                getPortal.mockRejectedValueOnce(new Error('Flag unavailable'));
+            }
+            getPortal.mockResolvedValueOnce({ enabled: true });
+            window.history.pushState({}, '', '/s/mine-soknader');
+            const legacy = createElement('c-aareg-breadcrumbs', { is: Aareg_breadcrumbs });
+            const navigation = createElement('c-aareg-portal-nav', { is: AaregPortalNav });
+            document.body.appendChild(legacy);
+            document.body.appendChild(navigation);
+            await flush();
+
+            expect(legacy.shadowRoot.querySelector('nav')).not.toBeNull();
+            expect(navigation.shadowRoot.querySelector('nav')).toBeNull();
+            expect(navigation.shadowRoot.querySelector('[data-id="navigation-error"]')).toBeNull();
+        }
+    );
 
     it('uses the name the user chose in the selector when it is for the same organization', async () => {
         rememberContext({ roleKey: 'Employer', organizationNumber: '910000001', organizationName: 'Bedrift' });

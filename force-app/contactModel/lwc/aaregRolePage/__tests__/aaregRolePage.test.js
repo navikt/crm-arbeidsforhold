@@ -73,6 +73,28 @@ describe('c-aareg-role-page', () => {
         expect(byId(element, 'panels')).toBeNull();
     });
 
+    it('announces an organization lookup failure after loading', async () => {
+        decide.mockResolvedValueOnce(denied('invalid-context'));
+        let rejectOrganizations;
+        getOrganizations.mockReturnValueOnce(
+            new Promise((resolve, reject) => {
+                rejectOrganizations = reject;
+            })
+        );
+        const element = await mount();
+        const status = byId(element, 'organization-selector').querySelector('[role="status"]');
+        expect(status).not.toBeNull();
+        expect(status.textContent).toBe('');
+
+        rejectOrganizations({ body: { message: 'Altinn svarar ikkje.' } });
+        await settle();
+
+        const warning = byId(element, 'organizations-error');
+        expect(warning.textContent).toBe('Altinn svarar ikkje.');
+        expect(warning.closest('[role="status"]')).toBe(status);
+        expect(byId(element, 'refresh')).not.toBeNull();
+    });
+
     it('checks access as soon as an organization is chosen and keeps the selector visible', async () => {
         decide.mockResolvedValueOnce(denied('invalid-context')).mockResolvedValueOnce(granted(['SUPPORT', 'MESSAGES']));
         const element = await mount();
@@ -104,9 +126,12 @@ describe('c-aareg-role-page', () => {
     it('stays on the selector with a message when the chosen organization is denied', async () => {
         decide.mockResolvedValueOnce(denied('invalid-context')).mockResolvedValueOnce(denied('no-access'));
         const element = await mount();
+        const statusRegions = [...element.shadowRoot.querySelectorAll('[role="status"]')];
         await choose(element, '910000001');
 
-        expect(byId(element, 'message')).not.toBeNull();
+        const warning = byId(element, 'message');
+        expect(warning.textContent).toContain('Du har ikke tilgang');
+        expect(statusRegions).toContain(warning.closest('[role="status"]'));
         expect(getNavigateCalls()).toEqual([]);
     });
 
@@ -134,6 +159,27 @@ describe('c-aareg-role-page', () => {
         await mount('Partner');
 
         expect(getNavigateCalls()[0].state).toEqual({ c__message: 'role-not-active' });
+    });
+
+    it('announces an access-check failure after loading', async () => {
+        let rejectDecision;
+        decide.mockReturnValueOnce(
+            new Promise((resolve, reject) => {
+                rejectDecision = reject;
+            })
+        );
+        const element = await mount('Employer', { org: '910000001' });
+        const alert = element.shadowRoot.querySelector('[role="alert"]');
+        expect(alert).not.toBeNull();
+        expect(alert.textContent).toBe('');
+
+        rejectDecision(new Error('network'));
+        await settle();
+
+        const error = byId(element, 'technical-error');
+        expect(error.textContent).toContain('Vi får ikke kontakt med Altinn');
+        expect(error.closest('[role="alert"]')).toBe(alert);
+        expect(byId(element, 'retry')).not.toBeNull();
     });
 
     it('offers a retry after a technical error', async () => {

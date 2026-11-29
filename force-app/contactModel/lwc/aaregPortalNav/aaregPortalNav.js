@@ -2,24 +2,53 @@ import { LightningElement, wire } from 'lwc';
 import { NavigationMixin, CurrentPageReference } from 'lightning/navigation';
 import basePath from '@salesforce/community/basePath';
 import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
+import { getPortalEnabled } from 'c/aaregPortalFlag';
 import { ROLES, buildTrail, clearContext, readContext, rememberContext } from 'c/aaregPortalContext';
 
 const formatNumber = (value) => (value ?? '').replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
 
 export default class AaregPortalNav extends NavigationMixin(LightningElement) {
     enabled = false;
+    navigationError = false;
     organization;
     context = {};
     trail = [];
+    pageUrl;
+    pageReferenceKey;
+    requestVersion = 0;
 
-    async connectedCallback() {
-        try {
-            const portal = await getPortal();
-            this.enabled = Boolean(portal?.enabled);
-            this.organization = portal?.organization ?? undefined;
-        } catch (error) {
-            this.enabled = false;
+    connectedCallback() {
+        this.pageUrl = window.location.href;
+        this.pageReferenceKey = undefined;
+        this.loadPortal();
+    }
+
+    disconnectedCallback() {
+        this.requestVersion++;
+    }
+
+    async loadPortal(retryAfterPilotError = false) {
+        const requestVersion = ++this.requestVersion;
+        this.enabled = false;
+        this.navigationError = false;
+        this.organization = undefined;
+        const [flagResult, portalResult] = await Promise.allSettled([
+            retryAfterPilotError ? Promise.resolve(true) : getPortalEnabled(this.pageReferenceKey),
+            getPortal()
+        ]);
+        if (requestVersion !== this.requestVersion || !this.isConnected) {
+            return;
         }
+        if (this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.loadPortal();
+            return;
+        }
+        const portal = portalResult.status === 'fulfilled' ? portalResult.value : undefined;
+        const pilotEnabled = flagResult.status === 'fulfilled' && flagResult.value;
+        this.enabled = pilotEnabled && Boolean(portal?.enabled);
+        this.navigationError = pilotEnabled && !portal?.enabled;
+        this.organization = portal?.organization ?? undefined;
         this.alignWithServer();
         this.refresh();
     }
@@ -35,8 +64,18 @@ export default class AaregPortalNav extends NavigationMixin(LightningElement) {
 
     // Aura community navigation does not reload the page, so the trail is rebuilt on every page change.
     @wire(CurrentPageReference)
-    setPageReference() {
+    setPageReference(pageReference) {
         this.refresh();
+        if (!pageReference || !this.isConnected) {
+            return;
+        }
+        const key = JSON.stringify(pageReference);
+        const changed = this.pageReferenceKey !== undefined && this.pageReferenceKey !== key;
+        this.pageReferenceKey = key;
+        if (changed || this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.loadPortal();
+        }
     }
 
     refresh() {
@@ -46,6 +85,10 @@ export default class AaregPortalNav extends NavigationMixin(LightningElement) {
 
     get visible() {
         return this.enabled && this.trail.length > 1;
+    }
+
+    get showNavigationError() {
+        return this.navigationError && this.trail.length > 1;
     }
 
     get role() {
@@ -91,6 +134,10 @@ export default class AaregPortalNav extends NavigationMixin(LightningElement) {
 
     get homeHref() {
         return `${basePath}/`;
+    }
+
+    handleRetry() {
+        this.loadPortal(true);
     }
 
     handleChangeOrganization(event) {

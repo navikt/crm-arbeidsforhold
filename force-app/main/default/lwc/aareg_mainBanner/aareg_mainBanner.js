@@ -1,5 +1,6 @@
-import { LightningElement, api } from 'lwc';
-import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
+import { LightningElement, api, wire } from 'lwc';
+import { CurrentPageReference } from 'lightning/navigation';
+import { getPortalEnabled } from 'c/aaregPortalFlag';
 
 /**
  * Page title for the legacy Aa-registeret pages. With the new entry portal on, the title is a page heading placed
@@ -10,14 +11,52 @@ export default class Aareg_mainBanner extends LightningElement {
 
     portalEnabled = false;
     resolved = false;
+    pageUrl;
+    pageReferenceKey;
+    requestVersion = 0;
 
-    async connectedCallback() {
-        try {
-            const portal = await getPortal();
-            this.portalEnabled = Boolean(portal?.enabled);
-        } catch (error) {
-            this.portalEnabled = false;
+    connectedCallback() {
+        this.pageUrl = window.location.href;
+        this.pageReferenceKey = undefined;
+        this.loadPortal();
+    }
+
+    disconnectedCallback() {
+        this.requestVersion++;
+    }
+
+    @wire(CurrentPageReference)
+    setPageReference(pageReference) {
+        if (!pageReference || !this.isConnected) {
+            return;
         }
+        const key = JSON.stringify(pageReference);
+        const changed = this.pageReferenceKey !== undefined && this.pageReferenceKey !== key;
+        this.pageReferenceKey = key;
+        if (changed || this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.loadPortal();
+        }
+    }
+
+    async loadPortal() {
+        const requestVersion = ++this.requestVersion;
+        this.resolved = false;
+        let enabled;
+        try {
+            enabled = await getPortalEnabled(this.pageReferenceKey);
+        } catch (error) {
+            enabled = false;
+        }
+        if (requestVersion !== this.requestVersion || !this.isConnected) {
+            return;
+        }
+        if (this.pageUrl !== window.location.href) {
+            this.pageUrl = window.location.href;
+            this.loadPortal();
+            return;
+        }
+        this.portalEnabled = enabled;
         this.resolved = true;
     }
 

@@ -120,9 +120,11 @@ describe('c-aareg-my-profile', () => {
             }
         });
         const element = await mount();
+        const statusRegions = [...element.shadowRoot.querySelectorAll('[role="status"]')];
         await choose(element, NAV);
 
         expect(byId(element, 'denied').textContent).toContain('Altinn stadfestar ikkje');
+        expect(statusRegions).toContain(byId(element, 'denied').closest('[role="status"]'));
         expect(byId(element, 'form')).toBeNull();
     });
 
@@ -146,17 +148,48 @@ describe('c-aareg-my-profile', () => {
 
         expect(saveAddress).toHaveBeenCalledWith({ organizationNumber: '889640782', email: 'ny@nav.no', phone: '' });
         expect(byId(element, 'saved').textContent).toContain('Andre adresser er ikkje endra');
+        expect(byId(element, 'saved').getAttribute('role')).toBe('status');
+    });
+
+    it('announces an error when saving the profile fails', async () => {
+        getProfile.mockResolvedValue({ privateEmail: 'synthetic@example.invalid' });
+        saveAddress.mockRejectedValue({ body: { message: 'Adressa kunne ikkje lagrast.' } });
+        const element = await mount();
+        await choose(element, SELF);
+        const alertRegion = element.shadowRoot.querySelector('[role="alert"]');
+        expect(alertRegion).not.toBeNull();
+        expect(alertRegion.textContent).toBe('');
+
+        const email = byId(element, 'email');
+        email.reportValidity = jest.fn(() => true);
+        byId(element, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+        await flush();
+        await flush();
+
+        const error = byId(element, 'error');
+        expect(error.textContent).toContain('Adressa kunne ikkje lagrast.');
+        expect(error.closest('[role="alert"]')).toBe(alertRegion);
     });
 
     it('keeps «Meg selv» usable when Altinn fails', async () => {
         getSettings.mockResolvedValue({ profile: true, orgSelector: true });
-        getOrganizations.mockRejectedValue({ body: { message: 'Altinn svarar ikkje.' } });
+        let rejectOrganizations;
+        getOrganizations.mockReturnValue(
+            new Promise((resolve, reject) => {
+                rejectOrganizations = reject;
+            })
+        );
         const element = createElement('c-aareg-my-profile', { is: AaregMyProfile });
         document.body.appendChild(element);
         await flush();
+        const statusRegion = element.shadowRoot.querySelector('[role="status"]');
+        expect(statusRegion).not.toBeNull();
+        expect(statusRegion.textContent).toBe('');
+        rejectOrganizations({ body: { message: 'Altinn svarar ikkje.' } });
         await flush();
 
         expect(byId(element, 'organizations-error').textContent).toContain('Meg selv');
+        expect(byId(element, 'organizations-error').closest('[role="status"]')).toBe(statusRegion);
         expect(selector(element)).not.toBeNull();
     });
 

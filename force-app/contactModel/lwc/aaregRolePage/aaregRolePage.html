@@ -16,24 +16,30 @@
 
         <template lwc:if={showSelector}>
             <div class="navds-panel navds-panel--border selector" data-id="organization-selector">
-                <template lwc:if={loadingOrganizations}>
-                    <c-aareg-loader
-                        data-id="loading-organizations"
-                        label="Henter virksomhetene dine fra Altinn …"
-                    ></c-aareg-loader>
-                </template>
-                <template lwc:elseif={organizationsError}>
-                    <c-aareg-alert variant="warning" data-id="organizations-error">{organizationsError}</c-aareg-alert>
-                </template>
-                <template lwc:else>
-                    <c-aareg-org-selector
-                        label={selectorLabel}
-                        hint="Søk på navn eller organisasjonsnummer."
-                        organizations={organizations}
-                        selected={selectedOrganization}
-                        onselect={handleSelect}
-                    ></c-aareg-org-selector>
-                </template>
+                <div class="selector-content">
+                    <template lwc:if={loadingOrganizations}>
+                        <c-aareg-loader
+                            data-id="loading-organizations"
+                            label="Henter virksomhetene dine fra Altinn …"
+                        ></c-aareg-loader>
+                    </template>
+                    <div role="status" aria-atomic="true">
+                        <template lwc:if={organizationsError}>
+                            <c-aareg-alert variant="warning" data-id="organizations-error"
+                                >{organizationsError}</c-aareg-alert
+                            >
+                        </template>
+                    </div>
+                    <template lwc:if={showOrganizationChoices}>
+                        <c-aareg-org-selector
+                            label={selectorLabel}
+                            hint="Søk på navn eller organisasjonsnummer."
+                            organizations={organizations}
+                            selected={selectedOrganization}
+                            onselect={handleSelect}
+                        ></c-aareg-org-selector>
+                    </template>
+                </div>
                 <button
                     class="navds-button navds-button--tertiary navds-button--small refresh"
                     type="button"
@@ -57,29 +63,34 @@
             </c-aareg-alert>
         </template>
 
-        <template lwc:if={message}>
-            <c-aareg-alert class="block" variant="warning" data-id="message">{message}</c-aareg-alert>
-        </template>
+        <div role="status" aria-atomic="true">
+            <template lwc:if={message}>
+                <c-aareg-alert class="block" variant="warning" data-id="message">{message}</c-aareg-alert>
+            </template>
+        </div>
 
         <template lwc:if={isLoading}>
             <c-aareg-loader data-id="loading" label="Sjekker tilgangen din …"></c-aareg-loader>
         </template>
 
-        <template lwc:if={isError}>
-            <c-aareg-alert class="block" variant="error" data-id="technical-error">
-                <p class="error-text">
-                    Vi får ikke kontakt med Altinn akkurat nå, så vi kan ikke sjekke tilgangen din. Prøv igjen om litt.
-                </p>
-                <button
-                    class="navds-button navds-button--secondary navds-button--small"
-                    type="button"
-                    onclick={handleRetry}
-                    data-id="retry"
-                >
-                    <span class="navds-label navds-label--small">Prøv igjen</span>
-                </button>
-            </c-aareg-alert>
-        </template>
+        <div role="alert" aria-atomic="true">
+            <template lwc:if={isError}>
+                <c-aareg-alert class="block" variant="error" data-id="technical-error">
+                    <p class="error-text">
+                        Vi får ikke kontakt med Altinn akkurat nå, så vi kan ikke sjekke tilgangen din. Prøv igjen om
+                        litt.
+                    </p>
+                    <button
+                        class="navds-button navds-button--secondary navds-button--small"
+                        type="button"
+                        onclick={handleRetry}
+                        data-id="retry"
+                    >
+                        <span class="navds-label navds-label--small">Prøv igjen</span>
+                    </button>
+                </c-aareg-alert>
+            </template>
+        </div>
 
         <template lwc:if={isGranted}>
             <div class="columns" data-id="panels">
