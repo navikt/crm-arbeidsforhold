@@ -20,7 +20,7 @@ export default defineConfig({
         locale: 'nb-NO',
         storageState: path.join(AUTH_DIRECTORY, 'admin.json'),
         screenshot: 'on',
-        trace: 'retain-on-failure',
+        trace: 'off',
         navigationTimeout: 90_000
     }
 });

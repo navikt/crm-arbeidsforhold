@@ -59,3 +59,16 @@ test('unknown mode or flag scope exits with 2 before calling Salesforce', () => 
     assert.equal(main({ mode: 'phase', argument: 'cleanup', runSf, logError }), 2);
     assert.equal(errors.length, 3);
 });
+
+test('authenticated Playwright suite disables tracing and keeps screenshots enabled', () => {
+    const config = fs.readFileSync(path.join(__dirname, '../../e2e/contact-model/playwright.config.ts'), 'utf8');
+    const traceSettings = [...config.matchAll(/^\s*trace\s*:\s*([^,\n]+),?\s*$/gm)].map((match) => match[1].trim());
+    const screenshotSettings = [...config.matchAll(/^\s*screenshot\s*:\s*([^,\n]+),?\s*$/gm)].map((match) =>
+        match[1].trim()
+    );
+
+    assert.equal(traceSettings.length, 1, 'The authenticated suite must declare one trace setting');
+    assert.match(traceSettings[0], /^(['"])off\1$/, 'Authenticated traffic must not be stored in a trace');
+    assert.equal(screenshotSettings.length, 1, 'The authenticated suite must declare one screenshot setting');
+    assert.match(screenshotSettings[0], /^(['"])on\1$/, 'Existing screenshot evidence must remain enabled');
+});
