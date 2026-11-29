@@ -11,17 +11,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: docs-pages-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: docs-pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   changes:
     name: Oppdag dokumentasjonsendringar
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
     outputs:
       docs: ${{ steps.docs.outputs.docs }}
     steps:
@@ -33,10 +33,27 @@ jobs:
       - name: Kontroller endra filer
         id: docs
         env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if git diff --quiet --no-renames "$BASE_SHA...$HEAD_SHA" -- \
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" = push ]; then
+            BASE_SHA="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/docs-pages.yml/runs?branch=main&status=success&event=push&per_page=1" --jq '.workflow_runs[0].head_sha // empty')"
+            if [ -z "$BASE_SHA" ]; then
+              echo "::notice::Ingen vellukka main-køyring finst; bygg all dokumentasjon."
+              echo "docs=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            revisions=("$BASE_SHA" "$HEAD_SHA")
+          else
+            revisions=("$BASE_SHA...$HEAD_SHA")
+          fi
+          if git diff --quiet --no-renames "${revisions[@]}" -- \
             docs/ docs-site/ mkdocs.yml requirements-docs.in requirements-docs.txt \
             .github/workflows/docs-pages.yml ':(glob,icase)**/*.md' \
             ':(glob,icase)**/*.markdown' ':(glob,icase)**/*.mdx' \
@@ -54,7 +71,7 @@ jobs:
   build:
     name: Bygg og kontroller dokumentasjon
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.docs != 'false') }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.docs == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -68,6 +85,8 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-docs.txt
       - name: Installer låste avhengnader
         run: >-
           python -m pip install --require-hashes --only-binary=:all: -r requirements-docs.txt

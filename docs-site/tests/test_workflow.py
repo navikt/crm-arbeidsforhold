@@ -20,7 +20,10 @@ class PagesWorkflowTest(unittest.TestCase):
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
         build = self.workflow["jobs"]["build"]
         self.assertEqual(build["permissions"], {"contents": "read"})
-        self.assertEqual(self.workflow["jobs"]["changes"]["permissions"], {"contents": "read"})
+        self.assertEqual(
+            self.workflow["jobs"]["changes"]["permissions"],
+            {"contents": "read", "actions": "read"},
+        )
         deploy = self.workflow["jobs"]["deploy"]
         self.assertIn("github.event_name != 'pull_request'", deploy["if"])
         self.assertIn("github.ref == 'refs/heads/main'", deploy["if"])
@@ -71,6 +74,7 @@ class PagesWorkflowTest(unittest.TestCase):
                         "BASE_SHA": base,
                         "HEAD_SHA": head,
                         "GITHUB_OUTPUT": str(output),
+                        "EVENT_NAME": "pull_request",
                     },
                     text=True,
                     capture_output=True,
@@ -156,22 +160,117 @@ class PagesWorkflowTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(actual, "")
 
-    def test_main_and_manual_publication_chain_handles_skipped_pr_filter(self):
+    def test_main_compares_with_last_successful_publication_not_previous_push(self):
+        script = next(
+            step["run"]
+            for step in self.workflow["jobs"]["changes"]["steps"]
+            if step.get("id") == "docs"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = {
+                **os.environ,
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_AUTHOR_NAME": "Documentation tests",
+                "GIT_AUTHOR_EMAIL": "docs-test@example.invalid",
+                "GIT_COMMITTER_NAME": "Documentation tests",
+                "GIT_COMMITTER_EMAIL": "docs-test@example.invalid",
+            }
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "core.hooksPath=/dev/null", *args],
+                    cwd=root,
+                    env=env,
+                    text=True,
+                ).strip()
+
+            git("init", "--quiet")
+            (root / "README.md").write_text("published\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-qm", "published")
+            published = git("rev-parse", "HEAD")
+            (root / "README.md").write_text("unpublished\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-qm", "documentation")
+            documentation = git("rev-parse", "HEAD")
+            (root / "source.cls").write_text("source\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-qm", "source")
+            head = git("rev-parse", "HEAD")
+            mock = root / "gh"
+            mock.write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$LAST_SUCCESSFUL_SHA"\n',
+                encoding="utf-8",
+            )
+            mock.chmod(0o755)
+            output = root / "output"
+            for previous, expected in (
+                (published, "true"),
+                (documentation, "false"),
+                ("", "true"),
+            ):
+                output.write_text("", encoding="utf-8")
+                result = subprocess.run(
+                    ["bash", "-e", "-o", "pipefail", "-c", script],
+                    cwd=root,
+                    env={
+                        **env,
+                        "PATH": f"{root}{os.pathsep}{env['PATH']}",
+                        "EVENT_NAME": "push",
+                        "BASE_SHA": documentation,
+                        "HEAD_SHA": head,
+                        "GITHUB_REPOSITORY": "example/repository",
+                        "GITHUB_OUTPUT": str(output),
+                        "LAST_SUCCESSFUL_SHA": previous,
+                    },
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output.read_text(), f"docs={expected}\n")
+            mock.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            output.write_text("", encoding="utf-8")
+            result = subprocess.run(
+                ["bash", "-e", "-o", "pipefail", "-c", script],
+                cwd=root,
+                env={
+                    **env,
+                    "PATH": f"{root}{os.pathsep}{env['PATH']}",
+                    "EVENT_NAME": "push",
+                    "HEAD_SHA": head,
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_REPOSITORY": "example/repository",
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(output.read_text(), "")
+
+    def test_main_and_manual_publication_require_successful_classification(self):
         self.assertEqual(self.workflow["on"]["push"]["branches"], ["main"])
         self.assertNotIn("paths", self.workflow["on"]["push"])
         self.assertIn("workflow_dispatch", self.workflow["on"])
-        self.assertEqual(
-            self.workflow["jobs"]["changes"]["if"], "github.event_name == 'pull_request'"
-        )
+        self.assertNotIn("if", self.workflow["jobs"]["changes"])
         build = self.workflow["jobs"]["build"]
         self.assertEqual(build["needs"], "changes")
         self.assertIn("!cancelled()", build["if"])
-        self.assertIn("github.event_name != 'pull_request'", build["if"])
-        self.assertIn("needs.changes.outputs.docs != 'false'", build["if"])
+        self.assertIn("needs.changes.result == 'success'", build["if"])
+        self.assertIn("needs.changes.outputs.docs == 'true'", build["if"])
         deploy = self.workflow["jobs"]["deploy"]
         self.assertEqual(deploy["needs"], "build")
         self.assertIn("!cancelled()", deploy["if"])
         self.assertIn("needs.build.result == 'success'", deploy["if"])
+
+    def test_newer_main_or_pr_runs_cancel_superseded_pages_workflows(self):
+        concurrency = self.workflow["concurrency"]
+        self.assertEqual(
+            concurrency["group"],
+            "docs-pages-${{ github.event.pull_request.number || github.ref }}",
+        )
+        self.assertEqual(concurrency["cancel-in-progress"], "true")
 
     def test_deploy_requires_protected_pages_environment(self):
         deploy = self.workflow["jobs"]["deploy"]
