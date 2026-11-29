@@ -35,16 +35,19 @@ for (const file of [
     });
 }
 
-for (const file of [
-    'package.json',
-    'package-lock.json',
-    '.github/workflows/docs-pages.yml',
-    '.github/workflows/package-promotion.yml',
-    '.github/workflows/pull_request-lwc-validation.yml',
-    '.github/workflows/scratch-org-offline.yml'
-]) {
+for (const file of ['package.json', 'package-lock.json', '.github/workflows/pull_request-lwc-validation.yml']) {
     test(`runs LWC but not Salesforce validation for developer tooling: ${file}`, () => {
         assert.deepEqual(classifyChanges([file], packageDirectories), { salesforce: false, lwc: true });
+    });
+}
+
+for (const file of [
+    '.github/workflows/docs-pages.yml',
+    '.github/workflows/package-promotion.yml',
+    '.github/workflows/scratch-org-offline.yml'
+]) {
+    test(`unrelated workflow changes require contracts but not LWC tests: ${file}`, () => {
+        assert.deepEqual(classifyChanges([file], packageDirectories), { salesforce: false, lwc: false });
     });
 }
 
@@ -140,7 +143,10 @@ test('CLI skips Salesforce for a promotion version bump while retaining LWC vali
     f.commit();
     const result = f.run();
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=false\nlwc=true\npackage_version_only=true\n');
+    assert.equal(
+        fs.readFileSync(f.output, 'utf8'),
+        'salesforce=false\nlwc=true\npackage_version_only=true\ndependency_report=true\n'
+    );
 });
 
 for (const workflow of ['salesforce-validation.yml', 'pull_request-lwc-validation.yml']) {
@@ -180,7 +186,7 @@ for (const workflow of ['salesforce-validation.yml', 'pull_request-lwc-validatio
                 assert.equal(result.status, 0, result.stderr);
                 assert.equal(
                     fs.readFileSync(f.output, 'utf8'),
-                    `salesforce=true\nlwc=true\n${trustedFilter ? 'package_version_only=false\n' : ''}`
+                    `salesforce=true\nlwc=true\n${trustedFilter ? 'package_version_only=false\ndependency_report=true\n' : ''}`
                 );
             }
         );
@@ -193,8 +199,30 @@ test('CLI reports no Salesforce or LWC work for a tooling-only diff', (t) => {
     f.commit();
     const result = f.run();
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=false\nlwc=false\npackage_version_only=false\n');
+    assert.equal(
+        fs.readFileSync(f.output, 'utf8'),
+        'salesforce=false\nlwc=false\npackage_version_only=false\ndependency_report=false\n'
+    );
 });
+
+for (const file of [
+    'bin/package-dependency-report.js',
+    'bin/tests/package-dependency-report.dom.test.cjs',
+    'bin/tests/package-dependency-report.jest.config.cjs',
+    'sf-project.config.json'
+]) {
+    test(`CLI runs dependency report tests without unrelated LWC tests for ${file}`, (t) => {
+        const f = fixture(t);
+        f.write(file);
+        f.commit();
+        const result = f.run();
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(
+            fs.readFileSync(f.output, 'utf8'),
+            'salesforce=false\nlwc=false\npackage_version_only=false\ndependency_report=true\n'
+        );
+    });
+}
 
 test('CLI skips Salesforce for combined npm and unrelated workflow changes but retains LWC validation', (t) => {
     const f = fixture(t);
@@ -205,7 +233,10 @@ test('CLI skips Salesforce for combined npm and unrelated workflow changes but r
     f.commit();
     const result = f.run();
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=false\nlwc=true\npackage_version_only=false\n');
+    assert.equal(
+        fs.readFileSync(f.output, 'utf8'),
+        'salesforce=false\nlwc=true\npackage_version_only=false\ndependency_report=true\n'
+    );
 });
 
 test('CLI still requires Salesforce when npm changes accompany Salesforce metadata', (t) => {
@@ -215,7 +246,10 @@ test('CLI still requires Salesforce when npm changes accompany Salesforce metada
     f.commit();
     const result = f.run();
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=true\nlwc=true\npackage_version_only=false\n');
+    assert.equal(
+        fs.readFileSync(f.output, 'utf8'),
+        'salesforce=true\nlwc=true\npackage_version_only=false\ndependency_report=true\n'
+    );
 });
 
 test(
@@ -268,7 +302,10 @@ test('CLI uses trusted base configuration even when the PR corrupts the project 
     const result = f.run();
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, /Invalid head sfdx-project.json/);
-    assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=true\nlwc=true\npackage_version_only=false\n');
+    assert.equal(
+        fs.readFileSync(f.output, 'utf8'),
+        'salesforce=true\nlwc=true\npackage_version_only=false\ndependency_report=true\n'
+    );
 });
 
 for (const scenario of [
@@ -314,7 +351,10 @@ for (const scenario of [
         f.commit();
         const result = f.run();
         assert.equal(result.status, 0, result.stderr);
-        assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=true\nlwc=true\npackage_version_only=false\n');
+        assert.equal(
+            fs.readFileSync(f.output, 'utf8'),
+            'salesforce=true\nlwc=true\npackage_version_only=false\ndependency_report=true\n'
+        );
     });
 }
 
@@ -336,7 +376,10 @@ for (const operation of ['delete', 'rename-out', 'rename-in', 'large-diff']) {
         f.commit();
         const result = f.run();
         assert.equal(result.status, 0, result.stderr);
-        assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=true\nlwc=true\npackage_version_only=false\n');
+        assert.equal(
+            fs.readFileSync(f.output, 'utf8'),
+            'salesforce=true\nlwc=true\npackage_version_only=false\ndependency_report=false\n'
+        );
     });
 }
 
@@ -346,7 +389,10 @@ test('CLI preserves filenames containing newlines', { skip: process.platform ===
     f.commit();
     const result = f.run();
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(fs.readFileSync(f.output, 'utf8'), 'salesforce=true\nlwc=true\npackage_version_only=false\n');
+    assert.equal(
+        fs.readFileSync(f.output, 'utf8'),
+        'salesforce=true\nlwc=true\npackage_version_only=false\ndependency_report=false\n'
+    );
 });
 
 test('CLI fails without producing success-shaped outputs when Git cannot resolve the base', (t) => {
