@@ -33,6 +33,11 @@ public without sharing class AAREG_HomeController {
     @TestVisible
     private static Boolean forceAgreementShareInsertException = false;
     /**
+     * Test-only toggle to produce a failed Agreement__Share SaveResult.
+     */
+    @TestVisible
+    private static Boolean forceAgreementShareSaveResultFailure = false;
+    /**
      * Test-only toggle to simulate a related-contact-share insert failure in shareAgreementRelatedContacts.
      */
     @TestVisible
@@ -280,6 +285,9 @@ public without sharing class AAREG_HomeController {
             agreementShare.ParentId = agreement.Id;
             agreementShare.UserOrGroupId = userId;
             agreementShare.AccessLevel = 'edit';
+            if (Test.isRunningTest() && forceAgreementShareSaveResultFailure) {
+                agreementShare.ParentId = null;
+            }
             agreementShares.add(agreementShare);
         }
 

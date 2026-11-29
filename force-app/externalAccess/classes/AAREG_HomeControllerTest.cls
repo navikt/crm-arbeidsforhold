@@ -165,6 +165,11 @@ public with sharing class AAREG_HomeControllerTest {
         ];
         System.assertEquals(1, sharedAgreements.size(), '1 Shared agreement records not created.');
         System.assertEquals(2, sharedRelatedContacts.size(), '2 Shared related contact records not created.');
+        System.Assert.areEqual(
+            0,
+            getShareFailureLogs().size(),
+            'Successful share inserts must not produce error logs.'
+        );
     }
 
     /**
@@ -504,6 +509,61 @@ public with sharing class AAREG_HomeControllerTest {
     }
 
     /**
+     * A failed partial share insert is logged without record identifiers or raw error details and does not throw.
+     *
+     * @since November 2026
+     */
+    @IsTest
+    private static void portalShareFailureLogsStatusWithoutSensitiveDetails() {
+        List<User> portalUsers = createPortalUsers(1);
+        portalUsers[0].LastUsedOrganization__c = '929882989';
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update portalUsers[0];
+        }
+        Agreement__c agreement = createActiveAgreement('929882989');
+
+        System.runAs(portalUsers[0]) {
+            System.Test.startTest();
+            AAREG_HomeController.forceAgreementShareSaveResultFailure = true;
+            try {
+                AAREG_HomeController.shareAgreementsWithUser(portalUsers[0].Id);
+            } finally {
+                AAREG_HomeController.forceAgreementShareSaveResultFailure = false;
+                System.Test.stopTest();
+            }
+        }
+
+        Integer createdShareCount = [
+            SELECT COUNT()
+            FROM Agreement__Share
+            WHERE ParentId = :agreement.Id AND UserOrGroupId = :portalUsers[0].Id
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(0, createdShareCount, 'The fixture must exercise a failed partial share insert.');
+        List<Application_Log__c> shareFailureLogs = getShareFailureLogs();
+        System.Assert.areEqual(1, shareFailureLogs.size(), 'A failed SaveResult should be persisted as a log.');
+
+        String loggedContent =
+            String.valueOf(shareFailureLogs[0].Log_Message__c) + String.valueOf(shareFailureLogs[0].Pay_Load__c);
+        System.Assert.isTrue(
+            loggedContent.contains('FIELD_INTEGRITY_EXCEPTION'),
+            'The log should expose the actionable status code.'
+        );
+        System.Assert.isFalse(
+            loggedContent.contains(String.valueOf(agreement.Id)),
+            'The log must not contain record IDs.'
+        );
+        System.Assert.isFalse(
+            loggedContent.contains(String.valueOf(portalUsers[0].Id)),
+            'The log must not contain user IDs.'
+        );
+        System.Assert.isFalse(
+            loggedContent.toLowerCase().contains('id value of incorrect type'),
+            'The log must not contain raw database error text.'
+        );
+    }
+
+    /**
      * A Customer Community Plus user can store and read their own selected organization.
      *
      * @since November 2026
@@ -725,5 +785,20 @@ public with sharing class AAREG_HomeControllerTest {
             insert assignments;
         }
         return portalUsers;
+    }
+
+    private static List<Application_Log__c> getShareFailureLogs() {
+        List<Application_Log__c> shareFailureLogs = new List<Application_Log__c>();
+        for (Application_Log__c applicationLog : [
+            SELECT Log_Message__c, Pay_Load__c
+            FROM Application_Log__c
+            WHERE Application_Domain__c = 'AAREG'
+            WITH SYSTEM_MODE
+        ]) {
+            if (applicationLog.Log_Message__c?.contains(' share insert failed: ') == true) {
+                shareFailureLogs.add(applicationLog);
+            }
+        }
+        return shareFailureLogs;
     }
 }
