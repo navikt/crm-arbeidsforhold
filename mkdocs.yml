@@ -133,6 +133,7 @@ nav:
                 - Promotering: operations/workflows/helper_promotion.md
           - Gjenbrukbar scratch-org i CI: operations/reusable-scratch-org-validation.md
           - Metadataopprydding: operations/salesforce-metadata-cleanup-runbook.md
+          - Utrulling av kontaktmodellen: operations/utrulling-kontaktmodell.md
           - Feilrapport kontaktkopling: operations/feilrapport-kontaktkopling-ved-innsending.md
     - Arkiv:
           - Oversikt: archive/README.md

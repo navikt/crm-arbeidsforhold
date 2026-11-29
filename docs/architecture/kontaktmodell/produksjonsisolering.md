@@ -119,8 +119,10 @@ Kvar køyring i produksjon krev godkjenning frå Team Platforce.
 
 3. **Sjekk utkasta i Experience Builder.** Publisering tek med alle upubliserte endringar. Ligg det utkast som ikkje
    skal ut, må de avklare dei med eigaren først.
-4. **Deploy sidene.** Kopier dei fire nye rutene og visningane og dei ni endra visningane frå `main` inn i ein kopi
-   av backupmappa. Deploy kopien i metadataformat:
+4. **Deploy sidene.** Ikkje kopier visningane frå `main` direkte. SIT2 har eit anna oppsett enn repoet, mellom anna
+   eigen header og footer, og ein kopi ville skrive over det. Lag ein patcha kopi av backupen med
+   `node scripts/experience-patch.cjs --target <backup>/unpackaged/experiences/Aa_registret1 --out <patch>`, sjå
+   [runbooken](../../operations/utrulling-kontaktmodell.md#experience-sidene). Deploy kopien i metadataformat:
 
     ```bash
     sf project deploy start --metadata-dir <kopi med nye filer> --target-org <org> --wait 30
