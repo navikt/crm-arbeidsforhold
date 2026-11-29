@@ -90,7 +90,10 @@ public with sharing class AAREG_HomeControllerTest {
     private static void shouldReturnLastUsedOrganizationNumber() {
         User user = [SELECT Id FROM USER WHERE Username = 'John.Doe@nav.no' LIMIT 1];
 
-        String lastUsedOrganizationNumber = AAREG_HomeController.getLastUsersLastUsedOrganization(user.Id);
+        String lastUsedOrganizationNumber;
+        System.runAs(user) {
+            lastUsedOrganizationNumber = AAREG_HomeController.getLastUsersLastUsedOrganization(user.Id);
+        }
 
         System.assertEquals(
             '929882989',
@@ -109,7 +112,9 @@ public with sharing class AAREG_HomeControllerTest {
         String orgNumber = '999999999';
         User user = [SELECT Id FROM USER WHERE Username = 'John.Doe@nav.no' LIMIT 1];
 
-        AAREG_HomeController.updateLastUsedOrganization(orgNumber, user.Id);
+        System.runAs(user) {
+            AAREG_HomeController.updateLastUsedOrganization(orgNumber, user.Id);
+        }
 
         User updatedUser = [SELECT Id, LastUsedOrganization__c FROM USER WHERE ID = :user.Id];
 
@@ -143,7 +148,9 @@ public with sharing class AAREG_HomeControllerTest {
         update con;
 
         System.Test.startTest();
-        AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        System.runAs(user) {
+            AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        }
         System.Test.stopTest();
 
         List<Agreement__Share> sharedAgreements = [
@@ -185,7 +192,9 @@ public with sharing class AAREG_HomeControllerTest {
         insert agreement;
 
         System.Test.startTest();
-        AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        System.runAs(user) {
+            AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        }
         System.Test.stopTest();
 
         System.Assert.areEqual(1, [SELECT COUNT() FROM Agreement__Share WHERE UserOrGroupId = :user.Id]);
@@ -321,7 +330,9 @@ public with sharing class AAREG_HomeControllerTest {
         update con;
 
         System.Test.startTest();
-        AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        System.runAs(user) {
+            AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        }
         System.Test.stopTest();
 
         // Should not create share records when user is already owner
@@ -353,7 +364,9 @@ public with sharing class AAREG_HomeControllerTest {
         Boolean exceptionThrown = false;
         try {
             AAREG_HomeController.forceUpdateLastUsedOrganizationException = true;
-            AAREG_HomeController.updateLastUsedOrganization('999999999', user.Id);
+            System.runAs(user) {
+                AAREG_HomeController.updateLastUsedOrganization('999999999', user.Id);
+            }
         } catch (Exception e) {
             exceptionThrown = true;
         }
@@ -373,7 +386,9 @@ public with sharing class AAREG_HomeControllerTest {
 
         // No agreements exist for the organization
         System.Test.startTest();
-        AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        System.runAs(user) {
+            AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        }
         System.Test.stopTest();
 
         List<Agreement__Share> sharedAgreements = [
@@ -473,7 +488,9 @@ public with sharing class AAREG_HomeControllerTest {
         AAREG_HomeController.forceAgreementShareInsertException = true;
         AAREG_HomeController.forceRelatedContactShareInsertException = true;
         AAREG_HomeController.forceRelatedContactOwnerSkipBranch = true;
-        AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        System.runAs(user) {
+            AAREG_HomeController.shareAgreementsWithUser(user.Id);
+        }
         AAREG_HomeController.forceAgreementShareInsertException = false;
         AAREG_HomeController.forceRelatedContactShareInsertException = false;
         AAREG_HomeController.forceRelatedContactOwnerSkipBranch = false;
@@ -484,5 +501,229 @@ public with sharing class AAREG_HomeControllerTest {
             true,
             'Forced catch and owner-skip branches should execute without bubbling exceptions.'
         );
+    }
+
+    /**
+     * A Customer Community Plus user can store and read their own selected organization.
+     *
+     * @since November 2026
+     */
+    @IsTest
+    private static void portalUserCanSelectAndReadOwnOrganization() {
+        List<User> portalUsers = createPortalUsers(1);
+
+        String selectedOrganization;
+        System.Test.startTest();
+        System.runAs(portalUsers[0]) {
+            AAREG_HomeController.updateLastUsedOrganization('111111111', portalUsers[0].Id);
+            selectedOrganization = AAREG_HomeController.getLastUsersLastUsedOrganization(portalUsers[0].Id);
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual('111111111', selectedOrganization, 'The user should read their own selection.');
+    }
+
+    /**
+     * A portal user must not read the selected organization of another user.
+     *
+     * @since November 2026
+     */
+    @IsTest
+    private static void portalUserCannotReadAnotherUsersSelectedOrganization() {
+        List<User> portalUsers = createPortalUsers(2);
+
+        Boolean rejected = false;
+        System.Test.startTest();
+        System.runAs(portalUsers[0]) {
+            try {
+                AAREG_HomeController.getLastUsersLastUsedOrganization(portalUsers[1].Id);
+            } catch (AuraHandledException error) {
+                rejected = true;
+            }
+        }
+        System.Test.stopTest();
+
+        System.Assert.isTrue(rejected, 'Reading another user selection must be rejected.');
+    }
+
+    /**
+     * A portal user must not change the selected organization of another user.
+     *
+     * @since November 2026
+     */
+    @IsTest
+    private static void portalUserCannotChangeAnotherUsersSelectedOrganization() {
+        List<User> portalUsers = createPortalUsers(2);
+
+        Boolean rejected = false;
+        System.Test.startTest();
+        System.runAs(portalUsers[0]) {
+            try {
+                AAREG_HomeController.updateLastUsedOrganization('123456789', portalUsers[1].Id);
+            } catch (AuraHandledException error) {
+                rejected = true;
+            }
+        }
+        System.Test.stopTest();
+
+        User otherUser = [SELECT LastUsedOrganization__c FROM User WHERE Id = :portalUsers[1].Id];
+        System.Assert.isTrue(rejected, 'Changing another user selection must be rejected.');
+        System.Assert.isNull(otherUser.LastUsedOrganization__c, 'Another user selection must stay unchanged.');
+    }
+
+    /**
+     * Agreement sharing for another user must be rejected.
+     *
+     * @since November 2026
+     */
+    @IsTest
+    private static void portalUserCannotShareAgreementsWithAnotherUser() {
+        List<User> portalUsers = createPortalUsers(2);
+
+        Boolean rejected = false;
+        System.Test.startTest();
+        System.runAs(portalUsers[0]) {
+            try {
+                AAREG_HomeController.shareAgreementsWithUser(portalUsers[1].Id);
+            } catch (AuraHandledException error) {
+                rejected = true;
+            }
+        }
+        System.Test.stopTest();
+
+        System.Assert.isTrue(rejected, 'Sharing with another user must be rejected.');
+    }
+
+    /**
+     * The access check shares only agreements of the organization whose Altinn rights were verified,
+     * even when the stored selection points to another organization.
+     *
+     * @since November 2026
+     */
+    @IsTest
+    private static void accessCheckSharesOnlyTheVerifiedOrganization() {
+        AAREG_AltinnTestDataFactory.setAltinnVersion3(true);
+        User user = [SELECT Id FROM User WHERE Username = 'John.Doe@nav.no'];
+        user.LastUsedOrganization__c = '111111111';
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update user;
+        }
+
+        Agreement__c storedSelectionAgreement = createActiveAgreement('111111111');
+        Agreement__c verifiedAgreement = createActiveAgreement('222222222');
+
+        String bodyPermit = '{"response":[{"decision":"Permit","action":"Access","status":{"statusMessage":null,"statusDetails":null,"statusCode":{"value":"urn:oasis:names:tc:xacml:1.0:status:ok","statusCode":null}},"obligations":[],"associateAdvice":null,"category":null,"policyIdentifierList":null}]}';
+        System.Test.setMock(
+            HttpCalloutMock.class,
+            new SingleRequestMock(200, 'OK', bodyPermit, new Map<String, String>())
+        );
+
+        System.Test.startTest();
+        System.runAs(user) {
+            AAREG_HomeController.checkAndShareIfAuthorized(user.Id, '222222222');
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            1,
+            [SELECT COUNT() FROM Agreement__Share WHERE ParentId = :verifiedAgreement.Id AND UserOrGroupId = :user.Id],
+            'The verified organization agreement should be shared.'
+        );
+        System.Assert.areEqual(
+            0,
+            [
+                SELECT COUNT()
+                FROM Agreement__Share
+                WHERE ParentId = :storedSelectionAgreement.Id AND UserOrGroupId = :user.Id
+            ],
+            'An agreement of an unverified organization must not be shared.'
+        );
+    }
+
+    private static Agreement__c createActiveAgreement(String organizationNumber) {
+        Account account = AAREG_TestDataFactory.getAccountCounty();
+        account.INT_OrganizationNumber__c = organizationNumber;
+        insert account;
+
+        Application__c application = AAREG_TestDataFactory.getApplicationCounty(account);
+        insert application;
+
+        Agreement__c agreement = AAREG_TestDataFactory.getAgreement(account.Id);
+        agreement.Application__c = application.Id;
+        insert agreement;
+        return agreement;
+    }
+
+    private static List<User> createPortalUsers(Integer numberOfUsers) {
+        User administrator = new User(Id = UserInfo.getUserId());
+        UserRole role = new UserRole(Name = 'AAREG Home Test Owner', DeveloperName = 'AAREG_Home_Test_Owner');
+        Profile internalProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User accountOwner = new User(
+            FirstName = 'Synthetic',
+            LastName = 'Home Owner',
+            Email = 'synthetic.home.owner@example.com',
+            Username = 'synthetic.home.owner.' + System.currentTimeMillis() + '@example.com',
+            Alias = 'homeown',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Oslo',
+            EmailEncodingKey = 'UTF-8',
+            ProfileId = internalProfile.Id
+        );
+        System.runAs(administrator) {
+            insert role;
+            accountOwner.UserRoleId = role.Id;
+            insert accountOwner;
+        }
+
+        Account account = new Account(Name = 'Synthetic Home Portal Account', OwnerId = accountOwner.Id);
+        insert account;
+        List<Contact> contacts = new List<Contact>();
+        for (Integer index = 0; index < numberOfUsers; index++) {
+            contacts.add(new Contact(FirstName = 'Synthetic', LastName = 'Portal ' + index, AccountId = account.Id));
+        }
+        insert contacts;
+
+        Profile communityProfile = [
+            SELECT Id
+            FROM Profile
+            WHERE UserType = 'PowerCustomerSuccess' AND UserLicense.Name = 'Customer Community Plus'
+            LIMIT 1
+        ];
+        List<User> portalUsers = new List<User>();
+        for (Integer index = 0; index < numberOfUsers; index++) {
+            portalUsers.add(
+                new User(
+                    FirstName = 'Synthetic',
+                    LastName = 'Portal ' + index,
+                    Email = 'synthetic.home.portal' + index + '@example.com',
+                    Username = 'synthetic.home.portal' + index + '.' + System.currentTimeMillis() + '@example.com',
+                    Alias = 'hport' + index,
+                    LanguageLocaleKey = 'en_US',
+                    LocaleSidKey = 'en_US',
+                    TimeZoneSidKey = 'Europe/Oslo',
+                    EmailEncodingKey = 'UTF-8',
+                    ProfileId = communityProfile.Id,
+                    ContactId = contacts[index].Id
+                )
+            );
+        }
+        System.runAs(administrator) {
+            insert portalUsers;
+            PermissionSet permissionSet = [
+                SELECT Id
+                FROM PermissionSet
+                WHERE Name = 'AAREG_CommunityPermission'
+                LIMIT 1
+            ];
+            List<PermissionSetAssignment> assignments = new List<PermissionSetAssignment>();
+            for (User portalUser : portalUsers) {
+                assignments.add(
+                    new PermissionSetAssignment(AssigneeId = portalUser.Id, PermissionSetId = permissionSet.Id)
+                );
+            }
+            insert assignments;
+        }
+        return portalUsers;
     }
 }
