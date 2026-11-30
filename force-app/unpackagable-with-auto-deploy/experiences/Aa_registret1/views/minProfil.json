@@ -32,6 +32,14 @@
             {
               "components": [
                 {
+                  "componentAttributes": {},
+                  "componentName": "c:mainContent",
+                  "id": "12a16ca7-8005-4fcf-9c66-9b941260e821",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
                   "componentAttributes": {
                     "context": "Privatperson",
                     "env": "Dev"

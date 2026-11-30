@@ -32,6 +32,13 @@
             {
               "components" : [
                 {
+                  "componentAttributes" : { },
+                  "componentName" : "c:mainContent",
+                  "id" : "17726a50-aa23-4e8a-8402-2b45a209e6fa",
+                  "renderPriority" : "NEUTRAL",
+                  "renditionMap" : { },
+                  "type" : "component"
+                }, {
                   "componentAttributes" : {
                     "context" : "Arbeidsgiver",
                     "env" : "Dev"

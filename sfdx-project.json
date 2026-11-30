@@ -323,7 +323,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/mineKontaktpersoner.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/kontaktpersoner.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [

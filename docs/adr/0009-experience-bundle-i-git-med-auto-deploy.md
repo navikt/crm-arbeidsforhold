@@ -49,7 +49,7 @@ pakkeinstallasjon.
 ## Konsekvenser
 
 - Alle miljø får same nettstad frå same kjelde, og endringar blir sporbare og kan reviewast.
-- Kvar ny vising med dekoratør må leggjast inn i `replacements`. Elles viser PROD dev-dekoratøren.
+- Kvar ny vising med dekoratør må leggjast inn i `replacements`. Elles viser PROD dev-dekoratøren. `scripts/tests/experience-bundle.test.cjs` fangar dette, og at `c:mainContent` manglar.
 - Ein deploy overskriv endringar som berre er gjorde i Experience Builder.
 - Lightning Locker av og `*.nav.no` i CSP er godtekne risikoar. Dei må vurderast på nytt om dekoratøren endrar krava
   sine.
@@ -58,5 +58,4 @@ pakkeinstallasjon.
 
 ## Oppfølging
 
-- Leggje `c:mainContent` på sidene som manglar han (sjå nettstadsdokumentet).
-- Verifisere dekoratøren i SIT2 med TestID etter merge, og registrere resultatet i PR-en.
+- Verifisere dekoratøren i SIT2 med TestID etter merge: [issue #1321](https://github.com/navikt/crm-arbeidsforhold/issues/1321).

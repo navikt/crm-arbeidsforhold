@@ -34,7 +34,7 @@ Header-komponenten har to attributt som må stemme med miljøet:
 
 - `env` vel kvar dekoratøren blir henta frå: `Dev` gir `https://dekoratoren.ekstern.dev.nav.no/`, og `Prod` gir
   `https://www.nav.no/dekoratoren`. Feil verdi gir feil i innlogging, navigasjon, CORS og CSP.
-- `context` vel målgruppa i dekoratøren. Dei fleste sidene brukar `Privatperson`, og `mineKontaktpersoner` brukar
+- `context` vel målgruppa i dekoratøren. Dei fleste sidene brukar `Privatperson`, og `kontaktpersoner` brukar
   `Arbeidsgiver`.
 
 I Git står `env` alltid som `"Dev"`. Når workflowen set `DEPLOY_DESTINATION=PROD`, byter replacements `"Dev"` til
@@ -47,7 +47,8 @@ I Git står `env` alltid som `"Dev"`. Når workflowen set `DEPLOY_DESTINATION=PR
 | Pakkeinstallasjon               | `HEADER_ENV_REPLACER='"Dev"' DEPLOY_DESTINATION=DEV`                                 |
 
 **Ny side med dekoratør:** Legg visinga inn i `replacements` i `sfdx-project.json`. Elles vil PROD vise
-dev-dekoratøren.
+dev-dekoratøren. Legg òg `c:mainContent` rett før headeren. Testen i
+[Universell utforming](#universell-utforming-main-content) fangar begge.
 
 `sf project convert` brukar ikkje replacements. Kontroller dei med
 `sf project deploy start --dry-run --json` og feltet `result.replacements`.
@@ -92,10 +93,11 @@ overskrivne ved neste deploy.
 ## Universell utforming: Main content
 
 `c:mainContent` er usynleg og gir lenkja «Hopp til hovudinnhald» i dekoratøren for tastatur- og
-skjermlesarbrukarar. Komponenten skal liggje først i hovudinnhaldet på kvar side med dekoratør.
+skjermlesarbrukarar. I bundlen ligg han i header-seksjonen, rett før `c:decoratorHeader`, på kvar side med
+dekoratør.
 
-Per 2026-11-30 manglar han i `applicationDetailFlex`, `arbeidsgiver`, `minProfil`, `mineKontaktpersoner`,
-`privatperson` og `samarbeidspartner`.
+`scripts/tests/experience-bundle.test.cjs` (del av `npm run test:node`) feilar dersom ei vising med dekoratør manglar
+`c:mainContent` eller ikkje står i `replacements`.
 
 ## Verifisering
 
