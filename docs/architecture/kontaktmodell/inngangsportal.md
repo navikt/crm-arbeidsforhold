@@ -127,6 +127,8 @@ Replacements i `sfdx-project.json` byter dekoratørmiljøet `"Dev"` til `"Prod"`
 (`*.dev.nav.no`, `dekoratoren.ekstern.dev.nav.no`, `login.ekstern.dev.nav.no`, `navtest.boost.ai` og
 `*.googletagmanager.com`). `https://*.nav.no` står att fordi dekoratøren krev han
 (`https://www.nav.no/dekoratoren/api/csp`), og han dekkjer òg `*.dev.nav.no`. Køyr `sf community publish --name "Aa-registret"` etter deploy.
+Føresetnader i orgen, verifisering og feilsøking for dekoratøren står i
+[Aa-registeret-nettstaden og Nav-dekoratøren](../../surfaces/aaregisteret-nettstad.md).
 
 `scripts/experience-patch.cjs` kan framleis brukast til å leggje kontaktmodellendringane på ein bundle som er henta
 frå ein org.
