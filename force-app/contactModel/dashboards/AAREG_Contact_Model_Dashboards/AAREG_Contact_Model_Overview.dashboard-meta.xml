@@ -230,9 +230,11 @@
         <numberOfColumns>12</numberOfColumns>
         <rowHeight>36</rowHeight>
     </dashboardGridLayout>
-    <dashboardType>LoggedInUser</dashboardType>
-    <description>Status for kontaktmodellen: migrering, manuell vurdering, kontaktpunkt og roller. Viser data brukaren sjølv har tilgang til.</description>
+    <dashboardType>SpecifiedUser</dashboardType>
+    <description>Status for kontaktmodellen: migrering, manuell vurdering, kontaktpunkt og roller. Viser samla tal med tilgangen til den faste køyrebrukaren. Avgrens tilgangen til mappa.</description>
     <isGridLayout>true</isGridLayout>
+    <owner>test-rrzhabzdouai@example.com</owner>
+    <runningUser>test-rrzhabzdouai@example.com</runningUser>
     <textColor>#000000</textColor>
     <title>Aa-registeret Kontaktmodell</title>
     <titleColor>#000000</titleColor>
