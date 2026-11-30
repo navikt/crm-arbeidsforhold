@@ -323,6 +323,17 @@
             ]
         },
         {
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/mineKontaktpersoner.json",
+            "stringToReplace": "\"Dev\"",
+            "replaceWithEnv": "HEADER_ENV_REPLACER",
+            "replaceWhenEnv": [
+                {
+                    "env": "DEPLOY_DESTINATION",
+                    "value": "PROD"
+                }
+            ]
+        },
+        {
             "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/config/aaRegistret.json",
             "regexToReplace": "(?<=\"isActive\" : )true(?=,\\s+\"trustedSiteName\" : \"(?:Dekoratøren|\\*\\.googletagmanager\\.com|navtest\\.boost\\.ai|\\*\\.dev\\.nav\\.no|oauth2 session)\")",
             "replaceWithEnv": "DEV_TRUSTED_SITE_ACTIVE",

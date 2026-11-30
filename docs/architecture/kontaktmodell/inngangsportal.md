@@ -125,7 +125,8 @@ Bundlen `Aa_registret1` ligg i `force-app/unpackagable-with-auto-deploy/experien
 Replacements i `sfdx-project.json` byter dekoratørmiljøet `"Dev"` til `"Prod"` når workflowen set
 `DEPLOY_DESTINATION=PROD`. Same vilkår slår av dev- og testpostane i CSP-lista i `config/aaRegistret.json`
 (`*.dev.nav.no`, `dekoratoren.ekstern.dev.nav.no`, `login.ekstern.dev.nav.no`, `navtest.boost.ai` og
-`*.googletagmanager.com`). Køyr `sf community publish --name "Aa-registret"` etter deploy.
+`*.googletagmanager.com`). `https://*.nav.no` står att fordi dekoratøren krev han
+(`https://www.nav.no/dekoratoren/api/csp`), og han dekkjer òg `*.dev.nav.no`. Køyr `sf community publish --name "Aa-registret"` etter deploy.
 
 `scripts/experience-patch.cjs` kan framleis brukast til å leggje kontaktmodellendringane på ein bundle som er henta
 frå ein org.

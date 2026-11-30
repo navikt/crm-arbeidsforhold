@@ -163,7 +163,7 @@ function addPage(target, page, chrome) {
             : /Footer$/.test(component.componentName)
               ? chrome.footer
               : null;
-        if (replacement && replacement.componentName !== component.componentName) {
+        if (replacement) {
             component.componentName = replacement.componentName;
             component.componentAttributes = structuredClone(replacement.componentAttributes || {});
         }
