@@ -518,6 +518,25 @@ test_default_post_steps_match_sf_project() {
     assert_not_contains "community publish"
 }
 
+test_deploy_creates_experience_bundles_after_other_source() {
+    local before_base before_experiences
+    new_project experience-order
+    mkdir -p "$PROJECT/force-app/main/default/classes" "$PROJECT/force-app/site/networks" "$PROJECT/force-app/site/experiences/Portal1"
+    write_config '{"defaultOrgAlias":"cfg-org"}'
+    script --post-steps-only --post-steps deploy --dry-run
+    assert_exit 0
+    assert_contains "--source-dir force-app/main --source-dir force-app/site/networks --ignore-conflicts"
+    assert_contains "--source-dir force-app/site/experiences --ignore-conflicts"
+    assert_not_contains "--source-dir force-app --"
+    before_base="${OUTPUT%%--source-dir force-app/main*}"
+    before_experiences="${OUTPUT%%--source-dir force-app/site/experiences*}"
+    if (( ${#before_base} < ${#before_experiences} )); then
+        pass
+    else
+        fail "experience bundles must be deployed after the rest of force-app"
+    fi
+}
+
 test_configured_altinn_scenario_seed_runs_after_community() {
     local before_community before_apex
     new_project altinn-scenario-seed

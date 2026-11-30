@@ -25,14 +25,14 @@ Ingen metadata blir sletta eller omdøypt, så det trengst ingen opprydding ette
 
 ## Kva pakka ikkje tek med
 
-| Endring                                                                                 | Korleis                                                                            | Kven                |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------- |
-| Experience-sidene i `force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1` | Patch og publisering, sjå [Experience-sidene](#experience-sidene).                 | Menneske, per org   |
-| Tildeling av `AAREG_ContactModel_Pilot` og `AAREG_ContactModel_Admin`                   | Først i fasen som krev det. Ikkje ved installasjon.                                | Forvaltning         |
-| Verdiar i `Feature_Flag__mdt`                                                           | Postane ligg i pakka. Ei oppgradering skriv over verdiar sette i Setup (R1).       | Leveranse via pakka |
-| Contacts to Multiple Accounts (`enableRelateContactToMultipleAccounts`)                 | Org-innstilling som må vere på (R11).                                              | Menneske, per org   |
-| Grensa for feltsporing på objekta                                                       | Kontroller at nye sporingsfelt ikkje sprengjer grensa.                             | Menneske, per org   |
-| GitHub-oppsett for gjenbrukbar scratch-org (secrets og vars)                            | Gjeld berre CI. Sjå [gjenbrukbar scratch-org](reusable-scratch-org-validation.md). | Repoeigar           |
+| Endring                                                                                  | Korleis                                                                            | Kven                |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------- |
+| Experience-sidene i `force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1` | Patch og publisering, sjå [Experience-sidene](#experience-sidene).                 | Menneske, per org   |
+| Tildeling av `AAREG_ContactModel_Pilot` og `AAREG_ContactModel_Admin`                    | Først i fasen som krev det. Ikkje ved installasjon.                                | Forvaltning         |
+| Verdiar i `Feature_Flag__mdt`                                                            | Postane ligg i pakka. Ei oppgradering skriv over verdiar sette i Setup (R1).       | Leveranse via pakka |
+| Contacts to Multiple Accounts (`enableRelateContactToMultipleAccounts`)                  | Org-innstilling som må vere på (R11).                                              | Menneske, per org   |
+| Grensa for feltsporing på objekta                                                        | Kontroller at nye sporingsfelt ikkje sprengjer grensa.                             | Menneske, per org   |
+| GitHub-oppsett for gjenbrukbar scratch-org (secrets og vars)                             | Gjeld berre CI. Sjå [gjenbrukbar scratch-org](reusable-scratch-org-validation.md). | Repoeigar           |
 
 ## Status i SIT2 før installasjon
 
@@ -83,7 +83,7 @@ Før installasjon:
       endra i Setup, blir skrivne over av pakka.
 - [ ] Kontroller at Contacts to Multiple Accounts er på (R11).
 - [ ] Samanlikn installerte versjonar av avhengigheitene med `sfdx-project.json`.
-- [ ] Hent backup av `Aa_registret1` og sjekk upubliserte utkast i Experience Builder.
+- [ ] Hent backup av `Aa_registeret1` og sjekk upubliserte utkast i Experience Builder.
 
 Installasjon og etterkontroll:
 
@@ -104,7 +104,7 @@ Installer pakka først. Sidene viser til komponentar som kjem med pakka.
 1. Hent backup til ei eiga mappe og lagre ho i saka:
 
     ```bash
-    sf project retrieve start --metadata ExperienceBundle:Aa_registret1 \
+    sf project retrieve start --metadata ExperienceBundle:Aa_registeret1 \
       --target-metadata-dir backup-<org> --unzip --target-org <org>
     ```
 
@@ -113,7 +113,7 @@ Installer pakka først. Sidene viser til komponentar som kjem med pakka.
 
     ```bash
     node scripts/experience-patch.cjs \
-      --target backup-<org>/unpackaged/experiences/Aa_registret1 --out patch-<org>
+      --target backup-<org>/unpackaged/experiences/Aa_registeret1 --out patch-<org>
     ```
 
     Endringane:
@@ -130,7 +130,7 @@ Installer pakka først. Sidene viser til komponentar som kjem med pakka.
     sf project deploy start --metadata-dir <mappe med patch-<org> og package.xml> --target-org <org> --wait 30
     ```
 
-5. Publiser i eit avtalt vindauge: `sf community publish --name "Aa-registret" --target-org <org>`.
+5. Publiser i eit avtalt vindauge: `sf community publish --name "Aa-registeret" --target-org <org>`.
 6. Røyktest som ekstern brukar. Sidene skal sjå ut som før. Dei nye rutene skal ikkje vise noko nytt så lenge
    brytarane er av.
 7. Tilbakerulling: deploy den urørde backupen og publiser på nytt. Pakka treng ikkje rullast tilbake.

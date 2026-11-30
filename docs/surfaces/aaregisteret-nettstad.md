@@ -7,7 +7,7 @@ speilkopi: nei
 
 # Aa-registeret-nettstaden og Nav-dekoratøren
 
-Den eksterne nettstaden «Aa-registret» er Experience Cloud-bundlen `Aa_registret1`. Han brukar Nav-dekoratøren
+Den eksterne nettstaden «Aa-registeret» er Experience Cloud-bundlen `Aa_registeret1`. Han brukar Nav-dekoratøren
 (felles header og footer for nav.no) gjennom `c:decoratorHeader` og `c:decoratorFooter` frå `crm-community-base`.
 Denne sida skildrar korleis oppsettet heng saman, kva som må vere på plass i orgen, og korleis det blir verifisert.
 Kvifor bundlen ligg i Git og blir deploya automatisk, står i
@@ -20,12 +20,13 @@ Builder og mellombels endring i `.forceignore`, er erstatta av auto-deployen und
 
 | Kva                                   | Stad                                                                                              |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Bundlen                               | `force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1`                               |
+| Bundlen                               | `force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1`                              |
+| Network, Site og siteDotCom (scratch) | `force-app/unpackagable` (`Aa-registeret`, `Aa_registeret`, `Aa_registeret1`)                     |
 | Unntak frå `**/experiences`           | `.forceignore` (`!force-app/unpackagable-with-auto-deploy/experiences`)                           |
 | Miljøbyte Dev/Prod og CSP-postar      | `replacements` i `sfdx-project.json`                                                              |
 | Miljøvariablar ved deploy             | `SFDX_ENV` i `helper_deploy_to_production.yml`, `helper_deployment1.yml` og `package-install.yml` |
 | Locker og CSP-nivå                    | `config/mainAppPage.json` (`isLockerServiceEnabled: false`, `isRelaxedCSPLevel: true`)            |
-| CSP Trusted Sites                     | `config/aaRegistret.json`                                                                         |
+| CSP Trusted Sites                     | `config/aaRegisteret.json`                                                                        |
 | Dekoratøren per side (`env`, context) | `views/*.json`                                                                                    |
 
 ## Miljø og replacements
@@ -34,8 +35,8 @@ Header-komponenten har to attributt som må stemme med miljøet:
 
 - `env` vel kvar dekoratøren blir henta frå: `Dev` gir `https://dekoratoren.ekstern.dev.nav.no/`, og `Prod` gir
   `https://www.nav.no/dekoratoren`. Feil verdi gir feil i innlogging, navigasjon, CORS og CSP.
-- `context` vel målgruppa i dekoratøren. Dei fleste sidene brukar `Privatperson`, og `kontaktpersoner` brukar
-  `Arbeidsgiver`.
+- `context` vel målgruppa i dekoratøren. Dei fleste sidene brukar `Privatperson`, medan `mineAvtaler` og
+  `mineKontaktpersoner` brukar `Arbeidsgiver`.
 
 I Git står `env` alltid som `"Dev"`. Når workflowen set `DEPLOY_DESTINATION=PROD`, byter replacements `"Dev"` til
 `"Prod"` i alle visingar med dekoratør, og ein regex set dev- og testpostane i CSP-lista til `isActive: false`.
@@ -53,6 +54,45 @@ dev-dekoratøren. Legg òg `c:mainContent` rett før headeren. Testen i
 `sf project convert` brukar ikkje replacements. Kontroller dei med
 `sf project deploy start --dry-run --json` og feltet `result.replacements`.
 
+## Namn på nettstaden
+
+API-namna i repoet er dei same som i PROD: ExperienceBundle `Aa_registeret1`, Network `Aa-registeret` og CustomSite
+`Aa_registeret`. Auto-deploy treffer berre ein org der nettstaden har desse namna. Scratch-orgar får dei frå
+`force-app/unpackagable`. SIT2 og andre sandkassar må ha nettstaden med same namn før deploy, elles feilar han.
+
+Kontroller namna i målorgen før deploy:
+
+```sh
+sf org list metadata --metadata-type ExperienceBundle --target-org <godkjent-ikkje-produksjonsalias>
+sf org list metadata --metadata-type Network --target-org <godkjent-ikkje-produksjonsalias>
+sf org list metadata --metadata-type CustomSite --target-org <godkjent-ikkje-produksjonsalias>
+```
+
+### Runbook: få PROD-namna i SIT2
+
+SIT2 hadde `Aa_registret1`, `Aa-registret` og `Aa_registret` då PR #1319 vart laga. Dette er ei omdøyping av
+metadata, så stega under må gjennomførast og dokumenterast før PR-en blir merga.
+
+| Steg | Kva                                                                                                                                                                 | Ansvar                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 1    | Hent backup av noverande nettstad i SIT2: `sf project retrieve start --metadata "ExperienceBundle:Aa_registret1" "Network:Aa-registret" "CustomSite:Aa_registret"`. | Team Arbeidsforhold, etter godkjenning |
+| 2    | Vel metode og avklar han med Team Platforce: refresh av SIT2 frå PROD, eller omdøyping/ny oppretting av nettstaden i SIT2.                                          | Team Arbeidsforhold og Team Platforce  |
+| 3    | Gjennomfør metoden. Får nettstaden ny NetworkId, må ID-en inn i `IdPortenSidController.cls` gjennom ein PR i `crm-community-base`.                                  | Team Arbeidsforhold                    |
+| 4    | Kontroller med kommandoane over at SIT2 har `Aa_registeret1`, `Aa-registeret` og `Aa_registeret`, og at gamle namn er borte.                                        | Team Arbeidsforhold                    |
+| 5    | Køyr PR-valideringa og deploy til SIT2, publiser og verifiser etter [Verifisering](#verifisering).                                                                  | Team Arbeidsforhold                    |
+| 6    | Rollback: deploy backupen frå steg 1 og publiser på nytt.                                                                                                           | Team Arbeidsforhold                    |
+
+Registrer godkjenning, org, dato og resultat for kvart steg i
+[issue #1322](https://github.com/navikt/crm-arbeidsforhold/issues/1322).
+
+Eksisterande scratch-orgar har dei gamle namna. Lag ein ny scratch-org, og set `communityName` til `Aa-registeret`
+i den lokale `sf-project.config.json`.
+
+I ein ny org kan ikkje ExperienceBundle opprettast i same deploy som Network. Då feilar deployen med «The value for
+urlPathPrefix in ExperienceBundle isn't valid». `bin/create-scratch-org.sh` og `bin/create-scratch-org.ps1` deployar
+derfor alle `experiences`-mapper i eit eige steg etter resten av kjelda. Ved manuell deploy til ein ny org deployar du
+resten av `force-app` først og `force-app/unpackagable-with-auto-deploy` etterpå.
+
 ## Føresetnader i orgen
 
 Desse delane ligg ikkje i bundlen og må vere på plass i kvar org:
@@ -65,8 +105,10 @@ Desse delane ligg ikkje i bundlen og må vere på plass i kvar org:
 3. **Site Visualforce Pages:** `NavLoginService` og `IdPortenSid` er lagde til nettstaden.
 
 Lightning Locker av, relaxed CSP og CSP Trusted Sites kjem med bundlen. Dekoratøren publiserer krava sine på
-`https://www.nav.no/dekoratoren/api/csp`. `https://*.nav.no` må stå aktiv i PROD, fordi dekoratøren krev han. Han
-dekkjer òg `*.dev.nav.no`, og dette er godteke som risiko i
+`https://www.nav.no/dekoratoren/api/csp`. Lista der brukar `*.nav.no`, men PROD har i dag berre `https://www.nav.no`
+og `https://www.nav.no/dekoratoren` frå nav.no. Bundlen har likevel `https://*.nav.no` aktiv i alle miljø, slik at alle
+vertane dekoratøren kan bruke (til dømes `cdn.nav.no` og `login.nav.no`) er dekte. Posten dekkjer òg
+`*.dev.nav.no`, og dette er godteke som risiko i
 [inngangsportalen](../architecture/kontaktmodell/inngangsportal.md#deploy-av-experience-sidene).
 
 ## Lokal utvikling og CORS
@@ -84,7 +126,7 @@ Deploy av heile `force-app` tek med bundlen. Deploy av berre bundlen feilar ders
 (til dømes `c:aaregRolePage`) ikkje finst i orgen. Publiser etter deploy:
 
 ```sh
-sf community publish --name "Aa-registret" --target-org <godkjent-ikkje-produksjonsalias>
+sf community publish --name "Aa-registeret" --target-org <godkjent-ikkje-produksjonsalias>
 ```
 
 Endringar gjorde i Experience Builder må hentast inn i Git med `sf project retrieve start`. Elles blir dei
@@ -114,12 +156,14 @@ gjeldande produksjonsrutine.
 
 ## Feilsøking
 
-| Symptom                                     | Sjekk                                                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Dekoratøren blir ikkje vist                 | CSP- eller CORS-feil i konsollen. Lokalt er CORS venta. Kontroller at Locker er av.              |
-| Innlogging feilar eller går i loop          | NetworkId i `IdPortenSidController.cls`, og `NavLoginService`/`IdPortenSid` under Site VF Pages. |
-| Dev-dekoratøren blir vist i PROD            | Visinga manglar i `replacements`, eller workflowen sette ikkje `DEPLOY_DESTINATION=PROD`.        |
-| Endringar frå Builder forsvinn etter deploy | Dei er ikkje henta inn i Git.                                                                    |
+| Symptom                                     | Sjekk                                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Dekoratøren blir ikkje vist                 | CSP- eller CORS-feil i konsollen. Lokalt er CORS venta. Kontroller at Locker er av.                          |
+| Innlogging feilar eller går i loop          | NetworkId i `IdPortenSidController.cls`, og `NavLoginService`/`IdPortenSid` under Site VF Pages.             |
+| Dev-dekoratøren blir vist i PROD            | Visinga manglar i `replacements`, eller workflowen sette ikkje `DEPLOY_DESTINATION=PROD`.                    |
+| Endringar frå Builder forsvinn etter deploy | Dei er ikkje henta inn i Git.                                                                                |
+| Deploy av bundlen feilar på nettstadnamnet  | Målorgen har ikkje `Aa_registeret1`. Sjå [Namn på nettstaden](#namn-på-nettstaden).                          |
+| `urlPathPrefix ... isn't valid` i ny org    | Network og bundle i same deploy. Deploy bundlen etter resten, sjå [Namn på nettstaden](#namn-på-nettstaden). |
 
 ## Kjelder
 

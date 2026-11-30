@@ -667,6 +667,43 @@ function Resolve-TargetOrg {
     if (-not $script:TargetOrg) { throw 'No target org is configured. Pass -OrgAlias or set defaultOrgAlias.' }
 }
 
+function Get-DeploySourceGroups {
+    param([string[]]$Roots)
+    $groups = @{ Base = [Collections.Generic.List[string]]::new(); Experiences = [Collections.Generic.List[string]]::new() }
+    # A new org cannot create an ExperienceBundle in the same deployment as its Network,
+    # so experiences folders are collected separately and deployed last.
+    $collect = {
+        param([string]$Path)
+        $hasExperiences = @(Get-ChildItem -LiteralPath $Path -Directory -Recurse -Filter 'experiences' -ErrorAction SilentlyContinue).Count -gt 0
+        if (-not $hasExperiences) { $groups.Base.Add($Path); return }
+        foreach ($entry in @(Get-ChildItem -LiteralPath $Path | Sort-Object Name)) {
+            $child = "$Path/$($entry.Name)"
+            if ($entry.PSIsContainer -and $entry.Name -eq 'experiences') { $groups.Experiences.Add($child) }
+            elseif ($entry.PSIsContainer) { & $collect $child }
+            else { $groups.Base.Add($child) }
+        }
+    }
+    foreach ($root in $Roots) {
+        if (Test-Path -LiteralPath $root -PathType Container) { & $collect $root.TrimEnd('/') }
+    }
+    return $groups
+}
+
+function Invoke-OrderedDeploy {
+    param([string[]]$Roots, [string[]]$DefaultSourceArguments, [string[]]$ExtraArguments = @(), [switch]$PlanOnly)
+    $prefix = @('project', 'deploy', 'start', '--target-org', $script:TargetOrg)
+    $suffix = @('--ignore-conflicts') + $ExtraArguments
+    $groups = Get-DeploySourceGroups -Roots $Roots
+    if ($groups.Experiences.Count -eq 0) {
+        Invoke-Sf ($prefix + $DefaultSourceArguments + $suffix) -PlanOnly:$PlanOnly | Out-Null
+        return
+    }
+    if ($groups.Base.Count -gt 0) {
+        Invoke-Sf ($prefix + @($groups.Base | ForEach-Object { '--source-dir', $_ }) + $suffix) -PlanOnly:$PlanOnly | Out-Null
+    }
+    Invoke-Sf ($prefix + @($groups.Experiences | ForEach-Object { '--source-dir', $_ }) + $suffix) -PlanOnly:$PlanOnly | Out-Null
+}
+
 function Invoke-PostStep {
     param([string]$Step)
     switch ($Step) {
@@ -674,7 +711,8 @@ function Invoke-PostStep {
             if ($FullDeploy) {
                 Invoke-Sf @('project', 'delete', 'tracking', '--target-org', $script:TargetOrg, '--no-prompt') -PlanOnly:$script:DryRun | Out-Null
             }
-            Invoke-Sf @('project', 'deploy', 'start', '--target-org', $script:TargetOrg, '--ignore-conflicts') -PlanOnly:$script:DryRun | Out-Null
+            $packageRoots = @($script:SfdxProject.packageDirectories | ForEach-Object { [string]$_.path })
+            Invoke-OrderedDeploy -Roots $packageRoots -DefaultSourceArguments @() -PlanOnly:$script:DryRun
             Invoke-Sf @('project', 'reset', 'tracking', '--target-org', $script:TargetOrg, '--no-prompt') -PlanOnly:$script:DryRun | Out-Null
             if (-not $FullDeploy) {
                 Write-RunLine 'Only tracked changes were deployed. If metadata is missing in the org, run: create-scratch-org.bat -Redeploy'
@@ -984,7 +1022,7 @@ function Invoke-CoverageCheck {
         if ($installResult.ExitCode -ne 0) { throw "Coverage package installation failed (exit $($installResult.ExitCode)): $($installResult.Output -join "`n")" }
     }
     if (-not $CoverageSkipDeploy) {
-        Invoke-Sf @('project', 'deploy', 'start', '--target-org', $script:TargetOrg, '--source-dir', 'force-app', '--ignore-conflicts', '--json') | Out-Null
+        Invoke-OrderedDeploy -Roots @('force-app') -DefaultSourceArguments @('--source-dir', 'force-app') -ExtraArguments @('--json')
     }
     if ($runAll) {
         $waitResult = Invoke-External -Executable 'sf' -Arguments @('apex', 'run', 'test', '--target-org', $script:TargetOrg, '--code-coverage', '--wait', '120', '--json')

@@ -2,8 +2,8 @@
   "appPageId" : "243ab891-940a-4e29-8684-27d02286cee1",
   "componentName" : "siteforce:dynamicLayout",
   "dataProviders" : [ ],
-  "id" : "83750504-a8d5-442a-936b-d070cbb6a6c7",
-  "label" : "Kontaktpersoner",
+  "id" : "195a6eed-804b-4c57-9fac-37c7d0064313",
+  "label" : "Mine kontaktpersoner",
   "regions" : [
     {
       "components" : [

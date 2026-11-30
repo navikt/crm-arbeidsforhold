@@ -96,6 +96,16 @@
                 },
                 {
                   "componentAttributes": {
+                    "title": "Aa-registeret - Søknad"
+                  },
+                  "componentName": "c:aareg_mainBanner",
+                  "id": "a42cfc62-8e71-49b2-bd20-c177d6587a50",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
                     "linkToDataElements": "https://navikt.github.io/aareg/om_tjenestene/soke_om_tilgang.html",
                     "linkToTermsOfUse": "https://nav.no/no/nav-og-samfunn/samarbeid/tilgang-til-arbeidsgiver-og-arbeidstakerregisteret-aa-registeret/Bruksvilkår_for_tilgang_til_Aa-registeret.pdf",
                     "recordId": "{!recordId}"

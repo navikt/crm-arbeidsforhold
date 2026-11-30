@@ -60,6 +60,28 @@
                 },
                 {
                   "componentAttributes": {
+                    "title": "Aa-registeret - Henvendelse"
+                  },
+                  "componentName": "c:aareg_mainBanner",
+                  "id": "eb104903-dbeb-469c-8843-323716858baa",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "firstHref": "Hjem",
+                    "secondHref": "Mine meldinger",
+                    "thirdHref": "Henvendelse"
+                  },
+                  "componentName": "c:aareg_breadcrumbs",
+                  "id": "e5cdcedd-f4e7-44f0-b481-d0c8eeeb1ffc",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
                     "alertopen": "",
                     "alerttext": "Dialogen er lukket",
                     "header": "Henvendelse til NAV",

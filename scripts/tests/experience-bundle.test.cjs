@@ -6,7 +6,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '../..');
-const BUNDLE = 'force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1';
+const BUNDLE = 'force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1';
 const VIEWS = path.join(ROOT, BUNDLE, 'views');
 
 function findList(node, name) {
@@ -62,5 +62,13 @@ test('every view with the decorator switches to the production decorator on PROD
     const missing = decoratedViews
         .map(({ file }) => `${BUNDLE}/views/${file}`.normalize('NFC'))
         .filter((file) => !replaced.has(file));
+    assert.deepEqual(missing, []);
+});
+
+test('every replacement targets a file that exists', () => {
+    const project = JSON.parse(fs.readFileSync(path.join(ROOT, 'sfdx-project.json'), 'utf8'));
+    const missing = project.replacements
+        .map((replacement) => replacement.filename)
+        .filter((filename) => !fs.existsSync(path.join(ROOT, filename)));
     assert.deepEqual(missing, []);
 });

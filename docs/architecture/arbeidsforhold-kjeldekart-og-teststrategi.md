@@ -59,7 +59,7 @@ P360 har ein intern jobbmodell med idempotens, lease/claim, retry/backoff og bat
 
 ### 7. Experience Cloud-ruter
 
-Experience Bundle under `force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1` koplar ruter til LWC-visningar. Kjeldekonfigurasjonen viser mellom anna Home, Ny søknad, Mine søknader, Mine avtalar, Ny melding, Mine meldingar og record-detaljruter for søknad, avtale og tråd. Dette er **kjeldeføring**, ikkje bevis på at same bundle eller rute er aktiv i org-en no. Dei historiske org-oppslaga viste metadata-nærvær, ikkje publisert side eller effektiv brukartilgang.
+Experience Bundle under `force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1` koplar ruter til LWC-visningar. Kjeldekonfigurasjonen viser mellom anna Home, Ny søknad, Mine søknader, Mine avtalar, Ny melding, Mine meldingar og record-detaljruter for søknad, avtale og tråd. Dette er **kjeldeføring**, ikkje bevis på at same bundle eller rute er aktiv i org-en no. Dei historiske org-oppslaga viste metadata-nærvær, ikkje publisert side eller effektiv brukartilgang.
 
 ## Datagraf for sentrale record-typar
 

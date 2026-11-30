@@ -71,7 +71,7 @@ scratch, og publiser nettstaden:
 
 ```bash
 sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold
-sf community publish --name "Aa-registret" --target-org crm-arbeidsforhold
+sf community publish --name "Aa-registeret" --target-org crm-arbeidsforhold
 ```
 
 Sida blir då tilgjengeleg på `/aaregisteret/s/min-profil`.

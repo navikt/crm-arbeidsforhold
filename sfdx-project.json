@@ -180,7 +180,7 @@
     },
     "replacements": [
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/agreementDetailFlex.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/agreementDetailFlex.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -191,7 +191,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/applicationDetailFlex.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/applicationDetailFlex.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -202,7 +202,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/arbeidsgiver.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/arbeidsgiver.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -213,7 +213,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/home.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/home.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -224,7 +224,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/minProfil.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/minProfil.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -235,7 +235,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/mineAvtaler.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/mineAvtaler.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -246,7 +246,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/mineMeldinger.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/mineMeldinger.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -257,7 +257,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/mineSøknader.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/mineSøknader.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -268,7 +268,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/nyMelding.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/nyMelding.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -279,7 +279,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/nySøknadAaRegistret.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/nySøknadAaRegistret.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -290,7 +290,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/privatperson.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/privatperson.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -301,7 +301,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/samarbeidspartner.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/samarbeidspartner.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -312,7 +312,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/threadDetailFlex.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/threadDetailFlex.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -323,7 +323,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/views/kontaktpersoner.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/views/mineKontaktpersoner.json",
             "stringToReplace": "\"Dev\"",
             "replaceWithEnv": "HEADER_ENV_REPLACER",
             "replaceWhenEnv": [
@@ -334,7 +334,7 @@
             ]
         },
         {
-            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1/config/aaRegistret.json",
+            "filename": "force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1/config/aaRegisteret.json",
             "regexToReplace": "(?<=\"isActive\" : )true(?=,\\s+\"trustedSiteName\" : \"(?:Dekoratøren|\\*\\.googletagmanager\\.com|navtest\\.boost\\.ai|\\*\\.dev\\.nav\\.no|oauth2 session)\")",
             "replaceWithEnv": "DEV_TRUSTED_SITE_ACTIVE",
             "replaceWhenEnv": [

@@ -32,7 +32,7 @@ flowchart TD
 | `AAREG_EntryPortalController`                                       | `getPortal`, `decide` og `getOrganizations(roleKey)` for portalen og rollesidene.                                                                                                                                                                           |
 | `aaregEntryPortal` (LWC)                                            | Ligg på heimesida. Viser rolleval når brytaren er på, elles dagens forside.                                                                                                                                                                                 |
 | `aaregRolePage` (LWC)                                               | Rolleside med `roleKey` som designattributt. «Rolle: … / Bytt rolle» øvst, søkbar veljar som alltid er synleg, og tilgangen blir sjekka straks ei virksomheit er vald. Tenestene blir viste i to kolonnar: søknad og avtaler, og brukarstøtte og meldingar. |
-| Sidene `Arbeidsgiver__c`, `Samarbeidspartner__c`, `Privatperson__c` | Experience Cloud-sider i `Aa_registret1`.                                                                                                                                                                                                                   |
+| Sidene `Arbeidsgiver__c`, `Samarbeidspartner__c`, `Privatperson__c` | Experience Cloud-sider i `Aa_registeret1`.                                                                                                                                                                                                                  |
 | `aaregPortalNav` (LWC)                                              | Brødsmulesti og kontekstlinje øvst på portalsidene. Smal skjerm får «Tilbake til …» i staden for stien. Blir berre vist når portalbrytaren er på.                                                                                                           |
 | `aaregPortalContext` (JS)                                           | Hugsar rolle, organisasjonsnummer og namnet frå veljaren for økta (`sessionStorage`), og byggjer stien. Ingen personopplysningar.                                                                                                                           |
 | Aksel-byggjesteinar (LWC)                                           | `aaregLinkPanel`, `aaregAlert`, `aaregTextField`, `aaregLoader` og `aaregIcon`. Felles utsjånad for alle portalsidene.                                                                                                                                      |
@@ -118,15 +118,15 @@ Skjerma personar ser alltid dagens forside (ADR-0008).
 
 ## Deploy av Experience-sidene
 
-Bundlen `Aa_registret1` ligg i `force-app/unpackagable-with-auto-deploy/experiences`. Han har dekoratøren frå SIT2,
+Bundlen `Aa_registeret1` ligg i `force-app/unpackagable-with-auto-deploy/experiences`. Han har dekoratøren frå SIT2,
 `c:aaregEntryPortal` i `views/home.json` og rutene og visingane for `arbeidsgiver`, `samarbeidspartner` og
 `privatperson`. Han er unnateken frå `**/experiences` i `.forceignore`. Derfor blir han med i
 `sf project deploy start --source-dir force-app`, og han blir deploya automatisk til SIT2 og PROD saman med pakka.
 Replacements i `sfdx-project.json` byter dekoratørmiljøet `"Dev"` til `"Prod"` når workflowen set
-`DEPLOY_DESTINATION=PROD`. Same vilkår slår av dev- og testpostane i CSP-lista i `config/aaRegistret.json`
+`DEPLOY_DESTINATION=PROD`. Same vilkår slår av dev- og testpostane i CSP-lista i `config/aaRegisteret.json`
 (`*.dev.nav.no`, `dekoratoren.ekstern.dev.nav.no`, `login.ekstern.dev.nav.no`, `navtest.boost.ai` og
-`*.googletagmanager.com`). `https://*.nav.no` står att fordi dekoratøren krev han
-(`https://www.nav.no/dekoratoren/api/csp`), og han dekkjer òg `*.dev.nav.no`. Køyr `sf community publish --name "Aa-registret"` etter deploy.
+`*.googletagmanager.com`). `https://*.nav.no` står att for å dekkje alle vertane dekoratøren kan bruke
+(`https://www.nav.no/dekoratoren/api/csp`), og han dekkjer òg `*.dev.nav.no`. Køyr `sf community publish --name "Aa-registeret"` etter deploy.
 Føresetnader i orgen, verifisering og feilsøking for dekoratøren står i
 [Aa-registeret-nettstaden og Nav-dekoratøren](../../surfaces/aaregisteret-nettstad.md).
 
