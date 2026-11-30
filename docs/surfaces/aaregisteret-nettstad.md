@@ -12,6 +12,8 @@ Den eksterne nettstaden «Aa-registeret» er Experience Cloud-bundlen `Aa_regist
 Denne sida skildrar korleis oppsettet heng saman, kva som må vere på plass i orgen, og korleis det blir verifisert.
 Kvifor bundlen ligg i Git og blir deploya automatisk, står i
 [ADR-0009](../adr/0009-experience-bundle-i-git-med-auto-deploy.md).
+Praktiske steg før og etter utrulling til SIT2 og PROD står i
+[utrullingsrunbooken](../operations/utrulling-aaregisteret-nettstad.md).
 
 Innhaldet byggjer på ein tidlegare manuell oppskrift på greina `decorator`. Det som gjaldt manuelt byte i Experience
 Builder og mellombels endring i `.forceignore`, er erstatta av auto-deployen under.
