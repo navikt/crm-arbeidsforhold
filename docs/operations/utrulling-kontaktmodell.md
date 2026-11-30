@@ -70,7 +70,10 @@ Kontrollert med berre lesing før merge:
 2. Regresjonstest som ekstern brukar med brytarane av: ny søknad, innsending og stadfesting, kontaktskjema,
    meldingar med vedlegg, «Mine søknader», «Mine avtaler» og «Mine meldingar».
 3. Saksbehandlarar: opne søknad og avtale, gjer vedtak, og kontroller at P360-arkiveringa oppfører seg som før.
-4. Patch og publiser Experience-sidene etter [stega under](#experience-sidene), med godkjenning.
+4. Dashbordet `Aa-registeret Kontaktmodell` køyrer som fast brukar (`SpecifiedUser`). Kontroller kven som er
+   køyrebrukar etter installasjonen, og at mappa `Aa-registeret Kontaktmodell` berre er delt med admin- og
+   saksbehandlargruppene som skal sjå samla tal.
+5. Patch og publiser Experience-sidene etter [stega under](#experience-sidene), med godkjenning.
 
 ### 3. Produksjon (menneske, godkjenning frå Team Platforce)
 
@@ -88,6 +91,8 @@ Installasjon og etterkontroll:
 - [ ] Set tilbake brytarverdiar som vart skrivne over, dersom nokon var endra.
 - [ ] Røyktest i fase 1 «Mørk»: same flyt som i SIT2. Ingen nye faner eller sider skal vere synlege for
       brukarar utan dei nye løyvesetta.
+- [ ] Kontroller køyrebrukaren for dashbordet `Aa-registeret Kontaktmodell` og at mappa berre er delt med
+      grupper som skal sjå samla tal for kontaktmodellen.
 - [ ] Ikkje tildel `AAREG_ContactModel_Pilot` eller `AAREG_ContactModel_Admin` før fasen krev det.
 - [ ] Patch og publiser Experience-sidene i eit avtalt vindauge.
 
