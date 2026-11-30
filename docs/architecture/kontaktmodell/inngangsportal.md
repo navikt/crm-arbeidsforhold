@@ -118,14 +118,17 @@ Skjerma personar ser alltid dagens forside (ADR-0008).
 
 ## Deploy av Experience-sidene
 
-`.forceignore` utelèt `**/experiences`. Derfor blir `home.json` og rolle-rutene/-visingane ikkje med i ein vanleg
-`sf project deploy start`. Repo-bundelen er dessutan ute av synk med orgen og blir avvist i heilskap. Gjer slik i
-scratch:
+Bundlen `Aa_registret1` ligg i `force-app/unpackagable-with-auto-deploy/experiences`. Han har dekoratøren frå SIT2,
+`c:aaregEntryPortal` i `views/home.json` og rutene og visingane for `arbeidsgiver`, `samarbeidspartner` og
+`privatperson`. Han er unnateken frå `**/experiences` i `.forceignore`. Derfor blir han med i
+`sf project deploy start --source-dir force-app`, og han blir deploya automatisk til SIT2 og PROD saman med pakka.
+Replacements i `sfdx-project.json` byter dekoratørmiljøet `"Dev"` til `"Prod"` når workflowen set
+`DEPLOY_DESTINATION=PROD`. Same vilkår slår av dev- og testpostane i CSP-lista i `config/aaRegistret.json`
+(`*.dev.nav.no`, `dekoratoren.ekstern.dev.nav.no`, `login.ekstern.dev.nav.no`, `navtest.boost.ai` og
+`*.googletagmanager.com`). Køyr `sf community publish --name "Aa-registret"` etter deploy.
 
-1. Hent `ExperienceBundle:Aa_registret1` frå orgen inn i eit mellombels SFDX-prosjekt.
-2. Kopier inn `routes/` og `views/` for `arbeidsgiver`, `samarbeidspartner` og `privatperson`, og byt
-   `c:aareg_home` til `c:aaregEntryPortal` i `views/home.json`.
-3. Deploy frå det mellombelse prosjektet og køyr `sf community publish --name "Aa-registret"`.
+`scripts/experience-patch.cjs` kan framleis brukast til å leggje kontaktmodellendringane på ein bundle som er henta
+frå ein org.
 
 Brødsmulestien er lagd inn som første komponent i innhaldsseksjonen i `views/` for rollesidene, `minProfil`,
 `mineSøknader`, `mineAvtaler`, `mineMeldinger`, `nyMelding`, `nySøknadAaRegistret`, `applicationDetailFlex`,

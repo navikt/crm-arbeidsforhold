@@ -1,0 +1,12 @@
+{
+  "activeViewId" : "498e06ac-8195-4930-af07-88f2f4ca09b3",
+  "appPageId" : "243ab891-940a-4e29-8684-27d02286cee1",
+  "configurationTags" : [ ],
+  "devName" : "Mine_Avtaler__c",
+  "id" : "9146f5ff-e907-4ff4-8ffe-851979f26725",
+  "label" : "Mine Avtaler",
+  "pageAccess" : "UseParent",
+  "routeType" : "custom-mine-avtaler",
+  "type" : "route",
+  "urlPrefix" : "mine-avtaler"
+}

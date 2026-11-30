@@ -1,0 +1,65 @@
+{
+  "appPageId" : "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName" : "siteforce:sldsOneColLayout",
+  "dataProviders" : [ ],
+  "id" : "b0693718-5bb0-4909-85da-8e660bb22d42",
+  "label" : "Agreement Detail",
+  "regions" : [ {
+    "id" : "320639bc-73e8-4d0a-87a3-6dd256b307ca",
+    "regionName" : "header",
+    "type" : "region"
+  }, {
+    "components" : [ {
+      "componentAttributes" : {
+        "recordId" : "{!recordId}"
+      },
+      "componentName" : "forceCommunity:recordHeadline",
+      "id" : "9af3fe47-cbe0-4803-ac5e-f36ef3853761",
+      "renderPriority" : "NEUTRAL",
+      "renditionMap" : { },
+      "type" : "component"
+    }, {
+      "componentAttributes" : {
+        "detailsTabLabel" : "Details",
+        "discussionsTabLabel" : "Feed",
+        "recordId" : "{!recordId}",
+        "relatedTabLabel" : "Related",
+        "tab1Type" : "details",
+        "tab2Type" : "related",
+        "tab3Type" : "chatter",
+        "tab4Type" : "none",
+        "timelineTabLabel" : "Activity"
+      },
+      "componentName" : "forceCommunity:recordHomeTabs",
+      "id" : "10ed9eb2-485a-4b6b-915f-4e46423b018d",
+      "renderPriority" : "NEUTRAL",
+      "renditionMap" : { },
+      "type" : "component"
+    } ],
+    "id" : "83ea5023-6cb7-4144-9d47-09eb520f7ba8",
+    "regionName" : "content",
+    "type" : "region"
+  }, {
+    "id" : "74ccb8bf-89fd-4a32-8b26-0ea036f4a0e7",
+    "regionName" : "footer",
+    "type" : "region"
+  }, {
+    "components" : [ {
+      "componentAttributes" : {
+        "customHeadTags" : "",
+        "description" : "",
+        "title" : "{!Record._Object}: {!Record._Title}"
+      },
+      "componentName" : "forceCommunity:seoAssistant",
+      "id" : "b04e5833-0e96-4fd7-91cc-c104dd891713",
+      "renditionMap" : { },
+      "type" : "component"
+    } ],
+    "id" : "236c0406-af0b-4697-ba35-8a14eda5ff42",
+    "regionName" : "sfdcHiddenRegion",
+    "type" : "region"
+  } ],
+  "themeLayoutType" : "Inner",
+  "type" : "view",
+  "viewType" : "detail-a1c"
+}

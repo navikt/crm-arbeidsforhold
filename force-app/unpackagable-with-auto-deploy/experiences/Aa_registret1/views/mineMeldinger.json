@@ -1,0 +1,116 @@
+{
+  "appPageId": "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName": "siteforce:dynamicLayout",
+  "dataProviders": [],
+  "id": "5900e79e-153c-47a7-9894-2b09fa7881cc",
+  "label": "Mine Meldinger",
+  "regions": [
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "fffe6e9b-0bd0-4fb1-ba31-8f5a2eb74e3e",
+              "columns": [
+                {
+                  "UUID": "bcf5729e-3feb-4e55-9c34-4e03017fc244",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "fffe6e9b-0bd0-4fb1-ba31-8f5a2eb74e3e",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:mainContent",
+                  "id": "992cc963-b19e-4453-a74e-a59c566a6288",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "context": "Privatperson",
+                    "env": "Dev"
+                  },
+                  "componentName": "c:decoratorHeader",
+                  "id": "4e42bc32-57b1-4ffa-880e-3bd908aa8b8f",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aaregPortalNav",
+                  "id": "16f952b3-8d53-436f-936c-879769630d82",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aareg_myThreads",
+                  "id": "3fcf6489-8a34-4f12-b94a-1198eaefe335",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:decoratorFooter",
+                  "id": "a5cf2e0a-1d60-43c9-bab3-be0b57824ec3",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "bcf5729e-3feb-4e55-9c34-4e03017fc244",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "78783b6e-f74c-42d3-8b79-8469953342cc",
+      "regionName": "content",
+      "type": "region"
+    },
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "customHeadTags": "",
+            "description": "",
+            "title": "Mine Meldinger"
+          },
+          "componentName": "forceCommunity:seoAssistant",
+          "id": "456b7398-2ab8-48a7-8970-e3362d5a6a2a",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "4febfc50-648c-4b62-a44b-e6321691a108",
+      "regionName": "sfdcHiddenRegion",
+      "type": "region"
+    }
+  ],
+  "themeLayoutType": "Inner",
+  "type": "view",
+  "viewType": "custom-mine-meldinger"
+}

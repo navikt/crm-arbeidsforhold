@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SOURCE_BUNDLE = path.resolve(__dirname, '../force-app/unpackagable/experiences/Aa_registret1');
+const SOURCE_BUNDLE = path.resolve(__dirname, '../force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1');
 const NAV_COMPONENT = 'c:aaregPortalNav';
 const ENTRY_COMPONENT = 'c:aaregEntryPortal';
 const LEGACY_HOME_COMPONENT = 'c:aareg_home';

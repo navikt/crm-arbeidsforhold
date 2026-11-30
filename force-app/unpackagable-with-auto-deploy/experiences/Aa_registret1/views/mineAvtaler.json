@@ -1,0 +1,116 @@
+{
+  "appPageId": "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName": "siteforce:dynamicLayout",
+  "dataProviders": [],
+  "id": "498e06ac-8195-4930-af07-88f2f4ca09b3",
+  "label": "Mine Avtaler",
+  "regions": [
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "61649b9a-2ced-4b4e-9b3e-55cf114a503d",
+              "columns": [
+                {
+                  "UUID": "c899f58c-196c-46fd-a592-5578d1df57f3",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "61649b9a-2ced-4b4e-9b3e-55cf114a503d",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:mainContent",
+                  "id": "e2e95343-fb87-41c4-9c11-b9640dbf38da",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "context": "Arbeidsgiver",
+                    "env": "Dev"
+                  },
+                  "componentName": "c:decoratorHeader",
+                  "id": "cbd30170-de74-4130-b250-e5ff969b4c97",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aaregPortalNav",
+                  "id": "caefe5de-0485-473c-96ec-cbde14e33620",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aareg_myAgreements",
+                  "id": "627ac5d7-5496-47a4-9375-73b1d0064e4d",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:decoratorFooter",
+                  "id": "d893b482-16ba-4865-b355-e2eaff4c5415",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "c899f58c-196c-46fd-a592-5578d1df57f3",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "7b99e56d-5ff1-4c66-917e-cd8f4304ff7f",
+      "regionName": "content",
+      "type": "region"
+    },
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "customHeadTags": "",
+            "description": "",
+            "title": "Mine Avtaler"
+          },
+          "componentName": "forceCommunity:seoAssistant",
+          "id": "e1adbd3f-17fe-43da-9141-3dd39961e9ea",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "e6bed987-32ad-480a-b480-2b975bdc37b0",
+      "regionName": "sfdcHiddenRegion",
+      "type": "region"
+    }
+  ],
+  "themeLayoutType": "Inner",
+  "type": "view",
+  "viewType": "custom-mine-avtaler"
+}

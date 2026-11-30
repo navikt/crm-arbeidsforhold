@@ -1,0 +1,184 @@
+{
+  "appPageId": "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName": "siteforce:dynamicLayout",
+  "dataProviders": [],
+  "id": "da04e8bb-7a33-4f88-a743-4b20eb473b45",
+  "label": "Application Detail Flex",
+  "regions": [
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "00765080-81d4-4c4d-9863-ea1c6d40ba98",
+              "columns": [
+                {
+                  "UUID": "c7c463ff-d3ed-44ed-a01c-196e83395c01",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "00765080-81d4-4c4d-9863-ea1c6d40ba98",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {
+                    "context": "Privatperson",
+                    "env": "Dev"
+                  },
+                  "componentName": "c:decoratorHeader",
+                  "id": "bce30d6e-5a51-4dc7-8619-27c8f3b88756",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "c7c463ff-d3ed-44ed-a01c-196e83395c01",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        },
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "f5ecf4c0-bc92-4fe7-9eab-69d3d658b9b6",
+              "columns": [
+                {
+                  "UUID": "9cc69257-ff16-4ce8-bac6-74d0e6b4a40e",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "f5ecf4c0-bc92-4fe7-9eab-69d3d658b9b6",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aaregPortalNav",
+                  "id": "fee06159-ae0e-4598-8e8c-90e6dcc15a07",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "linkToDataElements": "https://navikt.github.io/aareg/om_tjenestene/soke_om_tilgang.html",
+                    "linkToTermsOfUse": "https://nav.no/no/nav-og-samfunn/samarbeid/tilgang-til-arbeidsgiver-og-arbeidstakerregisteret-aa-registeret/Bruksvilkår_for_tilgang_til_Aa-registeret.pdf",
+                    "recordId": "{!recordId}"
+                  },
+                  "componentName": "c:aareg_application",
+                  "id": "c1c93812-2094-4800-ba0d-0a13f46868c4",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "9cc69257-ff16-4ce8-bac6-74d0e6b4a40e",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        },
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "dd41bfb9-2851-4aea-ab81-2b3b782c20d8",
+              "columns": [
+                {
+                  "UUID": "7bd28718-3e7b-40df-8711-167bf71feac3",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "dd41bfb9-2851-4aea-ab81-2b3b782c20d8",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:decoratorFooter",
+                  "id": "654f02e5-c676-4ab0-bd16-0bc382e678e3",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "7bd28718-3e7b-40df-8711-167bf71feac3",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "dffd60f8-e8bc-4fee-b5b9-dc5518db3c5e",
+      "regionName": "content",
+      "type": "region"
+    },
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "customHeadTags": "",
+            "description": "",
+            "title": "{!Record._Object}: {!Record._Title}"
+          },
+          "componentName": "forceCommunity:seoAssistant",
+          "id": "52ab93fd-5509-4bb6-b959-562cc3ae1967",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "b814bdcf-03ef-411d-815e-f362106c1b27",
+      "regionName": "sfdcHiddenRegion",
+      "type": "region"
+    }
+  ],
+  "themeLayoutType": "Inner",
+  "type": "view",
+  "viewType": "detail-a1e"
+}

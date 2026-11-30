@@ -25,14 +25,14 @@ Ingen metadata blir sletta eller omdøypt, så det trengst ingen opprydding ette
 
 ## Kva pakka ikkje tek med
 
-| Endring                                                                 | Korleis                                                                            | Kven                |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------- |
-| Experience-sidene i `force-app/unpackagable/experiences/Aa_registret1`  | Patch og publisering, sjå [Experience-sidene](#experience-sidene).                 | Menneske, per org   |
-| Tildeling av `AAREG_ContactModel_Pilot` og `AAREG_ContactModel_Admin`   | Først i fasen som krev det. Ikkje ved installasjon.                                | Forvaltning         |
-| Verdiar i `Feature_Flag__mdt`                                           | Postane ligg i pakka. Ei oppgradering skriv over verdiar sette i Setup (R1).       | Leveranse via pakka |
-| Contacts to Multiple Accounts (`enableRelateContactToMultipleAccounts`) | Org-innstilling som må vere på (R11).                                              | Menneske, per org   |
-| Grensa for feltsporing på objekta                                       | Kontroller at nye sporingsfelt ikkje sprengjer grensa.                             | Menneske, per org   |
-| GitHub-oppsett for gjenbrukbar scratch-org (secrets og vars)            | Gjeld berre CI. Sjå [gjenbrukbar scratch-org](reusable-scratch-org-validation.md). | Repoeigar           |
+| Endring                                                                                 | Korleis                                                                            | Kven                |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------- |
+| Experience-sidene i `force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1` | Patch og publisering, sjå [Experience-sidene](#experience-sidene).                 | Menneske, per org   |
+| Tildeling av `AAREG_ContactModel_Pilot` og `AAREG_ContactModel_Admin`                   | Først i fasen som krev det. Ikkje ved installasjon.                                | Forvaltning         |
+| Verdiar i `Feature_Flag__mdt`                                                           | Postane ligg i pakka. Ei oppgradering skriv over verdiar sette i Setup (R1).       | Leveranse via pakka |
+| Contacts to Multiple Accounts (`enableRelateContactToMultipleAccounts`)                 | Org-innstilling som må vere på (R11).                                              | Menneske, per org   |
+| Grensa for feltsporing på objekta                                                       | Kontroller at nye sporingsfelt ikkje sprengjer grensa.                             | Menneske, per org   |
+| GitHub-oppsett for gjenbrukbar scratch-org (secrets og vars)                            | Gjeld berre CI. Sjå [gjenbrukbar scratch-org](reusable-scratch-org-validation.md). | Repoeigar           |
 
 ## Status i SIT2 før installasjon
 

@@ -93,7 +93,7 @@ installert manuelt med `package-promotion.yml`, med godkjenning frå Team Platfo
 
 ## R14: Experience-sidene steg for steg
 
-Pakka tek ikkje med `force-app/unpackagable/experiences/Aa_registret1`. Desse filene må deployast manuelt:
+Pakka tek ikkje med `force-app/unpackagable-with-auto-deploy/experiences/Aa_registret1`. Desse filene må deployast manuelt:
 
 | Filer                                                                                                                                                                 | Endring                                                                                            |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |

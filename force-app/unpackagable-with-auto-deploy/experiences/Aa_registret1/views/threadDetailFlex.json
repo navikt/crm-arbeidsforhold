@@ -1,0 +1,121 @@
+{
+  "appPageId": "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName": "siteforce:dynamicLayout",
+  "dataProviders": [],
+  "id": "b1d9d9a9-e0f5-45ef-a660-23fd161623b5",
+  "label": "Thread Detail Flex",
+  "regions": [
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "c1824739-2805-4cd1-874b-8cd17130cc84",
+              "columns": [
+                {
+                  "UUID": "c4e2014b-cc19-45ca-9ce0-9427d09ea9d4",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "c1824739-2805-4cd1-874b-8cd17130cc84",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:mainContent",
+                  "id": "627c031f-8eaa-4369-904c-6a690f8e9a95",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "context": "Privatperson",
+                    "env": "Dev"
+                  },
+                  "componentName": "c:decoratorHeader",
+                  "id": "13f4dab7-2338-41f6-987a-ce79de082ab0",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aaregPortalNav",
+                  "id": "6c0f2b7e-4d1a-4f3e-9a5b-2e8d7c1f0a93",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "alertopen": "",
+                    "alerttext": "Dialogen er lukket",
+                    "header": "Henvendelse til NAV",
+                    "recordId": "{!recordId}"
+                  },
+                  "componentName": "c:crmMessagingCommunityThreadViewer",
+                  "id": "8ee63b9f-3c8b-4743-ad31-864211a26a61",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:decoratorFooter",
+                  "id": "c7f2f933-41fb-4106-85b0-00908f11a6b6",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "c4e2014b-cc19-45ca-9ce0-9427d09ea9d4",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "894e3e83-0d45-4266-8ee2-34bdb4dc03e0",
+      "regionName": "content",
+      "type": "region"
+    },
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "customHeadTags": "",
+            "description": "",
+            "title": "{!Record._Object}: {!Record._Title}"
+          },
+          "componentName": "forceCommunity:seoAssistant",
+          "id": "2ddd733a-faba-494b-856d-0faeb1536b5e",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "ce60855b-7dc6-4082-b350-4d28f2d6b226",
+      "regionName": "sfdcHiddenRegion",
+      "type": "region"
+    }
+  ],
+  "themeLayoutType": "Inner",
+  "type": "view",
+  "viewType": "detail-a1j"
+}
