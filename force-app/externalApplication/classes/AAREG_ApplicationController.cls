@@ -8,6 +8,15 @@ public without sharing class AAREG_ApplicationController {
     private static final String DRAFT_APPLICATION = 'Draft';
     private static final String NEW_APPLICATION = 'New';
     private static final String IN_PROGRESS = 'In Progress';
+    @TestVisible
+    private static final String ATTACHMENT_ACCESS_DENIED = 'Access to the application is denied.';
+    @TestVisible
+    private static final String ATTACHMENT_ACCESS_UNVERIFIED = 'Unable to verify application access.';
+    private static final Set<String> SUBMISSION_FIELDS = new Set<String>{
+        'Casehandler_Status__c',
+        'ApplicationSubmittedDate__c',
+        'AA_ApplicationArchived__c'
+    };
     private static Datetime dt = System.now();
     @TestVisible
     private static Boolean forceSanitizeAllowedBranch = false;
@@ -75,6 +84,87 @@ public without sharing class AAREG_ApplicationController {
         );
     }
 
+    /**
+     * Returns the attachments associated with an application and their current selection state.
+     * Enforces user-mode access to the application and files and checks the signed-in user's Altinn rights.
+     *
+     * @param applicationId The application whose attachments are requested.
+     * @return The application's current attachment selection.
+     * @throws AuraHandledException If access is denied or the Altinn decision cannot be verified.
+     */
+    @AuraEnabled
+    public static List<AttachmentSelection> getApplicationAttachments(Id applicationId) {
+        if (applicationId == null) {
+            throw attachmentAccessError('An application is required.');
+        }
+
+        List<Application__c> applications = [
+            SELECT OrganizationNumber__c
+            FROM Application__c
+            WHERE Id = :applicationId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+        if (applications.isEmpty()) {
+            throw attachmentAccessError(ATTACHMENT_ACCESS_DENIED);
+        }
+
+        User currentUser = [
+            SELECT LastUsedOrganization__c
+            FROM User
+            WHERE Id = :UserInfo.getUserId()
+            LIMIT 1
+        ];
+        String organizationNumber = currentUser.LastUsedOrganization__c;
+        if (String.isBlank(organizationNumber) || organizationNumber != applications[0].OrganizationNumber__c) {
+            throw attachmentAccessError(ATTACHMENT_ACCESS_DENIED);
+        }
+
+        AltinnCalloutService.AltinnRightsResponse response = AAREG_CommunityUtils.getUserRights(
+            UserInfo.getUserId(),
+            organizationNumber,
+            'nav_arbeidsforhold_aa-registeret-sok-tilgang'
+        );
+        Boolean permitted = false;
+        Boolean denied = false;
+        if (response?.rights != null) {
+            for (AltinnCalloutService.Right right : response.rights) {
+                if (right.Action == 'Access' && right.Decision == 'Permit') {
+                    permitted = true;
+                } else if (right.Action == 'Access' && right.Decision == 'Deny') {
+                    denied = true;
+                }
+            }
+        }
+        if (denied) {
+            throw attachmentAccessError(ATTACHMENT_ACCESS_DENIED);
+        }
+        if (response?.success != true || !permitted) {
+            throw attachmentAccessError(ATTACHMENT_ACCESS_UNVERIFIED);
+        }
+
+        List<AttachmentSelection> attachments = new List<AttachmentSelection>();
+        for (ContentDocumentLink link : [
+            SELECT ContentDocumentId, ContentDocument.Title
+            FROM ContentDocumentLink
+            WHERE LinkedEntityId = :applicationId
+            WITH USER_MODE
+        ]) {
+            AttachmentSelection attachment = new AttachmentSelection();
+            attachment.contentDocumentId = link.ContentDocumentId;
+            attachment.title = link.ContentDocument.Title;
+            attachment.selected = true;
+            attachments.add(attachment);
+        }
+        return attachments;
+    }
+
+    private static AuraHandledException attachmentAccessError(String message) {
+        AuraHandledException error = new AuraHandledException(message);
+        error.setMessage(message);
+        return error;
+    }
+
     private static Access_Request__c getAccessRequest(Id applicationId) {
         Application__c app = [SELECT Access_Request__c FROM Application__c WHERE Id = :applicationId LIMIT 1];
         if (app.Access_Request__c != null) {
@@ -117,9 +207,15 @@ public without sharing class AAREG_ApplicationController {
 
     @AuraEnabled
     /**
-     * Processes the application by updating its status, saving related data, and linking documents.
+     * Submits the application. The application, related contacts and basis codes are saved before the status
+     * changes, so the submission flows (applicant contact, confirmation e-mail and generated application text)
+     * read the submitted data.
      *
-     * @param applicationData A wrapper object containing application data, basis codes, related contacts, and file details.
+     * @param application The application from the portal. A new application is first saved as a draft.
+     * @param basisCode Basis codes to save on the application.
+     * @param relatedContacts Notification contacts to save on the application.
+     * @param base64 Optional file content to link to the application and access request.
+     * @param fileName Optional file name for the uploaded file.
      * @return The ID of the processed application.
      */
     public static Id processApplication(
@@ -129,16 +225,9 @@ public without sharing class AAREG_ApplicationController {
         String base64,
         String fileName
     ) {
-        if (application.Status__c != ADDITIONAL_INFORMATION) {
-            application.Casehandler_Status__c = NEW_APPLICATION;
-            application.status__c = NEW_APPLICATION;
-            application.ApplicationSubmittedDate__c = date.newInstance(dt.year(), dt.month(), dt.day());
-        } else {
-            application.AA_ApplicationArchived__c = false;
-            application.Casehandler_Status__c = IN_PROGRESS;
-            application.status__c = IN_PROGRESS;
-            application.AA_ApplicationArchived__c = false;
-        }
+        Boolean isResubmission = application.Status__c == ADDITIONAL_INFORMATION;
+        requireSubmissionStatusAccess(application);
+        Application__c submission = buildSubmissionStatus(isResubmission);
 
         // If application already exists, check for existing Access Request
         if (application.Id != null && application.Access_Request__c == null) {
@@ -153,12 +242,46 @@ public without sharing class AAREG_ApplicationController {
 
         Id accessRequestId = upsertAccessRequest(application.Access_Request__c);
         application.Access_Request__c = accessRequestId;
-        application = sanitizeApplicationForDml(application);
+        application.Status__c = isResubmission ? ADDITIONAL_INFORMATION : DRAFT_APPLICATION;
+        application = sanitizeApplicationForDml(application, SUBMISSION_FIELDS);
         upsert application;
         upsertRelatedContacts(application.Id, relatedContacts);
         upsertBasisCodes(application.Id, basisCode);
         insertDocumentWithLink(application.Id, accessRequestId, base64, fileName);
+
+        submission.Id = application.Id;
+        update sanitizeApplicationForDml(submission);
+        P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequestId, application.Id);
+        AAREG_ContactModelShadowWriteJob.enqueueForCurrentUser(application.Id);
         return application.Id;
+    }
+
+    private static void requireSubmissionStatusAccess(Application__c application) {
+        Schema.DescribeFieldResult statusField = Application__c.Status__c.getDescribe();
+        Schema.DescribeFieldResult casehandlerStatusField = Application__c.Casehandler_Status__c.getDescribe();
+        Boolean allowed = application.Id == null
+            ? statusField.isCreateable() && casehandlerStatusField.isCreateable()
+            : statusField.isUpdateable() && casehandlerStatusField.isUpdateable();
+        if (!allowed) {
+            String message = 'You do not have permission to submit this application.';
+            AuraHandledException error = new AuraHandledException(message);
+            error.setMessage(message);
+            throw error;
+        }
+    }
+
+    private static Application__c buildSubmissionStatus(Boolean isResubmission) {
+        Application__c submission = new Application__c();
+        if (isResubmission) {
+            submission.AA_ApplicationArchived__c = false;
+            submission.Casehandler_Status__c = IN_PROGRESS;
+            submission.Status__c = IN_PROGRESS;
+        } else {
+            submission.Casehandler_Status__c = NEW_APPLICATION;
+            submission.Status__c = NEW_APPLICATION;
+            submission.ApplicationSubmittedDate__c = date.newInstance(dt.year(), dt.month(), dt.day());
+        }
+        return submission;
     }
 
     @AuraEnabled
@@ -264,6 +387,10 @@ public without sharing class AAREG_ApplicationController {
      * don't have access to.
      */
     private static Application__c sanitizeApplicationForDml(Application__c application) {
+        return sanitizeApplicationForDml(application, new Set<String>());
+    }
+
+    private static Application__c sanitizeApplicationForDml(Application__c application, Set<String> excludedFields) {
         if (application == null)
             return null;
 
@@ -276,7 +403,7 @@ public without sharing class AAREG_ApplicationController {
         Map<String, Schema.SObjectField> fieldMap = Schema.sObjectType.Application__c.fields.getMap();
 
         for (String fieldName : populated.keySet()) {
-            if (fieldName == 'Id')
+            if (fieldName == 'Id' || excludedFields.contains(fieldName))
                 continue;
             if (!fieldMap.containsKey(fieldName) || (Test.isRunningTest() && forceSanitizeUnknownFieldBranch))
                 continue;
@@ -310,7 +437,7 @@ public without sharing class AAREG_ApplicationController {
                 ErrorMessageNotifications__c,
                 SecurityNotifications__c
             FROM RelatedContact__c
-            WHERE Application__c = :applicationId
+            WHERE Application__c = :applicationId AND Role__c != 'Submitter'
         ];
     }
 
@@ -364,5 +491,24 @@ public without sharing class AAREG_ApplicationController {
             this.basisCodes = basisCodes;
             this.contacts = contacts;
         }
+    }
+
+    /**
+     * Represents one attachment and whether it is selected for the next application submission.
+     *
+     * @author Team Arbeidsforhold
+     * @since 2026-11-15
+     * @group AAREG External Application
+     */
+    public class AttachmentSelection {
+        /** The document linked to the application. */
+        @AuraEnabled
+        public Id contentDocumentId;
+        /** The title shown in the application form. */
+        @AuraEnabled
+        public String title;
+        /** Whether the document is selected for the next application submission. */
+        @AuraEnabled
+        public Boolean selected;
     }
 }

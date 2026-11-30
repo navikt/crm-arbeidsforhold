@@ -66,6 +66,11 @@ README-struktur og dokumentasjonsstandarder håndheves gjennom repository-instru
 | [Arkitekturprinsipp, lagdeling og namnestandard](arkitekturprinsipp-lagdeling-og-namnestandard.md) | Normativ side for lagdeling, designprinsipp og navnestandard                                     | Speilkopi           |
 | [Repositorystruktur](repositorystruktur.md)                                                        | `domain/`, `integration/`, `surfaces/`, `tests/` under `force-app`                               | UTKAST              |
 | [P360 datamodell og asynkron arkiveringsjobb](p360-data-model-og-arkiveringsjob.md)                | `Access_Request__c`-hierarki og P360-jobbmodell                                                  | Delvis implementert |
+| [Handbok](aaregisteret-handbok.md)                                                                 | Startside for produktet, brukarvegane og korleis delane heng saman                               |                     |
+| [Kjeldekart og teststrategi](arbeidsforhold-kjeldekart-og-teststrategi.md)                         | Kjeldesporing og konkrete testscenario                                                           |                     |
+| [Flow-katalog](aareg-flow-katalog.md)                                                              | Kva kvar Flow gjer                                                                               |                     |
+| [Flow-diagram](aareg-flow-diagrammer.md)                                                           | Grupperte diagram for Flow-ane                                                                   |                     |
+| [Pakkekallstader](aaregisteret-pakkekallsite-matrise.md)                                           | Kvar pakkeavhengigheitene blir brukte i kjelda                                                   |                     |
 
 Integrasjonsspesifikk dokumentasjon ligger under [docs/integrations/](../integrations/README.md).
 Domenedokumentasjon ligger under [docs/domain/](../domain/README.md), brukerflater under [docs/surfaces/](../surfaces/README.md) og utviklingsstandarder i [docs/utviklingsstandarder.md](../utviklingsstandarder.md).
@@ -81,3 +86,5 @@ Full oversikt og navngivingsregler: [docs/adr/README.md](../adr/README.md).
 | [ADR-0003](../adr/0003-e-post-for-personkonto-via-aareg-og-krr.md)       | Håndtering av e-postadresse for personkonto via AAREG og KRR                                       | Foreslått        | 2026-08-27 |
 | [ADR-0004](../adr/0004-p360-composition-root-og-kontraktsgrense.md)      | P360 composition root og kontraktsgrense                                                           | Foreslått        | 2026-09-10 |
 | [ADR-0005](../adr/0005-repositorystruktur-ny-kode-og-legacy.md)          | Avgrense repositorystrukturen til ny kode                                                          | Foreslått        | 2026-10-04 |
+| [ADR-0006](../adr/0006-kontaktmodell-ein-kontakt-acr-og-roller.md)       | Éin kontakt per person, ACR for organisasjonar og roller på RelatedContact                         | Foreslått        | 2026-11-23 |
+| [ADR-0007](../adr/0007-kontaktpunkt-i-eige-objekt.md)                    | Adresser i eige kontaktpunktobjekt, ikkje på ACR eller Contact                                     | Foreslått        | 2026-11-23 |

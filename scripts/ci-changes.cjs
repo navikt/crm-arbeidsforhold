@@ -1,5 +1,38 @@
 const { execFileSync } = require('node:child_process');
 const { appendFileSync } = require('node:fs');
+const { isDeepStrictEqual } = require('node:util');
+
+function isPackageVersionOnlyChange(baseProject, headSource) {
+    let headProject;
+    try {
+        headProject = JSON.parse(headSource);
+    } catch (error) {
+        if (!(error instanceof SyntaxError)) {
+            throw error;
+        }
+        console.warn('Invalid head sfdx-project.json; full validation is required.');
+        return false;
+    }
+    const index = baseProject.packageDirectories.findIndex(
+        (directory) => directory.path === 'force-app' && directory.package === 'crm-arbeidsforhold'
+    );
+    const baseDirectory = baseProject.packageDirectories[index];
+    const headDirectory = headProject?.packageDirectories?.[index];
+    const versionPattern = /^\d+\.\d+\.\d+\.NEXT$/;
+    if (
+        !baseDirectory ||
+        !headDirectory ||
+        typeof baseDirectory.versionNumber !== 'string' ||
+        typeof headDirectory.versionNumber !== 'string' ||
+        !versionPattern.test(baseDirectory.versionNumber) ||
+        !versionPattern.test(headDirectory.versionNumber) ||
+        baseDirectory.versionNumber === headDirectory.versionNumber
+    ) {
+        return false;
+    }
+    headDirectory.versionNumber = baseDirectory.versionNumber;
+    return isDeepStrictEqual(baseProject, headProject);
+}
 
 function classifyChanges(files, packageDirectories) {
     if (!Array.isArray(packageDirectories) || packageDirectories.length === 0) {
@@ -13,17 +46,26 @@ function classifyChanges(files, packageDirectories) {
     });
     const sharedFiles = new Set([
         'sfdx-project.json',
-        'package.json',
-        'package-lock.json',
         'scripts/ci-changes.cjs',
-        'scripts/tests/ci-changes.test.cjs'
+        'scripts/tests/ci-changes.test.cjs',
+        'scripts/ci-pr-guard.cjs',
+        'scripts/ci-scratch-plan.cjs',
+        'scripts/ci-pr-evidence.cjs',
+        'bin/package-dependencies.js',
+        '.github/workflows/pull_request-validation1.yml',
+        '.github/workflows/salesforce-validation.yml',
+        '.github/workflows/ci-reusable-scratch-org.yml'
     ]);
     const shared = files.some(
-        (file) =>
-            sharedFiles.has(file) ||
-            file.startsWith('.github/workflows/') ||
-            packagePaths.some((directory) => file.startsWith(directory))
+        (file) => sharedFiles.has(file) || packagePaths.some((directory) => file.startsWith(directory))
     );
+    const lwcFiles = new Set([
+        'package.json',
+        'package-lock.json',
+        'jest.config.js',
+        'jest-sa11y-setup.js',
+        '.github/workflows/pull_request-lwc-validation.yml'
+    ]);
     return {
         salesforce:
             shared ||
@@ -34,7 +76,7 @@ function classifyChanges(files, packageDirectories) {
                     file.startsWith('manifest/') ||
                     file.startsWith('scripts/apex/')
             ),
-        lwc: shared || files.some((file) => file === 'jest.config.js' || file === 'jest-sa11y-setup.js')
+        lwc: shared || files.some((file) => lwcFiles.has(file))
     };
 }
 
@@ -49,10 +91,33 @@ if (require.main === module) {
     })
         .split('\0')
         .filter(Boolean);
-    const { packageDirectories } = JSON.parse(
-        execFileSync('git', ['show', `${base}:sfdx-project.json`], { encoding: 'utf8' })
+    const baseProject = JSON.parse(execFileSync('git', ['show', `${base}:sfdx-project.json`], { encoding: 'utf8' }));
+    const changes = classifyChanges(files, baseProject.packageDirectories);
+    const packageVersionOnly =
+        files.length === 1 &&
+        files[0] === 'sfdx-project.json' &&
+        isPackageVersionOnlyChange(
+            baseProject,
+            execFileSync('git', ['show', `${head}:sfdx-project.json`], { encoding: 'utf8' })
+        );
+    if (packageVersionOnly) {
+        changes.salesforce = false;
+    }
+    changes.package_version_only = packageVersionOnly;
+    const reportFiles = new Set([
+        'package.json',
+        'package-lock.json',
+        'sfdx-project.json',
+        'sf-project.config.json',
+        'bin/package-dependencies.js',
+        'bin/package-dependency-report.js',
+        'scripts/ci-changes.cjs',
+        'scripts/tests/ci-changes.test.cjs',
+        '.github/workflows/pull_request-lwc-validation.yml'
+    ]);
+    changes.dependency_report = files.some(
+        (file) => reportFiles.has(file) || file.startsWith('bin/tests/package-dependency-report.')
     );
-    const changes = classifyChanges(files, packageDirectories);
     appendFileSync(
         process.env.GITHUB_OUTPUT,
         Object.entries(changes)

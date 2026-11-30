@@ -140,10 +140,11 @@ node scripts/ci-changes.cjs <base-ref> <head-ref>
 Begge Git-referansane må finnast lokalt. Miljøvariabelen `GITHUB_OUTPUT` må peike
 på ei skrivbar fil. Programmet les trepunktsdiffen `<base>...<head>`, med
 slettingar og begge sider av omdøypingar, og les `sfdx-project.json` frå
-**base-revisjonen**. Han skriv `salesforce=true|false` og `lwc=true|false` til
-outputfila med append og viser resultatet i terminalen. Han endrar ikkje Git-indeks,
-kjeldekode eller org; ein ugyldig referanse, manglande base-konfigurasjon eller
-manglande outputfil-innstilling gir feil i staden for eit trygt-liknande resultat.
+**base-revisjonen**. Han skriv `salesforce=true|false`, `lwc=true|false` og
+`package_version_only=true|false` og `dependency_report=true|false` til outputfila med append og viser resultatet i
+terminalen. Han endrar ikkje Git-indeks, kjeldekode eller org; ein ugyldig
+referanse, manglande base-konfigurasjon eller manglande outputfil-innstilling gir
+feil i staden for eit trygt-liknande resultat.
 
 Lokalt Bash-eksempel med ein mellombels outputfil:
 
@@ -174,14 +175,32 @@ try {
 oppdaterer referansen. Eit likt base-/head-tre gir ingen relevante endringar.
 I ein PR skal workflowen velje og køyre den godkjende baseversjonen av filteret;
 ikkje la ugodkjend PR-kode bestemme kva kontrollar som blir hoppa over.
+Endringar i filteret gjeld først etter merge til basegreina, og filterets eigen
+PR krev framleis full Salesforce-validering.
 
 | Endring                                                      | Salesforce                                        | LWC                                        |
 | ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------ |
-| Berre dokumentasjon eller `bin/`                             | false                                             | false                                      |
-| Konfigurert pakkemappe, npm-manifest/låsfil eller workflow   | true                                              | true                                       |
+| Dokumentasjon utanfor workflow-mappa eller `bin/`            | false                                             | false                                      |
+| Konfigurert pakkemappe eller `sfdx-project.json`             | true, med unntaket nedanfor                       | true                                       |
+| Npm-manifest/låsfil eller LWC-valideringsworkflowen          | false, med mindre andre filer utløyser Salesforce | true                                       |
+| Andre workflows utanfor Salesforce PR-validering             | false                                             | false                                      |
+| Workflowane for Salesforce PR-validering                     | true                                              | true                                       |
 | Filteret sjølv eller testane for det                         | true                                              | true                                       |
 | `config/`, `manifest/`, `scripts/apex/` eller `.forceignore` | true                                              | false, med mindre andre filer utløyser LWC |
 | Jest-konfigurasjon                                           | false, med mindre andre filer utløyser Salesforce | true                                       |
+
+Node-kontraktane køyrer framleis på alle PR-ar. Rapporttestane køyrer berre
+ved endringar i npm-manifest/låsfil, prosjektkonfigurasjon, rapportkjelda,
+rapporttestane, endringsfilteret eller LWC-valideringsworkflowen.
+Urelaterte workflowendringar utløyser ikkje LWC-testane.
+Når den godkjende baseversjonen av filteret enno ikkje skriv
+`dependency_report`, køyrer rapporttestane konservativt som før.
+
+Ein diff med berre ei gyldig endring av hovudpakkens `versionNumber` i
+`sfdx-project.json` krev ikkje Salesforce-validering. Salesforce PR-workflowane
+er `pull_request-validation1.yml` og `salesforce-validation.yml`. Filteret må
+oppdaterast dersom Salesforce-valideringa tek i bruk fleire lokale workflows eller
+npm-avhengigheitene i prosjektet.
 
 `false` tyder berre at dette filteret ikkje krev den aktuelle tunge sjekken.
 Det hoppar ikkje over Node-testar, formatering, review eller andre nødvendige
@@ -238,7 +257,9 @@ Anonymous Apex-fila set `Use_Mock_Transport__c` på org-standardinnstillinga til
 `true`. Ho har ingen opprydding eller automatisk tilbakestilling; mock-transport
 kan difor bli ståande aktiv etter både vellukka og mislukka køyring. Røykprøva
 hevdar at ingen live P360-callout blir utført, men ho endrar framleis org-en.
-Bruk berre etter godkjenning, i rett ikkje-produksjonsorg, og følg lokal
+Bruk i verifisert eksisterande `crm-arbeidsforhold` scratch-org utan ny
+brukargodkjenning, eller få fersk mål-/handlingsgodkjenning for andre
+ikkje-produksjonsorg etter `AGENTS.md`. Agentar skal aldri aksessere produksjon. Følg lokal
 framgangsmåte for kontroll/tilbakestilling av mock-innstillinga. Ikkje køyr dette
 som del av vanleg lokal validering.
 
