@@ -72,3 +72,13 @@ test('every replacement targets a file that exists', () => {
         .filter((filename) => !fs.existsSync(path.join(ROOT, filename)));
     assert.deepEqual(missing, []);
 });
+
+test('the scratch setup publishes the community defined in the Network metadata', () => {
+    const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'sf-project.config.json'), 'utf8'));
+    const networks = fs
+        .readdirSync(path.join(ROOT, 'force-app/unpackagable/networks'))
+        .filter((file) => file.endsWith('.network-meta.xml'))
+        .map((file) => file.replace('.network-meta.xml', ''));
+
+    assert.ok(networks.includes(config.communityName), `${config.communityName} is not one of ${networks.join(', ')}`);
+});
