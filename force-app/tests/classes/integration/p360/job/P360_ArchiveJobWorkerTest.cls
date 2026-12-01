@@ -30,7 +30,7 @@ private class P360_ArchiveJobWorkerTest {
     }
 
     /**
-     * Verifies that a non-retryable failure (the default HTTP transport is not implemented yet)
+     * Verifies that a non-retryable failure (the default HTTP transport has no Named Credential configured)
      * moves the job straight to Manual Review, without waiting for retries.
      *
      * @since 2026-09
@@ -61,7 +61,7 @@ private class P360_ArchiveJobWorkerTest {
                 'Expected a non-retryable error to require manual review.'
             );
             System.Assert.areEqual(
-                'P360_TransportException',
+                'P360_ConfigException',
                 job.Last_Error_Code__c,
                 'Expected the exception type name as the error code.'
             );
@@ -211,8 +211,8 @@ private class P360_ArchiveJobWorkerTest {
         System.Assert.areEqual('ManualReview', payload.get('status'));
         System.Assert.areEqual(correlationId, payload.get('correlationId'));
         System.Assert.areEqual(4, payload.size());
-        System.Assert.isFalse(savedLog.Log_Message__c.contains('not implemented yet'));
-        System.Assert.isFalse(savedLog.Pay_Load__c.contains('not implemented yet'));
+        System.Assert.isFalse(savedLog.Log_Message__c.contains('Named_Credential_Name__c'));
+        System.Assert.isFalse(savedLog.Pay_Load__c.contains('Named_Credential_Name__c'));
     }
 
     /**
