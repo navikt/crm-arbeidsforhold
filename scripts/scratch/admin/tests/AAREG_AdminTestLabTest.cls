@@ -36,20 +36,58 @@ private class AAREG_AdminTestLabTest {
     }
 
     @IsTest
-    static void seededJobsCanNeverBeClaimedByTheArchiveWorker() {
-        for (String scenario : AAREG_AdminTestLab.SCENARIOS.keySet()) {
-            AAREG_AdminTestLab.seed(scenario);
-        }
-
-        System.Test.startTest();
-        Integer claimable = [
-            SELECT COUNT()
-            FROM P360_Archive_Job__c
-            WHERE Status__c = 'Pending' OR (Status__c = 'Failed' AND Next_Attempt_Date__c <= :System.now())
+    static void seededApplicationAndAccessRequestRemainLinkedToTheSyntheticAccount() {
+        Id applicationId = (Id) AAREG_AdminTestLab.seed('soknad-ny').get('applicationId');
+        Application__c application = [
+            SELECT Account__c, Access_Request__r.Account__c
+            FROM Application__c
+            WHERE Id = :applicationId
+            WITH USER_MODE
         ];
-        System.Test.stopTest();
 
-        System.Assert.areEqual(0, claimable, 'Seeded jobs must not match the claim query, so nothing reaches P360');
+        System.Assert.isNotNull(application.Account__c, 'The synthetic application must keep its account');
+        System.Assert.areEqual(
+            application.Account__c,
+            application.Access_Request__r.Account__c,
+            'The access request must refer to the same synthetic account'
+        );
+    }
+
+    @IsTest
+    static void seededJobsAreNotClaimedWhenArchiveProcessingIsEnabled() {
+        User processingUser = P360_TestDataFactory.grantPermissionSetToRunningUser('P360_Archive_Job_Processing');
+        System.runAs(processingUser) {
+            for (String scenario : AAREG_AdminTestLab.SCENARIOS.keySet()) {
+                AAREG_AdminTestLab.seed(scenario);
+            }
+            Id applicationId = (Id) AAREG_AdminTestLab.seed('soknad-ny').get('applicationId');
+            Application__c application = [
+                SELECT Access_Request__c
+                FROM Application__c
+                WHERE Id = :applicationId
+                WITH USER_MODE
+            ];
+            P360_Archive_Job__c pendingControl = new P360_Archive_Job__c(
+                Idempotency_Key__c = 'claim-control',
+                Correlation_Id__c = 'claim-control',
+                Status__c = 'Pending',
+                Archive_Event_Type__c = 'ApplicationDocument',
+                Application__c = applicationId,
+                Access_Request__c = application.Access_Request__c
+            );
+            insert as user pendingControl;
+            P360_TestDataFactory.setArchiveProcessingEnabled(true);
+
+            System.Test.startTest();
+            List<Id> claimed = P360_ArchiveJobClaimService.claimNextBatch(100);
+            System.Test.stopTest();
+
+            System.Assert.areEqual(
+                new Set<Id>{ pendingControl.Id },
+                new Set<Id>(claimed),
+                'The claim service must pick up the control job but none of the synthetic scenarios'
+            );
+        }
     }
 
     @IsTest
@@ -144,10 +182,14 @@ private class AAREG_AdminTestLabTest {
         Boolean refused = false;
 
         System.runAs(minimumAccessUser) {
+            System.Assert.isFalse(
+                Schema.sObjectType.Account.isCreateable(),
+                'The user must lack account create access'
+            );
             System.Test.startTest();
             try {
                 AAREG_AdminTestLab.seed('soknad-ny');
-            } catch (Exception error) {
+            } catch (DmlException error) {
                 refused = true;
             }
             System.Test.stopTest();

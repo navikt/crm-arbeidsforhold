@@ -9,7 +9,7 @@ const { sfInvocation } = require('./p360-scratch-contract.cjs');
 const { ScratchTargetError, verifyScratchTarget } = require('./scratch-target.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const MODES = ['verify', 'test', 'seed', 'reset', 'inspect'];
+const MODES = ['verify', 'test', 'testlab', 'seed', 'reset', 'inspect'];
 const TESTLAB_SCENARIOS = ['soknad-ny', 'p360-arkivert', 'p360-feila', 'p360-manuell', 'p360-utgatt-lease'];
 const TESTLAB_MARKER = 'AAREG_TESTLAB_RESULT=';
 const TESTLAB_BUNDLE = [
@@ -213,10 +213,10 @@ function createRunner({ runSf, log, workDirectory, expectedOrgId }) {
             const verified = verifyScratchTarget(runSf, log, expectedOrgId);
             target = verified.target;
             runOnTarget = verified.runSf;
-            if (mode === 'seed') {
+            if (mode === 'testlab' || mode === 'seed') {
                 deployTestLab();
                 runTests(['AAREG_AdminTestLabTest']);
-                runTestLab(`seed('${scenario}')`);
+                if (mode === 'seed') runTestLab(`seed('${scenario}')`);
                 return;
             }
             if (mode === 'reset' || mode === 'inspect') {

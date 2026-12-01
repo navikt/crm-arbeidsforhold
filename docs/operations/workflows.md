@@ -6,26 +6,34 @@ av den lokale valideringen.
 
 ## Triggere og ansvar
 
-| Workflow                        | Utløser og ansvar                                                                                                                                                                        |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[PUSH] Create Package`         | Push til `main` som endrer `force-app/**`, `sfdx-project.json` eller `.forceignore`, og manuell start. Oppretter pakke, validerer installasjon i SIT og lager release via delt workflow. |
-| `[PUSH] Deploy to Dev`          | Bare manuell kildedeploy fra `main` til dev, med oppdatering av avhengigheter og `RunLocalTests`. Andre brancher hopper over deployjobben før checkout og autentisering.                 |
-| `[PR] Validate`                 | Ikke-utkast-PR-er til alle brancher, også navn med `/`. Bruker behovsstyrt Salesforce-validering.                                                                                        |
-| `[PR] LWC tests and formatting` | Alle PR-er. Kjører Node-/rapporttester, relevante LWC-tester og formateringskontroll av endrede filer.                                                                                   |
-| `Salesforce validation`         | Lokal gjenbrukbar workflow kalt av PR-valideringen. Bevarer påkrevde sjekknavn og krever vellykket delt validering når den er relevant.                                                  |
-| `Scratch org offline`           | Relevante PR-er og push til `main`, eller manuell start. Tester lokale skript på Windows, Linux og Mac uten Salesforce-org, inkludert workflowkontraktene.                               |
-| `Copilot Setup Steps`           | Copilot-oppsett, manuell start og endringer i selve workflowfilen. Installerer Node og npm-avhengigheter.                                                                                |
-| `Dokumentasjon og GitHub Pages` | PR-er bygger og kontrollerer dokumentasjonen med leserettigheter. Push til `main` eller manuell start fra `main` kan publisere etter godkjenning i `github-pages`-miljøet.               |
-| `[HELPER] Create Scratch Org`   | Manuell, men blokkert av feil i den delte implementasjonen; se nedenfor.                                                                                                                 |
-| `[HELPER] Quick Package Create` | Manuell rask pakkeoppretting via delt workflow.                                                                                                                                          |
-| `[HELPER] Promote Package`      | Manuell promotering, versjonsoppdatering og release via lokal workflow; PREPROD/UAT-installasjon bruker delt workflow.                                                                   |
-| `[HELPER] Deployment`           | Manuell pakkeinstallasjon i valgt sandboxmiljø via delt workflow.                                                                                                                        |
-| `[HELPER] Deploy to Production` | Manuell pakkeinstallasjon i produksjon via delt workflow.                                                                                                                                |
+| Workflow                        | Utløser og ansvar                                                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[PUSH] Create Package`         | Push til `main` som endrer `force-app/**`, `sfdx-project.json` eller `.forceignore`, og manuell start. Oppretter pakke, validerer installasjon i SIT og lager release via delt workflow.                                                    |
+| `[PUSH] Deploy to Dev`          | Bare manuell kildedeploy fra `main` til dev, med oppdatering av avhengigheter og `RunLocalTests`. Andre brancher hopper over deployjobben før checkout og autentisering.                                                                    |
+| `[PR] Validate`                 | Ikke-utkast-PR-er til alle brancher, også navn med `/`. Bruker behovsstyrt Salesforce-validering.                                                                                                                                           |
+| `[CI] Maintain CI scratch org`  | Dagleg og manuelt frå `main`. Oppgraderer pakkeversjonar trygt i den registrerte CI-orgen, røyketestar endringar og opprettar/oppdaterer ei issue til repo-eigarteamet når manuell utskifting trengst. Opprettar eller slettar ikkje orgar. |
+| `[PR] LWC tests and formatting` | Alle PR-er. Kjører Node-kontrakter, relevante rapport-/LWC-tester og formateringskontroll av endrede filer.                                                                                                                                 |
+| `Salesforce validation`         | Lokal gjenbrukbar workflow kalt av PR-valideringen. Bevarer påkrevde sjekknavn og krever vellykket delt validering når den er relevant.                                                                                                     |
+| `Scratch org offline`           | Relevante PR-er, alle push til `main` med behovskontroll, eller manuell start. Tester lokale skript på Windows, Linux og Mac uten Salesforce-org. Linux-Node-kontraktene kjøres bare én gang per PR, i `[PR] LWC tests and formatting`.     |
+| `Copilot Setup Steps`           | Copilot-oppsett, manuell start og endringer i selve workflowfilen. Installerer Node og npm-avhengigheter.                                                                                                                                   |
+| `Dokumentasjon og GitHub Pages` | PR-er bygger og kontrollerer dokumentasjonen med leserettigheter. Push til `main` eller manuell start fra `main` kan publisere etter godkjenning i `github-pages`-miljøet.                                                                  |
+| `[HELPER] Quick Package Create` | Manuell rask pakkeoppretting via delt workflow.                                                                                                                                                                                             |
+| `[HELPER] Promote Package`      | Manuell promotering, versjonsoppdatering og release via lokal workflow; PREPROD/UAT-installasjon bruker delt workflow.                                                                                                                      |
+| `[HELPER] Deployment`           | Manuell pakkeinstallasjon i valgt sandboxmiljø via delt workflow.                                                                                                                                                                           |
+| `[HELPER] Deploy to Production` | Manuell pakkeinstallasjon fra `main` via delt workflow, etter lokal godkjenningsport i `production`-miljøet.                                                                                                                                |
 
 På PR-er kjører en lett endringskontroll alltid. Dokumentasjonsbygget kjøres
 bare når Markdown, Mermaid-diagrammer, `docs/`, `docs-site/`, `mkdocs.yml`,
 `requirements-docs.in`, `requirements-docs.txt` eller dokumentasjonsworkflowen er endret. Push til
-`main` og manuell start bygger fortsatt uavhengig av endrede filer.
+`main` sammenlignes med siste vellykkede main-push-kjøring av samme workflow.
+Bygget hoppes over når dokumentasjonstreet er uendret. Uten en tidligere
+vellykket kjøring bygges alt; feil ved API- eller Git-kontrollen stopper kjøringen.
+Manuell start bygger alltid.
+
+Sammenligningen bruker ikke bare forrige push: hvis et dokumentasjonsbygg
+kanselleres mens det venter på godkjenning, vil en senere kodepush fortsatt
+bygge de upubliserte dokumentasjonsendringene. `Scratch org offline` bruker
+samme prinsipp for utestede skriptendringer på `main`.
 
 Push-utløseren gjelder også direkte push, ikke bare PR-merge.
 Rene dokumentasjonsendringer lager ikke pakke. Direkte dev-deploy kjører ikke
@@ -35,10 +43,25 @@ Pages-bygg har bare lesetilgang. Publiseringsjobben trenger `pages: write` for
 selve deployen, `id-token: write` for GitHub Pages sin identitetskontroll og
 `contents: read` for å kontrollere at committen fortsatt er siste `main`.
 Før deploy avvises en eldre kjøring hvis en nyere `main`-commit er synlig.
-Publiseringsjobben kjører én om gangen. GitHub køer opptil 100 ventende
-deployjobber og kansellerer nye deployjobber hvis køen er full. Pågående
-deploy kanselleres ikke, og PR-bygg og validering kjører uavhengig av køen.
-Teamet må godkjenne deploy i `github-pages`.
+Teamet må fortsatt godkjenne deploy i `github-pages`.
+
+På PR-er avbrytes en eldre kjøring av `[PR] LWC tests and formatting`,
+`Dokumentasjon og GitHub Pages` og `Scratch org offline` når en nyere push til
+samme PR starter en ny. Pages og offline-regresjoner bruker også «nyeste vinner»
+per branch på `main`; Pages kan avbrytes mens publiseringsjobben kjører.
+Manuell Pages-/offline-start deler kø med kjøringer på samme branch.
+
+`[PR] Validate`, org-vedlikehold, pakkeoperasjoner og Salesforce-deploy
+avbrytes ikke. PR-valideringen avviser utdaterte PR-revisjoner før org-arbeidet,
+og kontrollerer dette på nytt etter venting på den delte org-låsen.
+Review-audit beholdes for hver merge; en nyere merge erstatter ikke behovet
+for å kontrollere den forrige. Alle runner-jobber har `timeout-minutes`.
+
+Produksjonshelperen tillater bare `main`. Den lokale godkjenningsjobben bruker
+det eksisterende `production`-miljøet og må lykkes før den delte deployen
+kan starte. Produksjonskjøringer står i kø uten å avbryte en aktiv deploy.
+Miljøinnstillinger og secrets er ikke endret. GitHub-godkjenning erstatter
+ikke kravet om Team Platforce-godkjenning for produksjonsmetadataendringer.
 
 Workflowfilene ligger i [.github/workflows/](../../.github/workflows/).
 Se også [reglene for behovsstyrt PR-validering](../../scripts/README.md#behovsstyrte-ci-sjekkar).
@@ -64,15 +87,15 @@ og verifiseres hos eieren før den lokale SHA-referansen oppdateres.
 
 ## Kjente begrensninger
 
-- Den delte `createScratchOrg.yml` bruker utgåtte `actions/upload-artifact@v2`
-  og `actions/download-artifact@v2`, og skriver til `GITHUB_OUTPUT` uten `$`.
-  Ikke bruk helperen før eieren har rettet dette. Bruk den dokumenterte
-  [lokale scratch-org-flyten](../../bin/README.md) med eksplisitt godkjenning i mellomtiden.
-- Bare GitHub-miljøet `copilot` fantes ved gjennomgangen; det hadde ingen
-  godkjenningsregler. De delte org-jobbene bruker ikke beskyttede GitHub
-  environments. Manuell start er ikke et separat godkjenningssteg.
-  Miljøvern og godkjennere må avklares og kobles til de faktiske org-jobbene
-  hos eieren før deploy-/releaseflyten kan regnes som godkjenningsvernet.
+- `[HELPER] Create Scratch Org` er fjernet fordi den delte `createScratchOrg.yml`
+  brukte utgåtte artifact-actions og ikke virket. Bruk den dokumenterte
+  [lokale scratch-org-flyten](../../bin/README.md) eller den
+  [gjenbrukbare CI-orgen](reusable-scratch-org-validation.md). Den gamle
+  beskrivelsen ligger i [arkivet](../archive/workflows/helper_create-scratch-org.md).
+- Den lokale produksjonsporten beskytter denne helperen, ikke alle andre
+  kall til delte org-workflower. Godkjennere og miljøvern for øvrige
+  deploy-/releaseflyter må avklares med eieren. Den delte implementasjonen
+  og dens transitive referanser er ikke endret eller org-testet her.
 - Pakkeoppretting installerer også i SIT. Dette er eksisterende delt atferd
   som aktiveres igjen av `main`-utløseren, ikke bare en lokal byggejobb.
 
@@ -87,5 +110,9 @@ eksplisitte tokenrettigheter, direkte shell-interpolering og lokale SHA-referans
 uten nye avhengigheter.
 De verifiserer ikke eksterne workflower, secrets, GitHub-miljøvern eller org-tilstand.
 
-Detaljer om eksisterende hjelpeworkflower finnes i
-[workflowdokumentasjonen](../../.github/workflows/documentation/).
+Detaljer om enkeltworkflowene finnes i
+[PR-validering](workflows/pull_request-validation.md),
+[pakkeoppretting](workflows/push_create-package.md),
+[dev-deploy](workflows/push_deploy-to-dev.md),
+[deployment](workflows/helper_deployment.md) og
+[promotering](workflows/helper_promotion.md).

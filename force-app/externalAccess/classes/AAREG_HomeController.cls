@@ -33,6 +33,11 @@ public without sharing class AAREG_HomeController {
     @TestVisible
     private static Boolean forceAgreementShareInsertException = false;
     /**
+     * Test-only toggle to produce a failed Agreement__Share SaveResult.
+     */
+    @TestVisible
+    private static Boolean forceAgreementShareSaveResultFailure = false;
+    /**
      * Test-only toggle to simulate a related-contact-share insert failure in shareAgreementRelatedContacts.
      */
     @TestVisible
@@ -128,10 +133,12 @@ public without sharing class AAREG_HomeController {
      *
      * @param userId Id of the community User record.
      * @return The last used organization number, or null if none is set.
+     * @throws AuraHandledException If the requested user is not the signed-in user.
      * @since November 2022
      */
     @AuraEnabled
     public static String getLastUsersLastUsedOrganization(String userId) {
+        requireSignedInUser(userId);
         String lastUsedOrganization = [SELECT Id, LastUsedOrganization__c FROM User WHERE Id = :userId]
         .LastUsedOrganization__c;
         return lastUsedOrganization;
@@ -142,10 +149,11 @@ public without sharing class AAREG_HomeController {
      *
      * @param organizationNumber The organization number to store as last used.
      * @param userId Id of the community User record to update.
-     * @throws AuraHandledException If the update fails.
+     * @throws AuraHandledException If the requested user is not the signed-in user or the update fails.
      */
     @AuraEnabled
     public static void updateLastUsedOrganization(String organizationNumber, String userId) {
+        requireSignedInUser(userId);
         User communityUser = [SELECT Id, LastUsedOrganization__c FROM User WHERE Id = :userId];
         try {
             communityUser.LastUsedOrganization__c = organizationNumber;
@@ -161,12 +169,13 @@ public without sharing class AAREG_HomeController {
     /**
      * Checks whether the user has access or application access to an organization via
      * Altinn rights, and shares the organization's agreements with the user when access
-     * is granted.
+     * is granted. Only agreements of the verified organization are shared.
      *
      * @param userId Id of the community User record.
      * @param orgNumber The organization number to check access for.
      * @return An AccessResponse describing the access and application-access outcome.
-     * @throws AuraHandledException If userId or orgNumber is blank or Altinn reports a technical rights lookup error.
+     * @throws AuraHandledException If userId or orgNumber is blank, the requested user is not the signed-in user,
+     * or Altinn reports a technical rights lookup error.
      * @since May 2025
      */
     @AuraEnabled
@@ -174,6 +183,7 @@ public without sharing class AAREG_HomeController {
         if (String.isEmpty(userId) || String.isEmpty(orgNumber)) {
             throw new AuraHandledException('Invalid parameters.');
         }
+        requireSignedInUser(userId);
 
         Boolean hasAccess = false;
         Boolean hasApplicationAccess = false;
@@ -217,10 +227,16 @@ public without sharing class AAREG_HomeController {
         }
 
         if (hasAccess) {
-            shareAgreementsWithUser(userId);
+            shareOrganizationAgreements(userId, orgNumber);
         }
 
         return new AccessResponse(hasAccess, hasApplicationAccess);
+    }
+
+    private static void requireSignedInUser(String userId) {
+        if (String.isBlank(userId) || userId != UserInfo.getUserId()) {
+            throw new AuraHandledException('Invalid user.');
+        }
     }
 
     private static void requireSuccessfulRightsLookup(AltinnCalloutService.AltinnRightsResponse response) {
@@ -241,17 +257,22 @@ public without sharing class AAREG_HomeController {
      * then shares the related contacts on those agreements. Sharing failures are
      * logged rather than thrown, so callers are not blocked by partial failures.
      *
+     * Server-side only; callers must verify the user's organization rights first.
+     *
      * @param userId Id of the community User to share agreements with.
+     * @throws AuraHandledException If the requested user is not the signed-in user.
      * @since November 2022
      */
     // If user has access to the org in picklist -> Share org agreements with the user when changing org and on init
-    @AuraEnabled
     public static void shareAgreementsWithUser(String userId) {
-        String lastUsedOrganization = getLastUsersLastUsedOrganization(userId);
+        shareOrganizationAgreements(userId, getLastUsersLastUsedOrganization(userId));
+    }
+
+    private static void shareOrganizationAgreements(String userId, String organizationNumber) {
         List<Agreement__c> agreements = [
             SELECT Id, OwnerId
             FROM Agreement__c
-            WHERE OrganizationNumber__c = :lastUsedOrganization AND Status__c = 'Active'
+            WHERE OrganizationNumber__c = :organizationNumber AND Status__c = 'Active'
         ];
 
         List<Agreement__Share> agreementShares = new List<Agreement__Share>();
@@ -264,6 +285,9 @@ public without sharing class AAREG_HomeController {
             agreementShare.ParentId = agreement.Id;
             agreementShare.UserOrGroupId = userId;
             agreementShare.AccessLevel = 'edit';
+            if (Test.isRunningTest() && forceAgreementShareSaveResultFailure) {
+                agreementShare.ParentId = null;
+            }
             agreementShares.add(agreementShare);
         }
 
@@ -271,7 +295,7 @@ public without sharing class AAREG_HomeController {
             if (Test.isRunningTest() && forceAgreementShareInsertException) {
                 Integer fail = 1 / 0;
             }
-            Database.SaveResult[] saveResult = Database.insert(agreementShares, false);
+            logFailedShares(Database.insert(agreementShares, false), 'Agreement');
         } catch (Exception e) {
             LoggerUtility logger = new LoggerUtility();
             logger.error(e.getMessage(), null, CRM_ApplicationDomain.Domain.AAREG);
@@ -314,11 +338,30 @@ public without sharing class AAREG_HomeController {
             if (Test.isRunningTest() && forceRelatedContactShareInsertException) {
                 Integer fail = 1 / 0;
             }
-            Database.SaveResult[] saveResult = Database.insert(relatedContactShares, false);
+            logFailedShares(Database.insert(relatedContactShares, false), 'RelatedContact');
         } catch (Exception e) {
             LoggerUtility logger = new LoggerUtility();
             logger.error(e.getMessage(), null, CRM_ApplicationDomain.Domain.AAREG);
             logger.publish();
         }
+    }
+
+    private static void logFailedShares(List<Database.SaveResult> results, String objectLabel) {
+        Set<String> statusCodes = new Set<String>();
+        for (Database.SaveResult result : results) {
+            for (Database.Error error : result.getErrors()) {
+                statusCodes.add(String.valueOf(error.getStatusCode()));
+            }
+        }
+        if (statusCodes.isEmpty()) {
+            return;
+        }
+        LoggerUtility logger = new LoggerUtility();
+        logger.error(
+            objectLabel + ' share insert failed: ' + String.join(new List<String>(statusCodes), ', '),
+            null,
+            CRM_ApplicationDomain.Domain.AAREG
+        );
+        logger.publish();
     }
 }

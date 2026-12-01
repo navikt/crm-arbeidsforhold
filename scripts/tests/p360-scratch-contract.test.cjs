@@ -16,79 +16,38 @@ const SCRATCH = {
     orgId: 'synthetic-scratch-identity'
 };
 
-function fakeSf({
-    scratchOrgs = [SCRATCH],
-    aliases = [{ alias: SCRATCH.alias, value: SCRATCH.username }],
-    authStatus = 0,
-    aliasStatus = 0,
-    isSandbox = true,
-    queryOrgId = SCRATCH.orgId,
-    e2eResult,
-    apexFails = false,
-    restoreFails = false
-}) {
-    const calls = [];
-    let aliasReads = 0;
-    const runSf = (args, options) => {
-        const command = args.slice(0, 3).join(' ');
-        const metadataDir = args[args.indexOf('--metadata-dir') + 1];
-        calls.push({
-            args,
-            options,
-            flagEnabled:
-                args.includes('--metadata-dir') &&
-                fs
-                    .readFileSync(
-                        path.join(metadataDir, 'customMetadata', 'Feature_Flag.P360_Archive_Processing.md'),
-                        'utf8'
-                    )
-                    .includes('<value xsi:type="xsd:boolean">true</value>')
-        });
-        if (args[0] === 'alias' && args[1] === 'list') {
-            return { status: aliasStatus, result: typeof aliases === 'function' ? aliases(aliasReads++) : aliases };
-        }
-        if (command === 'org list auth') return { status: authStatus, result: scratchOrgs };
-        if (command.startsWith('data query')) {
-            return { status: 0, result: { records: [{ Id: queryOrgId, IsSandbox: isSandbox }] } };
-        }
-        if (command === 'org assign permset') return { status: 0, result: { successes: [{}], failures: [] } };
-        if (command === 'project deploy start') {
-            return restoreFails && args.includes(FLAG_SOURCE)
-                ? { status: 1, result: { success: false } }
-                : { status: 0, result: { success: true } };
-        }
-        if (command.startsWith('apex run --target-org')) {
-            if (apexFails) return { status: 1, result: { compiled: true, success: false, exceptionMessage: 'boom' } };
-            return {
-                status: 0,
-                result: {
-                    compiled: true,
-                    success: true,
-                    logs: `x|USER_DEBUG|[1]|INFO|P360_E2E_RESULT=${JSON.stringify(e2eResult)}`
-                }
-            };
-        }
-        throw new Error(`Unexpected sf call: ${args.join(' ')}`);
-    };
-    return { runSf, calls };
-}
+const SMOKE_RESULT = {
+    simulationOnly: true,
+    filesVerified: 2,
+    callouts: 0,
+    productJobCountUnchanged: true,
+    receipts: ['scratch-case', 'scratch-document']
+};
+const SMOKE_RECEIPTS = [
+    {
+        Name: 'scratch-case',
+        Operation__c: 'CaseService/CreateCase',
+        Outcome__c: 'Accepted',
+        Attempts__c: 1,
+        RequestBody__c: JSON.stringify({ parameter: {} })
+    },
+    {
+        Name: 'scratch-document',
+        Operation__c: 'DocumentService/CreateDocument',
+        Outcome__c: 'Accepted',
+        Attempts__c: 1,
+        RequestBody__c: JSON.stringify({
+            parameter: {
+                Files: [
+                    { Base64Data: Buffer.from('{"kind":"synthetic-application","submission":1}').toString('base64') },
+                    { Base64Data: Buffer.from('Synthetic attachment without personal data.').toString('base64') }
+                ]
+            }
+        })
+    }
+];
 
-function run(t, mode, sf, expectedOrgId = SCRATCH.orgId) {
-    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'p360-contract-test-'));
-    t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
-    const output = [];
-    const exitCode = main({
-        mode,
-        runSf: sf.runSf,
-        expectedOrgId,
-        log: (line) => output.push(line),
-        logError: (line) => output.push(line),
-        tempRoot
-    });
-    return { exitCode, output: output.join('\n'), leftovers: fs.readdirSync(tempRoot) };
-}
-
-const ACCEPTED = {
+const ACCEPTED_E2E = {
     simulationOnly: true,
     claimedJobs: 1,
     jobStatus: 'Succeeded',
@@ -97,81 +56,282 @@ const ACCEPTED = {
     receipts: [{ outcome: 'Accepted' }, { outcome: 'Accepted' }]
 };
 
-test('e2e refuses a username that Salesforce CLI would resolve as another org alias', (t) => {
+const BACKFILL_RESULT = {
+    simulationOnly: true,
+    backfilledSummaries: 2,
+    callouts: 0
+};
+
+function fakeSf({
+    scratchOrgs = [SCRATCH],
+    aliases = [{ alias: SCRATCH.alias, value: SCRATCH.username }],
+    authStatus = 0,
+    aliasStatus = 0,
+    isSandbox = true,
+    queryOrgId = SCRATCH.orgId,
+    testsPass = true,
+    apexFails = false,
+    restoreFails = false,
+    e2eResult = ACCEPTED_E2E,
+    smokeResult = SMOKE_RESULT,
+    backfillResult = BACKFILL_RESULT,
+    receiptRecords = SMOKE_RECEIPTS,
+    receiptTotal = receiptRecords.length
+} = {}) {
+    const calls = [];
+    let aliasReads = 0;
+    const runSf = (args, options) => {
+        const command = args.slice(0, 3).join(' ');
+        const metadataDirectory = args[args.indexOf('--metadata-dir') + 1];
+        const flagPath = metadataDirectory
+            ? path.join(metadataDirectory, 'customMetadata', 'Feature_Flag.P360_Archive_Processing.md')
+            : null;
+        const flagEnabled =
+            flagPath &&
+            fs.existsSync(flagPath) &&
+            fs.readFileSync(flagPath, 'utf8').includes('<value xsi:type="xsd:boolean">true</value>');
+        calls.push({ args, options, flagEnabled });
+        if (args[0] === 'alias' && args[1] === 'list') {
+            return { status: aliasStatus, result: typeof aliases === 'function' ? aliases(aliasReads++) : aliases };
+        }
+        if (command === 'org list auth') return { status: authStatus, result: scratchOrgs };
+        if (command.startsWith('data query')) {
+            const query = args[args.indexOf('--query') + 1];
+            if (query.includes('FROM Organization')) {
+                return { status: 0, result: { records: [{ Id: queryOrgId, IsSandbox: isSandbox }] } };
+            }
+            if (query.includes('FROM P360ScratchCapture__c')) {
+                return { status: 0, result: { totalSize: receiptTotal, records: receiptRecords } };
+            }
+            throw new Error(`Unexpected query: ${query}`);
+        }
+        if (command === 'org assign permset') return { status: 0, result: { successes: [{}], failures: [] } };
+        if (command === 'project deploy start') {
+            return restoreFails && args.includes(FLAG_SOURCE)
+                ? { status: 1, result: { success: false } }
+                : { status: 0, result: { success: true } };
+        }
+        if (command === 'apex run test') {
+            return { status: testsPass ? 0 : 1, result: { summary: { outcome: testsPass ? 'Passed' : 'Failed' } } };
+        }
+        if (command.startsWith('apex run --target-org')) {
+            if (apexFails) return { status: 1, result: { compiled: true, success: false, exceptionMessage: 'boom' } };
+            const script = args[args.indexOf('--file') + 1] ?? '';
+            const endToEnd = script.includes('p360ScratchSubmissionE2E.apex');
+            const backfill = script.includes('p360ScratchBackfill.apex');
+            const marker = endToEnd ? 'P360_E2E_RESULT=' : backfill ? 'P360_BACKFILL_RESULT=' : 'P360_SCRATCH_RESULT=';
+            const result = endToEnd ? e2eResult : backfill ? backfillResult : smokeResult;
+            return {
+                status: 0,
+                result: {
+                    compiled: true,
+                    success: true,
+                    logs: `x|USER_DEBUG|[1]|INFO|${marker}${JSON.stringify(result)}`
+                }
+            };
+        }
+        throw new Error(`Unexpected sf call: ${args.join(' ')}`);
+    };
+    return { runSf, calls };
+}
+
+function run(t, mode, sf, expectedOrgId = SCRATCH.orgId, confirmSynthetic = false) {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'p360-contract-test-'));
+    t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+    const output = [];
+    const exitCode = main({
+        mode,
+        runSf: sf.runSf,
+        expectedOrgId,
+        confirmSynthetic,
+        log: (line) => output.push(line),
+        logError: (line) => output.push(line),
+        tempRoot
+    });
+    return { exitCode, output: output.join('\n'), leftovers: fs.readdirSync(tempRoot) };
+}
+
+test('backfill refuses to access Salesforce without explicit confirmation of synthetic data', (t) => {
+    const sf = fakeSf();
+    const result = run(t, 'backfill', sf);
+
+    assert.equal(result.exitCode, 2);
+    assert.match(result.output, /confirm-synthetic/);
+    assert.deepEqual(sf.calls, []);
+});
+
+test('the backfill CLI requires explicit confirmation', () => {
+    const execution = spawnSync(process.execPath, [path.join(__dirname, '../p360-scratch-contract.cjs'), 'backfill'], {
+        encoding: 'utf8'
+    });
+
+    assert.equal(execution.status, 2);
+    assert.match(execution.stderr, /confirm-synthetic/);
+});
+
+test('confirmed backfill runs only its own script on the verified scratch target', (t) => {
+    const sf = fakeSf();
+    const result = run(t, 'backfill', sf, SCRATCH.orgId, true);
+
+    assert.equal(result.exitCode, 0, result.output);
+    assert.match(result.output, /"backfilledSummaries": 2/);
+    const apex = sf.calls.filter((call) => call.args[0] === 'apex');
+    assert.equal(apex.length, 1);
+    assert.match(apex[0].args[apex[0].args.indexOf('--file') + 1], /p360ScratchBackfill\.apex$/);
+    assert.ok(!sf.calls.some((call) => call.args[0] === 'project' || call.args[1] === 'assign'));
+    assert.deepEqual(result.leftovers, []);
+});
+
+test('confirmed backfill refuses a non-sandbox target before running Apex', (t) => {
+    const sf = fakeSf({ isSandbox: false });
+    const result = run(t, 'backfill', sf, SCRATCH.orgId, true);
+
+    assert.equal(result.exitCode, 1);
+    assert.ok(!sf.calls.some((call) => call.args[0] === 'apex'));
+});
+
+test('backfill reports an Apex failure instead of claiming success', (t) => {
+    const result = run(t, 'backfill', fakeSf({ apexFails: true }), SCRATCH.orgId, true);
+
+    assert.equal(result.exitCode, 1);
+    assert.match(result.output, /FAIL:/);
+});
+
+for (const backfillResult of [
+    { ...BACKFILL_RESULT, callouts: 1 },
+    { ...BACKFILL_RESULT, backfilledSummaries: -1 },
+    { ...BACKFILL_RESULT, simulationOnly: false }
+]) {
+    test('backfill rejects invalid success evidence', (t) => {
+        const result = run(t, 'backfill', fakeSf({ backfillResult }), SCRATCH.orgId, true);
+        assert.equal(result.exitCode, 1);
+        assert.match(result.output, /did not produce the expected evidence/);
+    });
+}
+
+test('submission end-to-end mode restores the disabled flag after a successful synthetic submission', (t) => {
+    const sf = fakeSf();
+    const result = run(t, 'e2e', sf);
+
+    assert.equal(result.exitCode, 0, result.output);
+    assert.ok(sf.calls.some((call) => call.flagEnabled));
+    assert.deepEqual(sf.calls.at(-1).args.slice(0, 5), ['project', 'deploy', 'start', '--source-dir', FLAG_SOURCE]);
+    assert.deepEqual(result.leftovers, []);
+});
+
+test('submission end-to-end mode restores the flag after the synthetic submission fails', (t) => {
+    const sf = fakeSf({ apexFails: true });
+    const result = run(t, 'e2e', sf);
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(sf.calls.at(-1).args.slice(0, 5), ['project', 'deploy', 'start', '--source-dir', FLAG_SOURCE]);
+    assert.match(result.output, /flag restored from source/);
+});
+
+test('submission end-to-end mode reports a failed flag restore', (t) => {
+    const sf = fakeSf({ restoreFails: true });
+    const result = run(t, 'e2e', sf);
+
+    assert.equal(result.exitCode, 1);
+    assert.match(result.output, /restore the archive-processing flag manually/);
+});
+
+test('submission end-to-end mode refuses non-sandbox targets before deploying or running Apex', (t) => {
+    const sf = fakeSf({ isSandbox: false });
+    const result = run(t, 'e2e', sf);
+
+    assert.equal(result.exitCode, 1);
+    assert.ok(!sf.calls.some((call) => call.args[0] === 'project' || call.args[0] === 'apex'));
+});
+
+test('scratch metadata and scripts are outside every Salesforce package directory', () => {
+    const root = path.resolve(__dirname, '../..');
+    const project = JSON.parse(fs.readFileSync(path.join(root, 'sfdx-project.json'), 'utf8'));
+    const scratchPaths = [path.join(root, 'scripts/scratch'), path.join(root, 'scripts/apex/p360ScratchCapture.apex')];
+
+    for (const { path: packagePath } of project.packageDirectories) {
+        const packageDirectory = path.resolve(root, packagePath);
+        for (const scratchPath of scratchPaths) {
+            const relative = path.relative(packageDirectory, scratchPath);
+            assert.ok(
+                relative === '..' || relative.startsWith(`..${path.sep}`),
+                `${scratchPath} must be outside ${packageDirectory}`
+            );
+        }
+    }
+});
+
+test('test mode refuses a username that Salesforce CLI would resolve as another org alias', (t) => {
     const sf = fakeSf({
         aliases: [
             { alias: SCRATCH.alias, value: SCRATCH.username },
             { alias: SCRATCH.username, value: 'another-org@example.com' }
-        ],
-        e2eResult: ACCEPTED
+        ]
     });
 
-    assert.equal(run(t, 'e2e', sf).exitCode, 1);
+    assert.equal(run(t, 'test', sf).exitCode, 1);
     assert.ok(!sf.calls.some((call) => call.args[0] === 'data' || call.args[0] === 'project'));
 });
 
 for (const username of ['scratch%OTHER_ORG%@example.com', 'scratch!OTHER_ORG!@example.com']) {
-    test(`e2e refuses a target username that Windows command expansion could alter: ${username}`, (t) => {
+    test(`test mode refuses a target username that Windows command expansion could alter: ${username}`, (t) => {
         const sf = fakeSf({
             scratchOrgs: [{ ...SCRATCH, username }],
-            aliases: [{ alias: SCRATCH.alias, value: username }],
-            e2eResult: ACCEPTED
+            aliases: [{ alias: SCRATCH.alias, value: username }]
         });
 
-        assert.equal(run(t, 'e2e', sf).exitCode, 1);
+        assert.equal(run(t, 'test', sf).exitCode, 1);
         assert.ok(!sf.calls.some((call) => call.args[0] === 'data' || call.args[0] === 'project'));
     });
 }
 
-test('e2e rejects a comma-containing alias that only appears to contain the expected alias', (t) => {
+test('test mode rejects a comma-containing alias that only appears to contain the expected alias', (t) => {
     const sf = fakeSf({
         scratchOrgs: [{ ...SCRATCH, alias: `another,${SCRATCH.alias}` }],
-        aliases: [{ alias: `another,${SCRATCH.alias}`, value: SCRATCH.username }],
-        e2eResult: ACCEPTED
+        aliases: [{ alias: `another,${SCRATCH.alias}`, value: SCRATCH.username }]
     });
 
-    assert.equal(run(t, 'e2e', sf).exitCode, 1);
+    assert.equal(run(t, 'test', sf).exitCode, 1);
     assert.ok(!sf.calls.some((call) => call.args[0] === 'data' || call.args[0] === 'project'));
 });
 
-test('e2e requires an independently supplied scratch identity before accessing an org', (t) => {
-    const sf = fakeSf({ e2eResult: ACCEPTED });
+test('test mode requires an independently supplied scratch identity before accessing an org', (t) => {
+    const sf = fakeSf();
 
-    assert.equal(run(t, 'e2e', sf, null).exitCode, 1);
+    assert.equal(run(t, 'test', sf, null).exitCode, 1);
     assert.deepEqual(sf.calls, []);
 });
 
-test('e2e refuses an authorization whose identity differs from the independently supplied identity', (t) => {
-    const sf = fakeSf({ e2eResult: ACCEPTED });
+test('test mode refuses an authorization whose identity differs from the independently supplied identity', (t) => {
+    const sf = fakeSf();
 
-    assert.equal(run(t, 'e2e', sf, 'another-synthetic-identity').exitCode, 1);
+    assert.equal(run(t, 'test', sf, 'another-synthetic-identity').exitCode, 1);
     assert.ok(!sf.calls.some((call) => call.args[0] === 'data' || call.args[0] === 'project'));
 });
 
-test('e2e refuses a query result from an org other than the independently supplied identity', (t) => {
-    const sf = fakeSf({ queryOrgId: 'another-synthetic-identity', e2eResult: ACCEPTED });
+test('test mode refuses a query result from an org other than the independently supplied identity', (t) => {
+    const sf = fakeSf({ queryOrgId: 'another-synthetic-identity' });
 
-    assert.equal(run(t, 'e2e', sf).exitCode, 1);
+    assert.equal(run(t, 'test', sf).exitCode, 1);
     assert.ok(
         !sf.calls.some((call) => call.args[0] === 'project' || call.args[0] === 'apex' || call.args[1] === 'assign')
     );
 });
 
-test('e2e checks the alias again before a later operation', (t) => {
+test('test mode checks the alias again before a later operation', (t) => {
     const valid = [{ alias: SCRATCH.alias, value: SCRATCH.username }];
     const sf = fakeSf({
         aliases: (reads) =>
-            reads < 2 ? valid : [...valid, { alias: SCRATCH.username, value: 'another-org@example.com' }],
-        e2eResult: ACCEPTED
+            reads < 2 ? valid : [...valid, { alias: SCRATCH.username, value: 'another-org@example.com' }]
     });
 
-    assert.equal(run(t, 'e2e', sf).exitCode, 1);
+    assert.equal(run(t, 'test', sf).exitCode, 1);
     assert.ok(!sf.calls.some((call) => call.args[0] === 'project' || call.args[0] === 'apex'));
 });
 
 test('targeted Salesforce CLI calls isolate the default org from the inherited environment', (t) => {
-    const sf = fakeSf({ e2eResult: ACCEPTED });
-    assert.equal(run(t, 'e2e', sf).exitCode, 0);
+    const sf = fakeSf();
+    assert.equal(run(t, 'test', sf).exitCode, 0);
 
     for (const call of sf.calls.filter((entry) => entry.args.includes('--target-org'))) {
         assert.equal(call.options?.target, SCRATCH.username);
@@ -184,27 +344,9 @@ test('targeted Salesforce CLI calls isolate the default org from the inherited e
     assert.equal(invocation.env.SFDX_DEFAULTUSERNAME, SCRATCH.username);
 });
 
-test('e2e fails when the archive flag cannot be restored', (t) => {
-    const sf = fakeSf({ e2eResult: ACCEPTED, restoreFails: true });
-
-    const result = run(t, 'e2e', sf);
-    assert.equal(result.exitCode, 1);
-    assert.match(result.output, /restore the archive-processing flag manually/i);
-});
-
-test('e2e reports both the submission failure and a failed flag restore', (t) => {
-    const sf = fakeSf({ e2eResult: { ...ACCEPTED, receipts: [] }, restoreFails: true });
-
-    const result = run(t, 'e2e', sf);
-    assert.equal(result.exitCode, 1);
-    assert.match(result.output, /submission did not produce two accepted receipts/i);
-    assert.match(result.output, /archive-processing flag from source was not deployed/i);
-    assert.match(result.output, /restore the archive-processing flag manually/i);
-});
-
-test('e2e identifies the scratch target from local authorizations without listing Dev Hubs', (t) => {
-    const sf = fakeSf({ e2eResult: ACCEPTED });
-    const result = run(t, 'e2e', sf);
+test('test mode uses cached authorizations instead of querying a Dev Hub', (t) => {
+    const sf = fakeSf();
+    const result = run(t, 'test', sf);
 
     assert.equal(result.exitCode, 0, result.output);
     assert.deepEqual(
@@ -231,7 +373,7 @@ for (const [name, scratchOrgs] of [
     ['a target with no username', [{ ...SCRATCH, username: '' }]],
     ['ambiguous authorizations for the expected alias', [SCRATCH, { ...SCRATCH }]]
 ]) {
-    for (const mode of ['verify', 'e2e']) {
+    for (const mode of ['verify', 'test']) {
         test(`${mode} refuses ${name} without querying, deploying or running Apex`, (t) => {
             const sf = fakeSf({ scratchOrgs });
             const result = run(t, mode, sf);
@@ -245,41 +387,40 @@ for (const [name, scratchOrgs] of [
     }
 }
 
-test('e2e accepts the expected alias alongside other aliases on the same local authorization', (t) => {
+test('test mode accepts the expected alias alongside other aliases on the same local authorization', (t) => {
     const sf = fakeSf({
         scratchOrgs: [{ ...SCRATCH, alias: `another,with,commas,${SCRATCH.alias}` }],
         aliases: [
             { alias: 'another,with,commas', value: SCRATCH.username },
             { alias: SCRATCH.alias, value: SCRATCH.username }
-        ],
-        e2eResult: ACCEPTED
+        ]
     });
 
-    assert.equal(run(t, 'e2e', sf).exitCode, 0);
+    assert.equal(run(t, 'test', sf).exitCode, 0);
     const query = sf.calls.find((call) => call.args.slice(0, 2).join(' ') === 'data query');
     assert.equal(query.args[query.args.indexOf('--target-org') + 1], SCRATCH.username);
 });
 
-test('e2e stops when the local authorization listing fails', (t) => {
+test('test mode stops when the local authorization listing fails', (t) => {
     const sf = fakeSf({ authStatus: 1 });
-    const result = run(t, 'e2e', sf);
+    const result = run(t, 'test', sf);
 
     assert.equal(result.exitCode, 1);
     assert.match(result.output, /Unable to inspect locally cached Salesforce authorizations/);
     assert.equal(sf.calls.length, 2);
 });
 
-test('e2e stops when the exact alias listing fails', (t) => {
+test('test mode stops when the exact alias listing fails', (t) => {
     const sf = fakeSf({ aliasStatus: 1 });
-    const result = run(t, 'e2e', sf);
+    const result = run(t, 'test', sf);
     assert.equal(result.exitCode, 1);
     assert.match(result.output, /Unable to inspect locally cached Salesforce aliases/);
     assert.equal(sf.calls.length, 1);
 });
 
-test('e2e stops if the verified scratch target does not confirm IsSandbox', (t) => {
+test('test mode stops if the verified scratch target does not confirm IsSandbox', (t) => {
     const sf = fakeSf({ isSandbox: false });
-    const result = run(t, 'e2e', sf);
+    const result = run(t, 'test', sf);
 
     assert.equal(result.exitCode, 1);
     assert.match(result.output, /did not confirm IsSandbox=true/);
@@ -322,26 +463,67 @@ test('verify includes and activates the scratch receipt guidance page', (t) => {
     assert.equal(deployment.hasPage, true, 'the page included in the manifest must be in the deployment bundle');
 });
 
-test('e2e passes only with two accepted receipts and restores the flag from source', (t) => {
-    const sf = fakeSf({ e2eResult: ACCEPTED });
-    const result = run(t, 'e2e', sf);
-    assert.equal(result.exitCode, 0, result.output);
-    assert.ok(sf.calls.some((call) => call.flagEnabled));
-    assert.deepEqual(sf.calls.at(-1).args.slice(0, 5), ['project', 'deploy', 'start', '--source-dir', FLAG_SOURCE]);
-    assert.deepEqual(result.leftovers, []);
+test('verify deploys the receiver and checks both persistent synthetic files', (t) => {
+    const sf = fakeSf();
+    const verified = run(t, 'verify', sf);
+    assert.equal(verified.exitCode, 0, verified.output);
+    const deploys = sf.calls.filter((call) => call.args.slice(0, 3).join(' ') === 'project deploy start');
+    assert.equal(deploys.length, 2);
+    assert.ok(deploys[0].args.includes('--dry-run'));
+    assert.ok(!deploys[1].args.includes('--dry-run'));
+    assert.ok(deploys.every((call) => call.args.includes('--metadata-dir') && !call.args.includes('--source-dir')));
+    assert.match(verified.output, /"persistentReceipts": 2/);
+    assert.match(verified.output, /"filesVerifiedAfterCommit": 2/);
+    assert.ok(
+        !sf.calls.some((call) => call.args.some((arg) => String(arg).includes('p360ScratchBackfill.apex'))),
+        'verify must not run backfill automatically'
+    );
+    assert.deepEqual(verified.leftovers, []);
 });
 
 for (const [name, sfOptions] of [
-    ['a succeeded job without receipts (stub transport won)', { e2eResult: { ...ACCEPTED, receipts: [] } }],
+    ['missing receipts', { receiptRecords: [] }],
+    ['a rejected receipt', { receiptRecords: [{ ...SMOKE_RECEIPTS[0], Outcome__c: 'Rejected' }, SMOKE_RECEIPTS[1]] }],
+    ['a smoke fixture that made a callout', { smokeResult: { ...SMOKE_RESULT, callouts: 1 } }],
     ['a failing Apex script', { apexFails: true }]
 ]) {
-    test(`e2e fails on ${name} and still restores the flag`, (t) => {
+    test(`verify fails on ${name}`, (t) => {
         const sf = fakeSf(sfOptions);
-        const result = run(t, 'e2e', sf);
+        const result = run(t, 'verify', sf);
         assert.equal(result.exitCode, 1);
         assert.match(result.output, /FAIL:/);
-        assert.deepEqual(sf.calls.at(-1).args.slice(0, 5), ['project', 'deploy', 'start', '--source-dir', FLAG_SOURCE]);
-        assert.match(result.output, /flag restored from source/);
+        assert.deepEqual(result.leftovers, []);
+    });
+}
+
+test('verify stops before creating smoke data if the receiver tests fail', (t) => {
+    const sf = fakeSf({ testsPass: false });
+    const result = run(t, 'verify', sf);
+    assert.equal(result.exitCode, 1);
+    assert.match(result.output, /Apex tests did not pass/);
+    assert.ok(!sf.calls.some((call) => call.args[0] === 'apex' && call.args[1] === 'run' && call.args[2] !== 'test'));
+});
+
+for (const [name, sfOptions] of [
+    ['a truncated response', { receiptRecords: [SMOKE_RECEIPTS[1]], receiptTotal: 2 }],
+    [
+        'a missing case receipt',
+        { receiptRecords: [{ ...SMOKE_RECEIPTS[0], Operation__c: 'Unexpected/Operation' }, SMOKE_RECEIPTS[1]] }
+    ],
+    [
+        'files attached to the case instead of the document',
+        {
+            receiptRecords: [
+                { ...SMOKE_RECEIPTS[0], RequestBody__c: SMOKE_RECEIPTS[1].RequestBody__c },
+                { ...SMOKE_RECEIPTS[1], RequestBody__c: SMOKE_RECEIPTS[0].RequestBody__c }
+            ]
+        }
+    ]
+]) {
+    test(`inspect rejects ${name} even when the file contents match`, (t) => {
+        const result = run(t, 'inspect', fakeSf(sfOptions));
+        assert.equal(result.exitCode, 1);
+        assert.match(result.output, /persistent smoke receipts are missing or changed/);
     });
 }
 

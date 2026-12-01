@@ -48,13 +48,24 @@ function classifyChanges(files, packageDirectories) {
         'sfdx-project.json',
         'scripts/ci-changes.cjs',
         'scripts/tests/ci-changes.test.cjs',
+        'scripts/ci-pr-guard.cjs',
+        'scripts/ci-scratch-plan.cjs',
+        'scripts/ci-pr-evidence.cjs',
+        'bin/package-dependencies.js',
         '.github/workflows/pull_request-validation1.yml',
-        '.github/workflows/salesforce-validation.yml'
+        '.github/workflows/salesforce-validation.yml',
+        '.github/workflows/ci-reusable-scratch-org.yml'
     ]);
     const shared = files.some(
         (file) => sharedFiles.has(file) || packagePaths.some((directory) => file.startsWith(directory))
     );
-    const lwcFiles = new Set(['package.json', 'package-lock.json', 'jest.config.js', 'jest-sa11y-setup.js']);
+    const lwcFiles = new Set([
+        'package.json',
+        'package-lock.json',
+        'jest.config.js',
+        'jest-sa11y-setup.js',
+        '.github/workflows/pull_request-lwc-validation.yml'
+    ]);
     return {
         salesforce:
             shared ||
@@ -65,7 +76,7 @@ function classifyChanges(files, packageDirectories) {
                     file.startsWith('manifest/') ||
                     file.startsWith('scripts/apex/')
             ),
-        lwc: shared || files.some((file) => lwcFiles.has(file) || file.startsWith('.github/workflows/'))
+        lwc: shared || files.some((file) => lwcFiles.has(file))
     };
 }
 
@@ -93,6 +104,20 @@ if (require.main === module) {
         changes.salesforce = false;
     }
     changes.package_version_only = packageVersionOnly;
+    const reportFiles = new Set([
+        'package.json',
+        'package-lock.json',
+        'sfdx-project.json',
+        'sf-project.config.json',
+        'bin/package-dependencies.js',
+        'bin/package-dependency-report.js',
+        'scripts/ci-changes.cjs',
+        'scripts/tests/ci-changes.test.cjs',
+        '.github/workflows/pull_request-lwc-validation.yml'
+    ]);
+    changes.dependency_report = files.some(
+        (file) => reportFiles.has(file) || file.startsWith('bin/tests/package-dependency-report.')
+    );
     appendFileSync(
         process.env.GITHUB_OUTPUT,
         Object.entries(changes)
