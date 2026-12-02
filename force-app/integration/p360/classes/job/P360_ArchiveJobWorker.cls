@@ -12,6 +12,8 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
     private static final List<Integer> BACKOFF_MINUTES_SCHEDULE = new List<Integer>{ 1, 5, 15, 60, 360 };
 
     private static final String APPLICATION_DOCUMENT_EVENT = 'ApplicationDocument';
+    private static final String DECISION_DOCUMENT_EVENT = 'DecisionDocument';
+    private static final String AGREEMENT_DOCUMENT_EVENT = 'AgreementDocument';
 
     private final Set<Id> jobIds;
     private final Map<Id, String> createdCaseNumbers = new Map<Id, String>();
@@ -31,7 +33,9 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
      * Processes each claimed job and updates it to Succeeded, Failed (with a scheduled retry), or Manual Review.
      * Records the adapter attempt start time with the persisted outcome, without DML before callouts.
      * Disabled processing restores claims without changing the last actual attempt timestamp.
-     * Application document jobs are built from the submitted application; other event types are sent with
+     * Application document jobs are built from the submitted application, decision document jobs from the decision
+     * letter and agreement document jobs from the agreement; decisions and agreements wait for the application's
+     * P360 case. Other event types are sent with
      * only their identity and are rejected by the adapter until their document content is implemented.
      * A P360 case created for an access request is saved on that access request after all callouts, also when the
      * document step then fails, so the next submission or retry reuses the case instead of creating a duplicate.
@@ -54,6 +58,8 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
                 Correlation_Id__c,
                 Archive_Event_Type__c,
                 Application__c,
+                Application_Decision__c,
+                Agreement__c,
                 Access_Request__c
             FROM P360_Archive_Job__c
             WHERE Id IN :jobIds
@@ -147,6 +153,12 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
     private static P360_ArchiveRequestDto buildRequest(P360_Archive_Job__c job) {
         if (job.Archive_Event_Type__c == APPLICATION_DOCUMENT_EVENT) {
             return new AAREG_ApplicationArchiveRequestBuilder().build(job);
+        }
+        if (job.Archive_Event_Type__c == DECISION_DOCUMENT_EVENT) {
+            return new AAREG_DecisionArchiveRequestBuilder().build(job);
+        }
+        if (job.Archive_Event_Type__c == AGREEMENT_DOCUMENT_EVENT) {
+            return new AAREG_AgreementArchiveRequestBuilder().build(job);
         }
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
         request.correlationId = job.Correlation_Id__c;

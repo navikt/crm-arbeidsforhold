@@ -1,13 +1,15 @@
 /**
  * Builds the complete P360 archive request for a submitted Aa-registeret application.
- * The document contains a generated organisation-level summary file followed by every current attachment
- * linked to the application. A new case is requested only when the access request has no P360 case number.
+ * The document contains the readable application (or change application) as HTML, rendered by
+ * {@link AAREG_ApplicationArchiveDocument}, followed by every current attachment linked to the application.
+ * P360 stores the HTML as the production format and is responsible for converting it to the archive format. A new case is requested only when the access request has no P360 case number.
  *
  * Internal choices (configurable, pending confirmation by the P360 team): the external system defaults to
  * `Salesforce Aa-registeret` and can be overridden by `P360_Integration_Setting__c.External_System__c`;
  * the case identity is `ACCESS_REQUEST:<id>`; the document identity is the archive job idempotency key.
  *
- * Data access: the archive source (the application, its access request case number and its linked files) is read
+ * Data access: the archive source (the application with its purposes and contact persons, its access request case
+ * number and its linked files) is read
  * in system mode without sharing, limited to the application referenced by the claimed archive job. The processing user is
  * therefore not granted record or field access to applications, access requests or files.
  *
@@ -23,6 +25,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
     private static final Integer MAX_INLINE_BASE64_LENGTH = 4000000;
     private static final String CASE_EXTERNAL_ID_PREFIX = 'ACCESS_REQUEST:';
     private static final String TITLE = 'Søknad om tilgang til Aa-registeret';
+    private static final String CHANGE_TITLE = 'Endringssøknad om tilgang til Aa-registeret';
 
     private final P360_ICodeTableService codeTableService;
 
@@ -66,7 +69,8 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         if (job == null || job.Application__c == null || String.isBlank(job.Idempotency_Key__c)) {
             throw new P360_ContractException('Application archive job is incomplete.');
         }
-        List<Application__c> applications = new ArchiveSourceReader().application(job.Application__c);
+        ArchiveSourceReader reader = new ArchiveSourceReader();
+        List<Application__c> applications = reader.application(job.Application__c);
         if (applications.isEmpty() || applications[0].Access_Request__c == null) {
             throw new P360_ContractException('Application archive source is unavailable.');
         }
@@ -74,13 +78,16 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         String externalSystem = externalSystem();
         String existingCaseNumber = application.Access_Request__r.P360_Case_Number__c;
         String title = TITLE + ' ' + application.Name;
+        String documentTitle = application.AA_changesInApplication__c == true
+            ? CHANGE_TITLE + ' ' + application.Name
+            : title;
         Date documentDate = application.ApplicationSubmittedDate__c == null
             ? System.today()
             : application.ApplicationSubmittedDate__c;
 
-        List<ContentVersion> attachments = new ArchiveSourceReader().currentAttachments(application.Id);
+        List<ContentVersion> attachments = reader.currentAttachments(application.Id);
         List<AAREG_ApplicationFileToP360FileMapper.Input> files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{
-            summaryFile(application, documentDate, attachments.size())
+            applicationDocumentFile(application, reader.bases(application.Id), reader.contacts(application.Id))
         };
         for (ContentVersion version : attachments) {
             files.add(file(version.Title, version.FileExtension, EncodingUtil.base64Encode(version.VersionData)));
@@ -88,7 +95,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         requireInlineSize(files);
 
         AAREG_ApplicationToP360DocumentMapper.Input documentInput = new AAREG_ApplicationToP360DocumentMapper.Input();
-        documentInput.title = title;
+        documentInput.title = documentTitle;
         documentInput.documentDate = documentDate;
         documentInput.caseNumber = existingCaseNumber;
         documentInput.externalId = job.Idempotency_Key__c;
@@ -98,7 +105,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
         request.correlationId = job.Correlation_Id__c;
         request.externalId = job.Idempotency_Key__c;
-        request.title = title;
+        request.title = documentTitle;
         request.createDocument = new AAREG_ApplicationToP360DocumentMapper(codeTableService)
             .mapToCreateDocument(documentInput);
         if (String.isBlank(existingCaseNumber)) {
@@ -111,26 +118,15 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         return request;
     }
 
-    private static AAREG_ApplicationFileToP360FileMapper.Input summaryFile(
+    private static AAREG_ApplicationFileToP360FileMapper.Input applicationDocumentFile(
         Application__c application,
-        Date documentDate,
-        Integer attachmentCount
+        List<ApplicationBasisCode__c> bases,
+        List<RelatedContact__c> contacts
     ) {
-        List<String> lines = new List<String>{
-            TITLE,
-            'Salesforce-søknad: ' + application.Id,
-            'Søknadsnummer: ' + valueOrBlank(application.Name),
-            'Organisasjon: ' + valueOrBlank(application.AccountName__c),
-            'Organisasjonsnummer: ' + valueOrBlank(application.OrganizationNumber__c),
-            'Tilgangstypar: ' + valueOrBlank(application.AA_AccessTypes__c),
-            'Status: ' + valueOrBlank(application.Status__c),
-            'Innsendt: ' + String.valueOf(documentDate),
-            'Tal på vedlegg: ' + attachmentCount
-        };
         return file(
-            'Søknadssamandrag ' + application.Name,
-            'txt',
-            EncodingUtil.base64Encode(Blob.valueOf(String.join(lines, '\n')))
+            AAREG_ApplicationArchiveDocument.fileTitle(application),
+            'html',
+            EncodingUtil.base64Encode(AAREG_ApplicationArchiveDocument.render(application, bases, contacts).toBlob())
         );
     }
 
@@ -152,15 +148,16 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         }
     }
 
-    private static String externalSystem() {
+    /**
+     * Returns the external system sent with archive identities.
+     *
+     * @return `P360_Integration_Setting__c.External_System__c`, or {@link DEFAULT_EXTERNAL_SYSTEM} when unset.
+     */
+    public static String externalSystem() {
         P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
         return settings == null || String.isBlank(settings.External_System__c)
             ? DEFAULT_EXTERNAL_SYSTEM
             : settings.External_System__c.trim();
-    }
-
-    private static String valueOrBlank(Object value) {
-        return value == null ? '' : String.valueOf(value);
     }
 
     /**
@@ -175,15 +172,75 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
                     Name,
                     AccountName__c,
                     OrganizationNumber__c,
+                    MailingAddress__c,
+                    MailingPostalCode__c,
+                    MailingCity__c,
                     ApplicationSubmittedDate__c,
-                    AA_AccessTypes__c,
-                    Status__c,
+                    AA_AccessText__c,
+                    AA_changesInApplication__c,
+                    AA_changeApplicationText__c,
+                    DataProcessorName__c,
+                    DataProcessorOrganizationNumber__c,
+                    TermsOfUse__c,
+                    Account__r.Name,
+                    Account__r.INT_OrganizationNumber__c,
+                    Account__r.INT_Sector__c,
+                    Account__r.INT_Industry__c,
+                    Account__r.INT_OrganizationalStructureDesc__c,
+                    Contact__r.FirstName,
+                    Contact__r.LastName,
+                    Contact__r.Email,
                     Access_Request__c,
                     Access_Request__r.P360_Case_Number__c
                 FROM Application__c
                 WHERE Id = :applicationId
                 WITH SYSTEM_MODE
                 LIMIT 1
+            ];
+        }
+
+        List<ApplicationBasisCode__c> bases(Id applicationId) {
+            return [
+                SELECT
+                    OrganizationType__c,
+                    PurposeCounty__c,
+                    PurposeElectricitySupervision__c,
+                    PurposeMunicipality__c,
+                    PurposePension__c,
+                    PurposeState__c,
+                    OtherPurpose__c,
+                    LegalBasisCounty__c,
+                    LegalBasisElectricitySupervision__c,
+                    LegalBasisMunicipality__c,
+                    LegalBasisPension__c,
+                    LegalBasisState__c,
+                    OtherLegalBasis__c,
+                    ProcessingBasis__c,
+                    API_Access__c,
+                    Online_Access__c,
+                    Extraction_Access__c
+                FROM ApplicationBasisCode__c
+                WHERE Application__c = :applicationId
+                WITH SYSTEM_MODE
+                ORDER BY CreatedDate ASC, Id ASC
+            ];
+        }
+
+        List<RelatedContact__c> contacts(Id applicationId) {
+            return [
+                SELECT
+                    Name,
+                    Email__c,
+                    Phone__c,
+                    Role__c,
+                    AgreementNotifications__c,
+                    ChangeNotifications__c,
+                    ErrorMessageNotifications__c,
+                    SecurityNotifications__c
+                FROM RelatedContact__c
+                WHERE Application__c = :applicationId
+                WITH SYSTEM_MODE
+                ORDER BY CreatedDate ASC, Id ASC
             ];
         }
 
