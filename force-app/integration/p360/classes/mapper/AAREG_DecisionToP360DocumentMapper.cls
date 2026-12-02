@@ -69,7 +69,7 @@ public with sharing class AAREG_DecisionToP360DocumentMapper {
             return null;
         }
         List<P360_FileParameterDto> files = new List<P360_FileParameterDto>();
-        AAREG_ApplicationFileToP360FileMapper fileMapper = new AAREG_ApplicationFileToP360FileMapper();
+        AAREG_ApplicationFileToP360FileMapper fileMapper = new AAREG_ApplicationFileToP360FileMapper(codeTableService);
         for (AAREG_ApplicationFileToP360FileMapper.Input input : inputs) {
             files.add(fileMapper.mapToFile(input));
         }

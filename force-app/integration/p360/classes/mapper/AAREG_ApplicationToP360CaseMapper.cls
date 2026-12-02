@@ -32,7 +32,8 @@ public with sharing class AAREG_ApplicationToP360CaseMapper {
     }
 
     /**
-     * Maps application input to a CreateCase request using the approved Default code-table profile.
+     * Maps application input to a CreateCase request using the approved Default code-table profile. Archive codes
+     * are not sent: the P360 DefaultValueSet sets the classification, and P360 rejects an extra primary code.
      *
      * @param input Application values owned by the calling use case.
      * @return Populated P360 CreateCase request.
@@ -52,15 +53,6 @@ public with sharing class AAREG_ApplicationToP360CaseMapper {
         request.accessCode = value('AccessCode').p360Code;
         request.accessGroup = value('CaseAccessGroup').p360Code;
         request.responsibleEnterpriseNumber = value('ResponsibleEnterpriseNumber').p360Code;
-
-        P360_CodeTableRowDto archiveCode = value('ClassCode1ArchiveCode');
-        P360_CodeTableRowDto archiveSort = value('ClassCode1Sort');
-        P360_ClassCodeParameterDto archiveCodeParameter = new P360_ClassCodeParameterDto();
-        archiveCodeParameter.archiveCode = archiveCode.p360Code;
-        archiveCodeParameter.sortOrder = Integer.valueOf(archiveSort.p360Code);
-        archiveCodeParameter.isManualText = false;
-        archiveCodeParameter.archiveType = codeTableService.getValue('ClassCode1ArchiveType', 'Default').p360Code;
-        request.archiveCodes = new List<P360_ClassCodeParameterDto>{ archiveCodeParameter };
         return request;
     }
 

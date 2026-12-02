@@ -99,9 +99,26 @@ public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
             throw new P360_ContractException('P360 ' + operationName + ' returned an unreadable response.');
         }
         if (result == null || result.get('Successful') == false) {
-            throw new P360_ContractException('P360 ' + operationName + ' was not successful.');
+            throw new P360_ContractException(
+                'P360 ' + operationName + ' was not successful' + rejectionHint(result) + '.'
+            );
         }
         return result;
+    }
+
+    /**
+     * Names known SIF rejection causes with fixed text, so the response text itself is never copied into logs.
+     */
+    private static String rejectionHint(Map<String, Object> result) {
+        Object errorMessage = result == null ? null : result.get('ErrorMessage');
+        String detail = errorMessage == null ? '' : String.valueOf(errorMessage);
+        if (detail.contains('already exists one with ExternalId')) {
+            return ': a record with this external id already exists in P360';
+        }
+        if (detail.contains('LookupException') || detail.contains('Invalid token or data')) {
+            return ': a code-table value is not known in P360';
+        }
+        return '';
     }
 
     private static String requireText(Map<String, Object> result, String fieldName, String operationName) {

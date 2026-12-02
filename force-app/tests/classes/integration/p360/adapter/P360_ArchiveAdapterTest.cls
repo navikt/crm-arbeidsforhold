@@ -152,6 +152,60 @@ private class P360_ArchiveAdapterTest {
     }
 
     /**
+     * Verifies that a document left behind by an earlier partial failure is named with a fixed hint for manual
+     * review, without copying the untrusted P360 response text.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void existingDocumentRejectionGivesManualReviewHint() {
+        P360_CapturingRpcClient.queuedResponses.add(
+            P360_CapturingRpcClient.response(
+                200,
+                '{"Successful":false,"ErrorMessage":"Unable to create Document due to there already exists one with ExternalId.Id \'secret-detail\'"}'
+            )
+        );
+        P360_ArchiveAdapter adapter = new P360_ArchiveAdapter(new P360_CapturingRpcClient());
+
+        try {
+            adapter.archive(fullRequest('25/00042'));
+            System.Assert.fail('Expected a contract exception.');
+        } catch (P360_ContractException caughtError) {
+            System.Assert.areEqual(
+                'P360 CreateDocument was not successful: a record with this external id already exists in P360.',
+                caughtError.getMessage()
+            );
+            System.Assert.isFalse(caughtError.isRetryable, 'A duplicate document needs manual review.');
+        }
+    }
+
+    /**
+     * Verifies that a rejected code-table value is named with a fixed hint, without copying the response text.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void unknownCodeValueRejectionGivesCodeTableHint() {
+        P360_CapturingRpcClient.queuedResponses.add(
+            P360_CapturingRpcClient.response(
+                200,
+                '{"Successful":false,"ErrorMessage":"SI.Data.Contracts.LookupException: No values found for lookup \'secret-detail\'"}'
+            )
+        );
+        P360_ArchiveAdapter adapter = new P360_ArchiveAdapter(new P360_CapturingRpcClient());
+
+        try {
+            adapter.archive(fullRequest('25/00042'));
+            System.Assert.fail('Expected a contract exception.');
+        } catch (P360_ContractException caughtError) {
+            System.Assert.areEqual(
+                'P360 CreateDocument was not successful: a code-table value is not known in P360.',
+                caughtError.getMessage()
+            );
+        }
+    }
+
+    /**
      * Verifies that unavailable or throttled responses are retryable.
      *
      * @since 2026-11
