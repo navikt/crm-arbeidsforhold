@@ -52,6 +52,7 @@ Eksempel:
 ## Sider i repoet
 
 - [Aa-register Admin: plan](aareg-admin-app.md)
+- [Aa-registeret-nettstaden og Nav-dekoratøren](aaregisteret-nettstad.md)
 - [Gjennomgang av CRMAAREG-323 mot crm-arbeidsforhold](../context/ekstern-brukerflate/crmaareg-323-gjennomgang.md)
 - [Prompt: harmoniser Jira-saker under CRMAAREG-323](../context/ekstern-brukerflate/prompt-harmoniser-jira.md)
 

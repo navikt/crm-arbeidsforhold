@@ -93,7 +93,7 @@ installert manuelt med `package-promotion.yml`, med godkjenning frå Team Platfo
 
 ## R14: Experience-sidene steg for steg
 
-Pakka tek ikkje med `force-app/unpackagable/experiences/Aa_registret1`. Desse filene må deployast manuelt:
+Pakka tek ikkje med `force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1`. Desse filene må deployast manuelt:
 
 | Filer                                                                                                                                                                 | Endring                                                                                            |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -110,7 +110,7 @@ Kvar køyring i produksjon krev godkjenning frå Team Platforce.
 
     ```bash
     mkdir -p backup/aa-registret && cd backup/aa-registret
-    sf project retrieve start --metadata ExperienceBundle:Aa_registret1 \
+    sf project retrieve start --metadata ExperienceBundle:Aa_registeret1 \
       --target-metadata-dir . --unzip --target-org <org>
     ```
 
@@ -121,7 +121,7 @@ Kvar køyring i produksjon krev godkjenning frå Team Platforce.
    skal ut, må de avklare dei med eigaren først.
 4. **Deploy sidene.** Ikkje kopier visningane frå `main` direkte. SIT2 har eit anna oppsett enn repoet, mellom anna
    eigen header og footer, og ein kopi ville skrive over det. Lag ein patcha kopi av backupen med
-   `node scripts/experience-patch.cjs --target <backup>/unpackaged/experiences/Aa_registret1 --out <patch>`, sjå
+   `node scripts/experience-patch.cjs --target <backup>/unpackaged/experiences/Aa_registeret1 --out <patch>`, sjå
    [runbooken](../../operations/utrulling-kontaktmodell.md#experience-sidene). Deploy kopien i metadataformat:
 
     ```bash
@@ -131,7 +131,7 @@ Kvar køyring i produksjon krev godkjenning frå Team Platforce.
 5. **Publiser** i eit avtalt vindauge:
 
     ```bash
-    sf community publish --name "Aa-registret" --target-org <org>
+    sf community publish --name "Aa-registeret" --target-org <org>
     ```
 
 6. **Røyktest som ekstern brukar.** Forsida, «Mine søknader», «Mine avtaler», «Mine meldingar» og «Ny søknad» skal

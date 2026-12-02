@@ -130,6 +130,8 @@
 **/components/SitePoweredBy.component
 
 **/experiences
+# NOTE!! Do NOT use **/ before
+!force-app/unpackagable-with-auto-deploy/experiences
 
 **/README.md
 

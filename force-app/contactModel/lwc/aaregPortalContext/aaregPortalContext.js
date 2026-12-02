@@ -16,6 +16,7 @@ const PAGES = {
     'mine-soknader': { label: 'Mine søknader', pageName: 'custom_mine_soknader__c', parent: 'role' },
     'ny-soknad-aa-registret': { label: 'Ny søknad', pageName: 'custom_ny_soknad_aa_registret__c', parent: 'role' },
     'mine-avtaler': { label: 'Mine avtaler', pageName: 'Mine_Avtaler__c', parent: 'role' },
+    'mine-kontaktpersoner': { label: 'Kontaktpersoner', pageName: 'mine_kontaktpersoner__c', parent: 'mine-avtaler' },
     'mine-meldinger': { label: 'Mine meldinger', pageName: 'Mine_Meldinger__c', parent: 'role' },
     'ny-melding': { label: 'Ny melding', pageName: 'Ny_Melding__c', parent: 'role' },
     application: { label: 'Søknad', parent: 'mine-soknader' },

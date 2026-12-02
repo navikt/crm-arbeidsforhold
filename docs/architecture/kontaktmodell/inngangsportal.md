@@ -32,7 +32,7 @@ flowchart TD
 | `AAREG_EntryPortalController`                                       | `getPortal`, `decide` og `getOrganizations(roleKey)` for portalen og rollesidene.                                                                                                                                                                           |
 | `aaregEntryPortal` (LWC)                                            | Ligg på heimesida. Viser rolleval når brytaren er på, elles dagens forside.                                                                                                                                                                                 |
 | `aaregRolePage` (LWC)                                               | Rolleside med `roleKey` som designattributt. «Rolle: … / Bytt rolle» øvst, søkbar veljar som alltid er synleg, og tilgangen blir sjekka straks ei virksomheit er vald. Tenestene blir viste i to kolonnar: søknad og avtaler, og brukarstøtte og meldingar. |
-| Sidene `Arbeidsgiver__c`, `Samarbeidspartner__c`, `Privatperson__c` | Experience Cloud-sider i `Aa_registret1`.                                                                                                                                                                                                                   |
+| Sidene `Arbeidsgiver__c`, `Samarbeidspartner__c`, `Privatperson__c` | Experience Cloud-sider i `Aa_registeret1`.                                                                                                                                                                                                                  |
 | `aaregPortalNav` (LWC)                                              | Brødsmulesti og kontekstlinje øvst på portalsidene. Smal skjerm får «Tilbake til …» i staden for stien. Blir berre vist når portalbrytaren er på.                                                                                                           |
 | `aaregPortalContext` (JS)                                           | Hugsar rolle, organisasjonsnummer og namnet frå veljaren for økta (`sessionStorage`), og byggjer stien. Ingen personopplysningar.                                                                                                                           |
 | Aksel-byggjesteinar (LWC)                                           | `aaregLinkPanel`, `aaregAlert`, `aaregTextField`, `aaregLoader` og `aaregIcon`. Felles utsjånad for alle portalsidene.                                                                                                                                      |
@@ -118,14 +118,20 @@ Skjerma personar ser alltid dagens forside (ADR-0008).
 
 ## Deploy av Experience-sidene
 
-`.forceignore` utelèt `**/experiences`. Derfor blir `home.json` og rolle-rutene/-visingane ikkje med i ein vanleg
-`sf project deploy start`. Repo-bundelen er dessutan ute av synk med orgen og blir avvist i heilskap. Gjer slik i
-scratch:
+Bundlen `Aa_registeret1` ligg i `force-app/unpackagable-with-auto-deploy/experiences`. Han har dekoratøren frå SIT2,
+`c:aaregEntryPortal` i `views/home.json` og rutene og visingane for `arbeidsgiver`, `samarbeidspartner` og
+`privatperson`. Han er unnateken frå `**/experiences` i `.forceignore`. Derfor blir han med i
+`sf project deploy start --source-dir force-app`, og han blir deploya automatisk til SIT2 og PROD saman med pakka.
+Replacements i `sfdx-project.json` byter dekoratørmiljøet `"Dev"` til `"Prod"` når workflowen set
+`DEPLOY_DESTINATION=PROD`. Same vilkår slår av dev- og testpostane i CSP-lista i `config/aaRegisteret.json`
+(`*.dev.nav.no`, `dekoratoren.ekstern.dev.nav.no`, `login.ekstern.dev.nav.no`, `navtest.boost.ai` og
+`*.googletagmanager.com`). `https://*.nav.no` står att for å dekkje alle vertane dekoratøren kan bruke
+(`https://www.nav.no/dekoratoren/api/csp`), og han dekkjer òg `*.dev.nav.no`. Køyr `sf community publish --name "Aa-registeret"` etter deploy.
+Føresetnader i orgen, verifisering og feilsøking for dekoratøren står i
+[Aa-registeret-nettstaden og Nav-dekoratøren](../../surfaces/aaregisteret-nettstad.md).
 
-1. Hent `ExperienceBundle:Aa_registret1` frå orgen inn i eit mellombels SFDX-prosjekt.
-2. Kopier inn `routes/` og `views/` for `arbeidsgiver`, `samarbeidspartner` og `privatperson`, og byt
-   `c:aareg_home` til `c:aaregEntryPortal` i `views/home.json`.
-3. Deploy frå det mellombelse prosjektet og køyr `sf community publish --name "Aa-registret"`.
+`scripts/experience-patch.cjs` kan framleis brukast til å leggje kontaktmodellendringane på ein bundle som er henta
+frå ein org.
 
 Brødsmulestien er lagd inn som første komponent i innhaldsseksjonen i `views/` for rollesidene, `minProfil`,
 `mineSøknader`, `mineAvtaler`, `mineMeldinger`, `nyMelding`, `nySøknadAaRegistret`, `applicationDetailFlex`,

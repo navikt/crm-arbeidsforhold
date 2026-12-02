@@ -1,0 +1,12 @@
+{
+  "activeViewId" : "195a6eed-804b-4c57-9fac-37c7d0064313",
+  "appPageId" : "243ab891-940a-4e29-8684-27d02286cee1",
+  "configurationTags" : [ ],
+  "devName" : "mine_kontaktpersoner__c",
+  "id" : "46efc3fc-7489-4c05-b746-490d8dc87154",
+  "label" : "Mine kontaktpersoner",
+  "pageAccess" : "UseParent",
+  "routeType" : "custom-mine-kontaktpersoner",
+  "type" : "route",
+  "urlPrefix" : "mine-kontaktpersoner"
+}

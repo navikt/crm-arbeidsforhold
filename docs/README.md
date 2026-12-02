@@ -16,6 +16,7 @@ når du har eit konkret spørsmål.
 | Kartleggje avhengnader                   | [Pakkar](architecture/pakkeavhengigheiter.md) og [kallstader](architecture/aaregisteret-pakkekallsite-matrise.md)                                      |
 | Planleggje testar og syntetiske data     | [Scenario-testplan](testing/aaregisteret-scenario-testplan.md) og [testdatastrategi](testing/aaregisteret-testdata-strategi.md)                        |
 | Finne interne og eksterne flater         | [Brukarflater](surfaces/README.md) og [Admin-app: plan og status](surfaces/aareg-admin-app.md)                                                         |
+| Endre den eksterne nettstaden            | [Nettstaden og Nav-dekoratøren](surfaces/aaregisteret-nettstad.md) og [ADR-0009](adr/0009-experience-bundle-i-git-med-auto-deploy.md)                  |
 | Setje opp utviklingsmiljø                | [Utviklarguide](kom-i-gang.md), [skriptguide](../bin/README.md) og [kommandoreferanse](../bin/COMMANDS.md)                                             |
 | Finne drift og leveranse                 | [Metadataopprydding](operations/salesforce-metadata-cleanup-runbook.md), [workflowar](operations/workflows.md) og [støtteskript](../scripts/README.md) |
 | Drifte CI-orgen for PR-validering        | [Gjenbrukbar scratch-org i CI](operations/reusable-scratch-org-validation.md)                                                                          |

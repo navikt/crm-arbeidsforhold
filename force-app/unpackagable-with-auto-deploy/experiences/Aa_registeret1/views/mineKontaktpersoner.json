@@ -1,0 +1,187 @@
+{
+  "appPageId" : "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName" : "siteforce:dynamicLayout",
+  "dataProviders" : [ ],
+  "id" : "195a6eed-804b-4c57-9fac-37c7d0064313",
+  "label" : "Mine kontaktpersoner",
+  "regions" : [
+    {
+      "components" : [
+        {
+          "componentAttributes" : {
+            "background" : "background: rgba(0,0,0,0)",
+            "backgroundOverlay" : "rgba(0,0,0,0.5)",
+            "contentAreaWidth" : 100,
+            "sectionConfig" : {
+              "UUID" : "6708d966-fcf6-4500-89f7-3780dbf0b3cd",
+              "columns" : [
+                {
+                  "UUID" : "1170b64a-44ad-40e6-a250-20432b95229b",
+                  "columnKey" : "1",
+                  "columnName" : "Column 1",
+                  "columnWidth" : "12",
+                  "seedComponents" : [ ]
+                }
+              ]
+            },
+            "sectionHeight" : 32
+          },
+          "componentName" : "forceCommunity:section",
+          "id" : "6708d966-fcf6-4500-89f7-3780dbf0b3cd",
+          "regions" : [
+            {
+              "components" : [
+                {
+                  "componentAttributes" : { },
+                  "componentName" : "c:mainContent",
+                  "id" : "17726a50-aa23-4e8a-8402-2b45a209e6fa",
+                  "renderPriority" : "NEUTRAL",
+                  "renditionMap" : { },
+                  "type" : "component"
+                }, {
+                  "componentAttributes" : {
+                    "context" : "Arbeidsgiver",
+                    "env" : "Dev"
+                  },
+                  "componentName" : "c:decoratorHeader",
+                  "id" : "be9a1ad2-02f1-4fd5-b625-4e86dff8599e",
+                  "renderPriority" : "NEUTRAL",
+                  "renditionMap" : { },
+                  "type" : "component"
+                }
+              ],
+              "id" : "1170b64a-44ad-40e6-a250-20432b95229b",
+              "regionLabel" : "Column 1",
+              "regionName" : "1",
+              "renditionMap" : { },
+              "type" : "region"
+            }
+          ],
+          "renderPriority" : "NEUTRAL",
+          "renditionMap" : { },
+          "type" : "component"
+        },
+        {
+          "componentAttributes" : {
+            "background" : "background: rgba(0,0,0,0)",
+            "backgroundOverlay" : "rgba(0,0,0,0.5)",
+            "contentAreaWidth" : 100,
+            "sectionConfig" : {
+              "UUID" : "581122ad-4c81-4697-b40f-81efa19d0635",
+              "columns" : [
+                {
+                  "UUID" : "8c75d4f2-1861-40a9-8a1d-497e525590a2",
+                  "columnKey" : "1",
+                  "columnName" : "Column 1",
+                  "columnWidth" : "12",
+                  "seedComponents" : [ ]
+                }
+              ]
+            },
+            "sectionHeight" : 300
+          },
+          "componentName" : "forceCommunity:section",
+          "id" : "581122ad-4c81-4697-b40f-81efa19d0635",
+          "regions" : [
+            {
+              "components" : [
+                {
+                  "componentAttributes" : { },
+                  "componentName" : "c:aaregPortalNav",
+                  "id" : "2ae5bc56-d5fb-4fa3-bdcf-7ab394931f6f",
+                  "renderPriority" : "NEUTRAL",
+                  "renditionMap" : { },
+                  "type" : "component"
+                },
+                {
+                  "componentAttributes" : { },
+                  "componentName" : "c:aareg_agreementContacts",
+                  "id" : "e4713f90-3ed9-4a96-84ea-df5e5395917d",
+                  "renderPriority" : "NEUTRAL",
+                  "renditionMap" : { },
+                  "type" : "component"
+                }
+              ],
+              "id" : "8c75d4f2-1861-40a9-8a1d-497e525590a2",
+              "regionLabel" : "Column 1",
+              "regionName" : "1",
+              "renditionMap" : { },
+              "type" : "region"
+            }
+          ],
+          "renderPriority" : "NEUTRAL",
+          "renditionMap" : { },
+          "type" : "component"
+        },
+        {
+          "componentAttributes" : {
+            "background" : "background: rgba(0,0,0,0)",
+            "backgroundOverlay" : "rgba(0,0,0,0.5)",
+            "contentAreaWidth" : 100,
+            "sectionConfig" : {
+              "UUID" : "d244a6fa-6ea0-4e83-9c6e-64a89954b9d3",
+              "columns" : [
+                {
+                  "UUID" : "4bf8fc2f-acb9-4a75-b8f8-575c841be67a",
+                  "columnKey" : "1",
+                  "columnName" : "Column 1",
+                  "columnWidth" : "12",
+                  "seedComponents" : [ ]
+                }
+              ]
+            },
+            "sectionHeight" : 32
+          },
+          "componentName" : "forceCommunity:section",
+          "id" : "d244a6fa-6ea0-4e83-9c6e-64a89954b9d3",
+          "regions" : [
+            {
+              "components" : [
+                {
+                  "componentAttributes" : { },
+                  "componentName" : "c:decoratorFooter",
+                  "id" : "ed83ffbe-2889-4c25-930d-af4254c99c70",
+                  "renderPriority" : "NEUTRAL",
+                  "renditionMap" : { },
+                  "type" : "component"
+                }
+              ],
+              "id" : "4bf8fc2f-acb9-4a75-b8f8-575c841be67a",
+              "regionLabel" : "Column 1",
+              "regionName" : "1",
+              "renditionMap" : { },
+              "type" : "region"
+            }
+          ],
+          "renderPriority" : "NEUTRAL",
+          "renditionMap" : { },
+          "type" : "component"
+        }
+      ],
+      "id" : "451c517d-d5ae-49f4-ab0f-92a545a562b3",
+      "regionName" : "content",
+      "type" : "region"
+    },
+    {
+      "components" : [
+        {
+          "componentAttributes" : {
+            "customHeadTags" : "",
+            "description" : "",
+            "title" : "Kontaktpersoner"
+          },
+          "componentName" : "forceCommunity:seoAssistant",
+          "id" : "ed06a3ab-db36-4226-b7b2-b0256e801060",
+          "renditionMap" : { },
+          "type" : "component"
+        }
+      ],
+      "id" : "4a86bd68-c174-4273-8939-dcf04a588acc",
+      "regionName" : "sfdcHiddenRegion",
+      "type" : "region"
+    }
+  ],
+  "themeLayoutType" : "Inner",
+  "type" : "view",
+  "viewType" : "custom-mine-kontaktpersoner"
+}

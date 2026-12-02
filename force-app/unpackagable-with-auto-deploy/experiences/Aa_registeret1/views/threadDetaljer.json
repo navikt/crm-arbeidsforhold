@@ -1,0 +1,65 @@
+{
+  "appPageId" : "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName" : "siteforce:sldsOneColLayout",
+  "dataProviders" : [ ],
+  "id" : "5820a478-2cca-43d7-8bbe-89556e6fcc06",
+  "label" : "Thread Detaljer",
+  "regions" : [ {
+    "id" : "b1c5baa3-a688-4d80-be22-f63dd665b307",
+    "regionName" : "header",
+    "type" : "region"
+  }, {
+    "components" : [ {
+      "componentAttributes" : {
+        "recordId" : "{!recordId}"
+      },
+      "componentName" : "forceCommunity:recordHeadline",
+      "id" : "efe396e1-5dcf-4bfd-bc36-19db10f50fda",
+      "renderPriority" : "NEUTRAL",
+      "renditionMap" : { },
+      "type" : "component"
+    }, {
+      "componentAttributes" : {
+        "detailsTabLabel" : "Details",
+        "discussionsTabLabel" : "Feed",
+        "recordId" : "{!recordId}",
+        "relatedTabLabel" : "Related",
+        "tab1Type" : "details",
+        "tab2Type" : "related",
+        "tab3Type" : "chatter",
+        "tab4Type" : "none",
+        "timelineTabLabel" : "Activity"
+      },
+      "componentName" : "forceCommunity:recordHomeTabs",
+      "id" : "bb409ce8-d49d-4f4e-a658-396e3e2041fb",
+      "renderPriority" : "NEUTRAL",
+      "renditionMap" : { },
+      "type" : "component"
+    } ],
+    "id" : "1eaf176d-1e55-4f30-94ff-92c494edc7f3",
+    "regionName" : "content",
+    "type" : "region"
+  }, {
+    "id" : "614be2c6-d3ab-4ab2-abad-dd5009aa9aef",
+    "regionName" : "footer",
+    "type" : "region"
+  }, {
+    "components" : [ {
+      "componentAttributes" : {
+        "customHeadTags" : "",
+        "description" : "",
+        "title" : "{!Record._Object}: {!Record._Title}"
+      },
+      "componentName" : "forceCommunity:seoAssistant",
+      "id" : "017e03d1-4325-4cfd-88c3-1876bc479ed7",
+      "renditionMap" : { },
+      "type" : "component"
+    } ],
+    "id" : "2649e887-2f0b-4f1b-979d-ab01c4cf21ae",
+    "regionName" : "sfdcHiddenRegion",
+    "type" : "region"
+  } ],
+  "themeLayoutType" : "Inner",
+  "type" : "view",
+  "viewType" : "detail-a1j"
+}

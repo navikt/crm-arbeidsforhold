@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SOURCE_BUNDLE = path.resolve(__dirname, '../force-app/unpackagable/experiences/Aa_registret1');
+const SOURCE_BUNDLE = path.resolve(__dirname, '../force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1');
 const NAV_COMPONENT = 'c:aaregPortalNav';
 const ENTRY_COMPONENT = 'c:aaregEntryPortal';
 const LEGACY_HOME_COMPONENT = 'c:aareg_home';
@@ -21,7 +21,7 @@ const NAV_PAGES = [
 const NEW_PAGES = ['arbeidsgiver', 'minProfil', 'privatperson', 'samarbeidspartner'];
 const USAGE = [
     'Bruk:',
-    '  node scripts/experience-patch.cjs --target <backup av Aa_registret1> --out <ny mappe>',
+    '  node scripts/experience-patch.cjs --target <backup av Aa_registeret1> --out <ny mappe>',
     '',
     'Legg kontaktmodell-endringane frå repoet inn i ein henta ExperienceBundle utan å overskrive resten av oppsettet.'
 ].join('\n');
@@ -163,7 +163,7 @@ function addPage(target, page, chrome) {
             : /Footer$/.test(component.componentName)
               ? chrome.footer
               : null;
-        if (replacement && replacement.componentName !== component.componentName) {
+        if (replacement) {
             component.componentName = replacement.componentName;
             component.componentAttributes = structuredClone(replacement.componentAttributes || {});
         }
