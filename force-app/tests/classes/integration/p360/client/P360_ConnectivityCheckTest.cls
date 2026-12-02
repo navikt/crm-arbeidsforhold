@@ -46,6 +46,24 @@ private class P360_ConnectivityCheckTest {
     }
 
     /**
+     * Verifies that a ping answered with HTTP 200 and an empty JSON null body, as the P360 test tenant does, reports OK.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void pingAnsweredWithNullBodyReportsOk() {
+        P360_FakeSifServer.start().answer('CaseService/Ping', 200, 'null');
+
+        System.Test.startTest();
+        P360_ConnectivityCheck.Result result = new P360_ConnectivityCheck().ping();
+        System.Test.stopTest();
+
+        System.Assert.areEqual('OK', result.outcome);
+        System.Assert.isTrue(result.successful);
+        System.Assert.areEqual(200, result.statusCode);
+    }
+
+    /**
      * Verifies that a case lookup sends only the case number and reports how many cases P360 found.
      *
      * @since 2026-12

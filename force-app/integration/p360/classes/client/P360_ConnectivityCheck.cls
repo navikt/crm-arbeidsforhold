@@ -83,7 +83,14 @@ public with sharing class P360_ConnectivityCheck {
             return;
         }
         try {
-            Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(response.body);
+            Object parsed = String.isBlank(response.body) ? null : JSON.deserializeUntyped(response.body);
+            if (parsed == null) {
+                // P360 answers void operations such as Ping with HTTP 200 and a JSON null body.
+                result.successful = true;
+                result.outcome = 'OK';
+                return;
+            }
+            Map<String, Object> body = (Map<String, Object>) parsed;
             result.successful = body.get('Successful') == true;
             Object totalCount = body.get('TotalCount');
             result.totalCount = totalCount instanceof Integer ? (Integer) totalCount : null;
