@@ -256,6 +256,23 @@ try {
     Assert-True ($Calls.Count -eq 2 -and $Calls[0].arguments[1] -eq 'deploy') 'deploy precedes tracking reset'
 
     Reset-Scenario
+    foreach ($folder in @('force-app/main/default/classes', 'force-app/site/networks', 'force-app/site/experiences/Portal1')) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $ProjectDirectory $folder) | Out-Null
+    }
+    Add-Rule sf @('project', 'deploy', 'start')
+    Add-Rule sf @('project', 'reset', 'tracking')
+    $result = Invoke-Scenario -Options @('-PostStepsOnly', '-PostSteps', 'deploy')
+    Remove-Item -Recurse -Force -LiteralPath (Join-Path $ProjectDirectory 'force-app')
+    Assert-Exit $result 0 'deploy with experience bundles succeeds'
+    $deployArguments = @($Calls | Where-Object { $_.arguments[1] -eq 'deploy' } | ForEach-Object { $_.arguments -join ' ' })
+    Assert-True (
+        $deployArguments.Count -eq 2 -and
+        $deployArguments[0] -match '--source-dir force-app/main --source-dir force-app/site/networks' -and
+        $deployArguments[0] -notmatch 'experiences' -and
+        $deployArguments[1] -match '--source-dir force-app/site/experiences'
+    ) 'experience bundles are deployed after the rest of the source'
+
+    Reset-Scenario
     $Config.communityName = 'Aa-registret'
     $Config.postSteps = @('community', 'altinn-scenario-users')
     New-Item -ItemType Directory -Path (Join-Path $ProjectDirectory 'bin') | Out-Null

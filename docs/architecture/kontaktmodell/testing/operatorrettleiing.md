@@ -64,16 +64,14 @@ manuell vurdering, kontaktpunkt og roller.
 
 ## Deploy av nettstaden
 
-`force-app/unpackagable/experiences` er utelaten i `.forceignore`. Hent bundlen frå orgen, legg til
-sidefilene og deploy i metadataformat:
+Bundlen ligg i `force-app/unpackagable-with-auto-deploy/experiences` og er unnateken frå `**/experiences` i
+`.forceignore`. Ho blir med når scratch-orgen blir sett opp med `force-app`, og blir deploya automatisk til SIT2 og
+PROD saman med pakka. Komponentane må finnast i orgen før bundlen blir deploya. Deploy derfor heile `force-app` i
+scratch, og publiser nettstaden:
 
 ```bash
-mkdir -p /tmp/cmsite && cd /tmp/cmsite
-sf project retrieve start --metadata ExperienceBundle:Aa_registret1 \
-  --target-metadata-dir . --unzip --target-org crm-arbeidsforhold
-# Kopier routes/minProfil.json og views/minProfil.json inn i bundlen.
-sf project deploy start --metadata-dir <utpakka mappe> --target-org crm-arbeidsforhold
-sf community publish --name "Aa-registret" --target-org crm-arbeidsforhold
+sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold
+sf community publish --name "Aa-registeret" --target-org crm-arbeidsforhold
 ```
 
 Sida blir då tilgjengeleg på `/aaregisteret/s/min-profil`.

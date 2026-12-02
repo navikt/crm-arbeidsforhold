@@ -1,0 +1,154 @@
+{
+  "appPageId": "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName": "siteforce:dynamicLayout",
+  "dataProviders": [],
+  "id": "35dbdc11-5df2-4654-a632-e4d72d2a66bc",
+  "label": "Agreement Detail Flex",
+  "regions": [
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "0e13a706-e7d6-44fc-a82b-e26d22af3aea",
+              "columns": [
+                {
+                  "UUID": "d0f45f10-a51a-4e86-bcfb-ad8f374e9a06",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "0e13a706-e7d6-44fc-a82b-e26d22af3aea",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:mainContent",
+                  "id": "fbbed0f3-4826-4259-ab35-ce7eac6d98e0",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "context": "Privatperson",
+                    "env": "Dev"
+                  },
+                  "componentName": "c:decoratorHeader",
+                  "id": "0de7cc43-fb74-491b-9da7-63b308769f82",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aaregPortalNav",
+                  "id": "dbd6ebf0-f307-468d-bfba-07f3d0f19535",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "recordId": "{!recordId}"
+                  },
+                  "componentName": "c:aareg_agreement",
+                  "id": "3515c72e-7d29-4b7d-8312-efb185fe6451",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "d0f45f10-a51a-4e86-bcfb-ad8f374e9a06",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        },
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "cddfd589-29c3-4ff9-8f23-da23aaa2b089",
+              "columns": [
+                {
+                  "UUID": "ab83bd64-6ee5-4228-9075-ccf62980fc39",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "cddfd589-29c3-4ff9-8f23-da23aaa2b089",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:decoratorFooter",
+                  "id": "62a029c2-5273-492b-9777-24c4861b95ce",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "ab83bd64-6ee5-4228-9075-ccf62980fc39",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "e2ab7806-0622-49d7-9738-760f34bd75cc",
+      "regionName": "content",
+      "type": "region"
+    },
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "customHeadTags": "",
+            "description": "",
+            "title": "{!Record._Object}: {!Record._Title}"
+          },
+          "componentName": "forceCommunity:seoAssistant",
+          "id": "51400b81-0cbe-47cc-83ca-3c3983311624",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "e5e5e28d-67b6-4823-a4bb-c7c68460e0ff",
+      "regionName": "sfdcHiddenRegion",
+      "type": "region"
+    }
+  ],
+  "themeLayoutType": "Inner",
+  "type": "view",
+  "viewType": "detail-a1c"
+}

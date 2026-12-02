@@ -27,6 +27,7 @@ After the deployment, the package submitted will be installed if the workflow su
 - Deploy Package (`deploy-package`)
     - Basic `sfdx force:package:install`
     - Will also deploy metadata as source (`sfdx force:source:deploy`) from folder `./force-app/unpackagable-with-auto-deploy` (if it exists)
+    - In this repo, `SFDX_ENV` sets `HEADER_ENV_REPLACER='"Dev"' DEPLOY_DESTINATION=DEV` for the `replacements` in `sfdx-project.json`. The production helper sets `"Prod"`, `DEPLOY_DESTINATION=PROD` and `DEV_TRUSTED_SITE_ACTIVE=false`. See [Aa-registeret-nettstaden og Nav-dekoratøren](../../surfaces/aaregisteret-nettstad.md).
 
 ## Secrets
 

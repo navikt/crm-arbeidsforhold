@@ -61,6 +61,7 @@ nav:
                 - 'ADR-0006: Éin kontakt, ACR og roller': adr/0006-kontaktmodell-ein-kontakt-acr-og-roller.md
                 - 'ADR-0007: Kontaktpunkt i eige objekt': adr/0007-kontaktpunkt-i-eige-objekt.md
                 - 'ADR-0008: Skjerming i kontaktmodellen': adr/0008-skjerming-i-kontaktmodellen.md
+                - 'ADR-0009: Experience-bundle i Git med auto-deploy': adr/0009-experience-bundle-i-git-med-auto-deploy.md
     - Integrasjonar:
           - Oversikt: integrations/README.md
           - P360:
@@ -113,6 +114,7 @@ nav:
                 - Overlevering til crm-platform-integration: integrations/altinn/package-agent-handoff.md
     - Brukarflater:
           - Oversikt: surfaces/README.md
+          - 'Aa-registeret: nettstad og dekoratør': surfaces/aaregisteret-nettstad.md
           - 'Admin-app: plan': surfaces/aareg-admin-app.md
           - CRMAAREG-323 gjennomgang: context/ekstern-brukerflate/crmaareg-323-gjennomgang.md
           - 'Prompt: harmoniser Jira': context/ekstern-brukerflate/prompt-harmoniser-jira.md
@@ -133,6 +135,7 @@ nav:
                 - Promotering: operations/workflows/helper_promotion.md
           - Gjenbrukbar scratch-org i CI: operations/reusable-scratch-org-validation.md
           - Metadataopprydding: operations/salesforce-metadata-cleanup-runbook.md
+          - Utrulling av Aa-registeret-nettstaden: operations/utrulling-aaregisteret-nettstad.md
           - Utrulling av kontaktmodellen: operations/utrulling-kontaktmodell.md
           - Feilrapport kontaktkopling: operations/feilrapport-kontaktkopling-ved-innsending.md
     - Arkiv:

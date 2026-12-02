@@ -81,6 +81,24 @@ test('patches an org-specific bundle without replacing its own header, footer or
     assert.deepEqual(names(readView(target, 'home')), ['c:decoratorHeader', 'c:aareg_home', 'c:decoratorFooter']);
 });
 
+test('gives new pages the header and footer attributes of the target org', (t) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'experience-patch-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const target = path.join(directory, 'backup');
+    const out = path.join(directory, 'patched');
+    orgBundle(target, {});
+
+    patchBundle({ target, out });
+
+    const components = readView(out, 'minProfil').regions.flatMap(function flatten(region) {
+        return (region.components || []).flatMap((child) => [child, ...(child.regions || []).flatMap(flatten)]);
+    });
+    const header = components.find((child) => child.componentName === 'c:decoratorHeader');
+    const footer = components.find((child) => child.componentName === 'c:decoratorFooter');
+    assert.deepEqual(header.componentAttributes, { area: 'org' });
+    assert.deepEqual(footer.componentAttributes, {});
+});
+
 test('is idempotent when the bundle already contains the changes', (t) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'experience-patch-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
