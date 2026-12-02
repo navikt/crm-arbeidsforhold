@@ -55,6 +55,14 @@ describe('c-aareg-portal-context', () => {
         expect(trail[3]).toMatchObject({ current: true });
     });
 
+    it('places the contact persons of an agreement under the agreement overview', () => {
+        const trail = buildTrail(`${BASE}/mine-kontaktpersoner`, BASE, { roleKey: 'Employer' });
+
+        expect(labels(trail)).toEqual(['Forside', 'Arbeidsgiver', 'Mine avtaler', 'Kontaktpersoner']);
+        expect(trail[2]).toMatchObject({ pageName: 'Mine_Avtaler__c', current: false });
+        expect(trail[3]).toMatchObject({ current: true });
+    });
+
     it('remembers the role and organization for the session', () => {
         rememberContext({ roleKey: 'Employer' });
         rememberContext({ organizationNumber: '889640782' });

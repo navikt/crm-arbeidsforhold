@@ -1,0 +1,116 @@
+{
+  "appPageId": "243ab891-940a-4e29-8684-27d02286cee1",
+  "componentName": "siteforce:dynamicLayout",
+  "dataProviders": [],
+  "id": "8694cd56-a6c0-4c4c-b754-883533c5bacb",
+  "label": "Ny Melding",
+  "regions": [
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "background": "background: rgba(0,0,0,0)",
+            "backgroundOverlay": "rgba(0,0,0,0.5)",
+            "contentAreaWidth": 100,
+            "sectionConfig": {
+              "UUID": "63bc37a1-1630-41fd-8691-2573bc76ca55",
+              "columns": [
+                {
+                  "UUID": "16205135-6d20-45f5-9d08-a42b425928a2",
+                  "columnKey": "1",
+                  "columnName": "Column 1",
+                  "columnWidth": "12",
+                  "seedComponents": []
+                }
+              ]
+            },
+            "sectionHeight": 300
+          },
+          "componentName": "forceCommunity:section",
+          "id": "63bc37a1-1630-41fd-8691-2573bc76ca55",
+          "regions": [
+            {
+              "components": [
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:mainContent",
+                  "id": "ddfe6b2c-2018-4b7f-a2d6-2ca21bad3ac6",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {
+                    "context": "Privatperson",
+                    "env": "Dev"
+                  },
+                  "componentName": "c:decoratorHeader",
+                  "id": "636b1722-4ce0-4606-9b91-1d448887b099",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aaregPortalNav",
+                  "id": "2bb37d5e-d744-4155-9bd9-8f9e51c3ac58",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:aareg_contactSupportForm",
+                  "id": "06ba6c5c-62e0-450f-8d66-3d9af2b0f70b",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                },
+                {
+                  "componentAttributes": {},
+                  "componentName": "c:decoratorFooter",
+                  "id": "feaa8a5f-95f3-4d3e-83ed-1bc801f8656a",
+                  "renderPriority": "NEUTRAL",
+                  "renditionMap": {},
+                  "type": "component"
+                }
+              ],
+              "id": "16205135-6d20-45f5-9d08-a42b425928a2",
+              "regionLabel": "Column 1",
+              "regionName": "1",
+              "renditionMap": {},
+              "type": "region"
+            }
+          ],
+          "renderPriority": "NEUTRAL",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "fd0e8b75-8fcf-4e9f-a240-0fd700491843",
+      "regionName": "content",
+      "type": "region"
+    },
+    {
+      "components": [
+        {
+          "componentAttributes": {
+            "customHeadTags": "",
+            "description": "",
+            "title": "Ny Melding"
+          },
+          "componentName": "forceCommunity:seoAssistant",
+          "id": "96b14176-6c24-422e-ac77-670a5befae51",
+          "renditionMap": {},
+          "type": "component"
+        }
+      ],
+      "id": "4aaf67bb-a593-4331-9f4a-57dee0d363cd",
+      "regionName": "sfdcHiddenRegion",
+      "type": "region"
+    }
+  ],
+  "themeLayoutType": "Inner",
+  "type": "view",
+  "viewType": "custom-ny-melding"
+}

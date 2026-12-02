@@ -9,7 +9,7 @@
         "AAREG_CommunityPermission"
     ],
     "dummyDataPlan": "dummy-data/Plan.json",
-    "communityName": "Aa-registret",
+    "communityName": "Aa-registeret",
     "coverage": {
         "minimumPercent": 75,
         "testClass": "AAREG_ApplicationDecisionControllerTest",

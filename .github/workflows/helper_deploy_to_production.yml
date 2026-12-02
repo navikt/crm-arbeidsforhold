@@ -42,4 +42,5 @@ jobs:
       packageId: ${{ inputs.packageId }}
       org: prod
       unpackagable: ./force-app/unpackagable-with-auto-deploy
+      SFDX_ENV: HEADER_ENV_REPLACER='"Prod"' DEPLOY_DESTINATION=PROD DEV_TRUSTED_SITE_ACTIVE=false
     secrets: inherit

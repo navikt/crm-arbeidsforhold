@@ -1731,11 +1731,7 @@ run_coverage_check() {
     fi
 
     if [[ "$COVERAGE_SKIP_DEPLOY" != "true" ]]; then
-        run_cmd sf project deploy start \
-            --target-org "$TARGET_ORG" \
-            --source-dir force-app \
-            --ignore-conflicts \
-            --json \
+        deploy_source_in_order --json \
             || error $? "Metadata deployment failed before coverage check."
     fi
 
@@ -2353,6 +2349,46 @@ update_packages() {
     done < <(read_dependencies)
 }
 
+# A new org cannot create an ExperienceBundle in the same deployment as its Network,
+# so experiences folders are collected separately and deployed last.
+collect_deploy_source_dirs() {
+    local dir="$1" entry
+    if [[ -z "$(find "$dir" -mindepth 1 -type d -name experiences -print -quit)" ]]; then
+        BASE_SOURCE_DIRS+=("$dir")
+        return
+    fi
+    for entry in "$dir"/*; do
+        [[ -e "$entry" ]] || continue
+        if [[ -d "$entry" && "$(basename "$entry")" == "experiences" ]]; then
+            EXPERIENCE_SOURCE_DIRS+=("$entry")
+        elif [[ -d "$entry" ]]; then
+            collect_deploy_source_dirs "$entry"
+        else
+            BASE_SOURCE_DIRS+=("$entry")
+        fi
+    done
+}
+
+deploy_source_in_order() {
+    local -a base_args=() experience_args=()
+    local dir
+    BASE_SOURCE_DIRS=()
+    EXPERIENCE_SOURCE_DIRS=()
+    [[ -d force-app ]] && collect_deploy_source_dirs force-app
+
+    if (( ${#EXPERIENCE_SOURCE_DIRS[@]} == 0 )); then
+        run_cmd sf project deploy start --target-org "$TARGET_ORG" --source-dir force-app --ignore-conflicts "$@"
+        return
+    fi
+
+    if (( ${#BASE_SOURCE_DIRS[@]} > 0 )); then
+        for dir in "${BASE_SOURCE_DIRS[@]}"; do base_args+=(--source-dir "$dir"); done
+        run_cmd sf project deploy start --target-org "$TARGET_ORG" "${base_args[@]}" --ignore-conflicts "$@" || return $?
+    fi
+    for dir in "${EXPERIENCE_SOURCE_DIRS[@]}"; do experience_args+=(--source-dir "$dir"); done
+    run_cmd sf project deploy start --target-org "$TARGET_ORG" "${experience_args[@]}" --ignore-conflicts "$@"
+}
+
 deploy_metadata() {
     if [[ "$FULL_DEPLOY" == "true" ]]; then
         step "Deleting local source tracking so all local source is deployed..."
@@ -2365,10 +2401,7 @@ deploy_metadata() {
 
     step "Deploying metadata..."
 
-    run_cmd sf project deploy start \
-        --target-org "$TARGET_ORG" \
-        --source-dir force-app \
-        --ignore-conflicts \
+    deploy_source_in_order \
         || error $? '"sf project deploy start" command failed.'
 
     add_action "Deployed metadata to $TARGET_ORG"

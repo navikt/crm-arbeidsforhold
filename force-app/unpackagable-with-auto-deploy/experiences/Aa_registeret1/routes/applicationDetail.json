@@ -1,0 +1,12 @@
+{
+  "activeViewId" : "da04e8bb-7a33-4f88-a743-4b20eb473b45",
+  "appPageId" : "243ab891-940a-4e29-8684-27d02286cee1",
+  "configurationTags" : [ ],
+  "devName" : "Application_Detail__c",
+  "id" : "ebd14f78-f8eb-4f10-9c82-8835dff21f7e",
+  "label" : "Application Detail",
+  "objectApiName" : "Application__c",
+  "routeType" : "detail-a1e",
+  "type" : "route",
+  "urlPrefix" : "application"
+}
