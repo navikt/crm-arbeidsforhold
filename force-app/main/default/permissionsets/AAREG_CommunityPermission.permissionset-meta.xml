@@ -65,6 +65,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>AAREG_LetterPdfController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>AAREG_MultiSelectFlowValues</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -90,10 +94,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>CRM_MessageHelperExperience</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>DecisionController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -884,7 +884,7 @@
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <pageAccesses>
-        <apexPage>AAREG_decisionPDF</apexPage>
+        <apexPage>AAREG_LetterPDF</apexPage>
         <enabled>true</enabled>
     </pageAccesses>
     <recordTypeVisibilities>

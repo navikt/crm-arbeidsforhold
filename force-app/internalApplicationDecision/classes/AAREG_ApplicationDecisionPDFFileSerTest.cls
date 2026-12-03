@@ -237,6 +237,33 @@ public class AAREG_ApplicationDecisionPDFFileSerTest {
     }
 
     /**
+     * The decision PDF is rendered from the shared letter template and marked as a generated decision letter,
+     * so it keeps the flow's title and is never archived in P360 as an application attachment.
+     */
+    @IsTest
+    static void decisionFileIsMarkedAsGeneratedDecisionLetter() {
+        Application_Decision__c testDecision = [SELECT Id, Application__c FROM Application_Decision__c LIMIT 1];
+        AAREG_ApplicationDecisionPDFFileService.FlowInput input = new AAREG_ApplicationDecisionPDFFileService.FlowInput();
+        input.decisionRecordId = testDecision.Id;
+        input.applicationRecordId = testDecision.Application__c;
+        input.decisionFileTitle = 'Vedtak til søknad om tilgang';
+
+        System.Test.startTest();
+        List<AAREG_ApplicationDecisionPDFFileService.FlowOutput> result = AAREG_ApplicationDecisionPDFFileService.createFile(
+            new List<AAREG_ApplicationDecisionPDFFileService.FlowInput>{ input }
+        );
+        System.Test.stopTest();
+
+        ContentVersion file = [
+            SELECT Title, LetterKind__c
+            FROM ContentVersion
+            WHERE ContentDocumentId = :result[0].contentDocumentId AND IsLatest = TRUE
+        ];
+        System.Assert.areEqual('Vedtak til søknad om tilgang', file.Title);
+        System.Assert.areEqual(AAREG_LetterDocuments.Kind.DECISION.name(), file.LetterKind__c);
+    }
+
+    /**
      * Tester at FlowInput inner class can be instantiated og populated.
      *              Verifiserer at alle InvocableVariable felter er accessible.
      * @since July 2026

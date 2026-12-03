@@ -55,6 +55,33 @@ Fontstabelen er `"Source Sans 3", "Source Sans Pro", Arial, Helvetica, sans-seri
 Salesforce sin PDF-motor støttar ikkje eigne fontar, så kunde-PDF-en fell tilbake til Arial/Helvetica.
 P360 sin konvertering nyttar Source Sans 3 dersom fonten finst på konverteringsserveren.
 
+## Kundekopiar i portalen
+
+Kunden kan laste ned søknad, vedtak, avtale og avslutning av avtale som PDF. Alle fire blir laga av
+`AAREG_LetterPDF` frå same HTML som P360 får.
+
+| Dokument   | Lagra når                                     | Knapp i portalen                       | `LetterKind__c` |
+| ---------- | --------------------------------------------- | -------------------------------------- | --------------- |
+| Søknad     | Søknaden blir send inn eller send inn på nytt | «Last ned søknad» i «Mine søknader»    | `APPLICATION`   |
+| Vedtak     | Vedtaket blir fatta                           | «Last ned vedtak» i «Mine søknader»    | `DECISION`      |
+| Avtale     | Avtalen blir oppretta                         | «Last ned avtale» i «Mine avtaler»     | `AGREEMENT`     |
+| Avslutning | Avtalen blir avslutta                         | «Last ned avslutning» i «Mine avtaler» | `TERMINATION`   |
+
+- `AAREG_CustomerLetterCopyService` lagar og lagrar kopien. `AAREG_CustomerLetterCopyJob` køyrer han i bakgrunnen,
+  opptil ti dokument per jobb.
+- Ein ny kopi blir lagra som ny versjon av den førre kopien. Lenkja i portalen peikar alltid på siste versjon.
+- Kopien blir lenkja til eigen post med deling `V` og synlegheit `AllUsers`. Lenkjer til relaterte postar,
+  til dømes tilgangssøknaden, blir lagde berre dersom brukaren kan sjå posten.
+- Portalbrukarar må setje `NetworkId` på `ContentVersion`. Jobben hentar nettstaden frå `NetworkMember`
+  fordi ein Queueable ikkje har nettstadkontekst.
+- `getContentAsPDF` tel som callout. Jobben lagar derfor alle PDF-ane før han skriv noko til databasen.
+- Feil blir logga med post-ID, utan innhald frå dokumentet.
+
+## Sletting av gamal side
+
+`AAREG_decisionPDF`, `DecisionController` og `DecisionControllerTest` er fjerna frå repoet og sletta i scratch-org.
+Sjå [runbooken](../../operations/aareg-decisionpdf-sletting-runbook.md) for SIT2 og produksjon.
+
 ## Avgrensingar
 
 - Visualforce-PDF er framleis motoren for kundekopien til P360 kan levere PDF tilbake, sjå

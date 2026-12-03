@@ -137,6 +137,7 @@ nav:
                 - Promotering: operations/workflows/helper_promotion.md
           - Gjenbrukbar scratch-org i CI: operations/reusable-scratch-org-validation.md
           - Metadataopprydding: operations/salesforce-metadata-cleanup-runbook.md
+          - Sletting av AAREG_decisionPDF: operations/aareg-decisionpdf-sletting-runbook.md
           - P360-oppsett i SIT2: operations/p360-sit2-oppsett-runbook.md
           - P360-oppsett i produksjon: operations/p360-prod-oppsett-runbook.md
           - Utrulling av Aa-registeret-nettstaden: operations/utrulling-aaregisteret-nettstad.md

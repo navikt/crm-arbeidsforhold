@@ -1,0 +1,108 @@
+/**
+ * Verifies the customer PDF page, which shows the same letters that are archived in P360.
+ *
+ * @author Kenneth Sørensen
+ * @since 2026-12
+ * @group P360 Document
+ */
+@IsTest
+private class AAREG_LetterPdfControllerTest {
+    private static final String DECISION_TITLE = 'Vedtak om tilgang til Arbeidsgiver- og arbeidstakerregisteret';
+    private static final String TERMINATION_TITLE = 'Avslutning av avtale om tilgang til Arbeidsgiver- og arbeidstakerregisteret';
+
+    @IsTest
+    static void decisionPageShowsTheArchivedLetterWithALinkedLogo() {
+        Application__c application = givenApplication();
+        Application_Decision__c decision = new Application_Decision__c(
+            Application__c = application.Id,
+            Decision_date__c = Date.newInstance(2026, 2, 10),
+            Decision_description__c = 'Tilgang er innvilget.'
+        );
+        insert as system decision;
+
+        System.Test.startTest();
+        String html = openPage(AAREG_LetterDocuments.Kind.DECISION, decision.Id);
+        System.Test.stopTest();
+
+        System.Assert.isTrue(html.contains('<h1>' + DECISION_TITLE + '</h1>'), 'The page shows the decision letter.');
+        System.Assert.isTrue(html.contains('<th scope="row">Dato</th><td>10.02.2026</td>'));
+        System.Assert.isTrue(
+            html.contains('<img class="logo" alt="Nav" src="/resource/'),
+            'The PDF renderer cannot show embedded images, so the page links the logo resource.'
+        );
+        System.Assert.isFalse(html.contains('data:image'), 'The page does not embed the logo.');
+    }
+
+    @IsTest
+    static void terminatedAgreementPageShowsTheTerminationLetter() {
+        Application__c application = givenApplication();
+        Agreement__c agreement = new Agreement__c(
+            Application__c = application.Id,
+            Status__c = 'Deactivated',
+            AA_ConfirmedAgreementCancellationDate__c = Date.newInstance(2026, 3, 1)
+        );
+        insert as system agreement;
+
+        System.Test.startTest();
+        String html = openPage(AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION, agreement.Id);
+        System.Test.stopTest();
+
+        System.Assert.isTrue(html.contains('<h1>' + TERMINATION_TITLE + '</h1>'));
+        System.Assert.isTrue(html.contains('<th scope="row">Dato</th><td>01.03.2026</td>'));
+    }
+
+    @IsTest
+    static void userWithoutAccessToTheRecordSeesOnlyANeutralMessage() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        Application__c application = givenApplication();
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id);
+            System.Test.stopTest();
+
+            System.Assert.isTrue(html.contains('<h1>' + AAREG_LetterPdfController.UNAVAILABLE_MESSAGE + '</h1>'));
+            System.Assert.isFalse(html.contains(application.AccountName__c), 'No record data is shown.');
+        }
+    }
+
+    @IsTest
+    static void recordOfAnotherKindShowsOnlyANeutralMessage() {
+        Application__c application = givenApplication();
+
+        System.Test.startTest();
+        String html = openPage(AAREG_LetterDocuments.Kind.DECISION, application.Id);
+        System.Test.stopTest();
+
+        System.Assert.isTrue(html.contains('<h1>' + AAREG_LetterPdfController.UNAVAILABLE_MESSAGE + '</h1>'));
+    }
+
+    @IsTest
+    static void unknownLetterTypeShowsOnlyANeutralMessage() {
+        Application__c application = givenApplication();
+        PageReference letterPage = Page.AAREG_LetterPDF;
+        letterPage.getParameters().put('type', 'unknown');
+        letterPage.getParameters().put('id', application.Id);
+        System.Test.setCurrentPage(letterPage);
+
+        System.Test.startTest();
+        String html = new AAREG_LetterPdfController().html;
+        System.Test.stopTest();
+
+        System.Assert.isTrue(html.contains('<h1>' + AAREG_LetterPdfController.UNAVAILABLE_MESSAGE + '</h1>'));
+    }
+
+    private static Application__c givenApplication() {
+        Account account = AAREG_TestDataFactory.getAccountCounty();
+        insert as system account;
+        Application__c application = AAREG_TestDataFactory.getApplicationCounty(account);
+        application.AccountName__c = account.Name;
+        insert as system application;
+        return application;
+    }
+
+    private static String openPage(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
+        System.Test.setCurrentPage(AAREG_LetterPdfController.page(letterKind, recordId));
+        return new AAREG_LetterPdfController().html;
+    }
+}

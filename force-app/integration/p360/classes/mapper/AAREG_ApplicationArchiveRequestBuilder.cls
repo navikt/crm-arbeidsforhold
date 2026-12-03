@@ -1,7 +1,8 @@
 /**
  * Builds the complete P360 archive request for a submitted Aa-registeret application.
- * The document contains the readable application (or change application) as HTML, rendered by
- * {@link AAREG_ApplicationArchiveDocument}, followed by every current attachment linked to the application.
+ * The document contains the readable application (or change application) as HTML, built by
+ * {@link AAREG_LetterDocuments} from the same source as the customer PDF, followed by every current attachment linked
+ * to the application.
  * P360 stores the HTML as the production format and is responsible for converting it to the archive format. A new case is requested only when the access request has no P360 case number.
  *
  * Internal choices (configurable, pending confirmation by the P360 team): the external system defaults to
@@ -9,8 +10,8 @@
  * the case identity is `ACCESS_REQUEST:<id>`; the document identity is the archive job idempotency key.
  *
  * Data access: the archive source (the application with its purposes and contact persons, its access request case
- * number and its linked files) is read
- * in system mode without sharing, limited to the application referenced by the claimed archive job. The processing user is
+ * number and its linked files) is read in system mode by {@link AAREG_LetterSourceReader}, limited to the application
+ * referenced by the claimed archive job. The processing user is
  * therefore not granted record or field access to applications, access requests or files.
  *
  * @author Kenneth Sørensen
@@ -69,27 +70,26 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         if (job == null || job.Application__c == null || String.isBlank(job.Idempotency_Key__c)) {
             throw new P360_ContractException('Application archive job is incomplete.');
         }
-        ArchiveSourceReader reader = new ArchiveSourceReader();
-        List<Application__c> applications = reader.application(job.Application__c);
-        if (applications.isEmpty() || applications[0].Access_Request__c == null) {
+        AAREG_LetterDocuments.Letter source = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.APPLICATION,
+            job.Application__c
+        );
+        if (source == null || source.application.Access_Request__c == null) {
             throw new P360_ContractException('Application archive source is unavailable.');
         }
-        Application__c application = applications[0];
+        Application__c application = source.application;
         String externalSystem = externalSystem();
         String existingCaseNumber = application.Access_Request__r.P360_Case_Number__c;
         String title = TITLE + ' ' + application.Name;
         String documentTitle = application.AA_changesInApplication__c == true
             ? CHANGE_TITLE + ' ' + application.Name
             : title;
-        Date documentDate = application.ApplicationSubmittedDate__c == null
-            ? System.today()
-            : application.ApplicationSubmittedDate__c;
+        Date documentDate = source.documentDate;
 
-        List<ContentVersion> attachments = reader.currentAttachments(application.Id);
         List<AAREG_ApplicationFileToP360FileMapper.Input> files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{
-            applicationDocumentFile(application, reader.bases(application.Id), reader.contacts(application.Id))
+            file(source.title, 'html', EncodingUtil.base64Encode(source.document.toBlob()))
         };
-        for (ContentVersion version : attachments) {
+        for (ContentVersion version : new AAREG_LetterSourceReader().currentAttachments(application.Id)) {
             files.add(file(version.Title, version.FileExtension, EncodingUtil.base64Encode(version.VersionData)));
         }
         requireInlineSize(files);
@@ -144,18 +144,6 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         return String.isBlank(preferred) ? fallback : preferred;
     }
 
-    private static AAREG_ApplicationFileToP360FileMapper.Input applicationDocumentFile(
-        Application__c application,
-        List<ApplicationBasisCode__c> bases,
-        List<RelatedContact__c> contacts
-    ) {
-        return file(
-            AAREG_ApplicationArchiveDocument.fileTitle(application),
-            'html',
-            EncodingUtil.base64Encode(AAREG_ApplicationArchiveDocument.render(application, bases, contacts).toBlob())
-        );
-    }
-
     private static AAREG_ApplicationFileToP360FileMapper.Input file(String title, String format, String base64Data) {
         AAREG_ApplicationFileToP360FileMapper.Input input = new AAREG_ApplicationFileToP360FileMapper.Input();
         input.title = title;
@@ -184,113 +172,5 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         return settings == null || String.isBlank(settings.External_System__c)
             ? DEFAULT_EXTERNAL_SYSTEM
             : settings.External_System__c.trim();
-    }
-
-    /**
-     * Reads the archive source independent of the processing user's sharing and field access,
-     * limited to the single application referenced by a claimed archive job.
-     */
-    private without sharing class ArchiveSourceReader {
-        List<Application__c> application(Id applicationId) {
-            return [
-                SELECT
-                    Id,
-                    Name,
-                    AccountName__c,
-                    OrganizationNumber__c,
-                    MailingAddress__c,
-                    MailingPostalCode__c,
-                    MailingCity__c,
-                    ApplicationSubmittedDate__c,
-                    AA_AccessText__c,
-                    AA_changesInApplication__c,
-                    AA_changeApplicationText__c,
-                    DataProcessorName__c,
-                    DataProcessorOrganizationNumber__c,
-                    TermsOfUse__c,
-                    Account__r.Name,
-                    Account__r.INT_OrganizationNumber__c,
-                    Account__r.INT_Sector__c,
-                    Account__r.INT_Industry__c,
-                    Account__r.INT_OrganizationalStructureDesc__c,
-                    Contact__r.FirstName,
-                    Contact__r.LastName,
-                    Contact__r.Email,
-                    AA_CaseHandlerNavIdent__c,
-                    Access_Request__c,
-                    Access_Request__r.P360_Case_Number__c
-                FROM Application__c
-                WHERE Id = :applicationId
-                WITH SYSTEM_MODE
-                LIMIT 1
-            ];
-        }
-
-        List<ApplicationBasisCode__c> bases(Id applicationId) {
-            return [
-                SELECT
-                    OrganizationType__c,
-                    PurposeCounty__c,
-                    PurposeElectricitySupervision__c,
-                    PurposeMunicipality__c,
-                    PurposePension__c,
-                    PurposeState__c,
-                    OtherPurpose__c,
-                    LegalBasisCounty__c,
-                    LegalBasisElectricitySupervision__c,
-                    LegalBasisMunicipality__c,
-                    LegalBasisPension__c,
-                    LegalBasisState__c,
-                    OtherLegalBasis__c,
-                    ProcessingBasis__c,
-                    API_Access__c,
-                    Online_Access__c,
-                    Extraction_Access__c
-                FROM ApplicationBasisCode__c
-                WHERE Application__c = :applicationId
-                WITH SYSTEM_MODE
-                ORDER BY CreatedDate ASC, Id ASC
-            ];
-        }
-
-        List<RelatedContact__c> contacts(Id applicationId) {
-            return [
-                SELECT
-                    Name,
-                    Email__c,
-                    Phone__c,
-                    Role__c,
-                    AgreementNotifications__c,
-                    ChangeNotifications__c,
-                    ErrorMessageNotifications__c,
-                    SecurityNotifications__c
-                FROM RelatedContact__c
-                WHERE Application__c = :applicationId
-                WITH SYSTEM_MODE
-                ORDER BY CreatedDate ASC, Id ASC
-            ];
-        }
-
-        List<ContentVersion> currentAttachments(Id applicationId) {
-            Set<Id> documentIds = new Set<Id>();
-            for (ContentDocumentLink link : [
-                SELECT ContentDocumentId
-                FROM ContentDocumentLink
-                WHERE LinkedEntityId = :applicationId
-                WITH SYSTEM_MODE
-            ]) {
-                documentIds.add(link.ContentDocumentId);
-            }
-            if (documentIds.isEmpty()) {
-                return new List<ContentVersion>();
-            }
-            return [
-                SELECT Title, FileExtension, VersionData
-                FROM ContentVersion
-                WHERE ContentDocumentId IN :documentIds AND IsLatest = TRUE
-                WITH SYSTEM_MODE
-                ORDER BY CreatedDate ASC, Id ASC
-            ];
-        }
     }
 }

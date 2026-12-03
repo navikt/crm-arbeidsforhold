@@ -325,4 +325,26 @@ public class AAREG_MyApplicationsControllerTest {
         System.assertEquals(true, thrown, 'Expected wrapped AuraHandledException for unexpected errors.');
         System.assertNotEquals(null, message, 'Expected an exception message.');
     }
+
+    /**
+     * Customers can download the stored copy of the application they submitted.
+     *
+     * @since December 2026
+     */
+    @IsTest
+    static void applicationCopyUrlsOfferTheStoredApplicationLetter() {
+        Application__c application = [SELECT Id FROM Application__c LIMIT 1];
+        Id copyId = AAREG_CustomerLetterCopyService.saveCopy(AAREG_LetterDocuments.Kind.APPLICATION, application.Id);
+        Id documentId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :copyId WITH SYSTEM_MODE]
+        .ContentDocumentId;
+
+        System.Test.startTest();
+        Map<Id, String> urls = AAREG_MyApplicationsController.getApplicationCopyUrls(new List<Id>{ application.Id });
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            '/sfc/servlet.shepherd/document/download/' + documentId + '?operationContext=S1',
+            urls.get(application.Id)
+        );
+    }
 }

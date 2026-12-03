@@ -1,11 +1,11 @@
 /**
- * Builds the P360 archive request for a decision letter. The letter is rendered as HTML by
- * {@link AAREG_DecisionArchiveDocument} and filed in the access request's existing P360 case.
+ * Builds the P360 archive request for a decision letter. The letter is built by {@link AAREG_LetterDocuments},
+ * the same source as the customer PDF, and filed in the access request's existing P360 case.
  * A decision never creates a case: until the application job has saved the case number, the build fails as
  * retryable so the job is retried after the application has been archived.
  *
- * Data access: the decision, its details and its application are read in system mode without sharing, limited to
- * the decision referenced by the claimed archive job.
+ * Data access: the decision, its details and its application are read in system mode by
+ * {@link AAREG_LetterSourceReader}, limited to the decision referenced by the claimed archive job.
  *
  * @author Kenneth Sørensen
  * @since 2026-11
@@ -62,26 +62,23 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
         ) {
             throw new P360_ContractException('Decision archive job is incomplete.');
         }
-        DecisionSourceReader reader = new DecisionSourceReader();
-        List<Application_Decision__c> decisions = reader.decision(job.Application_Decision__c);
-        if (decisions.isEmpty() || decisions[0].Application__r == null) {
+        AAREG_LetterDocuments.Letter source = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.DECISION,
+            job.Application_Decision__c
+        );
+        if (source == null) {
             throw new P360_ContractException('Decision archive source is unavailable.');
         }
-        if (decisions[0].Application__r.Access_Request__c != job.Access_Request__c) {
+        Application_Decision__c decision = source.decision;
+        if (decision.Application__r.Access_Request__c != job.Access_Request__c) {
             throw new P360_ContractException('The decision does not belong to the archive job access request.');
         }
-        String caseNumber = reader.caseNumber(job.Access_Request__c);
+        String caseNumber = new AAREG_LetterSourceReader().caseNumber(job.Access_Request__c);
         if (String.isBlank(caseNumber)) {
             throw new P360_RetryableException('The P360 case for the decision has not been created yet.');
         }
-        Application_Decision__c decision = decisions[0];
-        String fileTitle = AAREG_DecisionArchiveDocument.fileTitle(decision);
-        Blob letter = AAREG_DecisionArchiveDocument.render(
-                decision.Application__r,
-                decision,
-                reader.details(decision.Id)
-            )
-            .toBlob();
+        String fileTitle = source.title;
+        Blob letter = source.document.toBlob();
 
         AAREG_ApplicationFileToP360FileMapper.Input file = new AAREG_ApplicationFileToP360FileMapper.Input();
         file.title = fileTitle;
@@ -90,7 +87,7 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
 
         AAREG_DecisionToP360DocumentMapper.Input input = new AAREG_DecisionToP360DocumentMapper.Input();
         input.title = fileTitle;
-        input.documentDate = decision.Decision_date__c == null ? System.today() : decision.Decision_date__c;
+        input.documentDate = source.documentDate;
         input.caseNumber = caseNumber;
         input.externalId = job.Idempotency_Key__c;
         input.externalSystem = AAREG_ApplicationArchiveRequestBuilder.externalSystem();
@@ -111,77 +108,5 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
         request.title = fileTitle;
         request.createDocument = new AAREG_DecisionToP360DocumentMapper(codeTableService).mapToCreateDocument(input);
         return request;
-    }
-
-    /**
-     * Reads the decision source independent of the processing user's sharing and field access,
-     * limited to the single decision referenced by a claimed archive job.
-     */
-    private without sharing class DecisionSourceReader {
-        List<Application_Decision__c> decision(Id decisionId) {
-            return [
-                SELECT
-                    Id,
-                    Name,
-                    Status__c,
-                    Decision_date__c,
-                    decision_description__c,
-                    Letter_terms_text__c,
-                    Letter_complaint_text__c,
-                    Letter_github_text__c,
-                    Letter_webaccess_text__c,
-                    Web_access_count__c,
-                    Application__r.Name,
-                    Application__r.Access_Request__c,
-                    Application__r.AccountName__c,
-                    Application__r.OrganizationNumber__c,
-                    Application__r.Account__r.Name,
-                    Application__r.Account__r.INT_OrganizationNumber__c,
-                    Application__r.MailingAddress__c,
-                    Application__r.MailingPostalCode__c,
-                    Application__r.MailingCity__c,
-                    Application__r.ApplicationSubmittedDate__c,
-                    Application__r.CasehandlerOwner__r.Name,
-                    Application__r.Contact__r.Name,
-                    Application__r.Contact__r.FirstName,
-                    Application__r.Contact__r.LastName,
-                    Application__r.DataProcessorName__c,
-                    Application__r.DataProcessorOrganizationNumber__c,
-                    Application__r.Access_Request__r.P360_Case_Number__c
-                FROM Application_Decision__c
-                WHERE Id = :decisionId
-                WITH SYSTEM_MODE
-                LIMIT 1
-            ];
-        }
-
-        List<Application_Decision_Details__c> details(Id decisionId) {
-            return [
-                SELECT
-                    Approved__c,
-                    Purpose__c,
-                    Processing_Basis__c,
-                    Legal_Basis__c,
-                    API_Access__c,
-                    Online_Access__c,
-                    Extraction_Access__c,
-                    Decision_description__c
-                FROM Application_Decision_Details__c
-                WHERE Application_Decision__c = :decisionId
-                WITH SYSTEM_MODE
-                ORDER BY Approved__c DESC, CreatedDate ASC, Id ASC
-            ];
-        }
-
-        String caseNumber(Id accessRequestId) {
-            List<Access_Request__c> accessRequests = [
-                SELECT P360_Case_Number__c
-                FROM Access_Request__c
-                WHERE Id = :accessRequestId
-                WITH SYSTEM_MODE
-                LIMIT 1
-            ];
-            return accessRequests.isEmpty() ? null : accessRequests[0].P360_Case_Number__c;
-        }
     }
 }

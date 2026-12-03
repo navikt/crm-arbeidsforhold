@@ -17,7 +17,8 @@ public with sharing class P360_HtmlDocument {
     /** Note stating that a letter is approved electronically and has no handwritten signature. */
     public static final String ELECTRONIC_APPROVAL_NOTE = 'Brevet er elektronisk godkjent og har derfor ingen håndskrevet signatur.';
 
-    private static final String LOGO_RESOURCE = 'logo';
+    /** Static resource with the Nav logo used in the letterhead. */
+    public static final String LOGO_RESOURCE = 'logo';
     // Aksel typography (Source Sans 3; Heading Medium/Small/Xsmall, BodyLong Small, Detail) and colour tokens
     // text-neutral #202733, text-neutral-subtle #49515e, border-neutral-subtle #cfd3d8, bg-neutral-soft #f5f6f7.
     private static final String FONT = 'font-family:"Source Sans 3","Source Sans Pro",Arial,Helvetica,sans-serif;';
@@ -80,7 +81,8 @@ public with sharing class P360_HtmlDocument {
     private final String title;
     private final List<String> body = new List<String>();
     private Boolean factTableOpen = false;
-    private String letterheadMarkup = '';
+    private String letterheadMarkup;
+    private String linkedLogoUrl;
 
     /**
      * Letterhead values shown above the title. Blank values are left out.
@@ -148,15 +150,24 @@ public with sharing class P360_HtmlDocument {
         addReference(references, 'Deres referanse', head.yourReference);
         addReference(references, 'Dato', head.letterDate == null ? null : formatValue(head.letterDate));
 
-        String logo = logoDataUri();
         letterheadMarkup =
-            '<header class="letterhead">' +
-            (logo == null ? '' : '<img class="logo" alt="Nav" src="' + logo + '">') +
             (recipient.isEmpty() ? '' : '<address class="recipient">' + String.join(recipient, '<br>') + '</address>') +
             (references.isEmpty()
                 ? ''
                 : '<table class="references"><tbody>' + String.join(references, '') + '</tbody></table>') +
             '<div class="clear"></div></header>';
+        return this;
+    }
+
+    /**
+     * Links the letterhead logo instead of embedding it. Use this for the Visualforce PDF renderer, which cannot
+     * show embedded images. The archived document keeps the embedded logo.
+     *
+     * @param url URL of the logo, such as a static resource URL.
+     * @return This document.
+     */
+    public P360_HtmlDocument linkLogo(String url) {
+        linkedLogoUrl = url;
         return this;
     }
 
@@ -287,7 +298,7 @@ public with sharing class P360_HtmlDocument {
             '</title><style>' +
             STYLE +
             '</style></head><body>' +
-            letterheadMarkup +
+            renderLetterhead() +
             '<h1>' +
             title +
             '</h1>' +
@@ -417,7 +428,20 @@ public with sharing class P360_HtmlDocument {
         }
     }
 
-    // The logo is embedded so the document has no external dependencies in P360 or the PDF renderer.
+    private String renderLetterhead() {
+        if (letterheadMarkup == null) {
+            return '';
+        }
+        String logo = logoDataUri();
+        if (logo != null && String.isNotBlank(linkedLogoUrl)) {
+            logo = escape(linkedLogoUrl);
+        }
+        return '<header class="letterhead">' +
+            (logo == null ? '' : '<img class="logo" alt="Nav" src="' + logo + '">') +
+            letterheadMarkup;
+    }
+
+    // The logo is embedded so the archived document has no external dependencies in P360.
     private static String logoDataUri() {
         if (logoDataUri == null) {
             List<StaticResource> resources = [
