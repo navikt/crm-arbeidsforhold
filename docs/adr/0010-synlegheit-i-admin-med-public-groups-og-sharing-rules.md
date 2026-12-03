@@ -1,13 +1,13 @@
 ---
 adr: 0010
 tittel: Synlegheit i Arbeidsforhold Admin med public groups og sharing rules, utan rollehierarki
-status: Foreslått
+status: Vedteken
 dato: 2026-12-03
 ---
 
 # ADR-0010: Synlegheit i Arbeidsforhold Admin med public groups og sharing rules, utan rollehierarki
 
-**Status:** Foreslått
+**Status:** Vedteken
 **Dato:** 2026-12-03
 **Issue:** [#1347](https://github.com/navikt/crm-arbeidsforhold/issues/1347), epic [#1359](https://github.com/navikt/crm-arbeidsforhold/issues/1359)
 **Spesifikasjon:** [aareg-admin-access-model](https://github.com/navikt/crm-arbeidsforhold/blob/main/.github/specs/aareg-admin-access-model.md)

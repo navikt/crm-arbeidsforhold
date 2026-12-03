@@ -53,7 +53,7 @@ ADR-er navngis med løpenummer og kort tittel.
 | [ADR-0007](0007-kontaktpunkt-i-eige-objekt.md)                            | Adresser i eige kontaktpunktobjekt, ikkje på ACR eller Contact                                     | Foreslått        | 2026-11-23 |
 | [ADR-0008](0008-skjerming-i-kontaktmodellen.md)                           | Skjerma personar blir haldne utanfor kontaktmodellen                                               | Foreslått        | 2026-11-24 |
 | [ADR-0009](0009-experience-bundle-i-git-med-auto-deploy.md)               | Experience-bundlen i Git med automatisk deploy og miljøbyte                                        | Foreslått        | 2026-11-30 |
-| [ADR-0010](0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md) | Synlegheit i Arbeidsforhold Admin med public groups og sharing rules, utan rollehierarki           | Foreslått        | 2026-12-03 |
+| [ADR-0010](0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md) | Synlegheit i Arbeidsforhold Admin med public groups og sharing rules, utan rollehierarki           | Vedteken         | 2026-12-03 |
 
 ## Repo-lokal konvensjon
 
