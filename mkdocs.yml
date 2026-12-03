@@ -127,6 +127,7 @@ nav:
           - Testdata: testing/aaregisteret-testdata-strategi.md
           - Kontaktkopling i SIT og PROD: testing/kontaktkopling-verifisering-sit-prod.md
     - Utvikling og drift:
+          - 'Scratch-org: steg for steg': scratch-org-steg-for-steg.md
           - Kom i gang: kom-i-gang.md
           - Arbeidsflyt og dokumentasjon: arbeidsflyt-og-dokumentasjon.md
           - Utviklingsstandardar: utviklingsstandarder.md
