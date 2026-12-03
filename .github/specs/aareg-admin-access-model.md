@@ -51,14 +51,25 @@ Existing P360 runtime permission sets (`P360_Archive_Job_Processing`, `P360_RPC_
 - A user with only the minimum-access profile and one PSG sees only the pages that PSG allows. Every hidden page shows an access explanation instead of an error.
 - `AAREG_Permission_Guide__mdt` gets one record per new permission set and PSG.
 
-### Record visibility without View All (decision required)
+### Record visibility without View All (decided: public groups and sharing rules)
 
-`Application__c`, `Agreement__c` and `Inquiry__c` have `Private` OWD, and there are no sharing rules in the repository. An ADR chooses one option before AK1 is built:
+Decision: [ADR-0010](../../docs/adr/0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md). Visibility comes from public groups and sharing rules. The role hierarchy is not used, and no system-mode read service bypasses sharing.
 
-1. **Sharing rules to public groups.** One public group per tier, criteria- or owner-based read sharing rules on the private objects, and group membership kept in step with PSG assignment by the AK2 service. Visibility follows the platform. Rule recalculation costs time on large volumes.
-2. **System-mode read services.** Admin read services run `without sharing` only after `FeatureManagement.checkPermission('AAREG_Admin_Read_All')`, return only fields the user has FLS for (`Security.stripInaccessible`), and never return records in bulk exports. This is faster and simpler, but visibility is decided by code instead of sharing.
-
-Recommendation: option 1 for record pages and list views, combined with option 2 only for aggregated counts.
+- Public groups in the main package, both with `doesIncludeBosses=false`:
+  - `AAREG_Admin_Read`: members of all five PSGs.
+  - `AAREG_Admin_Edit`: members of Super user, Administrator, Full admin and Platforce.
+- Criteria-based sharing rules:
+  - `Application__c`: Read to `AAREG_Admin_Read`, Read/Write to `AAREG_Admin_Edit` (change case handler).
+  - `Agreement__c`: Read to `AAREG_Admin_Read`, Read/Write to `AAREG_Admin_Edit` (revision).
+  - `Inquiry__c`: Read to `AAREG_Admin_Read`.
+  - `Application_Decision__c` follows `Application__c` (`ControlledByParent`).
+  - `Access_Request__c` and `P360_Archive_Job__c` already have `ReadWrite` OWD and need no rule.
+- Each rule's criteria must cover every record. This is verified in scratch by comparing the record count a group member sees with the system-mode total.
+- No sharing rule shares to `role`, `roleAndSubordinates` or `roleAndSubordinatesInternal`. External (Experience Cloud) users are never members.
+- Group membership is data. The AK2 service updates PSG assignment and `GroupMember` in the same transaction; both are setup objects, so there is no mixed DML. The audit record is written asynchronously.
+- A reconciliation check in Arbeidsforhold Admin lists users whose PSG assignment and group membership differ, for example after manual assignment in Setup. Full admin can fix the difference from the app.
+- Aggregated counts on the admin overview use `with sharing` queries like everything else.
+- Deploying new rules triggers sharing recalculation. Production deploy happens outside working hours after Team Platforce approval.
 
 ### AK2 Access management from the app
 
@@ -84,6 +95,11 @@ Recommendation: option 1 for record pages and list views, combined with option 2
 - Given a Support user, when they assign the application-app access to another active internal user with a reason, then the assignment exists and an audit record is written.
 - Given a Support user, when they try to assign `AAREG_Admin_Administrator` or change their own access, then the service rejects it and nothing changes.
 - Given any user, when they try to assign `AAREG_Admin_Full` or `AAREG_Admin_Platforce` from the app, then the service rejects it.
+- Given a minimum-access user in `AAREG_Admin_Read` without View All, when they query `Application__c`, `Agreement__c` and `Inquiry__c` with sharing, then they see every record and cannot edit them.
+- Given a minimum-access user in `AAREG_Admin_Edit`, when they change the case handler on an application they do not own, then the update succeeds.
+- Given a minimum-access user in no `AAREG_Admin_*` group, when they query the same objects, then they see no records they do not own.
+- Given a public group in the main package with `doesIncludeBosses=true`, or a sharing rule that shares to a role, when CI runs, then the metadata test fails.
+- Given Support assigns or removes an admin PSG through the AK2 service, when the transaction completes, then the user's group membership matches the PSG.
 
 ## Out of scope
 

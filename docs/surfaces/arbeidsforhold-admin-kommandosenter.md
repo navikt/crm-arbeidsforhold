@@ -28,6 +28,7 @@ Arbeidsforhold Admin viser i dag drift, saksreise, integrasjonsmonitor, konfigur
 | Redigering av brev og innstillingar | Skriv direkte til Custom Metadata via Metadata API frå Apex. Ein spike verifiserer krav til org-innstilling og løyve først. Viser spiken at det krev for breie rettar, går vi over til redigerbare overstyringspostar i eit eige objekt. |
 | Brevtekst                           | Superbrukar kan foreslå endring. Ein annan person må godkjenne før endringa blir deploya (firaugeprinsipp).                                                                                                                              |
 | Eksisterande `View All`             | Nye PSG-ar blir bygde berre av nye, dedikerte løyvesett. Utfasing av `View All` i Support, Saksbehandling, NADA og ContactModel_Admin er ei eiga sak.                                                                                    |
+| Synlegheit på postar                | Public groups og sharing rules ([ADR-0010](../adr/0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md)). Rollehierarkiet blir ikkje brukt.                                                                                     |
 | Team Platforce                      | Eiga PSG med same innhald som full admin, for sporing.                                                                                                                                                                                   |
 | P360-visning                        | Live oppslag (`GetCases`, `GetDocuments`) når brukaren opnar eller trykkjer «Oppdater». Lagra P360-ID-ar og jobbstatus blir viste når P360 ikkje svarar.                                                                                 |
 | P360-filer                          | Metadata og nedlasting eller vising for dei som har løyve.                                                                                                                                                                               |
@@ -56,7 +57,17 @@ Kvar PSG er sett saman av små løyvesett med eitt ansvar kvar. Handlingar blir 
 
 Full admin og Platforce blir berre tildelte i Setup. Appen kan aldri tildele dei.
 
-**Synlegheit utan `View All`.** Application, Agreement og Inquiry har `Private` OWD, og repoet har ingen sharing rules. Utan `View All` ser ein admin-brukar berre det sharing gir. Spesifikasjonen [aareg-admin-access-model](../../.github/specs/aareg-admin-access-model.md) skildrar to val: sharing rules til offentlege grupper som følgjer PSG-tildelinga, eller lesetenester i system mode med eksplisitt sjekk av custom permission. Valet blir teke i ein ADR før bygging.
+**Synlegheit utan `View All`.** Application, Agreement og Inquiry har `Private` OWD, og repoet har ingen sharing rules. Utan `View All` ser ein admin-brukar berre det sharing gir. Avgjerda står i [ADR-0010](../adr/0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md):
+
+- To public groups gir synlegheit:
+    - `AAREG_Admin_Read` gir lesetilgang for alle fem PSG-ane.
+    - `AAREG_Admin_Edit` gir skrivetilgang for Superbrukar og oppover.
+- Kriteriebaserte sharing rules deler Application, Agreement og Inquiry til gruppene.
+- Rollehierarkiet blir ikkje brukt.
+- Gruppemedlemskapet følgjer PSG-tildelinga gjennom AK2-tenesta.
+- Ein avstemmingskontroll i appen viser avvik.
+
+Detaljane står i [aareg-admin-access-model](../../.github/specs/aareg-admin-access-model.md).
 
 ## 5. Modular
 
@@ -113,13 +124,13 @@ Desse forslaga er ikkje vedtekne. Dei er samla i ei eiga sak for prioritering.
 
 ## 8. Risiko
 
-| Risiko                                                       | Tiltak                                                                                                                    |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Metadata API frå Apex krev org-innstilling eller breie løyve | Spike AK0 før AK5 og AK6. Reserveløysing med overstyringspostar. Produksjon krev godkjenning frå Team Platforce.          |
-| Tilgangsstyring frå appen kan gi for mykje tilgang           | Fast tillatsliste over PSG-ar som kan tildelast. Sjølvtildeling er ikkje tillate. Alt blir logga. Security review før PR. |
-| Live P360-oppslag gir mange kall                             | Kall berre ved opning eller «Oppdater», med tidsgrense og feilvising. Ingen kall i lister.                                |
-| Filnedlasting frå P360 viser persondata                      | Krev custom permission. Kvar nedlasting blir logga utan innhald. Ingen mellomlagring i Salesforce.                        |
-| Synlegheit utan `View All`                                   | ADR om sharing-strategi før AK1 blir bygd.                                                                                |
+| Risiko                                                       | Tiltak                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Metadata API frå Apex krev org-innstilling eller breie løyve | Spike AK0 før AK5 og AK6. Reserveløysing med overstyringspostar. Produksjon krev godkjenning frå Team Platforce.                                                                                                                                |
+| Tilgangsstyring frå appen kan gi for mykje tilgang           | Fast tillatsliste over PSG-ar som kan tildelast. Sjølvtildeling er ikkje tillate. Alt blir logga. Security review før PR.                                                                                                                       |
+| Live P360-oppslag gir mange kall                             | Kall berre ved opning eller «Oppdater», med tidsgrense og feilvising. Ingen kall i lister.                                                                                                                                                      |
+| Filnedlasting frå P360 viser persondata                      | Krev custom permission. Kvar nedlasting blir logga utan innhald. Ingen mellomlagring i Salesforce.                                                                                                                                              |
+| Synlegheit utan `View All`                                   | Public groups og sharing rules ([ADR-0010](../adr/0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md)). Avstemmingskontroll fangar opp manuell PSG-tildeling utan gruppe. Rekalkulering ved deploy blir planlagd med Team Platforce. |
 
 ## 9. GitHub-issues
 
