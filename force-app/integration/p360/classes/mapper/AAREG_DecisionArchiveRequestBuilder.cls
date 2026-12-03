@@ -141,7 +141,13 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
                     Application__r.MailingPostalCode__c,
                     Application__r.MailingCity__c,
                     Application__r.ApplicationSubmittedDate__c,
-                    Application__r.CasehandlerOwner__r.Name
+                    Application__r.CasehandlerOwner__r.Name,
+                    Application__r.Contact__r.Name,
+                    Application__r.Contact__r.FirstName,
+                    Application__r.Contact__r.LastName,
+                    Application__r.DataProcessorName__c,
+                    Application__r.DataProcessorOrganizationNumber__c,
+                    Application__r.Access_Request__r.P360_Case_Number__c
                 FROM Application_Decision__c
                 WHERE Id = :decisionId
                 WITH SYSTEM_MODE

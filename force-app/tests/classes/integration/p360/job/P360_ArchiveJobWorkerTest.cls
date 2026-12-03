@@ -146,7 +146,7 @@ private class P360_ArchiveJobWorkerTest {
         String html = EncodingUtil.base64Decode((String) applicationDocument.get('Base64Data')).toString();
         System.Assert.isTrue(html.startsWith('<!DOCTYPE html>'), 'The application must be a readable HTML document.');
         System.Assert.isTrue(
-            html.contains('<th scope="row">Vår referanse</th><td>' + submitted.Name + '</td>'),
+            html.contains('<th scope="row">Deres referanse</th><td>' + submitted.Name + '</td>'),
             'The document must identify the submitted application.'
         );
         Map<String, Object> attachment = (Map<String, Object>) files[1];

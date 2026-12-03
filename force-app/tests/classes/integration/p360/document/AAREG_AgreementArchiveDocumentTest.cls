@@ -78,7 +78,10 @@ private class AAREG_AgreementArchiveDocumentTest {
             System.Assert.isTrue(html.contains('<th scope="row">Virksomhet</th><td>Testkommune</td>'));
             System.Assert.isTrue(html.contains('<th scope="row">Organisasjonsnummer</th><td>999999999</td>'));
             System.Assert.isTrue(html.contains('<p>Avtalen er avsluttet.</p>'));
-            System.Assert.isFalse(html.contains('Kari Kontakt'), 'The termination letter names no contact persons.');
+            System.Assert.isFalse(
+                html.contains('<h2>Kontaktpersoner</h2>'),
+                'The termination letter lists no contact persons.'
+            );
         }
     }
 
@@ -88,6 +91,60 @@ private class AAREG_AgreementArchiveDocumentTest {
             'Avslutning av avtale A-0001',
             AAREG_AgreementArchiveDocument.terminationFileTitle(agreement())
         );
+    }
+
+    @IsTest
+    static void agreementLetterheadNamesPartyContactAndReferences() {
+        String html = AAREG_AgreementArchiveDocument.render(
+                agreement(),
+                new List<Application_Decision_Details__c>(),
+                new List<RelatedContact__c>()
+            )
+            .render();
+
+        System.Assert.isTrue(
+            html.contains(
+                '<address class="recipient">Testkommune<br>Org.nr. 999999999<br>Att.: Kari Kontakt<br>' +
+                'Databehandler: Databehandler AS (org.nr. 888888888)</address>'
+            )
+        );
+        System.Assert.isTrue(html.contains('<th scope="row">Vår referanse</th><td>26/00379</td>'));
+        System.Assert.isTrue(html.contains('<th scope="row">Deres referanse</th><td>S-000001</td>'));
+        System.Assert.isTrue(
+            html.contains('<th scope="row">Dato</th><td>10.02.2026</td>'),
+            'Without a revision the agreement is dated when it was created.'
+        );
+    }
+
+    @IsTest
+    static void terminationLetterIsDatedWhenTheAgreementEnded() {
+        String html = AAREG_AgreementArchiveDocument.renderTermination(agreement(), Date.newInstance(2026, 12, 3))
+            .render();
+
+        System.Assert.isTrue(html.contains('<th scope="row">Dato</th><td>03.12.2026</td>'));
+        System.Assert.isTrue(html.contains('<th scope="row">Vår referanse</th><td>26/00379</td>'));
+        System.Assert.isTrue(html.contains('Att.: Kari Kontakt'));
+    }
+
+    @IsTest
+    static void partyFallsBackToApplicationWhenAgreementLacksIt() {
+        Map<String, Object> fields = (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(agreement()));
+        fields.remove('AccountName__c');
+        fields.remove('OrganizationNumber__c');
+        Agreement__c agreement = (Agreement__c) JSON.deserialize(JSON.serialize(fields), Agreement__c.class);
+
+        String agreementHtml = AAREG_AgreementArchiveDocument.render(
+                agreement,
+                new List<Application_Decision_Details__c>(),
+                new List<RelatedContact__c>()
+            )
+            .render();
+        String terminationHtml = AAREG_AgreementArchiveDocument.renderTermination(agreement, Date.today()).render();
+
+        for (String html : new List<String>{ agreementHtml, terminationHtml }) {
+            System.Assert.isTrue(html.contains('<th scope="row">Virksomhet</th><td>Søkarkommune</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Organisasjonsnummer</th><td>777777777</td>'));
+        }
     }
 
     private static Agreement__c agreement() {
@@ -105,7 +162,21 @@ private class AAREG_AgreementArchiveDocumentTest {
                     'OnlineAccess__c' => true,
                     'ExtractionAccess__c' => false,
                     'Decision__c' => '<p>Vedtaket gjelder</p><script>alert(1)</script>',
-                    'CreatedDate' => '2026-02-10T08:00:00.000+0000'
+                    'CreatedDate' => '2026-02-10T08:00:00.000+0000',
+                    'Application__r' => new Map<String, Object>{
+                        'attributes' => new Map<String, Object>{ 'type' => 'Application__c' },
+                        'Name' => 'S-000001',
+                        'AccountName__c' => 'Søkarkommune',
+                        'OrganizationNumber__c' => '777777777',
+                        'Contact__r' => new Map<String, Object>{
+                            'attributes' => new Map<String, Object>{ 'type' => 'Contact' },
+                            'Name' => 'Kari Kontakt'
+                        }
+                    },
+                    'Access_Request__r' => new Map<String, Object>{
+                        'attributes' => new Map<String, Object>{ 'type' => 'Access_Request__c' },
+                        'P360_Case_Number__c' => '26/00379'
+                    }
                 }
             ),
             Agreement__c.class

@@ -24,8 +24,22 @@ private class AAREG_DecisionArchiveDocumentTest {
             System.Assert.isTrue(
                 html.contains('<h1>Vedtak om tilgang til Arbeidsgiver- og arbeidstakerregisteret</h1>')
             );
-            System.Assert.isTrue(html.contains('<th scope="row">Vedtaksdato</th><td>10.02.2026</td>'));
-            System.Assert.isTrue(html.contains('<th scope="row">Mottaker</th><td>Testkommune</td>'));
+            System.Assert.isTrue(
+                html.contains(
+                    '<address class="recipient">Testkommune<br>Testveien 1<br>0001 Testby<br>' +
+                        'Org.nr. 999999999<br>Att.: Kari Kontakt<br>' +
+                        'Databehandler: Databehandlar AS (org.nr. 888888888)</address>'
+                ),
+                'The letter is addressed to the organisation and its contact person.'
+            );
+            System.Assert.isTrue(html.contains('<th scope="row">Vår referanse</th><td>26/00379</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Deres referanse</th><td>S-000001</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Dato</th><td>10.02.2026</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Søknad mottatt</th><td>05.01.2026</td>'));
+            System.Assert.isFalse(
+                html.contains('<th scope="row">Mottaker</th>'),
+                'The recipient is in the letterhead.'
+            );
             System.Assert.isTrue(
                 html.contains(
                     '<p>Vi viser til deres søknad S-000001 om tilgang til Arbeidsgiver- og arbeidstakerregisteret ' +
@@ -46,6 +60,10 @@ private class AAREG_DecisionArchiveDocumentTest {
             System.Assert.isTrue(html.contains('<h2>' + 'Informasjon og veiledning.' + '</h2>'));
             System.Assert.isTrue(html.contains('<p>Webtilgang</p>'), 'Web access text applies when access is granted.');
             System.Assert.isTrue(html.contains('Saksbehandler Test<br><br>Nav registerforvaltning'));
+            System.Assert.isTrue(
+                html.endsWith('<p class="note">' + P360_HtmlDocument.ELECTRONIC_APPROVAL_NOTE + '</p></body></html>'),
+                'The decision states that it is approved electronically.'
+            );
             System.Assert.isFalse(html.contains('onclick'), 'Rich text must be sanitized.');
         }
     }
@@ -83,6 +101,16 @@ private class AAREG_DecisionArchiveDocumentTest {
                     'MailingPostalCode__c' => '0001',
                     'MailingCity__c' => 'Testby',
                     'ApplicationSubmittedDate__c' => '2026-01-05',
+                    'DataProcessorName__c' => 'Databehandlar AS',
+                    'DataProcessorOrganizationNumber__c' => '888888888',
+                    'Contact__r' => new Map<String, Object>{
+                        'attributes' => new Map<String, Object>{ 'type' => 'Contact' },
+                        'Name' => 'Kari Kontakt'
+                    },
+                    'Access_Request__r' => new Map<String, Object>{
+                        'attributes' => new Map<String, Object>{ 'type' => 'Access_Request__c' },
+                        'P360_Case_Number__c' => '26/00379'
+                    },
                     'CasehandlerOwner__r' => new Map<String, Object>{
                         'attributes' => new Map<String, Object>{ 'type' => 'User' },
                         'Name' => 'Saksbehandler Test'

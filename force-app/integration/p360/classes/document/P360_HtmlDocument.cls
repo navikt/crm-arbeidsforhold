@@ -14,13 +14,36 @@
 public with sharing class P360_HtmlDocument {
     /** Text shown for a value that is not provided. */
     public static final String MISSING_VALUE = 'Ikke oppgitt';
+    /** Note stating that a letter is approved electronically and has no handwritten signature. */
+    public static final String ELECTRONIC_APPROVAL_NOTE = 'Brevet er elektronisk godkjent og har derfor ingen håndskrevet signatur.';
 
+    private static final String LOGO_RESOURCE = 'logo';
+    // Aksel typography (Source Sans 3; Heading Medium/Small/Xsmall, BodyLong Small, Detail) and colour tokens
+    // text-neutral #202733, text-neutral-subtle #49515e, border-neutral-subtle #cfd3d8, bg-neutral-soft #f5f6f7.
+    private static final String FONT = 'font-family:"Source Sans 3","Source Sans Pro",Arial,Helvetica,sans-serif;';
     private static final String STYLE =
-        'body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.4;color:#000;margin:2em;}' +
-        'h1{font-size:16pt;}h2{font-size:13pt;margin-top:1.5em;}h3{font-size:11pt;}' +
-        'table{border-collapse:collapse;width:100%;margin:0.5em 0;}' +
-        'th,td{border:1px solid #6a6a6a;padding:4px 6px;text-align:left;vertical-align:top;}' +
-        'th{background:#f1f1f1;}.facts th{width:35%;}.note{font-size:9pt;color:#333;}';
+        '@page{size:A4;margin:20mm 20mm 25mm 20mm;' +
+        '@bottom-right{content:"Side " counter(page) " av " counter(pages);' +
+        FONT +
+        'font-size:14px;color:#49515e;}}' +
+        'body{' +
+        FONT +
+        'font-size:16px;line-height:24px;color:#202733;margin:0;}' +
+        'h1{font-size:24px;line-height:32px;font-weight:600;margin:32px 0 16px;}' +
+        'h2{font-size:20px;line-height:28px;font-weight:600;margin:28px 0 8px;}' +
+        'h3{font-size:18px;line-height:24px;font-weight:600;margin:20px 0 8px;}' +
+        'p{margin:0 0 12px;}' +
+        'table{border-collapse:collapse;width:100%;margin:8px 0 16px;}' +
+        'th,td{border-bottom:1px solid #cfd3d8;padding:6px 8px;text-align:left;vertical-align:top;}' +
+        'th{font-weight:600;}thead th,.facts th{background:#f5f6f7;}.facts th{width:35%;}' +
+        '.note{font-size:14px;line-height:20px;color:#49515e;}' +
+        '.letterhead{margin-bottom:8px;}.logo{display:block;width:99px;height:65px;margin-bottom:24px;}' +
+        '.recipient{float:left;width:55%;font-style:normal;}' +
+        '.references{float:right;width:40%;margin:0;}' +
+        '.references th,.references td{border:0;background:none;padding:0 8px 0 0;font-size:14px;line-height:20px;}' +
+        '.references th{font-weight:400;color:#49515e;}' +
+        '.clear{clear:both;}';
+    private static String logoDataUri;
     private static final Set<String> ALLOWED_RICH_TEXT_TAGS = new Set<String>{
         'a',
         'b',
@@ -57,6 +80,31 @@ public with sharing class P360_HtmlDocument {
     private final String title;
     private final List<String> body = new List<String>();
     private Boolean factTableOpen = false;
+    private String letterheadMarkup = '';
+
+    /**
+     * Letterhead values shown above the title. Blank values are left out.
+     */
+    public class Letterhead {
+        /** Recipient organisation name. */
+        public String recipientName;
+        /** Recipient address lines, such as street and postal area. */
+        public List<String> recipientAddress;
+        /** Recipient organisation number. */
+        public String organisationNumber;
+        /** Contact person the letter is addressed to (Att.). */
+        public String attention;
+        /** Data processor name. */
+        public String dataProcessorName;
+        /** Data processor organisation number. */
+        public String dataProcessorOrganisationNumber;
+        /** Nav's reference: the P360 case number. */
+        public String ourReference;
+        /** The recipient's reference: the application number. */
+        public String yourReference;
+        /** Letter date. */
+        public Date letterDate;
+    }
 
     /**
      * Creates a document with the given title as both the HTML title and the main heading.
@@ -65,6 +113,60 @@ public with sharing class P360_HtmlDocument {
      */
     public P360_HtmlDocument(String title) {
         this.title = escape(title);
+    }
+
+    /**
+     * Adds the Nav letterhead with logo, recipient block and references above the title.
+     *
+     * @param head Letterhead values; blank values are left out.
+     * @return This document.
+     */
+    public P360_HtmlDocument letterhead(Letterhead head) {
+        List<String> recipient = new List<String>();
+        addLine(recipient, head.recipientName);
+        for (String line : head.recipientAddress == null ? new List<String>() : head.recipientAddress) {
+            addLine(recipient, line);
+        }
+        if (String.isNotBlank(head.organisationNumber)) {
+            recipient.add('Org.nr. ' + escape(head.organisationNumber));
+        }
+        if (String.isNotBlank(head.attention)) {
+            recipient.add('Att.: ' + escape(head.attention));
+        }
+        if (String.isNotBlank(head.dataProcessorName)) {
+            recipient.add(
+                'Databehandler: ' +
+                    escape(head.dataProcessorName) +
+                    (String.isBlank(head.dataProcessorOrganisationNumber)
+                        ? ''
+                        : ' (org.nr. ' + escape(head.dataProcessorOrganisationNumber) + ')')
+            );
+        }
+
+        List<String> references = new List<String>();
+        addReference(references, 'Vår referanse', head.ourReference);
+        addReference(references, 'Deres referanse', head.yourReference);
+        addReference(references, 'Dato', head.letterDate == null ? null : formatValue(head.letterDate));
+
+        String logo = logoDataUri();
+        letterheadMarkup =
+            '<header class="letterhead">' +
+            (logo == null ? '' : '<img class="logo" alt="Nav" src="' + logo + '">') +
+            (recipient.isEmpty() ? '' : '<address class="recipient">' + String.join(recipient, '<br>') + '</address>') +
+            (references.isEmpty()
+                ? ''
+                : '<table class="references"><tbody>' + String.join(references, '') + '</tbody></table>') +
+            '<div class="clear"></div></header>';
+        return this;
+    }
+
+    /**
+     * Adds the note that the letter is approved electronically and has no handwritten signature.
+     *
+     * @return This document.
+     */
+    public P360_HtmlDocument electronicApprovalNote() {
+        return note(ELECTRONIC_APPROVAL_NOTE);
     }
 
     /**
@@ -184,7 +286,9 @@ public with sharing class P360_HtmlDocument {
             title +
             '</title><style>' +
             STYLE +
-            '</style></head><body><h1>' +
+            '</style></head><body>' +
+            letterheadMarkup +
+            '<h1>' +
             title +
             '</h1>' +
             String.join(body, '') +
@@ -299,6 +403,35 @@ public with sharing class P360_HtmlDocument {
         closeFactTable();
         body.add(markup);
         return this;
+    }
+
+    private static void addLine(List<String> lines, String value) {
+        if (String.isNotBlank(value)) {
+            lines.add(escape(value));
+        }
+    }
+
+    private static void addReference(List<String> rows, String label, String value) {
+        if (String.isNotBlank(value)) {
+            rows.add('<tr><th scope="row">' + escape(label) + '</th><td>' + escape(value) + '</td></tr>');
+        }
+    }
+
+    // The logo is embedded so the document has no external dependencies in P360 or the PDF renderer.
+    private static String logoDataUri() {
+        if (logoDataUri == null) {
+            List<StaticResource> resources = [
+                SELECT Body
+                FROM StaticResource
+                WHERE Name = :LOGO_RESOURCE AND NamespacePrefix = NULL
+                WITH SYSTEM_MODE
+                LIMIT 1
+            ];
+            logoDataUri = resources.isEmpty()
+                ? ''
+                : 'data:image/png;base64,' + EncodingUtil.base64Encode(resources[0].Body);
+        }
+        return String.isBlank(logoDataUri) ? null : logoDataUri;
     }
 
     private void closeFactTable() {

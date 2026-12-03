@@ -114,4 +114,77 @@ private class P360_HtmlDocumentTest {
 
         System.Assert.isTrue(content.toString().contains('<h1>Avtale æøå</h1>'));
     }
+
+    @IsTest
+    static void letterheadShowsRecipientReferencesAndDateBeforeTitle() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        P360_HtmlDocument.Letterhead head = new P360_HtmlDocument.Letterhead();
+        head.recipientName = 'Testkommune';
+        head.recipientAddress = new List<String>{ 'Testveien 1', '0001 Testby' };
+        head.organisationNumber = '999999999';
+        head.attention = 'Kari Kontakt';
+        head.dataProcessorName = 'Databehandlar AS';
+        head.dataProcessorOrganisationNumber = '888888888';
+        head.ourReference = '26/00379';
+        head.yourReference = 'S-000001';
+        head.letterDate = Date.newInstance(2026, 2, 10);
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            String html = new P360_HtmlDocument('Vedtak').letterhead(head).paragraph('Brødtekst').render();
+            System.Test.stopTest();
+
+            Integer letterheadStart = html.indexOf('<header class="letterhead">');
+            System.Assert.isTrue(letterheadStart > 0, 'The letter must have a letterhead.');
+            System.Assert.isTrue(letterheadStart < html.indexOf('<h1>'), 'The letterhead comes before the title.');
+            System.Assert.isTrue(html.contains('<img class="logo" alt="Nav" src="data:image/png;base64,'));
+            System.Assert.isTrue(
+                html.contains(
+                    '<address class="recipient">Testkommune<br>Testveien 1<br>0001 Testby<br>' +
+                        'Org.nr. 999999999<br>Att.: Kari Kontakt<br>' +
+                        'Databehandler: Databehandlar AS (org.nr. 888888888)</address>'
+                )
+            );
+            System.Assert.isTrue(html.contains('<th scope="row">Vår referanse</th><td>26/00379</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Deres referanse</th><td>S-000001</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Dato</th><td>10.02.2026</td>'));
+        }
+    }
+
+    @IsTest
+    static void letterheadOmitsMissingValuesAndEscapesInput() {
+        P360_HtmlDocument.Letterhead head = new P360_HtmlDocument.Letterhead();
+        head.recipientName = '<b>Org</b>';
+        head.letterDate = Date.newInstance(2026, 2, 10);
+
+        String html = new P360_HtmlDocument('Avtale').letterhead(head).render();
+
+        System.Assert.isTrue(html.contains('<address class="recipient">&lt;b&gt;Org&lt;/b&gt;</address>'));
+        System.Assert.isFalse(html.contains('Att.:'), 'A missing contact person is not shown.');
+        System.Assert.isFalse(html.contains('Databehandler:'), 'A missing data processor is not shown.');
+        System.Assert.isFalse(html.contains('Vår referanse'), 'A missing case number is not shown.');
+        System.Assert.isFalse(html.contains(P360_HtmlDocument.MISSING_VALUE), 'The letterhead shows no placeholders.');
+    }
+
+    @IsTest
+    static void styleFollowsAkselTypographyAndNumbersPages() {
+        String html = new P360_HtmlDocument('Vedtak').render();
+
+        System.Assert.isTrue(html.contains('font-family:"Source Sans 3","Source Sans Pro",Arial,Helvetica,sans-serif'));
+        System.Assert.isTrue(html.contains('color:#202733'), 'Body text uses the Aksel text-neutral colour.');
+        System.Assert.isTrue(html.contains('content:"Side " counter(page) " av " counter(pages)'));
+        System.Assert.isFalse(html.contains('Arial,Helvetica,sans-serif;font-size:11pt'), 'The old style is gone.');
+    }
+
+    @IsTest
+    static void electronicApprovalNoteIsShownAtTheEnd() {
+        String html = new P360_HtmlDocument('Vedtak').paragraph('Tekst').electronicApprovalNote().render();
+
+        System.Assert.isTrue(
+            html.endsWith(
+                '<p class="note">Brevet er elektronisk godkjent og har derfor ingen håndskrevet signatur.</p>' +
+                '</body></html>'
+            )
+        );
+    }
 }

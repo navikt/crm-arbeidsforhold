@@ -43,13 +43,9 @@ public with sharing class AAREG_DecisionArchiveDocument {
         String status = decision.Status__c == null ? '' : decision.Status__c.toLowerCase();
         Boolean rejected = status == REJECTED_STATUS;
         P360_HtmlDocument document = new P360_HtmlDocument(TITLE)
-            .fact('Mottaker', application.AccountName__c)
-            .fact('Adresse', address(application))
-            .fact('Organisasjonsnummer', application.OrganizationNumber__c)
-            .fact('Søknad', application.Name)
+            .letterhead(AAREG_ApplicationArchiveDocument.letterhead(application, decision.Decision_date__c))
             .fact('Søknad mottatt', application.ApplicationSubmittedDate__c)
             .fact('Vedtak', decision.Name)
-            .fact('Vedtaksdato', decision.Decision_date__c)
             .paragraph(
                 'Vi viser til deres søknad ' +
                     application.Name +
@@ -82,10 +78,11 @@ public with sharing class AAREG_DecisionArchiveDocument {
         }
 
         return document.paragraph(
-            'Med vennlig hilsen\n' +
-                (application.CasehandlerOwner__r?.Name == null ? '' : application.CasehandlerOwner__r.Name) +
-                '\n\nNav registerforvaltning\nArbeids- og velferdsetaten\nwww.nav.no'
-        );
+                'Med vennlig hilsen\n' +
+                    (application.CasehandlerOwner__r?.Name == null ? '' : application.CasehandlerOwner__r.Name) +
+                    '\n\nNav registerforvaltning\nArbeids- og velferdsetaten\nwww.nav.no'
+            )
+            .electronicApprovalNote();
     }
 
     private static void addDetail(P360_HtmlDocument document, Application_Decision_Details__c detail) {
@@ -117,20 +114,5 @@ public with sharing class AAREG_DecisionArchiveDocument {
             types.add('Uttrekk');
         }
         return String.join(types, ', ');
-    }
-
-    private static String address(Application__c application) {
-        List<String> parts = new List<String>();
-        if (String.isNotBlank(application.MailingAddress__c)) {
-            parts.add(application.MailingAddress__c);
-        }
-        String postalArea = ((application.MailingPostalCode__c == null ? '' : application.MailingPostalCode__c) +
-            ' ' +
-            (application.MailingCity__c == null ? '' : application.MailingCity__c))
-            .trim();
-        if (String.isNotBlank(postalArea)) {
-            parts.add(postalArea);
-        }
-        return String.join(parts, ', ');
     }
 }

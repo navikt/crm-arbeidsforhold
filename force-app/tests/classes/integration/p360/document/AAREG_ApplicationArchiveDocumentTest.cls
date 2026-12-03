@@ -24,8 +24,16 @@ private class AAREG_ApplicationArchiveDocumentTest {
             System.Assert.isTrue(
                 html.contains('<h1>Søknad om tilgang til arbeidsgiver- og arbeidstakerregisteret</h1>')
             );
-            System.Assert.isTrue(html.contains('<th scope="row">Vår referanse</th><td>APP-0001</td>'));
-            System.Assert.isTrue(html.contains('<th scope="row">Søknadsdato</th><td>05.01.2026</td>'));
+            System.Assert.isTrue(
+                html.contains(
+                    '<address class="recipient">Testkommune &amp; Co<br>Testveien 1<br>0001 Testby<br>' +
+                    'Org.nr. 999999999</address>'
+                ),
+                'The letterhead names the applicant, and values must be escaped.'
+            );
+            System.Assert.isTrue(html.contains('<th scope="row">Vår referanse</th><td>26/00379</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Deres referanse</th><td>APP-0001</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Dato</th><td>05.01.2026</td>'));
             System.Assert.isTrue(html.contains('<td>Testkommune &amp; Co</td>'), 'Values must be escaped.');
             System.Assert.isTrue(html.contains('<td>Testveien 1, 0001 Testby</td>'));
             System.Assert.isTrue(html.contains('<td>Kari Testperson</td>'));
@@ -92,6 +100,7 @@ private class AAREG_ApplicationArchiveDocumentTest {
         application.DataProcessorName__c = 'Databehandler AS';
         application.DataProcessorOrganizationNumber__c = '888888888';
         application.TermsOfUse__c = true;
+        application.Access_Request__r = new Access_Request__c(P360_Case_Number__c = '26/00379');
         application.Contact__r = new Contact(
             FirstName = 'Kari',
             LastName = 'Testperson',

@@ -42,8 +42,7 @@ public with sharing class AAREG_ApplicationArchiveDocument {
     ) {
         Account account = application.Account__r == null ? new Account() : application.Account__r;
         P360_HtmlDocument document = new P360_HtmlDocument(isChange(application) ? CHANGE_TITLE : APPLICATION_TITLE)
-            .fact('Vår referanse', application.Name)
-            .fact('Søknadsdato', application.ApplicationSubmittedDate__c)
+            .letterhead(partyLetterhead(application, application.ApplicationSubmittedDate__c))
             .heading('Om søker')
             .fact('Virksomhetsnavn', firstNonBlank(account.Name, application.AccountName__c))
             .fact(
@@ -184,11 +183,48 @@ public with sharing class AAREG_ApplicationArchiveDocument {
     }
 
     private static String address(Application__c application) {
+        return String.join(addressLines(application), ', ');
+    }
+
+    private static List<String> addressLines(Application__c application) {
         String postalArea = String.join(
             nonBlank(new List<String>{ application.MailingPostalCode__c, application.MailingCity__c }),
             ' '
         );
-        return String.join(nonBlank(new List<String>{ application.MailingAddress__c, postalArea }), ', ');
+        return nonBlank(new List<String>{ application.MailingAddress__c, postalArea });
+    }
+
+    /**
+     * Builds the letterhead for a letter from Nav to the applicant organisation: organisation, address,
+     * organisation number, contact person (Att.), data processor, P360 case number and application number.
+     *
+     * @param application Application with applicant, `Contact__r`, data processor and
+     *        `Access_Request__r.P360_Case_Number__c`.
+     * @param letterDate Letter date.
+     * @return Letterhead for {@link P360_HtmlDocument#letterhead(P360_HtmlDocument.Letterhead)}.
+     * @since 2026-12
+     */
+    public static P360_HtmlDocument.Letterhead letterhead(Application__c application, Date letterDate) {
+        P360_HtmlDocument.Letterhead head = partyLetterhead(application, letterDate);
+        String attention = contactName(application.Contact__r);
+        head.attention = String.isNotBlank(attention) ? attention : application.Contact__r?.Name;
+        head.dataProcessorName = application.DataProcessorName__c;
+        head.dataProcessorOrganisationNumber = application.DataProcessorOrganizationNumber__c;
+        return head;
+    }
+
+    private static P360_HtmlDocument.Letterhead partyLetterhead(Application__c application, Date letterDate) {
+        P360_HtmlDocument.Letterhead head = new P360_HtmlDocument.Letterhead();
+        head.recipientName = firstNonBlank(application.AccountName__c, application.Account__r?.Name);
+        head.recipientAddress = addressLines(application);
+        head.organisationNumber = firstNonBlank(
+            application.OrganizationNumber__c,
+            application.Account__r?.INT_OrganizationNumber__c
+        );
+        head.ourReference = application.Access_Request__r?.P360_Case_Number__c;
+        head.yourReference = application.Name;
+        head.letterDate = letterDate;
+        return head;
     }
 
     private static String contactName(Contact contact) {

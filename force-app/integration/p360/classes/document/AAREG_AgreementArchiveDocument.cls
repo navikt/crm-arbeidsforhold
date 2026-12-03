@@ -51,12 +51,13 @@ public with sharing class AAREG_AgreementArchiveDocument {
      */
     public static P360_HtmlDocument renderTermination(Agreement__c agreement, Date endDate) {
         return new P360_HtmlDocument(TERMINATION_TITLE)
+            .letterhead(letterhead(agreement, endDate))
             .fact('Avtale', agreement.Name)
             .fact('Status', statusLabel(agreement.Status__c))
             .fact('Avsluttet', endDate)
             .heading('Avtalepart')
-            .fact('Virksomhet', agreement.AccountName__c)
-            .fact('Organisasjonsnummer', agreement.OrganizationNumber__c)
+            .fact('Virksomhet', partyName(agreement))
+            .fact('Organisasjonsnummer', partyOrganisationNumber(agreement))
             .paragraph('Avtalen er avsluttet.')
             .note(GENERATED_NOTE);
     }
@@ -75,13 +76,21 @@ public with sharing class AAREG_AgreementArchiveDocument {
         List<RelatedContact__c> contacts
     ) {
         P360_HtmlDocument document = new P360_HtmlDocument(TITLE)
+            .letterhead(
+                letterhead(
+                    agreement,
+                    agreement.lastRevisionDate__c != null
+                        ? agreement.lastRevisionDate__c
+                        : agreement.CreatedDate == null ? null : agreement.CreatedDate.date()
+                )
+            )
             .fact('Avtale', agreement.Name)
             .fact('Status', statusLabel(agreement.Status__c))
             .fact('Opprettet', agreement.CreatedDate == null ? null : agreement.CreatedDate.date())
             .fact('Sist revidert', agreement.lastRevisionDate__c)
             .heading('Avtalepart')
-            .fact('Virksomhet', agreement.AccountName__c)
-            .fact('Organisasjonsnummer', agreement.OrganizationNumber__c)
+            .fact('Virksomhet', partyName(agreement))
+            .fact('Organisasjonsnummer', partyOrganisationNumber(agreement))
             .fact('Databehandler', agreement.DataProcessorName__c)
             .fact('Databehandlers organisasjonsnummer', agreement.DataProcessorOrganizationNumber__c)
             .heading('Tilganger')
@@ -108,6 +117,49 @@ public with sharing class AAREG_AgreementArchiveDocument {
 
     private static String statusLabel(String status) {
         return STATUS_LABELS.containsKey(status) ? STATUS_LABELS.get(status) : status;
+    }
+
+    private static P360_HtmlDocument.Letterhead letterhead(Agreement__c agreement, Date letterDate) {
+        P360_HtmlDocument.Letterhead head = new P360_HtmlDocument.Letterhead();
+        head.recipientName = partyName(agreement);
+        head.organisationNumber = partyOrganisationNumber(agreement);
+        head.attention = agreement.Application__r?.Contact__r?.Name;
+        head.dataProcessorName = agreement.DataProcessorName__c;
+        head.dataProcessorOrganisationNumber = agreement.DataProcessorOrganizationNumber__c;
+        head.ourReference = agreement.Access_Request__r?.P360_Case_Number__c;
+        head.yourReference = agreement.Application__r?.Name;
+        head.letterDate = letterDate;
+        return head;
+    }
+
+    // Agreement party fields are formulas over the linked account, which can be empty; fall back like the P360 contact.
+    private static String partyName(Agreement__c agreement) {
+        return firstNonBlank(
+            new List<String>{
+                agreement.AccountName__c,
+                agreement.Application__r?.AccountName__c,
+                agreement.Access_Request__r?.Account__r?.Name
+            }
+        );
+    }
+
+    private static String partyOrganisationNumber(Agreement__c agreement) {
+        return firstNonBlank(
+            new List<String>{
+                agreement.OrganizationNumber__c,
+                agreement.Application__r?.OrganizationNumber__c,
+                agreement.Access_Request__r?.Account__r?.INT_OrganizationNumber__c
+            }
+        );
+    }
+
+    private static String firstNonBlank(List<String> values) {
+        for (String value : values) {
+            if (String.isNotBlank(value)) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private static List<String> accessTypes(Agreement__c agreement) {
