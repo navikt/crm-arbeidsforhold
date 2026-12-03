@@ -20,6 +20,9 @@ public with sharing class AAREG_ApplicationToP360CaseMapper {
 
         /** Salesforce system name used as the external-system identifier. */
         public String externalSystem;
+
+        /** NAV ident of the caseworker to set as responsible person; null leaves the case without one. */
+        public String responsiblePersonIdNumber;
     }
 
     /**
@@ -53,6 +56,9 @@ public with sharing class AAREG_ApplicationToP360CaseMapper {
         request.accessCode = value('AccessCode').p360Code;
         request.accessGroup = value('CaseAccessGroup').p360Code;
         request.responsibleEnterpriseNumber = value('ResponsibleEnterpriseNumber').p360Code;
+        request.responsiblePersonIdNumber = String.isBlank(input.responsiblePersonIdNumber)
+            ? null
+            : input.responsiblePersonIdNumber;
         return request;
     }
 

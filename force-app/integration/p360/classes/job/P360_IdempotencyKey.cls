@@ -11,6 +11,7 @@ public with sharing class P360_IdempotencyKey {
     private static final String DECISION_DOCUMENT_PREFIX = 'DECISION_DOCUMENT:';
     private static final String AGREEMENT_DOCUMENT_PREFIX = 'AGREEMENT_DOCUMENT:';
     private static final String AGREEMENT_TERMINATION_PREFIX = 'AGREEMENT_TERMINATION:';
+    private static final String CASE_RESPONSIBLE_PERSON_PREFIX = 'CASE_RESPONSIBLE_PERSON:';
 
     /**
      * Builds the key for an application document archive event.
@@ -87,6 +88,24 @@ public with sharing class P360_IdempotencyKey {
     public static String forAgreementTermination(Id agreementId) {
         requireId(agreementId, 'Agreement id');
         return AGREEMENT_TERMINATION_PREFIX + agreementId;
+    }
+
+    /**
+     * Builds the key for one responsible-person update of an application's P360 case. Each caseworker change that
+     * cannot join a waiting update gets the next sequence number.
+     *
+     * @param applicationId Source Application__c identifier.
+     * @param updateNumber One-based update sequence for the application.
+     * @return Stable responsible-person update idempotency key.
+     * @throws P360_ContractException When the identifier or sequence is missing or invalid.
+     * @since 2026-12
+     */
+    public static String forCaseResponsiblePerson(Id applicationId, Integer updateNumber) {
+        requireId(applicationId, 'Application id');
+        if (updateNumber == null || updateNumber < 1) {
+            throw new P360_ContractException('Update number must be one or greater for an idempotency key.');
+        }
+        return CASE_RESPONSIBLE_PERSON_PREFIX + applicationId + ':' + updateNumber;
     }
 
     private static void requireId(Id value, String fieldName) {

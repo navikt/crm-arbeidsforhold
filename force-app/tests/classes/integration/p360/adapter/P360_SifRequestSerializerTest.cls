@@ -55,6 +55,66 @@ private class P360_SifRequestSerializerTest {
     }
 
     /**
+     * Sends the caseworker's NAV ident as the case's responsible person, and leaves it out when there is none.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseResponsiblePersonIsIdentifiedByNavIdent() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            P360_CreateCaseRequestDto withCaseworker = new P360_CreateCaseRequestDto();
+            withCaseworker.title = 'Synthetic case';
+            withCaseworker.responsiblePersonIdNumber = 'X123456';
+            P360_CreateCaseRequestDto withoutCaseworker = new P360_CreateCaseRequestDto();
+            withoutCaseworker.title = 'Synthetic case';
+
+            System.Assert.areEqual(
+                'X123456',
+                parameter(P360_SifRequestSerializer.createCase(withCaseworker)).get('ResponsiblePersonIdNumber')
+            );
+            System.Assert.isFalse(
+                parameter(P360_SifRequestSerializer.createCase(withoutCaseworker))
+                    .containsKey('ResponsiblePersonIdNumber'),
+                'A new application without a caseworker has no responsible person.'
+            );
+        }
+    }
+
+    /**
+     * Identifies the case to update by its case number and either sets or removes the responsible person.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseUpdateSetsOrRemovesResponsiblePerson() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            P360_UpdateCaseRequestDto assign = new P360_UpdateCaseRequestDto();
+            assign.caseNumber = '26/00042';
+            assign.responsiblePersonIdNumber = 'X123456';
+            P360_UpdateCaseRequestDto remove = new P360_UpdateCaseRequestDto();
+            remove.caseNumber = '26/00042';
+            remove.removeResponsiblePerson = true;
+
+            System.Assert.areEqual(
+                new Map<String, Object>{ 'CaseNumber' => '26/00042', 'ResponsiblePersonIdNumber' => 'X123456' },
+                parameter(P360_SifRequestSerializer.updateCase(assign))
+            );
+            System.Assert.areEqual(
+                new Map<String, Object>{ 'CaseNumber' => '26/00042', 'RemoveResponsiblePerson' => true },
+                parameter(P360_SifRequestSerializer.updateCase(remove))
+            );
+        }
+    }
+
+    private static Map<String, Object> parameter(String body) {
+        return (Map<String, Object>) ((Map<String, Object>) JSON.deserializeUntyped(body)).get('parameter');
+    }
+
+    /**
      * Serializes document identity and file parameters without applying context or service defaults.
      *
      * @since 2026-11

@@ -14,6 +14,7 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
     private static final String APPLICATION_DOCUMENT_EVENT = 'ApplicationDocument';
     private static final String DECISION_DOCUMENT_EVENT = 'DecisionDocument';
     private static final String AGREEMENT_DOCUMENT_EVENT = 'AgreementDocument';
+    private static final String CASE_RESPONSIBLE_PERSON_EVENT = 'CaseResponsiblePerson';
     private static final String AGREEMENT_TERMINATION_EVENT = 'AgreementTermination';
 
     private final Set<Id> jobIds;
@@ -120,6 +121,9 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
             if (response == null || response.success != true) {
                 throw new P360_ContractException('P360 adapter did not confirm a successful archive.');
             }
+            if (response.responsiblePersonSkipped == true) {
+                logFailureSafely(job, 'ResponsiblePersonSkipped');
+            }
             return new P360_Archive_Job__c(Id = job.Id, Status__c = 'Succeeded');
         } catch (P360_IntegrationException error) {
             P360_Archive_Job__c failure = classifyFailure(job, error);
@@ -137,6 +141,14 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
         if (caseNumber != null && request.createCase != null && request.createDocument != null) {
             request.createCase = null;
             request.createDocument.caseNumber = caseNumber;
+        }
+        if (
+            caseNumber != null &&
+            request.updateCase != null &&
+            String.isBlank(request.updateCase.caseNumber) &&
+            String.isBlank(request.updateCase.externalId)
+        ) {
+            request.updateCase.caseNumber = caseNumber;
         }
     }
 
@@ -163,6 +175,9 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
             job.Archive_Event_Type__c == AGREEMENT_TERMINATION_EVENT
         ) {
             return new AAREG_AgreementArchiveRequestBuilder().build(job);
+        }
+        if (job.Archive_Event_Type__c == CASE_RESPONSIBLE_PERSON_EVENT) {
+            return new AAREG_ResponsiblePersonRequestBuilder().build(job);
         }
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
         request.correlationId = job.Correlation_Id__c;

@@ -114,6 +114,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
             caseInput.title = title;
             caseInput.externalId = CASE_EXTERNAL_ID_PREFIX + application.Access_Request__c;
             caseInput.externalSystem = externalSystem;
+            caseInput.responsiblePersonIdNumber = application.AA_CaseHandlerNavIdent__c;
             request.createCase = new AAREG_ApplicationToP360CaseMapper(codeTableService).mapToCreateCase(caseInput);
         }
         return request;
@@ -215,6 +216,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
                     Contact__r.FirstName,
                     Contact__r.LastName,
                     Contact__r.Email,
+                    AA_CaseHandlerNavIdent__c,
                     Access_Request__c,
                     Access_Request__r.P360_Case_Number__c
                 FROM Application__c

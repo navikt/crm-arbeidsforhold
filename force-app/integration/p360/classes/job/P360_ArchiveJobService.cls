@@ -11,6 +11,7 @@ public with sharing class P360_ArchiveJobService {
     private static final String DECISION_DOCUMENT_EVENT = 'DecisionDocument';
     private static final String AGREEMENT_DOCUMENT_EVENT = 'AgreementDocument';
     private static final String AGREEMENT_TERMINATION_EVENT = 'AgreementTermination';
+    private static final String CASE_RESPONSIBLE_PERSON_EVENT = 'CaseResponsiblePerson';
     private static final String PENDING_STATUS = 'Pending';
     private static final Set<String> OPEN_STATUSES = new Set<String>{ 'Pending', 'In Progress', 'Failed' };
 
@@ -300,6 +301,90 @@ public with sharing class P360_ArchiveJobService {
             }
         } catch (Exception error) {
             logEnqueueFailure(eventType);
+        }
+    }
+
+    /**
+     * Queues an update of the P360 case's responsible person for applications whose caseworker has changed.
+     * The job reads the current caseworker when it runs, so a change joins an update that is still waiting
+     * (Pending or Failed). An update that is running or finished may already have read the previous caseworker, so
+     * the change gets a new job. Does nothing while P360 archive processing is disabled. Caseworkers have no access to
+     * archive jobs, so the lookup and insert run in system mode; failures are logged without detail and never block
+     * the application.
+     *
+     * @param applications Applications whose `CasehandlerOwner__c` has just changed and that have an access request.
+     * @since 2026-12
+     */
+    public static void requestCaseResponsiblePersonUpdate(List<Application__c> applications) {
+        try {
+            if (applications == null || applications.isEmpty() || !P360_ArchiveProcessingGate.isEnabled()) {
+                return;
+            }
+            List<P360_Archive_Job__c> archiveJobs = new ResponsiblePersonJobQueue().newJobs(applications);
+            if (archiveJobs.isEmpty()) {
+                return;
+            }
+            for (Database.SaveResult result : Database.insert(archiveJobs, false, AccessLevel.SYSTEM_MODE)) {
+                if (!result.isSuccess() && !isDuplicate(result)) {
+                    logEnqueueFailure(CASE_RESPONSIBLE_PERSON_EVENT);
+                }
+            }
+        } catch (Exception error) {
+            logEnqueueFailure(CASE_RESPONSIBLE_PERSON_EVENT);
+        }
+    }
+
+    /**
+     * Reads existing responsible-person jobs without sharing, because caseworkers cannot see archive jobs.
+     * Only server-derived identifiers are used and no job data is returned to the caller.
+     */
+    private without sharing class ResponsiblePersonJobQueue {
+        List<P360_Archive_Job__c> newJobs(List<Application__c> applications) {
+            Map<Id, Application__c> applicationById = new Map<Id, Application__c>();
+            for (Application__c application : applications) {
+                if (application.Id != null && application.Access_Request__c != null) {
+                    applicationById.put(application.Id, application);
+                }
+            }
+            Map<Id, Integer> jobCountByApplication = new Map<Id, Integer>();
+            Set<Id> applicationsWithWaitingJob = new Set<Id>();
+            for (P360_Archive_Job__c existingJob : [
+                SELECT Application__c, Status__c
+                FROM P360_Archive_Job__c
+                WHERE
+                    Application__c IN :applicationById.keySet()
+                    AND Archive_Event_Type__c = :CASE_RESPONSIBLE_PERSON_EVENT
+                WITH SYSTEM_MODE
+            ]) {
+                Integer count = jobCountByApplication.get(existingJob.Application__c);
+                jobCountByApplication.put(existingJob.Application__c, count == null ? 1 : count + 1);
+                if (existingJob.Status__c == PENDING_STATUS || existingJob.Status__c == 'Failed') {
+                    applicationsWithWaitingJob.add(existingJob.Application__c);
+                }
+            }
+            List<P360_Archive_Job__c> archiveJobs = new List<P360_Archive_Job__c>();
+            for (Application__c application : applicationById.values()) {
+                if (applicationsWithWaitingJob.contains(application.Id)) {
+                    continue;
+                }
+                Integer previousJobs = jobCountByApplication.get(application.Id);
+                archiveJobs.add(
+                    new P360_Archive_Job__c(
+                        Access_Request__c = application.Access_Request__c,
+                        Application__c = application.Id,
+                        Archive_Event_Type__c = CASE_RESPONSIBLE_PERSON_EVENT,
+                        Attempt_Count__c = 0,
+                        Correlation_Id__c = CASE_RESPONSIBLE_PERSON_EVENT + ':' + application.Id,
+                        Idempotency_Key__c = P360_IdempotencyKey.forCaseResponsiblePerson(
+                            application.Id,
+                            (previousJobs == null ? 0 : previousJobs) + 1
+                        ),
+                        Queued_Date__c = System.now(),
+                        Status__c = PENDING_STATUS
+                    )
+                );
+            }
+            return archiveJobs;
         }
     }
 

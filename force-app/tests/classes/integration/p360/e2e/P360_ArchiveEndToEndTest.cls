@@ -15,6 +15,7 @@
 private class P360_ArchiveEndToEndTest {
     private static final String NAMED_CREDENTIAL = 'P360AaregIntegrationTest';
     private static final String FAKE_NATIONAL_ID = '01017012345';
+    private static final String CASEWORKER_NAV_IDENT = 'X999001';
 
     /**
      * When P360 answers normally, the application gets a P360 case, the document is filed in it,
@@ -175,12 +176,13 @@ private class P360_ArchiveEndToEndTest {
         Id agreementId = caseworkerCreatesAgreement(applicationId);
         // And the agreement was later ended
         caseworkerEndsAgreement(agreementId);
-        claimQueuedJobs(4);
+        claimQueuedJobs(5);
 
         // When the archive worker runs
         archiveQueuedJobs();
 
-        // Then every job succeeds and P360 received four documents and no new case
+        // Then every job succeeds, the caseworker becomes responsible for the case, and P360 received four
+        // documents and no new case
         for (P360_Archive_Job__c job : claimedJobs()) {
             System.Assert.areEqual(
                 'Succeeded',
@@ -188,14 +190,17 @@ private class P360_ArchiveEndToEndTest {
                 job.Archive_Event_Type__c + ' failed: ' + job.Last_Error_Message__c
             );
         }
+        List<String> operations = p360.operations();
+        operations.sort();
         System.Assert.areEqual(
             new List<String>{
+                'CaseService/UpdateCase',
                 'DocumentService/CreateDocument',
                 'DocumentService/CreateDocument',
                 'DocumentService/CreateDocument',
                 'DocumentService/CreateDocument'
             },
-            p360.operations(),
+            operations,
             'The resubmission, decision, agreement and its termination must be filed in the existing case.'
         );
 
@@ -223,6 +228,135 @@ private class P360_ArchiveEndToEndTest {
         ];
         System.Assert.areEqual('In Progress', application.Status__c);
         System.Assert.areEqual('In Progress', application.Casehandler_Status__c);
+    }
+
+    /**
+     * When a caseworker is assigned to an application whose case is in P360, the caseworker becomes the case's
+     * responsible person ("Ansvarlig person"), identified by NAV ident. No document is filed.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void assignedCaseworkerBecomesResponsiblePersonOnTheP360Case() {
+        // Given the application is filed in a P360 case
+        P360_FakeSifServer p360 = P360_FakeSifServer.start();
+        Id applicationId = givenApplicationFiledInP360Case();
+        // And a caseworker is assigned to it
+        caseworkerIsAssigned(applicationId, caseworker().Id);
+        claimQueuedJobs(1);
+
+        // When the archive worker runs
+        archiveQueuedJobs();
+
+        // Then P360 is asked to make the caseworker responsible for the existing case
+        System.Assert.areEqual(
+            'Succeeded',
+            claimedJobs()[0].Status__c,
+            'Job failed: ' + claimedJobs()[0].Last_Error_Message__c
+        );
+        System.Assert.areEqual(new List<String>{ 'CaseService/UpdateCase' }, p360.operations());
+        System.Assert.areEqual(
+            new Map<String, Object>{
+                'CaseNumber' => P360_FakeSifServer.CASE_NUMBER,
+                'ResponsiblePersonIdNumber' => CASEWORKER_NAV_IDENT
+            },
+            p360.parameter(0)
+        );
+    }
+
+    /**
+     * When the caseworker is removed from the application, the case's responsible person is removed in P360.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void removedCaseworkerIsRemovedAsResponsiblePerson() {
+        // Given the application is filed in a P360 case, and its caseworker is already responsible for the case
+        P360_FakeSifServer p360 = P360_FakeSifServer.start();
+        Id applicationId = givenApplicationFiledInP360Case();
+        caseworkerIsAssigned(applicationId, caseworker().Id);
+        update as system new P360_Archive_Job__c(
+            Id = [
+                SELECT Id
+                FROM P360_Archive_Job__c
+                WHERE Archive_Event_Type__c = 'CaseResponsiblePerson'
+                WITH SYSTEM_MODE
+            ]
+            .Id,
+            Status__c = 'Succeeded'
+        );
+        // And the caseworker is then removed
+        caseworkerIsAssigned(applicationId, null);
+        claimQueuedJobs(1);
+
+        // When the archive worker runs
+        archiveQueuedJobs();
+
+        // Then P360 is asked to remove the responsible person
+        System.Assert.areEqual(
+            'Succeeded',
+            claimedJobs()[0].Status__c,
+            'Job failed: ' + claimedJobs()[0].Last_Error_Message__c
+        );
+        System.Assert.areEqual(
+            new Map<String, Object>{
+                'CaseNumber' => P360_FakeSifServer.CASE_NUMBER,
+                'RemoveResponsiblePerson' => true
+            },
+            p360.parameter(0)
+        );
+    }
+
+    /**
+     * A caseworker who is not a P360 user is skipped: the job succeeds instead of waiting for manual review, and the
+     * P360 response text is never stored.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseworkerUnknownInP360IsSkipped() {
+        // Given P360 does not know the caseworker
+        P360_FakeSifServer p360 = P360_FakeSifServer.start()
+            .rejects(
+                'CaseService/UpdateCase',
+                'Problem setting responsible person. No contact found with ExternalId: ' + CASEWORKER_NAV_IDENT
+            );
+        Id applicationId = givenApplicationFiledInP360Case();
+        caseworkerIsAssigned(applicationId, caseworker().Id);
+        claimQueuedJobs(1);
+
+        // When the archive worker runs
+        archiveQueuedJobs();
+
+        // Then the job succeeds without the responsible person
+        P360_Archive_Job__c job = claimedJobs()[0];
+        System.Assert.areEqual('Succeeded', job.Status__c);
+        System.Assert.isNull(job.Last_Error_Message__c);
+        System.Assert.areEqual(new List<String>{ 'CaseService/UpdateCase' }, p360.operations());
+    }
+
+    /**
+     * An application that already has a caseworker when its case is created gets the caseworker as responsible
+     * person on the new case.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void newCaseGetsTheAssignedCaseworkerAsResponsiblePerson() {
+        // Given a submitted application that has not been filed yet, and the caseworker who already took it
+        P360_FakeSifServer p360 = P360_FakeSifServer.start();
+        configureP360Transport(false);
+        Id applicationId = submitNewApplication();
+        update as system new Application__c(Id = applicationId, CasehandlerOwner__c = caseworker().Id);
+        claimQueuedJobs(2);
+
+        // When the archive worker runs
+        archiveQueuedJobs();
+
+        // Then the new case names the caseworker as responsible person
+        Integer createCase = p360.operations().indexOf('CaseService/CreateCase');
+        System.Assert.areNotEqual(-1, createCase, 'Expected a new case.');
+        System.Assert.areEqual(CASEWORKER_NAV_IDENT, p360.parameter(createCase).get('ResponsiblePersonIdNumber'));
     }
 
     /**
@@ -352,6 +486,10 @@ private class P360_ArchiveEndToEndTest {
         return applicationId;
     }
 
+    private static void caseworkerIsAssigned(Id applicationId, Id caseworkerId) {
+        update as system new Application__c(Id = applicationId, CasehandlerOwner__c = caseworkerId);
+    }
+
     /** Applications are private, so the caseworker owns the case before deciding on it. */
     private static void caseworkerTakesCase(Id applicationId) {
         update as system new Application__c(Id = applicationId, OwnerId = caseworker().Id);
@@ -366,6 +504,7 @@ private class P360_ArchiveEndToEndTest {
                     'P360_Archive_Job_Processing'
                 }
             );
+            update as system new User(Id = caseworker.Id, CRM_NAV_Ident__c = CASEWORKER_NAV_IDENT);
         }
         return caseworker;
     }
@@ -425,7 +564,11 @@ private class P360_ArchiveEndToEndTest {
     /** Groups the CreateDocument parameters by the first word of their title: Søknad, Vedtak, Avtale or Avslutning. */
     private static Map<String, Map<String, Object>> documentsByKind(P360_FakeSifServer p360) {
         Map<String, Map<String, Object>> documents = new Map<String, Map<String, Object>>();
+        List<String> operations = p360.operations();
         for (Integer i = 0; i < p360.receivedRequests.size(); i++) {
+            if (operations[i] != 'DocumentService/CreateDocument') {
+                continue;
+            }
             Map<String, Object> document = p360.parameter(i);
             documents.put(String.valueOf(document.get('Title')).substringBefore(' '), document);
         }

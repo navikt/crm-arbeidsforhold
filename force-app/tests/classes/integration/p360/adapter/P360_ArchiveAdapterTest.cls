@@ -241,6 +241,111 @@ private class P360_ArchiveAdapterTest {
         }
     }
 
+    /**
+     * A caseworker P360 does not know must not stop the filing: the case is created again without a responsible
+     * person, the document is filed, and the skipped person is reported without the P360 response text.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void unknownResponsiblePersonIsSkippedSoCaseAndDocumentAreStillFiled() {
+        P360_CapturingRpcClient.queuedResponses.add(
+            P360_CapturingRpcClient.response(
+                200,
+                '{"Successful":false,"ErrorMessage":"Problem setting responsible person. No contact found with ExternalId: secret-detail"}'
+            )
+        );
+        P360_ArchiveRequestDto request = fullRequest(null);
+        request.createCase.responsiblePersonIdNumber = 'X123456';
+        P360_ArchiveAdapter adapter = new P360_ArchiveAdapter(new P360_CapturingRpcClient());
+
+        P360_ArchiveResponseDto response = adapter.archive(request);
+
+        List<String> operations = new List<String>();
+        for (P360_RpcRequest call : P360_CapturingRpcClient.requests) {
+            operations.add(call.operationName);
+        }
+        System.Assert.areEqual(new List<String>{ 'CreateCase', 'CreateCase', 'CreateDocument' }, operations);
+        System.Assert.areEqual('X123456', P360_CapturingRpcClient.parameter(0).get('ResponsiblePersonIdNumber'));
+        System.Assert.isFalse(P360_CapturingRpcClient.parameter(1).containsKey('ResponsiblePersonIdNumber'));
+        System.Assert.isTrue(response.success);
+        System.Assert.isTrue(response.responsiblePersonSkipped, 'The skipped person must be reported for logging.');
+        System.Assert.isFalse(response.message.contains('secret-detail'));
+    }
+
+    /**
+     * A change of caseworker updates the responsible person on the existing case and files no document.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseUpdateChangesResponsiblePersonOnExistingCase() {
+        P360_ArchiveAdapter adapter = new P360_ArchiveAdapter(new P360_CapturingRpcClient());
+
+        P360_ArchiveResponseDto response = adapter.archive(caseUpdate('X123456'));
+
+        System.Assert.areEqual(1, P360_CapturingRpcClient.requests.size(), 'Expected only UpdateCase.');
+        System.Assert.areEqual('CaseService', P360_CapturingRpcClient.requests[0].serviceName);
+        System.Assert.areEqual('UpdateCase', P360_CapturingRpcClient.requests[0].operationName);
+        System.Assert.areEqual('X123456', P360_CapturingRpcClient.parameter(0).get('ResponsiblePersonIdNumber'));
+        System.Assert.isTrue(response.success);
+        System.Assert.areEqual('25/00042', response.externalCaseId);
+        System.Assert.isNull(response.externalDocumentId);
+        System.Assert.isFalse(response.responsiblePersonSkipped);
+    }
+
+    /**
+     * A caseworker P360 does not know is skipped on update as well, so the job does not end in manual review.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void unknownResponsiblePersonOnCaseUpdateIsSkipped() {
+        P360_CapturingRpcClient.queuedResponses.add(
+            P360_CapturingRpcClient.response(
+                200,
+                '{"Successful":false,"ErrorMessage":"Problem setting responsible person. No contact found with ExternalId: secret-detail"}'
+            )
+        );
+        P360_ArchiveAdapter adapter = new P360_ArchiveAdapter(new P360_CapturingRpcClient());
+
+        P360_ArchiveResponseDto response = adapter.archive(caseUpdate('X123456'));
+
+        System.Assert.areEqual(1, P360_CapturingRpcClient.requests.size());
+        System.Assert.isTrue(response.success);
+        System.Assert.isTrue(response.responsiblePersonSkipped);
+    }
+
+    /**
+     * Other case update rejections still need manual review.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void otherCaseUpdateRejectionIsAContractError() {
+        P360_CapturingRpcClient.queuedResponses.add(
+            P360_CapturingRpcClient.response(200, '{"Successful":false,"ErrorMessage":"untrusted response detail"}')
+        );
+        P360_ArchiveAdapter adapter = new P360_ArchiveAdapter(new P360_CapturingRpcClient());
+
+        try {
+            adapter.archive(caseUpdate(null));
+            System.Assert.fail('Expected a contract exception.');
+        } catch (P360_ContractException caughtError) {
+            System.Assert.areEqual('P360 UpdateCase was not successful.', caughtError.getMessage());
+        }
+    }
+
+    private static P360_ArchiveRequestDto caseUpdate(String navIdent) {
+        P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
+        request.externalId = 'CASE_RESPONSIBLE_PERSON:a02:1';
+        request.updateCase = new P360_UpdateCaseRequestDto();
+        request.updateCase.caseNumber = '25/00042';
+        request.updateCase.responsiblePersonIdNumber = navIdent;
+        request.updateCase.removeResponsiblePerson = navIdent == null ? true : null;
+        return request;
+    }
+
     private static P360_ArchiveRequestDto fullRequest(String existingCaseNumber) {
         P360_ArchiveRequestDto request = P360_TestDataFactory.archiveRequest().build();
         if (existingCaseNumber == null) {

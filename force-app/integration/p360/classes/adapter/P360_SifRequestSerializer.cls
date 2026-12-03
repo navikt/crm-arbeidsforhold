@@ -33,6 +33,28 @@ public with sharing class P360_SifRequestSerializer {
         put(parameter, 'AccessGroup', request.accessGroup);
         put(parameter, 'ResponsibleEnterpriseNumber', request.responsibleEnterpriseNumber);
         put(parameter, 'Category', request.category);
+        put(parameter, 'ResponsiblePersonIdNumber', request.responsiblePersonIdNumber);
+        return envelope(parameter);
+    }
+
+    /**
+     * Serialises an UpdateCase request. Only non-null values are sent, so P360 leaves every other case field
+     * unchanged.
+     *
+     * @param request UpdateCase parameters with the case number or external id of the case to update.
+     * @return SIF RPC request body.
+     * @since 2026-12
+     */
+    public static String updateCase(P360_UpdateCaseRequestDto request) {
+        Map<String, Object> parameter = new Map<String, Object>();
+        put(parameter, 'ADContextUser', request.adContextUser);
+        put(parameter, 'CaseNumber', request.caseNumber);
+        put(parameter, 'ExternalId', externalId(request.externalId, request.externalSystem));
+        put(parameter, 'Title', request.title);
+        put(parameter, 'UnofficialTitle', request.unofficialTitle);
+        put(parameter, 'Status', request.status);
+        put(parameter, 'ResponsiblePersonIdNumber', request.responsiblePersonIdNumber);
+        put(parameter, 'RemoveResponsiblePerson', request.removeResponsiblePerson);
         return envelope(parameter);
     }
 
