@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Action__c</fullName>
+    <description>Override endrar, skjuler eller flyttar standardelementet i Element Key. Heading, Subheading, Paragraph, Note, ArchiveNote og Fact legg til eit nytt element på plasseringa i Sort Order.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Action</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Override</fullName><default>true</default><label>Override</label></value>
+            <value><fullName>Heading</fullName><default>false</default><label>Heading</label></value>
+            <value><fullName>Subheading</fullName><default>false</default><label>Subheading</label></value>
+            <value><fullName>Paragraph</fullName><default>false</default><label>Paragraph</label></value>
+            <value><fullName>Note</fullName><default>false</default><label>Note</label></value>
+            <value><fullName>ArchiveNote</fullName><default>false</default><label>ArchiveNote</label></value>
+            <value><fullName>Fact</fullName><default>false</default><label>Fact</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
