@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Web_Base_Url__c</fullName>
+    <description>HTTPS-adressa til P360-webklienten, til dømes https://p360.example.no. Arbeidsforhold Admin set saman lenkjer til sak og dokument med denne adressa og den relative URL-en frå P360. Tomt gir ingen lenkjer.</description>
+    <externalId>false</externalId>
+    <label>Web Base URL</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
