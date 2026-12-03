@@ -1,7 +1,7 @@
 /**
  * Stores customer letter copies after the transaction that created or changed the source record, so a failing copy
  * never blocks a submission or an agreement change. Rendering a Visualforce PDF counts as a callout, so the job
- * allows callouts. It runs as the user who enqueued it, and stores at most {@link #COPIES_PER_JOB} copies before it
+ * allows callouts. It runs as the user who enqueued it, and stores at most {@link #copiesPerJob} copies before it
  * enqueues the rest as a new job.
  *
  * @author Kenneth Sørensen
@@ -12,7 +12,7 @@
 public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Database.AllowsCallouts {
     /** Maximum number of copies stored by one job. */
     @TestVisible
-    private static final Integer COPIES_PER_JOB = 10;
+    private static Integer copiesPerJob = 10;
     private static final String DEACTIVATED = 'Deactivated';
 
     private final AAREG_LetterDocuments.Kind letterKind;
@@ -79,7 +79,7 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
      * @param context Queueable context.
      */
     public void execute(QueueableContext context) {
-        Integer count = Math.min(COPIES_PER_JOB, recordIds.size());
+        Integer count = Math.min(copiesPerJob, recordIds.size());
         Map<Id, String> problems = new Map<Id, String>();
         Map<Id, AAREG_CustomerLetterCopyService.RenderedCopy> rendered = new Map<Id, AAREG_CustomerLetterCopyService.RenderedCopy>();
         for (Integer index = 0; index < count; index++) {
@@ -99,7 +99,7 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
                 problems.put(recordId, 'Customer letter copy failed for ' + recordId + ': ' + error.getMessage());
             }
         }
-        if (recordIds.size() > count && !System.Test.isRunningTest()) {
+        if (recordIds.size() > count) {
             enqueue(letterKind, new Set<Id>(slice(recordIds, count)));
         }
         for (String problem : problems.values()) {

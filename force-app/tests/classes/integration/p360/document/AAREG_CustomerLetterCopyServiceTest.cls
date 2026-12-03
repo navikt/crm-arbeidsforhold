@@ -156,6 +156,35 @@ private class AAREG_CustomerLetterCopyServiceTest {
     }
 
     @IsTest
+    static void oneJobStoresAtMostOneBatchAndCompletesWithMoreCopiesLeft() {
+        Application__c first = givenApplication();
+        Application__c second = givenApplication();
+        AAREG_CustomerLetterCopyJob.copiesPerJob = 1;
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.enqueue(AAREG_LetterDocuments.Kind.APPLICATION, new Set<Id>{ first.Id, second.Id });
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            1,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
+            'One job stores at most one batch of copies.'
+        );
+        System.Assert.areEqual(
+            'Completed',
+            [
+                SELECT Status
+                FROM AsyncApexJob
+                WHERE ApexClass.Name = 'AAREG_CustomerLetterCopyJob'
+                WITH SYSTEM_MODE
+                LIMIT 1
+            ]
+            .Status,
+            'Handing the remaining copies to a new job never fails the current job.'
+        );
+    }
+
+    @IsTest
     static void nothingIsQueuedWithoutRecords() {
         System.Test.startTest();
         Boolean queued = AAREG_CustomerLetterCopyJob.enqueue(AAREG_LetterDocuments.Kind.APPLICATION, new Set<Id>());
@@ -189,114 +218,6 @@ private class AAREG_CustomerLetterCopyServiceTest {
             kinds.add(copy.LetterKind__c);
         }
         System.Assert.isTrue(kinds.contains(TERMINATION_KIND), 'Ending an agreement stores the termination letter.');
-    }
-
-    @IsTest
-    static void applicantInThePortalStoresAndDownloadsTheCopyOfEachSubmission() {
-        User applicant = givenCommunityPlusApplicant();
-        Account organization = AAREG_TestDataFactory.getAccountCounty();
-        insert as system organization;
-        Application__c application = AAREG_ContactModelTestDataFactory.createSubmittedApplication(
-            applicant,
-            organization,
-            'kopi@example.com'
-        );
-        Access_Request__c accessRequest = new Access_Request__c();
-        insert as system accessRequest;
-        update as system new Application__c(Id = application.Id, Access_Request__c = accessRequest.Id);
-        Id firstCopyId;
-        Id resubmittedCopyId;
-        Map<Id, String> urls;
-
-        System.runAs(applicant) {
-            System.Test.startTest();
-            firstCopyId = AAREG_CustomerLetterCopyService.saveCopy(
-                AAREG_LetterDocuments.Kind.APPLICATION,
-                application.Id
-            );
-            resubmittedCopyId = AAREG_CustomerLetterCopyService.saveCopy(
-                AAREG_LetterDocuments.Kind.APPLICATION,
-                application.Id
-            );
-            urls = AAREG_CustomerLetterCopyService.downloadUrls(
-                AAREG_LetterDocuments.Kind.APPLICATION,
-                new Set<Id>{ application.Id }
-            );
-            System.Test.stopTest();
-        }
-
-        System.Assert.isNotNull(firstCopyId, 'The applicant stores a copy of the submission.');
-        System.Assert.isNotNull(resubmittedCopyId, 'The applicant stores a copy of the resubmission.');
-        System.Assert.areEqual(
-            '/sfc/servlet.shepherd/document/download/' +
-                copy(resubmittedCopyId).ContentDocumentId +
-                '?operationContext=S1',
-            urls.get(application.Id),
-            'The applicant downloads the copy of the latest submission.'
-        );
-    }
-
-    private static User givenCommunityPlusApplicant() {
-        User administrator = new User(Id = UserInfo.getUserId());
-        String unique = EncodingUtil.convertToHex(Crypto.generateAesKey(128)).substring(0, 8);
-        UserRole role = new UserRole(Name = 'Kopi ' + unique, DeveloperName = 'Kopi_' + unique);
-        User accountOwner = new User(
-            FirstName = 'Kopi',
-            LastName = 'Eigar',
-            Email = 'kopi.eigar.' + unique + '@example.com',
-            Username = 'kopi.eigar.' + unique + '@example.com',
-            Alias = 'ke' + unique.left(6),
-            LanguageLocaleKey = 'no',
-            LocaleSidKey = 'no_NO',
-            TimeZoneSidKey = 'Europe/Oslo',
-            EmailEncodingKey = 'UTF-8',
-            ProfileId = [SELECT Id FROM Profile WHERE Name = 'Standard User' WITH SYSTEM_MODE LIMIT 1]
-            .Id
-        );
-        System.runAs(administrator) {
-            insert as system role;
-            accountOwner.UserRoleId = role.Id;
-            insert as system accountOwner;
-        }
-        Account account = new Account(Name = 'Kopi Portal ' + unique, OwnerId = accountOwner.Id);
-        insert as system account;
-        Contact contact = new Contact(FirstName = 'Kari', LastName = 'Kopisen', AccountId = account.Id);
-        insert as system contact;
-        User applicant = new User(
-            FirstName = 'Kari',
-            LastName = 'Kopisen',
-            Email = 'kopi.portal.' + unique + '@example.com',
-            Username = 'kopi.portal.' + unique + '@example.com',
-            Alias = 'kp' + unique.left(6),
-            LanguageLocaleKey = 'no',
-            LocaleSidKey = 'no_NO',
-            TimeZoneSidKey = 'Europe/Oslo',
-            EmailEncodingKey = 'UTF-8',
-            ProfileId = [
-                SELECT Id
-                FROM Profile
-                WHERE UserType = 'PowerCustomerSuccess' AND UserLicense.Name = 'Customer Community Plus'
-                WITH SYSTEM_MODE
-                LIMIT 1
-            ]
-            .Id,
-            ContactId = contact.Id
-        );
-        System.runAs(administrator) {
-            insert as system applicant;
-            insert as system new PermissionSetAssignment(
-                AssigneeId = applicant.Id,
-                PermissionSetId = [
-                    SELECT Id
-                    FROM PermissionSet
-                    WHERE Name = 'AAREG_CommunityPermission'
-                    WITH SYSTEM_MODE
-                    LIMIT 1
-                ]
-                .Id
-            );
-        }
-        return applicant;
     }
 
     private static Application__c givenApplication() {

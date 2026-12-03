@@ -80,6 +80,7 @@ nav:
                 - SIF RPC-operasjonar: integrations/p360/sif-rpc-operasjonar.md
                 - SIF RPC-kontraktsoppslag: integrations/p360/sif-rpc-kontrakt-oppslag.md
                 - PDF og arkivformat: integrations/p360/pdf-og-arkivformat.md
+                - Felles brevmal og dokumentkjelde: integrations/p360/brevmal-og-dokumentkjelde.md
                 - Credentials og callout: integrations/p360/credentials-og-callout.md
                 - Scratch-org brukarguide: integrations/p360/scratch-brukarguide.md
                 - Scratch-kontrakttest og interne val: integrations/p360/scratch-kontrakttest-og-interne-val.md
