@@ -166,7 +166,7 @@ P360-test:
 5. Slå av `P360_Archive_Processing` igjen dersom vidare testing ikkje er avtalt.
 
 Kundebreva har ein eigen brytar, `AAREG_Customer_Letter_Copies`. Følg rekkjefølgja i
-[Aktivering, brytarar og migrering](../integrations/p360/aktivering-og-migrering.md#rekkjefolgje-for-aktivering).
+[Aktivering, brytarar og migrering](../integrations/p360/aktivering-og-migrering.md#rekkjefølgje-for-aktivering).
 
 ## Rollback
 

@@ -23,11 +23,10 @@ rekna som av, fordi jobbane ikkje køyrer som sluttbrukaren. Det same gjeld når
 
 Klassane er `P360_ArchiveProcessingGate` og `AAREG_CustomerLetterCopyGate`.
 
-!!! warning "Pakkeoppgradering skriv over brytarverdiar"
-Postane ligg i pakka. Ei ny pakkeversjon set verdien tilbake til det som står i repoet, slik
-[utrullinga av kontaktmodellen](../../operations/utrulling-kontaktmodell.md) skildrar (R1).
-Ein brytar som skal vere på over ei oppgradering, må anten setjast til `true` i repoet før pakkebygget,
-eller slåast på att i Setup etter kvar installasjon.
+> **Pakkeoppgradering skriv over brytarverdiar:** Postane ligg i pakka. Ei ny pakkeversjon set verdien tilbake til det som står i repoet, slik
+> [utrullinga av kontaktmodellen](../../operations/utrulling-kontaktmodell.md) skildrar (R1).
+> Ein brytar som skal vere på over ei oppgradering, må anten setjast til `true` i repoet før pakkebygget,
+> eller slåast på att i Setup etter kvar installasjon.
 
 ## Kva som skjer når kundebrevbrytaren er av
 
