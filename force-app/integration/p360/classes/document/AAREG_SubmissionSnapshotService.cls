@@ -28,8 +28,10 @@ public with sharing class AAREG_SubmissionSnapshotService {
         public String archiveHtml;
         /** HTML rendered as the customer PDF, excluding archive-only notes. */
         public String customerHtml;
-        /** Whether the application was a change application at submission. */
-        public Boolean changeApplication;
+        /** Title of the P360 case created for the first application, from the letter layout at submission. */
+        public String caseTitle;
+        /** Title of the P360 document, from the letter layout at submission. */
+        public String archiveTitle;
         /** Letter date at submission. */
         public Date documentDate;
         /** Letter file title at submission. */
@@ -74,8 +76,8 @@ public with sharing class AAREG_SubmissionSnapshotService {
      *
      * @param applicationId Submitted Application__c id.
      * @return The snapshot id.
-     * @throws P360_ContractException When the application cannot be read, its letter cannot be built, or the snapshot
-     *         is too large.
+     * @throws P360_ContractException When the application cannot be read, its letter cannot be built or is configured
+     *         invalidly, or the snapshot is too large.
      */
     public static Id create(Id applicationId) {
         if (simulatedCreateFailure != null) {
@@ -84,20 +86,27 @@ public with sharing class AAREG_SubmissionSnapshotService {
         if (applicationId == null || !AAREG_LetterPdfController.canRead(applicationId)) {
             throw new P360_ContractException('Application submission snapshot source is unavailable.');
         }
-        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(
-            AAREG_LetterDocuments.Kind.APPLICATION,
-            applicationId
+        String submissionVariant = new SnapshotReader().hasEarlierSubmission(applicationId)
+            ? AAREG_LetterLayout.VARIANT_RESUBMISSION
+            : AAREG_LetterLayout.VARIANT_FIRST_SUBMISSION;
+        AAREG_LetterDocuments.Letter letter = buildLetter(
+            applicationId,
+            AAREG_LetterLayout.CHANNEL_P360,
+            submissionVariant
         );
-        if (letter == null) {
-            throw new P360_ContractException('Application submission snapshot source is unavailable.');
-        }
+        AAREG_LetterDocuments.Letter customerLetter = buildLetter(
+            applicationId,
+            AAREG_LetterLayout.CHANNEL_CUSTOMER,
+            submissionVariant
+        );
 
         Snapshot snapshot = new Snapshot();
         snapshot.archiveHtml = letter.document.render();
-        snapshot.customerHtml = letter.document.renderCustomerCopy(
+        snapshot.customerHtml = customerLetter.document.renderCustomerCopy(
             PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl()
         );
-        snapshot.changeApplication = letter.application.AA_changesInApplication__c == true;
+        snapshot.caseTitle = letter.caseTitle;
+        snapshot.archiveTitle = letter.archiveTitle;
         snapshot.documentDate = letter.documentDate;
         snapshot.letterTitle = letter.title;
         snapshot.attachmentVersionIds = new AAREG_LetterSourceReader().currentAttachmentVersionIds(applicationId);
@@ -139,6 +148,21 @@ public with sharing class AAREG_SubmissionSnapshotService {
      */
     public static Boolean isSuperseded(Id applicationId, Id snapshotId) {
         return new SnapshotReader().isSuperseded(applicationId, snapshotId);
+    }
+
+    private static AAREG_LetterDocuments.Letter buildLetter(Id applicationId, String channel, String variant) {
+        AAREG_LetterDocuments.Options options = new AAREG_LetterDocuments.Options(channel);
+        options.variants.add(variant);
+        AAREG_LetterDocuments.Letter letter;
+        try {
+            letter = AAREG_LetterDocuments.build(AAREG_LetterDocuments.Kind.APPLICATION, applicationId, options);
+        } catch (AAREG_LetterLayout.ConfigurationException configurationError) {
+            throw new P360_ContractException('Letter configuration is invalid: ' + configurationError.getMessage());
+        }
+        if (letter == null) {
+            throw new P360_ContractException('Application submission snapshot source is unavailable.');
+        }
+        return letter;
     }
 
     private static void logCopyOnlyFailure(Id applicationId, Exception error) {
@@ -183,7 +207,8 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 String.isBlank(snapshot.customerHtml) ||
                 String.isBlank(snapshot.letterTitle) ||
                 snapshot.documentDate == null ||
-                snapshot.changeApplication == null ||
+                String.isBlank(snapshot.caseTitle) ||
+                String.isBlank(snapshot.archiveTitle) ||
                 snapshot.attachmentVersionIds == null
             ) {
                 throw new P360_ContractException('Application submission snapshot is invalid.');
@@ -212,6 +237,16 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 LIMIT 1
             ];
             return !latest.isEmpty() && latest[0].Id != snapshotId;
+        }
+
+        Boolean hasEarlierSubmission(Id applicationId) {
+            Integer earlierSnapshots = [
+                SELECT COUNT()
+                FROM Application_Submission_Snapshot__c
+                WHERE Application__c = :applicationId
+                WITH SYSTEM_MODE
+            ];
+            return earlierSnapshots > 0 || new AAREG_LetterSourceReader().applicationSubmissionCount(applicationId) > 0;
         }
     }
 }

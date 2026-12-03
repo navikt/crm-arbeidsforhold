@@ -207,6 +207,82 @@ private class AAREG_SubmissionSnapshotServiceTest {
     }
 
     /**
+     * Freezes the resubmission layout before the submission's archive job exists, and the customer channel in the
+     * customer copy only.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void resubmissionSnapshotUsesResubmissionAndCustomerLayouts() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'ResubmittedTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Oppdatert søknad',
+                Variants__c = AAREG_LetterLayout.VARIANT_RESUBMISSION
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'CustomerIntro',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'CustomerIntro',
+                Action__c = 'Paragraph',
+                Is_Active__c = true,
+                Text__c = 'Kopi til søker',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Sort_Order__c = 1
+            )
+        };
+        Application__c application = createApplication();
+
+        AAREG_SubmissionSnapshotService.Snapshot first = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            AAREG_SubmissionSnapshotService.create(application.Id)
+        );
+        AAREG_SubmissionSnapshotService.Snapshot resubmission = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            AAREG_SubmissionSnapshotService.create(application.Id)
+        );
+
+        System.Assert.areNotEqual('Oppdatert søknad', first.letterTitle, 'The first submission is not resubmitted.');
+        System.Assert.areEqual('Oppdatert søknad', resubmission.letterTitle);
+        System.Assert.isFalse(String.isBlank(resubmission.caseTitle));
+        System.Assert.isFalse(String.isBlank(resubmission.archiveTitle));
+        System.Assert.isTrue(resubmission.customerHtml.contains('Kopi til søker'));
+        System.Assert.isFalse(resubmission.archiveHtml.contains('Kopi til søker'), 'The archive has no copy text.');
+    }
+
+    /**
+     * Rejects a submission snapshot when the letter configuration is invalid, naming the configuration error.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void invalidLetterConfigurationProducesContractException() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'UnknownToken',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Søknad {contact.socialSecurityNumber}'
+            )
+        };
+        Application__c application = createApplication();
+
+        try {
+            AAREG_SubmissionSnapshotService.create(application.Id);
+            System.Assert.fail('An invalid letter configuration must not produce a snapshot.');
+        } catch (P360_ContractException error) {
+            System.Assert.isTrue(error.getMessage().contains('contact.socialSecurityNumber'));
+        }
+        System.Assert.areEqual(0, [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE]);
+    }
+
+    /**
      * Does not store a snapshot while both asynchronous consumers are switched off.
      *
      * @since 2026-12

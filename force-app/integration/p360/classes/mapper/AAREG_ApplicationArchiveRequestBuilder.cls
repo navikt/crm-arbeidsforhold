@@ -25,8 +25,6 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
     @TestVisible
     private static final Integer MAX_INLINE_BASE64_LENGTH = 4000000;
     private static final String CASE_EXTERNAL_ID_PREFIX = 'ACCESS_REQUEST:';
-    private static final String TITLE = 'Søknad om tilgang til Aa-registeret';
-    private static final String CHANGE_TITLE = 'Endringssøknad om tilgang til Aa-registeret';
 
     private final P360_ICodeTableService codeTableService;
 
@@ -59,6 +57,8 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
             return buildRequest(job);
         } catch (P360_IntegrationException integrationError) {
             throw integrationError;
+        } catch (AAREG_LetterLayout.ConfigurationException configurationError) {
+            throw new P360_ContractException('Letter configuration is invalid: ' + configurationError.getMessage());
         } catch (Exception unexpectedError) {
             throw new P360_ContractException(
                 'Application archive request could not be built: ' + unexpectedError.getTypeName()
@@ -94,8 +94,8 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         );
         String externalSystem = externalSystem();
         String existingCaseNumber = application.Access_Request__r.P360_Case_Number__c;
-        String title = TITLE + ' ' + application.Name;
-        String documentTitle = snapshot.changeApplication ? CHANGE_TITLE + ' ' + application.Name : title;
+        String title = snapshot.caseTitle;
+        String documentTitle = snapshot.archiveTitle;
         Date documentDate = snapshot.documentDate;
 
         List<AAREG_ApplicationFileToP360FileMapper.Input> files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{
