@@ -1,136 +1,311 @@
 # Scratch-org: steg for steg
 
-Bruk denne guiden for utvikling og testing frå `main`. Køyr éin kommando om
-gongen frå prosjektrota, og stopp ved feil. Du treng ikkje ekte Altinn- eller
-P360-tilgang for dei simulerte testane.
+Denne guida er for deg som er ny i prosjektet. Følg ho frå toppen. Når du er
+ferdig, har du:
 
-**Viktig:** Apex- og Jest-testar lagar eigne testdata. Dataa vi lastar inn her,
-er for manuell testing og browser-E2E. Steg 3, 5 og 6 lastar inn alt som
-finst av automatiske seed-data. To E2E-fixtures må du lage eller avgrense
-sjølv; dei står i [steg 6b](#6b-fullfør-e2e-testdata-som-ikkje-blir-seeda).
+- alle verktøya du treng på maskina di
+- din eigen Salesforce-testorg (ein _scratch-org_) med Aa-registeret installert
+- testdata og testbrukarar
+- all ny funksjonalitet slått på
+- grøne testar
 
-## 1. Skaff verktøy og tilgang
+Rekn med ein heil arbeidsdag første gongen. Mykje av tida går til venting
+medan skripta køyrer.
 
-- Git, VS Code med Salesforce Extension Pack og kompatibel Java.
-- Node.js 22 LTS, minst 22.22.1, og Salesforce CLI 2.158.7.
-- Mac/Linux: Bash og `jq`. Windows: PowerShell 7 LTS og Git for Windows.
-- Godkjend tilgang til Dev Hub for scratch-oppretting, kapasitet til ein ny
-  scratch-org og sikker tilgang til pakkeinstallasjonsnøkkelen.
-- Ein scratch-admin som kan deploye metadata, køyre Apex, tildele permission
-  sets, endre Setup og bruke **Log in to Experience as User**.
+## Ord du må kunne
 
-Få hjelp frå Team Arbeidsforhold/Team Platforce dersom tilgang manglar.
-Dev Hub-tilgang og Salesforce-rettar er ikkje det same som GitHub-tilgang.
-Ikkje legg nøklar, passord eller auth-URL-ar i kommandoar eller Git.
-Bruk godkjend secret-løysing for `PACKAGE_INSTALL_KEY`.
+| Ord                   | Kva det betyr                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Scratch-org**       | Ein tom, mellombels Salesforce-org berre for deg. Han blir sletta automatisk etter 14 dagar.                       |
+| **Dev Hub**           | Salesforce-orgen som lagar scratch-orgar. Du loggar inn på han éin gong.                                           |
+| **Alias**             | Eit kallenamn på ein org. Vår scratch-org skal alltid heite `crm-arbeidsforhold`.                                  |
+| **Deploy**            | Å sende koden frå maskina di til orgen.                                                                            |
+| **Permission set**    | Ein pakke med rettar du gir ein brukar. Utan rett permission set ser du ikkje sidene eller dataa.                  |
+| **Feature-flagg**     | Ein brytar som slår ny funksjonalitet av eller på utan ny deploy. Ligg i Salesforce som `Feature_Flag__mdt`.       |
+| **Seed / testdata**   | Falske, syntetiske data som skripta legg inn, slik at du har noko å teste på. Aldri ekte persondata.               |
+| **Portalbrukar**      | Ein falsk ekstern brukar (arbeidsgjevar) som loggar inn på nettstaden Aa-registeret.                               |
+| **Jest / Apex / E2E** | Tre typar testar: Jest testar skjermkomponentar lokalt, Apex testar serverkode i orgen, E2E klikkar i nettlesaren. |
 
-For plattformdetaljar: [installer verktøy](kom-i-gang.md#1-installer-verktøy).
+## Kva er automatisk, og kva må du gjere sjølv?
 
-## 2. Hent `main` og installer lokale avhengigheiter
+| Steg                                   | Automatisk eller manuelt                  | Kommando eller handling                 |
+| -------------------------------------- | ----------------------------------------- | --------------------------------------- |
+| 1. Installer verktøy                   | Manuelt, éin gong per maskin              | Sjå steg 1                              |
+| 2. Få tilgang                          | Manuelt, éin gong. Tech Lead hjelper deg. | Sjå steg 2                              |
+| 3. Hent koden                          | Manuelt, men berre tre kommandoar         | `git clone`, `npm ci`                   |
+| 4. Lag scratch-org med grunndata       | **Automatisk** med skript                 | `npm run scratch-org`                   |
+| 5. Kople testverktøya til orgen        | Manuelt, éin kommando per terminal        | Set `AAREG_SCRATCH_ORG_ID`              |
+| 6. Ny funksjonalitet og kontaktdata    | **Automatisk** med skript                 | `npm run contact-model -- ...`          |
+| 7. Gi deg sjølv admin-rettar           | Halvautomatisk, éin kommando              | `sf org assign permset ...`             |
+| 8. Meldingstråd for E2E                | **Manuelt**, berre i ny org               | Send ei henvendelse som portalbrukar    |
+| 9. Køyr alle testane                   | **Automatisk**                            | `npm run test:node`, `test:unit`, `e2e` |
+| 10. P360- og Admin-testdata (valfritt) | **Automatisk**                            | `npm run p360:scratch`, `admin:scratch` |
 
-I ei **ny lokal mappe**:
+## Før du startar: tre reglar
+
+1. **Køyr éin kommando om gongen.** Vent til han er ferdig. Les det som står
+   til slutt. Står det `FAIL`, `ERROR` eller `STOP`, stopp og spør.
+2. **Køyr alt frå prosjektmappa** `crm-arbeidsforhold`, med mindre noko anna står.
+3. **Ikkje del hemmelegheiter.** Installasjonsnøklar, passord og
+   innloggingslenkjer skal aldri inn i kommandoar, Slack, Git eller PR-ar.
+
+---
+
+## Steg 1: Installer verktøy (éin gong per maskin)
+
+Du treng desse verktøya:
+
+| Verktøy                             | Kva det brukast til                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| Git                                 | Hente og lagre kode                                                            |
+| Node.js **22** (minst 22.22.1)      | Køyre skripta og testane våre                                                  |
+| Salesforce CLI **2.158.7** (`sf`)   | Snakke med Salesforce frå terminalen                                           |
+| VS Code + Salesforce Extension Pack | Skrive kode                                                                    |
+| Java (JDK 21)                       | Gjer at VS Code forstår Apex-kode                                              |
+| Mac/Linux: `jq`                     | Brukast av oppsettskriptet                                                     |
+| Windows: PowerShell 7               | Oppsettskriptet krev dette. Den gamle «Windows PowerShell 5.1» fungerer ikkje. |
+
+Nav-maskiner kan vere låste. Får du ikkje lov til å installere, bruk Nav sitt
+programvaresenter eller spør IT. Ikkje prøv å omgå sperrer.
+
+### Mac
+
+Installer [Homebrew](https://brew.sh/) om du ikkje har det. Opne **Terminal**
+og køyr:
+
+```bash
+brew install git node@22 jq
+brew install --cask visual-studio-code temurin@21
+brew link --overwrite --force node@22
+npm install --global @salesforce/cli@2.158.7
+```
+
+### Windows 11
+
+Opne **Terminal** som vanleg brukar og køyr:
+
+```powershell
+winget install --id Git.Git -e
+winget install --id Microsoft.PowerShell -e
+winget install --id Microsoft.VisualStudioCode -e
+winget install --id EclipseAdoptium.Temurin.21.JDK -e
+```
+
+Installer Node.js **22 LTS** frå [nodejs.org](https://nodejs.org/en/download).
+Vel versjon 22, ikkje nyaste.
+
+**Lukk terminalen.** Opne ein ny fane med **PowerShell 7** (ikon med svart
+bakgrunn, heiter «PowerShell», ikkje «Windows PowerShell»). Køyr:
+
+```powershell
+npm install --global @salesforce/cli@2.158.7
+```
+
+Bruk alltid PowerShell 7 for kommandoane i denne guida.
+
+### Linux (Ubuntu/Debian)
+
+```bash
+sudo apt update
+sudo apt install -y git jq openjdk-21-jdk
+```
+
+Installer Node.js 22 med [nvm](https://github.com/nvm-sh/nvm) eller
+[NodeSource](https://github.com/nodesource/distributions). Deretter:
+
+```bash
+npm install --global @salesforce/cli@2.158.7
+```
+
+Installer VS Code frå [code.visualstudio.com](https://code.visualstudio.com/).
+
+### Alle: VS Code-utvidinga og kontroll
 
 ```text
-git clone --branch main https://github.com/navikt/crm-arbeidsforhold.git
+code --install-extension salesforce.salesforcedx-vscode
+```
+
+Lukk og opne terminalen på nytt. Sjekk at alt er på plass:
+
+```text
+git --version
+node --version
+sf --version
+java -version
+```
+
+**Du skal sjå:** `node` startar med `v22.`, og `sf` viser `@salesforce/cli/2.158.7`.
+På Mac/Linux skal også `jq --version` virke. På Windows skal
+`$PSVersionTable.PSVersion` vise 7.x.
+
+---
+
+## Steg 2: Få tilgang (éin gong, Tech Lead hjelper deg)
+
+Be Tech Lead om dette:
+
+1. **GitHub:** medlemskap i teamet `@navikt/crm-arbeidsforhold`.
+2. **Salesforce Dev Hub:** ein brukar som kan lage scratch-orgar, og aliaset
+   teamet brukar for Dev Hub.
+3. **Installasjonsnøkkel:** nøkkelen som trengst for å installere pakkane vi
+   er avhengige av. Du får han gjennom ein trygg kanal, til dømes ein
+   passordhandsamar. Aldri på Slack eller e-post.
+
+Logg deretter inn på Dev Hub. Det opnar nettlesaren, der du loggar inn som
+vanleg:
+
+```text
+sf org login web --set-default-dev-hub --alias <devhub-alias>
+```
+
+Byt `<devhub-alias>` med aliaset du fekk av Tech Lead.
+
+**Kva skjer:** CLI-en hugsar innlogginga på maskina di. Du treng ikkje gjere
+dette på nytt før innlogginga går ut.
+
+> **Merk:** Dev Hub høyrer til produksjonsmiljøet til Salesforce. Det er
+> derfor _du_ som loggar inn. AI-agentar skal aldri bruke Dev Hub eller
+> produksjon.
+
+---
+
+## Steg 3: Hent koden (éin gong)
+
+Opne terminalen i mappa der du vil ha koden, og køyr:
+
+```text
+git clone https://github.com/navikt/crm-arbeidsforhold.git
 cd crm-arbeidsforhold
 npm ci
 npx playwright install chromium
+npm run test:node
 ```
 
-Chromium trengst også av kontaktmodell-seeden, som endrar ei Setup-innstilling
-via nettlesaren. Du treng ikkje starte ein lokal webserver.
+**Kva skjer:**
 
-Har du alt ei arbeidsmappe, ta vare på eigne endringar før du oppdaterer frå
-`main`. Ikkje køyr kloning/oppsett oppå arbeid du vil behalde.
+- `git clone` lastar ned koden.
+- `npm ci` installerer JavaScript-verktøya prosjektet treng.
+- `npx playwright install chromium` lastar ned nettlesaren som E2E-testane
+  og eitt av oppsettskripta bruker. På Linux: legg til `--with-deps`.
+- `npm run test:node` sjekkar at verktøya virkar. **Du skal sjå** at alle
+  testane står som `pass`.
 
-## 3. Opprett scratch-orgen
+Opne prosjektet i VS Code: **File → Open Folder** og vel `crm-arbeidsforhold`.
 
-**Dette steget er for utviklaren.** Oppsettet kan slette og erstatte orgen på
-valt alias. Avklar Dev Hub, oppretting og eventuell erstatting først.
-Ein agent skal aldri bruke ein produksjonstilknytt Dev Hub eller produksjon;
-avtal menneskeleg utføring dersom Dev Hub krev det.
+---
 
-Kontroller [oppsettsfila](../sf-project.config.json) før køyring:
+## Steg 4: Lag scratch-orgen (automatisk)
 
-| Innstilling       | Venta i `main`                                                     |
-| ----------------- | ------------------------------------------------------------------ |
-| `defaultOrgAlias` | `crm-arbeidsforhold`                                               |
-| `pool.use`        | `false` (`sfp` er då ikkje nødvendig)                              |
-| `communityName`   | `Aa-registeret`                                                    |
-| `dummyDataPlan`   | `dummy-data/Plan.json`                                             |
-| `postSteps`       | `deploy`, `permsets`, `data`, `community`, `altinn-scenario-users` |
+Eitt skript gjer nesten alt. Det:
 
-Bruk alltid eksplisitt alias `crm-arbeidsforhold`, også om di lokale
-oppsettsfil har eit anna standardalias (til dømes `crm-arbeidsforhold-3`).
-Testverktøya for kontaktmodell, Admin, P360 og E2E er hardkoda til dette
-aliaset (`scripts/scratch-target.cjs`) og stoppar mot alle andre alias.
-Peikar aliaset alt på ein org du vil behalde, avklar erstatting før du køyrer.
-Kontroller at CLI-en er autentisert til den avklarte Dev Hub-en; ikkje stol på
-eit ukjent standardmål.
-Avklar også isolering av e-post, SMS og eksterne integrasjonar før dataimport.
-Ein scratch-org er ikkje automatisk sperra for slike sideeffektar.
+1. lagar ein ny scratch-org med aliaset `crm-arbeidsforhold`
+2. installerer alle pakkane vi er avhengige av
+3. deployar koden vår
+4. gir deg grunnrettane: `AAREG_Arbeidsforhold_Saksbehandling`,
+   `AAREG_Arbeidsforhold_Support` og `AAREG_CommunityPermission`
+5. legg inn grunndata frå mappa `dummy-data/`: verksemder, søknader,
+   avtalar, vedtak og fire interne testbrukarar (saksbehandlarar og brukarstøtte)
+6. publiserer nettstaden Aa-registeret
+7. lagar ein falsk portalbrukar med eit simulert Altinn-svar, så du kan
+   teste som arbeidsgjevar utan ekte Altinn
+
+> **Åtvaring:** Har du alt ein org med aliaset `crm-arbeidsforhold`, kan
+> skriptet slette og erstatte han. Spør Tech Lead om du er usikker.
+
+### 4a. Legg installasjonsnøkkelen i terminalen
+
+Nøkkelen blir berre verande i denne terminalfana. Han blir ikkje lagra.
+Lim inn nøkkelen når terminalen ventar. Du ser ikkje teksten medan du skriv.
 
 **Mac/Linux:**
 
 ```bash
-npm run scratch-org -- --help
+read -rs PACKAGE_INSTALL_KEY && export PACKAGE_INSTALL_KEY
+```
+
+**Windows (PowerShell 7):**
+
+```powershell
+$env:PACKAGE_INSTALL_KEY = Read-Host 'Installasjonsnøkkel' -MaskInput
+```
+
+### 4b. Prøvekøyr og køyr
+
+**Mac/Linux:**
+
+```bash
 npm run scratch-org -- --alias crm-arbeidsforhold --dry-run
 npm run scratch-org -- --alias crm-arbeidsforhold
 ```
 
-**Windows, PowerShell 7:**
+**Windows (PowerShell 7).** Hermeteikna rundt `--` må vere med:
 
 ```powershell
-npm run scratch-org '--' -Help
 npm run scratch-org '--' -OrgAlias crm-arbeidsforhold -DryRun
 npm run scratch-org '--' -OrgAlias crm-arbeidsforhold
 ```
 
-Berre hjelp er offline. Dry-run kan kontakte Salesforce. Fullt oppsett
-kontrollerer og installerer pakkeavhengigheiter, deployar produktet, tildeler
-grunnrettar, importerer grunndata og interne testbrukarar, publiserer nettstaden
-og opprettar éin syntetisk Community Plus-brukar med Altinn-scenario S01.
-Kontroller sluttstatusen: eit hoppa-over-steg er ikkje utført.
+**Kva skjer:** Første kommando (`dry-run`) viser kva skriptet _vil_ gjere,
+utan å endre noko. Les gjennom. Den andre kommandoen gjer jobben. Han tek
+lang tid. Ikkje lukk terminalen eller set maskina i dvale.
 
-Skriptet deployar Experience-bundlen **etter** resten av kjelda. I ein ny org
-kan Network og ExperienceBundle ikkje opprettast i same deploy. Gamle orgar
-med andre nettstadnamn må handterast etter
-[nettstadguiden](surfaces/aaregisteret-nettstad.md), ikkje med tilfeldige omdøypingar.
+**Du skal sjå:** ein **Run summary** til slutt med:
 
-## 4. Bind testverktøya til rett scratch-org
+- `Status`: `SUCCESS`
+- `Post steps` → `Ran:` `deploy permsets data community altinn-scenario-users`
+- `Skipped:` `none`
 
-Finn org-ID-en frå det stadfesta opprettingsresultatet eller godkjend
-scratch-oversikt. Samanlikn med lokal alias-/auth-oversikt:
+Står det `FAILED`, eller er eit steg under `Skipped`, er det ikkje gjort.
+Ta skjermbilete av oppsummeringa og spør Tech Lead.
+
+**Viktig om aliaset:** Bruk alltid `crm-arbeidsforhold`. Alle testverktøya
+våre stoppar om aliaset heiter noko anna, til dømes `crm-arbeidsforhold-2`.
+
+---
+
+## Steg 5: Kople testverktøya til orgen din (kvar gong du opnar ny terminal)
+
+Testverktøya må vite nøyaktig kva org dei får endre. Det hindrar at du ved
+eit uhell endrar feil org. Du gir dei org-ID-en.
+
+Finn ID-en:
 
 ```text
-sf alias list
-sf org list auth
+sf org display --target-org crm-arbeidsforhold
 ```
 
-Aliaset `crm-arbeidsforhold` må peike til same brukar og org-ID. Målet må vere
-ein ikkje-utgått scratch-org, ikkje ein Dev Hub, med
-`*.scratch.my.salesforce.com`-domene. Aliasnamnet åleine er ikkje bevis.
-Ikkje kopier auth-oversikta til PR eller offentlege loggar.
+**Sjekk to ting i svaret:**
 
-Set den **uavhengig verifiserte** ID-en i terminalen. Byt ut plasshaldaren:
+- **Instance Url** inneheld `.scratch.my.salesforce.com`. Då er det ein scratch-org.
+- **Id** startar med `00D`. Det er org-ID-en.
+
+Set ID-en i terminalen. Byt ut `00D...` med din ID:
+
+**Mac/Linux:**
 
 ```bash
-export AAREG_SCRATCH_ORG_ID='<verifisert scratch-org-ID>'
+export AAREG_SCRATCH_ORG_ID='00D...'
 ```
 
-I PowerShell:
+**Windows (PowerShell 7):**
 
 ```powershell
-$env:AAREG_SCRATCH_ORG_ID = '<verifisert scratch-org-ID>'
+$env:AAREG_SCRATCH_ORG_ID = '00D...'
 ```
 
-Testverktøya kontrollerer ID, scratch-type, domene og `IsSandbox=true` før
-arbeid. Dei støttar berre aliaset `crm-arbeidsforhold`. Set variabelen på nytt
-i ein ny terminal, og verifiser ny ID etter at orgen er erstatta.
+**Hugs:** Dette må gjerast på nytt i kvar ny terminalfane. Lagar du ein ny
+scratch-org, får han ny ID.
 
-## 5. Last inn kontaktmodell-data og slå på ny funksjonalitet
+---
 
-Køyr etter at steg 3 er fullført:
+## Steg 6: Slå på ny funksjonalitet og legg inn kontaktdata (automatisk)
+
+Ny funksjonalitet, til dømes ny inngangsportal, rollesider, organisasjonsval,
+profil og ny kontaktmodell, ligg **avslått** i koden. Her slår vi alt på i
+_din_ org, og legg inn testdata for det.
+
+Køyr desse åtte kommandoane i rekkjefølgje i same terminal som i steg 5.
+Kommandoane er like på Mac, Windows og Linux:
 
 ```text
 npm run contact-model -- setup
@@ -143,160 +318,160 @@ npm run contact-model -- phase switch
 npm run contact-model -- status
 ```
 
-Dette gir primærkonto, kontaktmodell-rettar, syntetiske kontakt-/søknadsvariantar,
-migreringskøyring og kontaktpunkt for UI-testane. `seed` krev den generiske
-portalbrukaren frå steg 3 og ledige High Volume Customer Portal-lisensar.
-Han aktiverer audit-felt og tildeler scratch-only `CreateAuditFields`-tilgang.
-`apply` endrar data: les `plan` først. Berre klasse A blir kopla automatisk.
-Kontroller fullført køyring, `failed=0` og `deviations=0` etter `verify`;
-exitkode 0 åleine er ikkje nok.
+**Kva gjer kvar kommando?**
 
-`phase switch` slår på **alle ni kontaktmodell-brytarane** for alle brukarar
-i denne scratch-orgen, inkludert inngangsportal, dei tre rollesidene,
-organisasjonsval, profil, kontekstadresser og ny kontaktkopling. P360 har ein
-eigen brytar; sjå steg 7.
+| Kommando       | Kva skjer                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| `setup`        | Gir deg rettane `AAREG_ContactModel_Admin` og `AAREG_ContactModel_Pilot`.                                   |
+| `seed`         | Lagar falske verksemder, kontaktpersonar og søknader. Opnar Chromium kort for å endre ei Setup-innstilling. |
+| `phase shadow` | Slår på at nye data blir skrivne i bakgrunnen. Brukarane ser ingen endring enno.                            |
+| `plan`         | Viser kva `apply` kjem til å endre. Endrar ingenting.                                                       |
+| `apply`        | Koplar eksisterande kontaktdata til den nye modellen.                                                       |
+| `verify`       | Kontrollerer at koplinga vart rett.                                                                         |
+| `phase switch` | Slår på **alle ni** feature-flagga for kontaktmodellen for alle brukarar.                                   |
+| `status`       | Viser kva flagg som er på.                                                                                  |
 
-Gi CLI-/utviklarbrukaren tilgang til Admin-visingane og P360-jobbane:
+**Du skal sjå:** etter `verify` står det `failed=0` og `deviations=0`.
+Etter `status` står alle flagga som `all`. P360-arkivering er med vilje
+framleis av; sjå steg 10.
+
+---
+
+## Steg 7: Gi deg sjølv admin-rettar og opne orgen
 
 ```text
 sf org assign permset --target-org crm-arbeidsforhold --name AAREG_Admin_Viewer --name AAREG_Admin_Access_Overview --name P360_Archive_Job_Viewer
-sf apex run --target-org crm-arbeidsforhold --file bin/verify-altinn-test-user.apex
 sf org open --target-org crm-arbeidsforhold
 ```
 
-Opne **Arbeidsforhold Admin** og **Aa-registeret Kontaktmodell** i App Launcher.
-For portaltest: finn den syntetiske Community-testbrukaren og bruk
-**Log in to Experience as User** frå kontakten. Seed set ikkje passord og
-konfigurerer ikkje ID-porten. Ein ny NetworkId kan krevje eiga oppfølging i
-den pakkeeigde innloggingsløysinga; sjå [nettstadguiden](surfaces/aaregisteret-nettstad.md).
+**Kva skjer:** Du får tilgang til admin-appen og P360-oversikta. Deretter
+opnar orgen seg i nettlesaren.
 
-### Kven skal ha kva permissions?
+Prøv dette i orgen:
 
-| Brukar/føremål                         | Permission sets / føresetnad                                                                                                  |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Intern saksbehandlar                   | `AAREG_Arbeidsforhold_Saksbehandling`                                                                                         |
-| Brukarstøtte                           | `AAREG_Arbeidsforhold_Support`; vurder `AAREG_Arbeidsforhold_Support_Read_Only` for leserolla                                 |
-| Ekstern testbrukar                     | Customer Community Plus-profil/lisens, nettstadmedlemskap og `AAREG_CommunityPermission`                                      |
-| Syntetisk Altinn-scenario              | `AAREG_AltinnScenarioUser` **og** eksplisitt aktiv `AAREG_AltinnScenarioSetting__c` på brukaren; steg 3 set S01 / `subject-a` |
-| Kontaktmodell-admin/migrering          | `AAREG_ContactModel_Admin`; `setup` tildeler dette til CLI-brukaren                                                           |
-| Kontaktmodell-pilot                    | `AAREG_ContactModel_Pilot`; `setup` tildeler til CLI-brukaren, ikkje automatisk alle portalbrukarar                           |
-| Admin-app og tilgangsoversikt          | `AAREG_Admin_Viewer` + `AAREG_Admin_Access_Overview` for oversikta over andre interne brukarar                                |
-| Sjå P360-jobbar / scratch-kvitteringar | `P360_Archive_Job_Viewer` / `P360_Scratch_Capture_Access`                                                                     |
-| Køyre/frigje P360-jobbar               | `P360_Archive_Job_Processing` / `P360_Archive_Release`, berre for aktørar som skal utføre desse handlingane                   |
+1. Opne **App Launcher** (ni prikkar øvst til venstre).
+2. Opne **Arbeidsforhold Admin**. Du skal sjå startsida til admin-appen.
+3. Opne **Aa-registeret Kontaktmodell**.
 
-Grunnoppsettet tildeler saksbehandling, support og community til CLI-brukaren
-og rollebestemte sett til dei interne testbrukarane. Det er eit utviklaroppsett,
-ikkje ein mal for minste produksjonstilgang. Pilotløyvet gir **ikkje** datatilgang.
-Profiler/lisensar, CRUD/FLS, eigarskap og sharing må også stemme.
-Test derfor som reell testrolle, ikkje berre som System Administrator.
+### Logg inn som portalbrukar (ekstern arbeidsgjevar)
 
-## 6. Køyr testane
+1. Søk opp kontakten til portalbrukaren. Brukarnamnet startar med
+   `aareg.community.test.` og sluttar på `@example.invalid`.
+2. Opne kontakten og vel **Log in to Experience as User**.
+3. Du er no inne på nettstaden Aa-registeret som arbeidsgjevar.
 
-Køyr kvar kommando separat og noter resultatet:
+### Kven treng kva rettar?
 
-| Test                   | Kommando                                                                                                      | Kva trengst?                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Node-/skriptkontraktar | `npm run test:node`                                                                                           | Lokale avhengigheiter; ingen org/testdata                                                     |
-| LWC Jest               | `npm run test:unit -- -- --runInBand`                                                                         | Lokale mocks; ingen org/testdata                                                              |
-| Apex                   | `sf apex run test --target-org crm-arbeidsforhold --test-level RunLocalTests --wait 60 --result-format human` | Deploya kode og pakkeavhengigheiter; testane lagar eigne records                              |
-| Browser-E2E            | Sjå [steg 6c](#6c-køyr-browser-e2e-og-les-resultatet)                                                         | Steg 1–5 og [6b](#6b-fullfør-e2e-testdata-som-ikkje-blir-seeda), Chromium og publisert portal |
+Skripta gir deg det du treng. Tabellen er til når du lagar nye testbrukarar
+eller lurer på kvifor nokon ikkje ser noko:
 
-For ein fokusert LWC-test:
-`npm run test:unit -- -- --runInBand <sti-til-testfil>`.
-Har Apex-køyringa ikkje fullført innan ventetida, hent resultatet med
-`sf apex get test --target-org crm-arbeidsforhold --test-run-id <test-run-id> --result-format human`.
-Ikkje start same køyring på nytt berre fordi CLI-en slutta å vente.
+| Rolle                          | Permission set                                                           |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| Saksbehandlar                  | `AAREG_Arbeidsforhold_Saksbehandling`                                    |
+| Brukarstøtte                   | `AAREG_Arbeidsforhold_Support` (lesetilgang: `..._Support_Read_Only`)    |
+| Ekstern portalbrukar           | Customer Community Plus-lisens og `AAREG_CommunityPermission`            |
+| Simulert Altinn                | `AAREG_AltinnScenarioUser` og ein aktiv `AAREG_AltinnScenarioSetting__c` |
+| Kontaktmodell-admin            | `AAREG_ContactModel_Admin`                                               |
+| Pilotbrukar for ny funksjon    | `AAREG_ContactModel_Pilot` (gir berre tilgang til flagg, ikkje til data) |
+| Admin-appen                    | `AAREG_Admin_Viewer` og `AAREG_Admin_Access_Overview`                    |
+| Sjå P360-jobbar                | `P360_Archive_Job_Viewer`                                                |
+| Køyre eller frigje P360-jobbar | `P360_Archive_Job_Processing` / `P360_Archive_Release`                   |
 
-Browser-suiten testar kontaktmodell, Admin, rapportar og delar av portalen.
-Han endrar mellom anna syntetisk profiladresse; han er ikkje read-only.
-Sjå både feil og **skipped** i resultatet. Rapport, skjermbilete og
-`.auth`-filer under [E2E-mappa](../e2e/contact-model/) kan innehalde
-sesjonar, org-detaljar og data. Ikkje commit eller del dei usanitert.
+**Test som rett rolle**, ikkje berre som System Administrator. Admin ser
+alt, så feil i rettar blir usynlege.
 
-## 6b. Fullfør E2E-testdata som ikkje blir seeda
+---
 
-Gjer dette **før** første fulle E2E-køyring i ein ny org.
+## Steg 8: Lag meldingstråden for E2E (manuelt, berre i ny org)
 
-**1. Meldingstråd for portaltesten.** `seed` deler berre ein eksisterande
-Aa-registeret-tråd for organisasjon `111111111` med portalbrukaren. Ingen seed
-lagar tråden. Sjekk om han finst:
+Éin E2E-test treng ei melding mellom portalbrukaren og Nav. Ingen skript lagar
+henne, så du lagar henne sjølv éin gong:
 
-```text
-sf data query --target-org crm-arbeidsforhold --query "SELECT Id FROM Thread__c WHERE CRM_Thread_Type__c LIKE 'AAREG%' AND CRM_Account__r.INT_OrganizationNumber__c = '111111111' LIMIT 1"
-```
-
-Får du 0 rader: logg inn som portalbrukaren (**Log in to Experience as User**,
-sjå steg 5), vel organisasjon `111111111` og send ein kort, syntetisk
-henvendelse via **Kontakt oss**. Avklar e-post-/SMS-isolering først. Køyr
-spørjinga på nytt, og deretter:
+1. Logg inn som portalbrukaren (sjå steg 7).
+2. Vel organisasjon `111111111`.
+3. Gå til **Ny melding** (sida `ny-melding`). Skjemaet har overskrifta
+   «Ny henvendelse vedrørende Aa-registeret». Send ei kort melding, til dømes «Test».
+4. Gå tilbake til terminalen og køyr:
 
 ```text
 npm run contact-model -- seed
 ```
 
-`seed` er idempotent og deler no tråden med portalbrukaren.
+**Kva skjer:** `seed` finn den nye meldinga og gir portalbrukaren tilgang
+til henne. Det er trygt å køyre `seed` fleire gonger.
 
-**2. Metadata-opprydding.** [admin-cleanup.spec.ts](../e2e/contact-model/admin-cleanup.spec.ts)
-krev gammal metadata som berre finst i eldre orgar, og feilar derfor i ein
-heilt ny scratch-org. Ikkje deploy gamle klassar eller slett metadata for å få
-grønt. Køyr resten av suiten i ny org (steg 6c), og køyr denne fila berre i
-ein org som faktisk har den eldre metadataen.
+---
 
-## 6c. Køyr browser-E2E og les resultatet
+## Steg 9: Køyr testane
 
-Ny scratch-org (utan metadata-oppryddingstesten):
+| Test          | Når brukar du han?                           | Kommando (Mac/Linux)                                                                                          |
+| ------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Skript-testar | Når du endrar noko i `scripts/` eller `bin/` | `npm run test:node`                                                                                           |
+| LWC Jest      | Kvar gong du endrar skjermkomponentar        | `npm run test:unit -- -- --runInBand`                                                                         |
+| Apex          | Kvar gong du endrar Apex, før PR             | `sf apex run test --target-org crm-arbeidsforhold --test-level RunLocalTests --wait 60 --result-format human` |
+| Browser-E2E   | Før PR som endrar sider brukarane ser        | `npm run e2e:contact-model -- --grep-invert "metadata og opprydding"`                                         |
 
-```text
-npm run e2e:contact-model -- --grep-invert "metadata og opprydding"
+**På Windows** må `--` stå i hermeteikn når det kjem fleire `--`-val etter:
+
+```powershell
+npm run test:unit '--' '--' --runInBand
+npm run e2e:contact-model '--' --grep-invert "metadata og opprydding"
 ```
 
-Org med eldre metadata (heile suiten):
+**Om testane:**
 
-```text
-npm run e2e:contact-model
-```
+- **Jest** køyrer berre på maskina di. Han treng ingen org.
+- **Apex** køyrer i orgen. Testane lagar sine eigne data og ryddar sjølv.
+  Tek lang tid. Slutta CLI-en å vente, hent svaret med kommandoen han skriv
+  ut (`sf apex get test ...`). Ikkje start testen på nytt.
+- **E2E** opnar Chromium og klikkar seg gjennom portalen og admin-appen.
+  Han endrar testdata, til dømes adressa i profilen til portalbrukaren.
+  Rapporten ligg i `e2e/contact-model/playwright-report/`. Ikkje commit
+  rapportar, skjermbilete eller `.auth`-filer. Dei kan innehalde innloggingar.
 
-Resultatet er berre full E2E-verifikasjon når det er **0 failed og 0 skipped**.
-Les skip-meldinga, og rett årsaka før ny køyring:
+**Kvifor `--grep-invert "metadata og opprydding"`?** Den testen krev gammal
+kode som berre finst i eldre orgar. I ein ny scratch-org feilar han alltid.
+Ikkje prøv å «fikse» det ved å deploye gammal kode.
 
-| Skip-melding                                | Årsak og retting                                                            |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| «Portalbrukaren eller nettstaden manglar»   | Steg 3 er ikkje fullført (`community`/`altinn-scenario-users`). Køyr om.    |
-| «Køyr npm run contact-model -- apply først» | Steg 5 manglar `plan`/`apply`/`verify`.                                     |
-| «Ingen delt Aa-registeret-melding»          | Steg 6b punkt 1.                                                            |
-| «… manglar i orgen» (rapport/dashboard)     | Deployen i steg 3 er ufullstendig. Sjekk deploy-loggen.                     |
-| «Altinn svarar ikkje i scratch»             | Altinn-scenarioet er ikkje aktivt. Køyr `bin/verify-altinn-test-user.apex`. |
+### Når er E2E grøn?
 
-Browser-suiten dekkjer ikkje alle søknads-, vedtaks-, avtale- og
-integrasjonsreiser. Bruk også [scenario-testplanen](testing/aaregisteret-scenario-testplan.md).
+Først når resultatet viser **0 failed og 0 skipped**. Ein test som er hoppa
+over (`skipped`), er ikkje testa. Skip-meldinga seier kva som manglar:
 
-## 7. Test P360 og ekstra Admin-scenario trygt
+| Skip-melding seier …                    | Gjer dette                                                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Portalbrukaren eller nettstaden manglar | Steg 4 er ikkje fullført. Sjå Run summary.                                                                                  |
+| Køyr `contact-model -- apply` først     | Køyr steg 6 på nytt.                                                                                                        |
+| Ingen delt Aa-registeret-melding        | Gjer steg 8.                                                                                                                |
+| Rapport eller dashboard manglar         | Deployen i steg 4 er ufullstendig. Spør Tech Lead.                                                                          |
+| Altinn svarar ikkje i scratch           | Køyr `sf apex run --target-org crm-arbeidsforhold --file bin/verify-altinn-test-user.apex` og vis resultatet til Tech Lead. |
 
-**I eit eige testvindauge**, etter at sideeffektar er avklarte:
+E2E dekkjer ikkje alle søknads-, vedtaks- og avtalereiser. Test resten for
+hand med [scenario-testplanen](testing/aaregisteret-scenario-testplan.md).
+
+---
+
+## Steg 10 (valfritt): P360 og Admin-testdata
+
+Gjer dette når du skal jobbe med arkivering til P360 eller admin-appen.
+
+### P360-arkivering, simulert
 
 ```text
 npm run p360:scratch -- verify
 npm run p360:scratch -- e2e
 ```
 
-`verify` deployar scratch-mottakaren, køyrer mottakartest og lagar/les to
-syntetiske kvitteringar. `e2e` testar innsending med søknad og vedlegg gjennom
-produktkoden mot denne mottakaren. Begge modusane er implementerte i `main`;
-du skal ikkje byte til `P360Test` slik eldre dokumentasjon seier.
+**Kva skjer:** Skriptet set opp ein falsk P360-mottakar i orgen din, slår
+P360-flagget på ei kort stund, sender ein søknad med vedlegg og slår flagget
+**av** igjen til slutt. Ingenting går til ekte P360.
 
-Forvent `simulationOnly=true`, `jobStatus=Succeeded`, `claimedJobs=1`,
-`filesVerified=2`, to `Accepted`-kvitteringar og `callouts=0` frå `e2e`.
-Det er **ikkje** bevis på mottak i ekte P360. Skriptet tildeler
-`P360_Scratch_Capture_Access` og `P360_Code_Table_Access`, slår
-`P360_Archive_Processing` mellombels på og set flagget tilbake til **false**
-frå kjelda til slutt. Kontroller meldinga om tilbakeføring. Andre Pending/
-In Progress-jobbar eller feil mottakarscenario skal stoppe testen.
+**Du skal sjå:** `jobStatus=Succeeded`, `filesVerified=2` og `callouts=0`.
 
-Ikkje slå P360 permanent på saman med «alle funksjonar». Det kan starte
-jobbar for andre testdata. Ein mock som berre svarar OK, er heller ikkje
-den same som scratch-mottakaren med kvitteringar.
+Ikkje slå P360-flagget permanent på. Då kan det starte arkivering av all
+anna testdata i orgen.
 
-Valfrie data for Admin-monitoren, i same verifiserte scratch-org:
+### Testdata for admin-appen
 
 ```text
 npm run admin:scratch -- testlab
@@ -304,46 +479,114 @@ npm run admin:scratch -- seed p360-feila
 npm run admin:scratch -- inspect
 ```
 
-`testlab` må først deploye og bestå sin Apex-test. Stopp om han feilar.
-Andre scenario er `soknad-ny`, `p360-arkivert`, `p360-manuell` og
-`p360-utgatt-lease`. Desse lagar syntetiske tilstandar, ikkje ekstern
-arkivering. `npm run admin:scratch -- reset` fjernar berre merkte
-testlab-data, ikkje alle seed-data i orgen.
+**Kva skjer:** `testlab` installerer eit lite testverktøy. `seed` lagar ein
+tenkt tilstand, her ein feila P360-jobb. Andre val er `soknad-ny`,
+`p360-arkivert`, `p360-manuell` og `p360-utgatt-lease`. `inspect` viser
+kva som finst. `npm run admin:scratch -- reset` fjernar det `testlab` laga.
+
+---
+
+## Sjekkliste: er alt 100 % sett opp?
+
+- [ ] `node`, `sf`, `git`, `java` (og `jq` eller PowerShell 7) svarar med rett versjon
+- [ ] `npm run test:node` er grøn
+- [ ] Run summary frå `npm run scratch-org` viser `SUCCESS` og `Skipped: none`
+- [ ] `sf org display --target-org crm-arbeidsforhold` viser ein scratch-org
+- [ ] `verify` gav `failed=0` og `deviations=0`
+- [ ] `status` viser alle kontaktmodell-flagga som `all`
+- [ ] Du ser **Arbeidsforhold Admin** i App Launcher
+- [ ] Du kjem inn på nettstaden som portalbrukar
+- [ ] Meldingstråden finst (steg 8)
+- [ ] Jest, Apex og E2E er grøne, og E2E har 0 skipped
+
+---
+
+## Kvardagen: ting som er lette å gløyme
+
+| Situasjon                      | Gjer dette                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Ny terminalfane                | Set `AAREG_SCRATCH_ORG_ID` på nytt (steg 5).                                                                              |
+| Du har deploya kode            | Deploy slår flagga av igjen. Køyr `npm run contact-model -- phase switch`.                                                |
+| Deploy av berre din endring    | `sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold`                                          |
+| Orgen er eldre enn 14 dagar    | Han er sletta. Start på nytt frå steg 4.                                                                                  |
+| Endringar i Experience Builder | Hent dei inn i Git før neste deploy, elles blir dei overskrivne. Sjå [nettstadguiden](surfaces/aaregisteret-nettstad.md). |
+| Vil køyre `dummy-data` på nytt | Ikkje gjer det. Det gir duplikat. Lag heller ny org.                                                                      |
+
+---
 
 ## Når du vidareutviklar
 
-1. **Test av og på.** Ny funksjonalitet skal leverast av i kjelda. Bevar
-   gammal flyt når flagget er av. Test også pilot utan/med løyve, direkte
-   URL/API og tilgang til ei anna verksemd sine data.
-2. **Vel rett brytarprofil.** `phase dark` slår av alle ni kontaktmodell-flagg.
-   `phase broad` viser ny UI, men beheld gammal kontaktmatching.
-   `phase switch` aktiverer også ny matching. `phase pilot` avgrensar
-   UI-flagg til `AAREG_ContactModelPilot`, men har skuggeskriving på for alle.
-   Flagg av slettar ikkje data. [Fasane](architecture/kontaktmodell/utrulling.md)
-   er ikkje ni uavhengige tilfeldige av/på-val.
-3. **Deploy kan nullstille flagg.** Kjeldepostane er av. Etter deploy eller
-   pakkeoppgradering: les `status` og bruk vald scratch-fase på nytt.
-   Ikkje commit påslåtte flagg for å sleppe dette.
-4. **Ikkje slå av scenario for å «fikse» Altinn.** Då kan vanleg integrasjon
-   bli vald. Verifiser scenario og brukar eksplisitt. P360-flagg og
-   Altinn-scenario sperrar ikkje e-post, SMS eller distribusjonskall.
-   Avklar isolering før manuell innsending/vedtak.
-5. **Hald testdata på rett nivå.** Apex lagar eigne data med eksisterande
-   fabrikkar, `System.runAs`, `System.Assert` og callout mocks. Jest mockar
-   Apex. E2E treng varige syntetiske fixtures, read-back og eigd opprydding.
-   Ikkje bruk org-data som avhengigheit i unit-testar.
-6. **Ikkje importer alt om att ukritisk.** `data`-steget brukar tree import,
-   ikkje generell upsert. Gjenteken import kan gi duplikat/feil. Fullt
-   scratch-oppsett kan slette orgen. Avtal erstatting, og ikkje slett delte
-   data som «cleanup».
-7. **Hald produkt og testverktøy skilde.** Produkt i `force-app/`, nye
-   Apex-testar i `force-app/tests/classes/<område>/`, scratch-verktøy i
-   `scripts/scratch/`. Pakkeeigde referansemapper krev særskilt godkjenning.
-   Experience Builder-endringar må hentast inn i Git før neste deploy.
-8. **Registrer faktisk evidens.** Noter commit, testrolle, kommando, resultat,
-   hopp/blokkeringar og tilbakeføring utan credentials eller persondata.
-   Lokal Jest, Apex, browser-E2E og ekte integrasjonstest er ulike bevis.
+### 1. Ny funksjonalitet skal alltid bak eit feature-flagg
 
-Meir detaljar: [testdatastrategi](testing/aaregisteret-testdata-strategi.md),
-[utviklingsstandardar](utviklingsstandarder.md) og
-[scratch-kommandoreferanse](../bin/COMMANDS.md).
+Flagga er Custom Metadata (`Feature_Flag__mdt`) frå pakka `feature-toggle`.
+Eit døme er [AAREG_ContactModelGate.cls](../force-app/contactModel/classes/AAREG_ContactModelGate.cls),
+som sjekkar om eit flagg er på for brukaren som køyrer koden.
+
+Reglar:
+
+- **Lever flagget som av** i Git. Då kan koden gå i produksjon før funksjonen
+  er klar.
+- **Gammal løysing skal virke** når flagget er av.
+- **Test både av og på.** Test også med og utan pilot-permission set.
+- **Ikkje commit eit flagg som er på**, sjølv om det er lettvint.
+- Eit flagg som blir slått av, slettar ingen data.
+
+Kontaktmodellen har fem ferdige fasar. Du vel fase, ikkje enkeltflagg:
+
+| Fase     | Kva skjer                                                     |
+| -------- | ------------------------------------------------------------- |
+| `dark`   | Alt av. Slik er det i produksjon før lansering.               |
+| `shadow` | Data blir skrivne i bakgrunnen. Brukarane ser ingenting nytt. |
+| `pilot`  | Ny skjerm berre for brukarar med `AAREG_ContactModel_Pilot`.  |
+| `broad`  | Ny skjerm for alle, men gammal kontaktkopling.                |
+| `switch` | Alt på, også ny kontaktkopling.                               |
+
+Byt fase med `npm run contact-model -- phase <fase>`. Les meir i
+[utrullingsplanen](architecture/kontaktmodell/utrulling.md).
+
+### 2. Testdata på rett nivå
+
+- **Apex-testar** lagar sine eigne data i testen. Bruk eksisterande
+  testdatafabrikkar, `System.runAs` med ein brukar med minst mogleg tilgang,
+  `System.Assert` og mock av eksterne kall. Bruk aldri data som tilfeldigvis
+  ligg i orgen.
+- **Jest-testar** mockar Apex. Dei treng ingen org.
+- **E2E-testar** treng faste testdata i orgen. Treng testen din nye data,
+  legg dei inn i eit seed-skript i `scripts/scratch/`, ikkje for hand.
+  Testen skal hoppe over med ei tydeleg melding om dataa manglar.
+
+### 3. Hald orden på mappene
+
+- Produktkode: `force-app/`
+- Apex-testar: `force-app/tests/classes/<område>/`
+- Scratch-skript: `scripts/scratch/`
+- Mapper som `crm-platform-base` og `feature-toggle` eigast av andre team.
+  Ikkje endre dei utan avtale.
+
+### 4. Før du lagar PR
+
+1. Køyr Jest for komponentane du har endra.
+2. Køyr Apex-testane, og E2E om du har endra sider.
+3. Skriv i PR-en kva du køyrde og kva resultatet vart. Skriv også kva du
+   _ikkje_ fekk testa. Ikkje ta med passord, nøklar eller persondata.
+
+---
+
+## Når noko går gale
+
+| Problem                                          | Løysing                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `sf`, `node` eller `pwsh` blir ikkje funne       | Lukk og opne terminalen og VS Code på nytt. Sjekk installasjonen.                       |
+| Windows: skriptet klagar på PowerShell           | Du brukar «Windows PowerShell». Opne «PowerShell» (versjon 7).                          |
+| Mac/Linux: `jq: command not found`               | Installer `jq` (steg 1).                                                                |
+| `STOP: Set AAREG_SCRATCH_ORG_ID`                 | Gjer steg 5 i denne terminalen.                                                         |
+| `STOP: ... not a locally identified scratch org` | Aliaset peikar ikkje på ein scratch-org, eller du brukar feil alias. Sjekk steg 4 og 5. |
+| Pakkeinstallasjon feilar på nøkkel               | Gjer steg 4a på nytt i same terminal som du køyrer skriptet i.                          |
+| Noko anna                                        | Ta skjermbilete av feilmeldinga, utan nøklar og passord, og spør i teamkanalen.         |
+
+## Vil du vite meir?
+
+- [Kom i gang](kom-i-gang.md): meir om verktøy og plattformar
+- [Kommandoreferanse for oppsettskriptet](../bin/COMMANDS.md)
+- [Testdatastrategi](testing/aaregisteret-testdata-strategi.md)
+- [Utviklingsstandardar](utviklingsstandarder.md)
