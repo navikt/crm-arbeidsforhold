@@ -29,6 +29,11 @@
                 <default>false</default>
                 <label>Agreement Document</label>
             </value>
+            <value>
+                <fullName>AgreementTermination</fullName>
+                <default>false</default>
+                <label>Agreement Termination</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

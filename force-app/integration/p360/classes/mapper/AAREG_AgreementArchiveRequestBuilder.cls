@@ -3,7 +3,8 @@
  * {@link AAREG_AgreementArchiveDocument} and filed in the access request's existing P360 case as an outgoing
  * document, using the approved decision-document defaults until the P360 team confirms agreement-specific values.
  * An agreement never creates a case: until the application job has saved the case number, the build fails as
- * retryable.
+ * retryable. A termination job (`AgreementTermination`) files a short letter recording that the agreement has
+ * ended, dated with the confirmed cancellation date.
  *
  * Data access: the agreement, its granted purposes and its contact persons are read in system mode without sharing,
  * limited to the agreement referenced by the claimed archive job.
@@ -13,6 +14,7 @@
  * @group P360 Mapper
  */
 public with sharing class AAREG_AgreementArchiveRequestBuilder {
+    private static final String AGREEMENT_TERMINATION_EVENT = 'AgreementTermination';
     private final P360_ICodeTableService codeTableService;
 
     /**
@@ -34,7 +36,8 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
     /**
      * Builds the archive request for one agreement document job.
      *
-     * @param job Archive job with `Agreement__c`, `Access_Request__c`, `Idempotency_Key__c` and `Correlation_Id__c`.
+     * @param job Archive job with `Agreement__c`, `Access_Request__c`, `Idempotency_Key__c`, `Correlation_Id__c` and
+     *        `Archive_Event_Type__c`.
      * @return Archive request with CreateDocument parameters for the existing case.
      * @throws P360_RetryableException When the access request has no P360 case number yet.
      * @throws P360_ContractException When the job is incomplete, the agreement cannot be read, or the agreement
@@ -75,13 +78,28 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
             throw new P360_RetryableException('The P360 case for the agreement has not been created yet.');
         }
         Agreement__c agreement = agreements[0];
-        String fileTitle = AAREG_AgreementArchiveDocument.fileTitle(agreement);
-        Blob document = AAREG_AgreementArchiveDocument.render(
-                agreement,
-                reader.purposes(agreement.Id),
-                reader.contacts(agreement.Id)
-            )
-            .toBlob();
+        Boolean termination = job.Archive_Event_Type__c == AGREEMENT_TERMINATION_EVENT;
+        String fileTitle;
+        Blob document;
+        Date documentDate;
+        if (termination) {
+            documentDate = agreement.AA_ConfirmedAgreementCancellationDate__c != null
+                ? agreement.AA_ConfirmedAgreementCancellationDate__c
+                : System.today();
+            fileTitle = AAREG_AgreementArchiveDocument.terminationFileTitle(agreement);
+            document = AAREG_AgreementArchiveDocument.renderTermination(agreement, documentDate).toBlob();
+        } else {
+            documentDate = agreement.lastRevisionDate__c != null
+                ? agreement.lastRevisionDate__c
+                : agreement.CreatedDate.date();
+            fileTitle = AAREG_AgreementArchiveDocument.fileTitle(agreement);
+            document = AAREG_AgreementArchiveDocument.render(
+                    agreement,
+                    reader.purposes(agreement.Id),
+                    reader.contacts(agreement.Id)
+                )
+                .toBlob();
+        }
 
         AAREG_ApplicationFileToP360FileMapper.Input file = new AAREG_ApplicationFileToP360FileMapper.Input();
         file.title = fileTitle;
@@ -90,9 +108,7 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
 
         AAREG_DecisionToP360DocumentMapper.Input input = new AAREG_DecisionToP360DocumentMapper.Input();
         input.title = fileTitle;
-        input.documentDate = agreement.lastRevisionDate__c != null
-            ? agreement.lastRevisionDate__c
-            : agreement.CreatedDate.date();
+        input.documentDate = documentDate;
         input.caseNumber = caseNumber;
         input.externalId = job.Idempotency_Key__c;
         input.externalSystem = AAREG_ApplicationArchiveRequestBuilder.externalSystem();
@@ -135,6 +151,7 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
                     Status__c,
                     CreatedDate,
                     lastRevisionDate__c,
+                    AA_ConfirmedAgreementCancellationDate__c,
                     AccountName__c,
                     OrganizationNumber__c,
                     Application__r.AccountName__c,

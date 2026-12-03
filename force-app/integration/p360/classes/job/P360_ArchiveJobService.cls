@@ -10,6 +10,7 @@ public with sharing class P360_ArchiveJobService {
     private static final String APPLICATION_ATTACHMENT_EVENT = 'ApplicationAttachment';
     private static final String DECISION_DOCUMENT_EVENT = 'DecisionDocument';
     private static final String AGREEMENT_DOCUMENT_EVENT = 'AgreementDocument';
+    private static final String AGREEMENT_TERMINATION_EVENT = 'AgreementTermination';
     private static final String PENDING_STATUS = 'Pending';
     private static final Set<String> OPEN_STATUSES = new Set<String>{ 'Pending', 'In Progress', 'Failed' };
 
@@ -249,6 +250,22 @@ public with sharing class P360_ArchiveJobService {
      * @since 2026-11
      */
     public static void requestAgreementArchiveOnCreate(List<Agreement__c> agreements) {
+        queueAgreementJobs(agreements, AGREEMENT_DOCUMENT_EVENT);
+    }
+
+    /**
+     * Queues one termination archive job per ended agreement linked to an access request, with the same gate,
+     * system-mode insert, duplicate handling and non-blocking failure logging as
+     * {@link #requestAgreementArchiveOnCreate(List)}. An agreement has at most one termination job.
+     *
+     * @param agreements Agreements whose status has just changed to Deactivated.
+     * @since 2026-12
+     */
+    public static void requestAgreementTerminationArchive(List<Agreement__c> agreements) {
+        queueAgreementJobs(agreements, AGREEMENT_TERMINATION_EVENT);
+    }
+
+    private static void queueAgreementJobs(List<Agreement__c> agreements, String eventType) {
         try {
             if (agreements == null || agreements.isEmpty() || !P360_ArchiveProcessingGate.isEnabled()) {
                 return;
@@ -262,10 +279,12 @@ public with sharing class P360_ArchiveJobService {
                     new P360_Archive_Job__c(
                         Access_Request__c = agreement.Access_Request__c,
                         Agreement__c = agreement.Id,
-                        Archive_Event_Type__c = AGREEMENT_DOCUMENT_EVENT,
+                        Archive_Event_Type__c = eventType,
                         Attempt_Count__c = 0,
-                        Correlation_Id__c = AGREEMENT_DOCUMENT_EVENT + ':' + agreement.Id,
-                        Idempotency_Key__c = P360_IdempotencyKey.forAgreementDocument(agreement.Id),
+                        Correlation_Id__c = eventType + ':' + agreement.Id,
+                        Idempotency_Key__c = eventType == AGREEMENT_TERMINATION_EVENT
+                            ? P360_IdempotencyKey.forAgreementTermination(agreement.Id)
+                            : P360_IdempotencyKey.forAgreementDocument(agreement.Id),
                         Queued_Date__c = System.now(),
                         Status__c = PENDING_STATUS
                     )
@@ -276,11 +295,11 @@ public with sharing class P360_ArchiveJobService {
             }
             for (Database.SaveResult result : Database.insert(archiveJobs, false, AccessLevel.SYSTEM_MODE)) {
                 if (!result.isSuccess() && !isDuplicate(result)) {
-                    logEnqueueFailure(AGREEMENT_DOCUMENT_EVENT);
+                    logEnqueueFailure(eventType);
                 }
             }
         } catch (Exception error) {
-            logEnqueueFailure(AGREEMENT_DOCUMENT_EVENT);
+            logEnqueueFailure(eventType);
         }
     }
 

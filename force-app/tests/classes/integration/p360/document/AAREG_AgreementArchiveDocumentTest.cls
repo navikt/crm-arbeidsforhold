@@ -57,6 +57,39 @@ private class AAREG_AgreementArchiveDocumentTest {
         System.Assert.areEqual('Avtale A-0001', AAREG_AgreementArchiveDocument.fileTitle(agreement()));
     }
 
+    @IsTest
+    static void terminationLetterStatesThatTheAgreementHasEnded() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            Agreement__c agreement = agreement();
+            agreement.Status__c = 'Deactivated';
+            System.Test.startTest();
+            String html = AAREG_AgreementArchiveDocument.renderTermination(agreement, Date.newInstance(2026, 12, 3))
+                .render();
+            System.Test.stopTest();
+
+            System.Assert.isTrue(
+                html.contains('<h1>Avslutning av avtale om tilgang til Arbeidsgiver- og arbeidstakerregisteret</h1>')
+            );
+            System.Assert.isTrue(html.contains('<th scope="row">Avtale</th><td>A-0001</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Status</th><td>Deaktivert</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Avsluttet</th><td>03.12.2026</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Virksomhet</th><td>Testkommune</td>'));
+            System.Assert.isTrue(html.contains('<th scope="row">Organisasjonsnummer</th><td>999999999</td>'));
+            System.Assert.isTrue(html.contains('<p>Avtalen er avsluttet.</p>'));
+            System.Assert.isFalse(html.contains('Kari Kontakt'), 'The termination letter names no contact persons.');
+        }
+    }
+
+    @IsTest
+    static void terminationFileTitleIdentifiesAgreement() {
+        System.Assert.areEqual(
+            'Avslutning av avtale A-0001',
+            AAREG_AgreementArchiveDocument.terminationFileTitle(agreement())
+        );
+    }
+
     private static Agreement__c agreement() {
         return (Agreement__c) JSON.deserialize(
             JSON.serialize(

@@ -156,13 +156,14 @@ private class P360_ArchiveEndToEndTest {
 
     /**
      * The rest of the case after the first filing: the applicant is asked for more information and resubmits with a
-     * new attachment, the caseworker releases the decision and creates the agreement. Each step is filed as its own
+     * new attachment, the caseworker releases the decision, creates the agreement and later ends it. Each step is filed
+     * as its own
      * readable HTML document in the application's existing P360 case, and P360 is never asked for a second case.
      *
      * @since 2026-12
      */
     @IsTest
-    static void resubmissionDecisionAndAgreementAreFiledInTheApplicationsP360Case() {
+    static void resubmissionDecisionAgreementAndTerminationAreFiledInTheApplicationsP360Case() {
         // Given the first submission, with one attachment, is already filed in a P360 case
         P360_FakeSifServer p360 = P360_FakeSifServer.start();
         Id applicationId = givenApplicationFiledInP360Case();
@@ -171,13 +172,15 @@ private class P360_ArchiveEndToEndTest {
         // And the caseworker took the case, released the decision and created the agreement
         caseworkerTakesCase(applicationId);
         caseworkerReleasesDecision(applicationId);
-        caseworkerCreatesAgreement(applicationId);
-        claimQueuedJobs(3);
+        Id agreementId = caseworkerCreatesAgreement(applicationId);
+        // And the agreement was later ended
+        caseworkerEndsAgreement(agreementId);
+        claimQueuedJobs(4);
 
         // When the archive worker runs
         archiveQueuedJobs();
 
-        // Then every job succeeds and P360 received three documents and no new case
+        // Then every job succeeds and P360 received four documents and no new case
         for (P360_Archive_Job__c job : claimedJobs()) {
             System.Assert.areEqual(
                 'Succeeded',
@@ -189,18 +192,20 @@ private class P360_ArchiveEndToEndTest {
             new List<String>{
                 'DocumentService/CreateDocument',
                 'DocumentService/CreateDocument',
+                'DocumentService/CreateDocument',
                 'DocumentService/CreateDocument'
             },
             p360.operations(),
-            'The resubmission, decision and agreement must be filed in the existing case.'
+            'The resubmission, decision, agreement and its termination must be filed in the existing case.'
         );
 
         // And each document is filed in the application's case with the right direction
         Map<String, Map<String, Object>> documents = documentsByKind(p360);
-        System.Assert.areEqual(new Set<String>{ 'Søknad', 'Vedtak', 'Avtale' }, documents.keySet());
+        System.Assert.areEqual(new Set<String>{ 'Søknad', 'Vedtak', 'Avtale', 'Avslutning' }, documents.keySet());
         assertFiledInCase(documents.get('Søknad'), 'Dokument inn');
         assertFiledInCase(documents.get('Vedtak'), 'Dokument ut');
         assertFiledInCase(documents.get('Avtale'), 'Dokument ut');
+        assertFiledInCase(documents.get('Avslutning'), 'Dokument ut');
 
         // And the resubmission is a complete new document set: the application and both attachments
         List<Object> applicationFiles = (List<Object>) documents.get('Søknad').get('Files');
@@ -377,14 +382,26 @@ private class P360_ArchiveEndToEndTest {
         }
     }
 
-    private static void caseworkerCreatesAgreement(Id applicationId) {
+    private static Id caseworkerCreatesAgreement(Id applicationId) {
         Id accessRequestId = [SELECT Access_Request__c FROM Application__c WHERE Id = :applicationId WITH SYSTEM_MODE]
         .Access_Request__c;
+        Agreement__c agreement = new Agreement__c(
+            Application__c = applicationId,
+            Access_Request__c = accessRequestId,
+            Status__c = 'Active'
+        );
         System.runAs(caseworker) {
-            insert new Agreement__c(
-                Application__c = applicationId,
-                Access_Request__c = accessRequestId,
-                Status__c = 'Active'
+            insert agreement;
+        }
+        return agreement.Id;
+    }
+
+    private static void caseworkerEndsAgreement(Id agreementId) {
+        System.runAs(caseworker) {
+            update new Agreement__c(
+                Id = agreementId,
+                Status__c = 'Deactivated',
+                AA_ConfirmedAgreementCancellationDate__c = System.today()
             );
         }
     }
@@ -405,7 +422,7 @@ private class P360_ArchiveEndToEndTest {
         ];
     }
 
-    /** Groups the CreateDocument parameters by the first word of their title: Søknad, Vedtak or Avtale. */
+    /** Groups the CreateDocument parameters by the first word of their title: Søknad, Vedtak, Avtale or Avslutning. */
     private static Map<String, Map<String, Object>> documentsByKind(P360_FakeSifServer p360) {
         Map<String, Map<String, Object>> documents = new Map<String, Map<String, Object>>();
         for (Integer i = 0; i < p360.receivedRequests.size(); i++) {

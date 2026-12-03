@@ -14,6 +14,7 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
     private static final String APPLICATION_DOCUMENT_EVENT = 'ApplicationDocument';
     private static final String DECISION_DOCUMENT_EVENT = 'DecisionDocument';
     private static final String AGREEMENT_DOCUMENT_EVENT = 'AgreementDocument';
+    private static final String AGREEMENT_TERMINATION_EVENT = 'AgreementTermination';
 
     private final Set<Id> jobIds;
     private final Map<Id, String> createdCaseNumbers = new Map<Id, String>();
@@ -157,7 +158,10 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
         if (job.Archive_Event_Type__c == DECISION_DOCUMENT_EVENT) {
             return new AAREG_DecisionArchiveRequestBuilder().build(job);
         }
-        if (job.Archive_Event_Type__c == AGREEMENT_DOCUMENT_EVENT) {
+        if (
+            job.Archive_Event_Type__c == AGREEMENT_DOCUMENT_EVENT ||
+            job.Archive_Event_Type__c == AGREEMENT_TERMINATION_EVENT
+        ) {
             return new AAREG_AgreementArchiveRequestBuilder().build(job);
         }
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();

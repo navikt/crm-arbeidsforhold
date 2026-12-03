@@ -10,6 +10,7 @@ public with sharing class P360_IdempotencyKey {
     private static final String APPLICATION_ATTACHMENT_PREFIX = 'APPLICATION_ATTACHMENT:';
     private static final String DECISION_DOCUMENT_PREFIX = 'DECISION_DOCUMENT:';
     private static final String AGREEMENT_DOCUMENT_PREFIX = 'AGREEMENT_DOCUMENT:';
+    private static final String AGREEMENT_TERMINATION_PREFIX = 'AGREEMENT_TERMINATION:';
 
     /**
      * Builds the key for an application document archive event.
@@ -73,6 +74,19 @@ public with sharing class P360_IdempotencyKey {
     public static String forAgreementDocument(Id agreementId) {
         requireId(agreementId, 'Agreement id');
         return AGREEMENT_DOCUMENT_PREFIX + agreementId;
+    }
+
+    /**
+     * Builds the key for the termination of an agreement. An agreement has one termination document; a later
+     * reactivation and new termination reuses the same key.
+     *
+     * @param agreementId Source Agreement__c identifier.
+     * @return Stable agreement termination idempotency key.
+     * @since 2026-12
+     */
+    public static String forAgreementTermination(Id agreementId) {
+        requireId(agreementId, 'Agreement id');
+        return AGREEMENT_TERMINATION_PREFIX + agreementId;
     }
 
     private static void requireId(Id value, String fieldName) {

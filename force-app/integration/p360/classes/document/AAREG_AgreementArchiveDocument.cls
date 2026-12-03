@@ -11,6 +11,8 @@
  */
 public with sharing class AAREG_AgreementArchiveDocument {
     private static final String TITLE = 'Avtale om tilgang til Arbeidsgiver- og arbeidstakerregisteret';
+    private static final String TERMINATION_TITLE = 'Avslutning av avtale om tilgang til Arbeidsgiver- og arbeidstakerregisteret';
+    private static final String GENERATED_NOTE = 'Dette dokumentet er elektronisk generert for oversendelse til arkivet.';
     private static final Map<String, String> STATUS_LABELS = new Map<String, String>{
         'Active' => 'Aktiv',
         'Deactivated' => 'Deaktivert',
@@ -28,6 +30,38 @@ public with sharing class AAREG_AgreementArchiveDocument {
     }
 
     /**
+     * Returns the P360 file title for the termination of the agreement.
+     *
+     * @param agreement Agreement with `Name`.
+     * @return File title such as `Avslutning av avtale A-0001`.
+     * @since 2026-12
+     */
+    public static String terminationFileTitle(Agreement__c agreement) {
+        return 'Avslutning av avtale ' + agreement.Name;
+    }
+
+    /**
+     * Renders the letter that records that the agreement has ended. It names the agreement and the organisation,
+     * but no contact persons.
+     *
+     * @param agreement Agreement with `Name`, `Status__c`, `AccountName__c` and `OrganizationNumber__c`.
+     * @param endDate Date the agreement ended.
+     * @return Document ready to render as HTML.
+     * @since 2026-12
+     */
+    public static P360_HtmlDocument renderTermination(Agreement__c agreement, Date endDate) {
+        return new P360_HtmlDocument(TERMINATION_TITLE)
+            .fact('Avtale', agreement.Name)
+            .fact('Status', statusLabel(agreement.Status__c))
+            .fact('Avsluttet', endDate)
+            .heading('Avtalepart')
+            .fact('Virksomhet', agreement.AccountName__c)
+            .fact('Organisasjonsnummer', agreement.OrganizationNumber__c)
+            .paragraph('Avtalen er avsluttet.')
+            .note(GENERATED_NOTE);
+    }
+
+    /**
      * Renders the agreement document.
      *
      * @param agreement Agreement with parties, data processor, access types, status, dates and `Decision__c`.
@@ -42,12 +76,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
     ) {
         P360_HtmlDocument document = new P360_HtmlDocument(TITLE)
             .fact('Avtale', agreement.Name)
-            .fact(
-                'Status',
-                STATUS_LABELS.containsKey(agreement.Status__c)
-                    ? STATUS_LABELS.get(agreement.Status__c)
-                    : agreement.Status__c
-            )
+            .fact('Status', statusLabel(agreement.Status__c))
             .fact('Opprettet', agreement.CreatedDate == null ? null : agreement.CreatedDate.date())
             .fact('Sist revidert', agreement.lastRevisionDate__c)
             .heading('Avtalepart')
@@ -74,7 +103,11 @@ public with sharing class AAREG_AgreementArchiveDocument {
         }
         document.heading('Kontaktpersoner');
         AAREG_ApplicationArchiveDocument.addContacts(document, contacts);
-        return document.note('Dette dokumentet er elektronisk generert for oversendelse til arkivet.');
+        return document.note(GENERATED_NOTE);
+    }
+
+    private static String statusLabel(String status) {
+        return STATUS_LABELS.containsKey(status) ? STATUS_LABELS.get(status) : status;
     }
 
     private static List<String> accessTypes(Agreement__c agreement) {
