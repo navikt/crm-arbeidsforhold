@@ -53,7 +53,7 @@ public with sharing class P360_ArchiveJobService {
         );
 
         try {
-            insert archiveJob;
+            insert as system archiveJob;
             return archiveJob;
         } catch (DmlException error) {
             if (error.getDmlType(0) == StatusCode.DUPLICATE_VALUE) {
@@ -104,7 +104,7 @@ public with sharing class P360_ArchiveJobService {
         );
 
         try {
-            insert archiveJob;
+            insert as system archiveJob;
             return archiveJob;
         } catch (DmlException error) {
             if (error.getDmlType(0) == StatusCode.DUPLICATE_VALUE) {
@@ -152,7 +152,7 @@ public with sharing class P360_ArchiveJobService {
         );
 
         try {
-            insert archiveJob;
+            insert as system archiveJob;
             return archiveJob;
         } catch (DmlException error) {
             if (error.getDmlType(0) == StatusCode.DUPLICATE_VALUE) {
@@ -200,7 +200,7 @@ public with sharing class P360_ArchiveJobService {
         );
 
         try {
-            insert archiveJob;
+            insert as system archiveJob;
             return archiveJob;
         } catch (DmlException error) {
             if (error.getDmlType(0) == StatusCode.DUPLICATE_VALUE) {
@@ -460,21 +460,33 @@ public with sharing class P360_ArchiveJobService {
     }
 
     private static P360_Archive_Job__c findByIdempotencyKey(String idempotencyKey) {
-        List<P360_Archive_Job__c> jobs = [
-            SELECT
-                Access_Request__c,
-                Application__c,
-                Archive_Event_Type__c,
-                Attempt_Count__c,
-                Correlation_Id__c,
-                Idempotency_Key__c,
-                Queued_Date__c,
-                Status__c
-            FROM P360_Archive_Job__c
-            WHERE Idempotency_Key__c = :idempotencyKey
-            LIMIT 1
-        ];
-        return jobs.isEmpty() ? null : jobs[0];
+        return new IdempotentJobLookup().find(idempotencyKey);
+    }
+
+    /**
+     * Jobs are queued from triggers run by caseworkers, who have no access to archive jobs and may not see jobs
+     * created by colleagues. The lookup therefore runs without sharing in system mode, so an existing job is
+     * always reused instead of colliding with the idempotency key.
+     */
+    private without sharing class IdempotentJobLookup {
+        P360_Archive_Job__c find(String idempotencyKey) {
+            List<P360_Archive_Job__c> jobs = [
+                SELECT
+                    Access_Request__c,
+                    Application__c,
+                    Archive_Event_Type__c,
+                    Attempt_Count__c,
+                    Correlation_Id__c,
+                    Idempotency_Key__c,
+                    Queued_Date__c,
+                    Status__c
+                FROM P360_Archive_Job__c
+                WHERE Idempotency_Key__c = :idempotencyKey
+                WITH SYSTEM_MODE
+                LIMIT 1
+            ];
+            return jobs.isEmpty() ? null : jobs[0];
+        }
     }
 
     private static void requireId(Id value, String fieldName) {
