@@ -333,6 +333,7 @@ public class AAREG_MyApplicationsControllerTest {
      */
     @IsTest
     static void applicationCopyUrlsOfferTheStoredApplicationLetter() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = [SELECT Id FROM Application__c LIMIT 1];
         Id copyId = AAREG_CustomerLetterCopyService.saveCopy(AAREG_LetterDocuments.Kind.APPLICATION, application.Id);
         Id documentId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :copyId WITH SYSTEM_MODE]

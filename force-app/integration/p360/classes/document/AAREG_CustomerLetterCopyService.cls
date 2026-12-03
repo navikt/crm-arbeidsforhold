@@ -11,6 +11,8 @@
  * Security: a copy is only made when the running user can read the source record. The file is written in system mode,
  * because customers have no field access to `LetterKind__c` and may not own the existing file.
  *
+ * While {@link AAREG_CustomerLetterCopyGate} is off, no copy is stored and no download URL is returned.
+ *
  * @author Kenneth Sørensen
  * @since 2026-12
  * @group P360 Document
@@ -52,7 +54,11 @@ public with sharing class AAREG_CustomerLetterCopyService {
      *         running user cannot read it.
      */
     public static RenderedCopy render(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
-        if (letterKind == AAREG_LetterDocuments.Kind.DECISION || !AAREG_LetterPdfController.canRead(recordId)) {
+        if (
+            letterKind == AAREG_LetterDocuments.Kind.DECISION ||
+            !AAREG_CustomerLetterCopyGate.isEnabled() ||
+            !AAREG_LetterPdfController.canRead(recordId)
+        ) {
             return null;
         }
         AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
@@ -109,10 +115,13 @@ public with sharing class AAREG_CustomerLetterCopyService {
      *
      * @param letterKind Letter kind.
      * @param recordIds Records the copies are filed on, such as applications or agreements.
-     * @return Download URL per record id, for records with a copy.
+     * @return Download URL per record id, for records with a copy; empty while customer letters are switched off.
      */
     public static Map<Id, String> downloadUrls(AAREG_LetterDocuments.Kind letterKind, Set<Id> recordIds) {
         Map<Id, String> urls = new Map<Id, String>();
+        if (!AAREG_CustomerLetterCopyGate.isEnabled()) {
+            return urls;
+        }
         Map<Id, Id> documentIds = latestCopyDocumentIds(letterKind, recordIds, AccessLevel.USER_MODE);
         for (Id recordId : documentIds.keySet()) {
             urls.put(recordId, String.format(DOWNLOAD_URL, new List<Object>{ documentIds.get(recordId) }));

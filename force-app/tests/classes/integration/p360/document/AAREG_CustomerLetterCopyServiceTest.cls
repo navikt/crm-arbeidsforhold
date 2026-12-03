@@ -13,6 +13,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void applicationCopyIsSharedWithTheCustomerOnTheApplicationAndAccessRequest() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
 
         System.Test.startTest();
@@ -36,6 +37,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void resubmittedApplicationGetsANewVersionOfTheSameCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         Id firstCopyId = AAREG_CustomerLetterCopyService.saveCopy(
             AAREG_LetterDocuments.Kind.APPLICATION,
@@ -61,6 +63,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void terminationCopyIsFiledOnTheAgreementApplicationAndAccessRequest() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         Agreement__c agreement = new Agreement__c(
             Application__c = application.Id,
@@ -87,6 +90,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void userWithoutAccessToTheRecordGetsNoCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
         Application__c application = givenApplication();
         Id copyId;
@@ -106,6 +110,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void downloadUrlsPointOnlyToTheCopyOfTheRequestedKind() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         ContentVersion upload = new ContentVersion(
             Title = 'Søknad vedlegg',
@@ -139,6 +144,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void queuedCopiesAreStoredAsynchronously() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
 
         System.Test.startTest();
@@ -157,6 +163,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void oneJobStoresAtMostOneBatchAndCompletesWithMoreCopiesLeft() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c first = givenApplication();
         Application__c second = givenApplication();
         AAREG_CustomerLetterCopyJob.copiesPerJob = 1;
@@ -185,7 +192,35 @@ private class AAREG_CustomerLetterCopyServiceTest {
     }
 
     @IsTest
+    static void whileCustomerCopiesAreOffNoCopyIsQueuedAndNoDownloadIsOffered() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        AAREG_CustomerLetterCopyService.saveCopy(AAREG_LetterDocuments.Kind.APPLICATION, application.Id);
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
+
+        System.Test.startTest();
+        Boolean queued = AAREG_CustomerLetterCopyJob.enqueue(
+            AAREG_LetterDocuments.Kind.APPLICATION,
+            new Set<Id>{ application.Id }
+        );
+        Map<Id, String> urls = AAREG_CustomerLetterCopyService.downloadUrls(
+            AAREG_LetterDocuments.Kind.APPLICATION,
+            new Set<Id>{ application.Id }
+        );
+        System.Test.stopTest();
+
+        System.Assert.isFalse(queued, 'No copy is queued while the switch is off.');
+        System.Assert.isTrue(urls.isEmpty(), 'The portal offers no copy while the switch is off.');
+        System.Assert.areEqual(
+            1,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
+            'Only the copy stored before the switch was turned off exists.'
+        );
+    }
+
+    @IsTest
     static void nothingIsQueuedWithoutRecords() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         System.Test.startTest();
         Boolean queued = AAREG_CustomerLetterCopyJob.enqueue(AAREG_LetterDocuments.Kind.APPLICATION, new Set<Id>());
         System.Test.stopTest();
@@ -195,6 +230,7 @@ private class AAREG_CustomerLetterCopyServiceTest {
 
     @IsTest
     static void newAndEndedAgreementsGetCustomerCopies() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         Agreement__c agreement = new Agreement__c(
             Application__c = application.Id,

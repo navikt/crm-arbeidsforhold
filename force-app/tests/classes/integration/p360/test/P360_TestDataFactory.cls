@@ -73,17 +73,39 @@ public with sharing class P360_TestDataFactory {
      * @since 2026-10
      */
     public static void setArchiveProcessingEnabled(Boolean enabled) {
-        Feature_Flag__mdt featureFlag = new Feature_Flag__mdt(
-            MasterLabel = 'P360 Archive Processing',
-            DeveloperName = 'P360_Archive_Processing',
-            Description__c = 'Test fixture for P360 archive processing.',
-            Is_Enabled__c = enabled
+        putFeatureFlag('P360_Archive_Processing', enabled);
+    }
+
+    /**
+     * Supplies an isolated customer letter copy feature-flag record to tests, keeping other flag fixtures.
+     *
+     * @param enabled Whether customer letter copies should be enabled; null models an unset flag.
+     * @since 2026-12
+     */
+    public static void setCustomerLetterCopiesEnabled(Boolean enabled) {
+        putFeatureFlag(AAREG_CustomerLetterCopyGate.FLAG_NAME, enabled);
+    }
+
+    private static void putFeatureFlag(String developerName, Boolean enabled) {
+        List<Feature_Flag__mdt> flags = new List<Feature_Flag__mdt>();
+        List<SObject> existing = CustomMetadataDAO.customMetadataRecordsMap.get(FeatureToggleBase.METADATA_QUERY);
+        for (SObject record : existing == null ? new List<SObject>() : existing) {
+            Feature_Flag__mdt flag = (Feature_Flag__mdt) record;
+            if (flag.DeveloperName != developerName) {
+                flags.add(flag);
+            }
+        }
+        flags.add(
+            new Feature_Flag__mdt(
+                MasterLabel = developerName,
+                DeveloperName = developerName,
+                Description__c = 'Test fixture.',
+                Is_Enabled__c = enabled
+            )
         );
-        CustomMetadataDAO.customMetadataRecordsMap.put(
-            FeatureToggleBase.METADATA_QUERY,
-            new List<Feature_Flag__mdt>{ featureFlag }
-        );
+        CustomMetadataDAO.customMetadataRecordsMap.put(FeatureToggleBase.METADATA_QUERY, flags);
         P360_ArchiveProcessingGate.resetFeatureToggle();
+        AAREG_CustomerLetterCopyGate.resetFeatureToggle();
     }
 
     /**
@@ -94,6 +116,7 @@ public with sharing class P360_TestDataFactory {
     public static void clearArchiveProcessingFlag() {
         CustomMetadataDAO.customMetadataRecordsMap.put(FeatureToggleBase.METADATA_QUERY, new List<Feature_Flag__mdt>());
         P360_ArchiveProcessingGate.resetFeatureToggle();
+        AAREG_CustomerLetterCopyGate.resetFeatureToggle();
     }
 
     /**

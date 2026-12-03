@@ -86,6 +86,9 @@ formålet.
 Aktivering av arkivprosessering er ei eiga avgjerd og er ikkje del av denne
 runbooken. Sjå [P360 utrulling](../../.github/specs/p360-mainline-rollout.md).
 
+Rekkjefølgja for brytarane, migreringa og kundebreva står i
+[Aktivering, brytarar og migrering](../integrations/p360/aktivering-og-migrering.md#rekkjefolgje-for-aktivering).
+
 ## Etter sandbox-refresh
 
 Ein sandbox som er kopiert frå produksjon, kan arve både

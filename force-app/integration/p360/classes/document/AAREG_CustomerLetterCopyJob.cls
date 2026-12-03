@@ -2,7 +2,7 @@
  * Stores customer letter copies after the transaction that created or changed the source record, so a failing copy
  * never blocks a submission or an agreement change. Rendering a Visualforce PDF counts as a callout, so the job
  * allows callouts. It runs as the user who enqueued it, and stores at most {@link #copiesPerJob} copies before it
- * enqueues the rest as a new job.
+ * enqueues the rest as a new job. Nothing is enqueued or stored while {@link AAREG_CustomerLetterCopyGate} is off.
  *
  * @author Kenneth Sørensen
  * @since 2026-12
@@ -28,11 +28,16 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
      *
      * @param letterKind `APPLICATION`, `AGREEMENT` or `AGREEMENT_TERMINATION`.
      * @param recordIds Application__c ids for application letters, Agreement__c ids for the others.
-     * @return True when a job was enqueued.
+     * @return True when a job was enqueued; false while customer letters are switched off.
      */
     public static Boolean enqueue(AAREG_LetterDocuments.Kind letterKind, Set<Id> recordIds) {
         try {
-            if (letterKind == null || recordIds == null || recordIds.isEmpty()) {
+            if (
+                letterKind == null ||
+                recordIds == null ||
+                recordIds.isEmpty() ||
+                !AAREG_CustomerLetterCopyGate.isEnabled()
+            ) {
                 return false;
             }
             if (Limits.getQueueableJobs() >= Limits.getLimitQueueableJobs()) {
@@ -79,6 +84,9 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
      * @param context Queueable context.
      */
     public void execute(QueueableContext context) {
+        if (!AAREG_CustomerLetterCopyGate.isEnabled()) {
+            return;
+        }
         Integer count = Math.min(copiesPerJob, recordIds.size());
         Map<Id, String> problems = new Map<Id, String>();
         Map<Id, AAREG_CustomerLetterCopyService.RenderedCopy> rendered = new Map<Id, AAREG_CustomerLetterCopyService.RenderedCopy>();

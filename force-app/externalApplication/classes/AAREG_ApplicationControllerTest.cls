@@ -282,6 +282,7 @@ private class AAREG_ApplicationControllerTest {
      */
     @IsTest
     private static void submittedApplicationStoresTheCustomerCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         P360_TestDataFactory.setArchiveProcessingEnabled(false);
         Account account = [SELECT Id FROM Account LIMIT 1];
         User applicant = createApplicant();

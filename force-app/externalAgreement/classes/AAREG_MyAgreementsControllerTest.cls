@@ -961,6 +961,7 @@ public class AAREG_MyAgreementsControllerTest {
      */
     @IsTest
     static void agreementLetterUrlsOfferTheAgreementAndTerminationLetters() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Agreement__c agreement = [SELECT Id FROM Agreement__c LIMIT 1];
         Id agreementCopyId = AAREG_CustomerLetterCopyService.saveCopy(
             AAREG_LetterDocuments.Kind.AGREEMENT,

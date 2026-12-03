@@ -13,6 +13,7 @@ private class AAREG_LetterPdfControllerTest {
 
     @IsTest
     static void decisionPageShowsTheArchivedLetterWithALinkedLogo() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         Application_Decision__c decision = new Application_Decision__c(
             Application__c = application.Id,
@@ -36,6 +37,7 @@ private class AAREG_LetterPdfControllerTest {
 
     @IsTest
     static void terminatedAgreementPageShowsTheTerminationLetter() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         Agreement__c agreement = new Agreement__c(
             Application__c = application.Id,
@@ -54,6 +56,7 @@ private class AAREG_LetterPdfControllerTest {
 
     @IsTest
     static void customerLettersLeaveOutTheArchiveNoteThatP360Keeps() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         Agreement__c agreement = new Agreement__c(
             Application__c = application.Id,
@@ -82,6 +85,7 @@ private class AAREG_LetterPdfControllerTest {
 
     @IsTest
     static void userWithoutAccessToTheRecordSeesOnlyANeutralMessage() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
         Application__c application = givenApplication();
 
@@ -97,6 +101,7 @@ private class AAREG_LetterPdfControllerTest {
 
     @IsTest
     static void recordOfAnotherKindShowsOnlyANeutralMessage() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
 
         System.Test.startTest();
@@ -108,6 +113,7 @@ private class AAREG_LetterPdfControllerTest {
 
     @IsTest
     static void unknownLetterTypeShowsOnlyANeutralMessage() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         PageReference letterPage = Page.AAREG_LetterPDF;
         letterPage.getParameters().put('type', 'unknown');
@@ -116,6 +122,18 @@ private class AAREG_LetterPdfControllerTest {
 
         System.Test.startTest();
         String html = new AAREG_LetterPdfController().html;
+        System.Test.stopTest();
+
+        System.Assert.isTrue(html.contains('<h1>' + AAREG_LetterPdfController.UNAVAILABLE_MESSAGE + '</h1>'));
+    }
+
+    @IsTest
+    static void whileCustomerCopiesAreOffThePageShowsOnlyANeutralMessage() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
+        Application__c application = givenApplication();
+
+        System.Test.startTest();
+        String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id);
         System.Test.stopTest();
 
         System.Assert.isTrue(html.contains('<h1>' + AAREG_LetterPdfController.UNAVAILABLE_MESSAGE + '</h1>'));

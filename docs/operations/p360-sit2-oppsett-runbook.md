@@ -165,6 +165,9 @@ P360-test:
 4. Kontroller saka og dokumentet i P360-test saman med P360-teamet.
 5. Slå av `P360_Archive_Processing` igjen dersom vidare testing ikkje er avtalt.
 
+Kundebreva har ein eigen brytar, `AAREG_Customer_Letter_Copies`. Følg rekkjefølgja i
+[Aktivering, brytarar og migrering](../integrations/p360/aktivering-og-migrering.md#rekkjefolgje-for-aktivering).
+
 ## Rollback
 
 1. Set `Named_Credential_Name__c` til tom eller `Use_Mock_Transport__c = true`.

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>AAREG Customer Letter Copies</label>
+    <protected>false</protected>
+    <values>
+        <field>Description__c</field>
+        <value xsi:type="xsd:string">Customer letters from the shared template: stored copies, portal download links, AAREG_LetterPDF and the new decision PDF. Off keeps the previous decision PDF (AAREG_decisionInternalPDF) and offers no copies.</value>
+    </values>
+    <values>
+        <field>Feature_flag_owner__c</field>
+        <value xsi:type="xsd:string">Arbeidsforhold</value>
+    </values>
+    <values>
+        <field>Is_Enabled__c</field>
+        <value xsi:type="xsd:boolean">false</value>
+    </values>
+    <values>
+        <field>Required_Custom_Permission__c</field>
+        <value xsi:nil="true"/>
+    </values>
+</CustomMetadata>

@@ -58,7 +58,7 @@ public with sharing class AAREG_LetterPdfController {
     }
 
     private static String render(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
-        if (letterKind == null || recordId == null || !canRead(recordId)) {
+        if (letterKind == null || recordId == null || !AAREG_CustomerLetterCopyGate.isEnabled() || !canRead(recordId)) {
             return unavailable();
         }
         AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);

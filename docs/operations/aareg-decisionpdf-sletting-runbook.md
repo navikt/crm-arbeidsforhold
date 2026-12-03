@@ -2,6 +2,12 @@
 
 Status: fjerna frå repoet og verifisert i scratch-org. SIT2 og produksjon står att.
 
+!!! warning "Utsett til seinare release"
+Sida og kontrollaren er lagde tilbake i repoet. Den nye vedtaks-PDF-en ligg bak brytaren
+`AAREG_Customer_Letter_Copies`, og den gamle løysinga må finnast så lenge brytaren er av. Køyr slettinga
+i SIT2 og produksjon først i ein release etter at brytaren er på i produksjon. Sjå
+[Aktivering, brytarar og migrering](../integrations/p360/aktivering-og-migrering.md).
+
 Saka er [#1341](https://github.com/navikt/crm-arbeidsforhold/issues/1341). Bakgrunnen er at kundeversjonen av vedtaket no blir laga frå den felles brevmalen, sjå [Brevmal og dokumentkjelde](../integrations/p360/brevmal-og-dokumentkjelde.md) og [#1330](https://github.com/navikt/crm-arbeidsforhold/issues/1330). Den gamle Visualforce-sida for vedtaket er derfor ikkje i bruk.
 
 Dette dokumentet følgjer den generelle [runbooken for metadataopprydding](salesforce-metadata-cleanup-runbook.md). Det skal ikkje innehalde org-ID-ar, credentials eller persondata.

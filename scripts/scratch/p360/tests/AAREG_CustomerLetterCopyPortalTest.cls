@@ -11,6 +11,7 @@
 private class AAREG_CustomerLetterCopyPortalTest {
     @IsTest
     static void applicantInThePortalStoresAndDownloadsTheCopyOfEachSubmission() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         User applicant = givenCommunityPlusApplicant();
         Account organization = AAREG_TestDataFactory.getAccountCounty();
         insert as system organization;
