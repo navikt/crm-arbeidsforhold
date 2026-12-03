@@ -43,6 +43,11 @@ sandboxprefiks.
 | Scope                                   | scope frå P360-teamet                                             |
 | Pass client credentials in request body | av (same som NKS: Basic)                                          |
 
+Set **Additional Status Codes for Token Refresh** til `403`. P360 svarar med
+403 når tokenet er utløpt, og Salesforce hentar då nytt token og prøver kallet
+på nytt. Metadata-namnet er parameteren `AdditionalRefreshStatusCode` med
+verdien `403`.
+
 Under **Principals → New**:
 
 | Felt           | Verdi               |
@@ -128,6 +133,10 @@ System.debug(LoggingLevel.ERROR, JSON.serialize(new P360_ConnectivityCheck().pin
 
 Lim inn heile JSON-resultatet (det inneheld ikkje responsinnhald) i
 [#1324](https://github.com/navikt/crm-arbeidsforhold/issues/1324).
+
+Merk: søknad, vedtak og avtale blir sende som HTML. Kontroller i P360 at
+dokumentet er lesbart, og noter om P360 har konvertert det til PDF/A. Sjå
+[#1329](https://github.com/navikt/crm-arbeidsforhold/issues/1329).
 
 ## 6. Røyktest: body-format
 

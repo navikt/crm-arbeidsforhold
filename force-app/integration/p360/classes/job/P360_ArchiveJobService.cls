@@ -240,6 +240,67 @@ public with sharing class P360_ArchiveJobService {
     }
 
     /**
+     * Queues one agreement document archive job per new agreement linked to an access request.
+     * Does nothing while P360 archive processing is disabled. Caseworkers who create agreements have no access to
+     * archive jobs, so the jobs are inserted in system mode. Duplicate jobs are ignored, and other failures are
+     * logged without detail and never block the agreement.
+     *
+     * @param agreements Newly inserted agreements.
+     * @since 2026-11
+     */
+    public static void requestAgreementArchiveOnCreate(List<Agreement__c> agreements) {
+        try {
+            if (agreements == null || agreements.isEmpty() || !P360_ArchiveProcessingGate.isEnabled()) {
+                return;
+            }
+            List<P360_Archive_Job__c> archiveJobs = new List<P360_Archive_Job__c>();
+            for (Agreement__c agreement : agreements) {
+                if (agreement.Id == null || agreement.Access_Request__c == null) {
+                    continue;
+                }
+                archiveJobs.add(
+                    new P360_Archive_Job__c(
+                        Access_Request__c = agreement.Access_Request__c,
+                        Agreement__c = agreement.Id,
+                        Archive_Event_Type__c = AGREEMENT_DOCUMENT_EVENT,
+                        Attempt_Count__c = 0,
+                        Correlation_Id__c = AGREEMENT_DOCUMENT_EVENT + ':' + agreement.Id,
+                        Idempotency_Key__c = P360_IdempotencyKey.forAgreementDocument(agreement.Id),
+                        Queued_Date__c = System.now(),
+                        Status__c = PENDING_STATUS
+                    )
+                );
+            }
+            if (archiveJobs.isEmpty()) {
+                return;
+            }
+            for (Database.SaveResult result : Database.insert(archiveJobs, false, AccessLevel.SYSTEM_MODE)) {
+                if (!result.isSuccess() && !isDuplicate(result)) {
+                    logEnqueueFailure(AGREEMENT_DOCUMENT_EVENT);
+                }
+            }
+        } catch (Exception error) {
+            logEnqueueFailure(AGREEMENT_DOCUMENT_EVENT);
+        }
+    }
+
+    private static Boolean isDuplicate(Database.SaveResult result) {
+        for (Database.Error error : result.getErrors()) {
+            if (error.getStatusCode() == StatusCode.DUPLICATE_VALUE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void logEnqueueFailure(String eventType) {
+        try {
+            IntegrationLogger.logFailure(new IntegrationLogContext('P360', eventType, 'EnqueueFailed'));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
      * Submissions run as the applicant, who cannot see archive jobs created for colleagues in the same
      * organisation. Job lookup therefore runs without sharing so that a resubmission never collides silently
      * with an invisible existing job. Applicants have no object or field access to archive jobs, so the lookup and

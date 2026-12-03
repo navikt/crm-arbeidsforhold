@@ -34,6 +34,8 @@ Same oppsett som i SIT2-runbooken steg 1, med produksjonsverdiar:
 | Principal                 | `P360 AAREG System` med produksjonsnøklar                         |
 | Authentication Parameters | `authkey` og `clientid` for produksjon                            |
 
+Set **Additional Status Codes for Token Refresh** til `403`, som i SIT2.
+
 Ikkje gjenbruk `P360NKSIntegration` eller `P360AvvikIntegration`.
 
 ## 2. Named Credential

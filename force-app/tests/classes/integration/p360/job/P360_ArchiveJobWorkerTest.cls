@@ -888,7 +888,9 @@ private class P360_ArchiveJobWorkerTest {
         Access_Request__c otherAccessRequest = new Access_Request__c(P360_Case_Number__c = '26/00099');
         insert as system otherAccessRequest;
         Agreement__c agreement = new Agreement__c(Access_Request__c = agreementAccessRequest.Id, Status__c = 'Active');
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
         insert as system agreement;
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
 
         System.Test.startTest();
         Id jobId = P360_ArchiveJobService.getOrCreateAgreementDocumentJob(
