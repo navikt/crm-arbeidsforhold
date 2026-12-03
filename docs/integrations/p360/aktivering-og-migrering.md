@@ -86,3 +86,12 @@ Testane set brytarane med `P360_TestDataFactory.setArchiveProcessingEnabled` og
 Felt og tekstar i søknads-, vedtaks- og avtalebreva kan styrast med Custom Metadata utan kodeendring.
 Utan konfigurasjon blir breva like som før. Sjå [Brevkonfigurasjon](brevkonfigurasjon.md) for felt, variantar og
 endringsprosedyre. Ein ugyldig brevkonfigurasjon sender aldri noko til P360; arkivjobben går til `Manual Review`.
+
+## Migrering
+
+Steg 3–5 i rekkjefølgja over er skildra i [Migrering av eksisterande saker til P360](migrering.md). Der står utval,
+sekvensnøkkel, prosedyre, handtering av stoppa kjeder og rollback. Migreringsjobbane blir arkiverte éin om gongen per
+søknadskjede. Fleire kjeder kan gå i same køyring, i rekkjefølgja søknadene kom inn.
+
+Så lenge `P360_Integration_Setting__c.Migration_Completed__c` ikkje er sett, blir nye jobbar haldne att. Set merket
+i orgar som ikkje skal migrere, til dømes scratch-orgar, før arkiveringa blir testa.

@@ -21,6 +21,7 @@ P360_Integration_Setting__c integrationSetting = P360_Integration_Setting__c.get
 String originalRpcClient = integrationSetting.Rpc_Client_Class__c;
 String originalExternalSystem = integrationSetting.External_System__c;
 Boolean originalUseMockTransport = integrationSetting.Use_Mock_Transport__c;
+Boolean originalMigrationCompleted = integrationSetting.Migration_Completed__c;
 if (integrationSetting.Id == null) {
     integrationSetting.SetupOwnerId = UserInfo.getOrganizationId();
 }
@@ -28,6 +29,8 @@ integrationSetting.Rpc_Client_Class__c = 'P360_ScratchRpcClient';
 integrationSetting.External_System__c = 'Scratch P360';
 // The stub adapter would otherwise win and report success without reaching the configured receiver.
 integrationSetting.Use_Mock_Transport__c = false;
+// Without the migration marker, only P360 migration jobs are claimed and the check job would be held.
+integrationSetting.Migration_Completed__c = true;
 upsert integrationSetting;
 
 Map<String, Object> result = new Map<String, Object>{ 'simulationOnly' => true };
@@ -91,6 +94,7 @@ try {
     integrationSetting.Rpc_Client_Class__c = originalRpcClient;
     integrationSetting.External_System__c = originalExternalSystem;
     integrationSetting.Use_Mock_Transport__c = originalUseMockTransport == true;
+    integrationSetting.Migration_Completed__c = originalMigrationCompleted == true;
     update integrationSetting;
 }
 System.debug(LoggingLevel.INFO, 'P360_E2E_RESULT=' + JSON.serialize(result));

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Migration_Completed__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Set to true by an operator when the P360 migration has been verified. Until then only migration jobs are sent to P360; new jobs are queued and held.</description>
+    <externalId>false</externalId>
+    <label>Migration Completed</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

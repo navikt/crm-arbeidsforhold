@@ -74,6 +74,22 @@ public with sharing class AAREG_LetterDocuments {
     }
 
     /**
+     * Creates options for a letter archived in P360. Letters for migrated records get the MIGRATION variant, so
+     * configuration can give them their own texts.
+     *
+     * @param isMigration Whether the letter belongs to a P360 migration job.
+     * @return Options for the P360 channel.
+     * @since 2026-12
+     */
+    public static Options archiveOptions(Boolean isMigration) {
+        Options options = new Options();
+        if (isMigration == true) {
+            options.variants.add(AAREG_LetterLayout.VARIANT_MIGRATION);
+        }
+        return options;
+    }
+
+    /**
      * Parses a letter kind, ignoring case.
      *
      * @param value Kind name, such as `decision`.
