@@ -97,6 +97,21 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
         input.externalId = job.Idempotency_Key__c;
         input.externalSystem = AAREG_ApplicationArchiveRequestBuilder.externalSystem();
         input.files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{ file };
+        input.organisation = new AAREG_OrganisationToP360ContactMapper.Input();
+        input.organisation.name = AAREG_ApplicationArchiveRequestBuilder.firstNonBlank(
+            AAREG_ApplicationArchiveRequestBuilder.firstNonBlank(
+                agreement.AccountName__c,
+                agreement.Application__r?.AccountName__c
+            ),
+            agreement.Access_Request__r?.Account__r?.Name
+        );
+        input.organisation.organisationNumber = AAREG_ApplicationArchiveRequestBuilder.firstNonBlank(
+            AAREG_ApplicationArchiveRequestBuilder.firstNonBlank(
+                agreement.OrganizationNumber__c,
+                agreement.Application__r?.OrganizationNumber__c
+            ),
+            agreement.Access_Request__r?.Account__r?.INT_OrganizationNumber__c
+        );
 
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
         request.correlationId = job.Correlation_Id__c;
@@ -122,6 +137,10 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
                     lastRevisionDate__c,
                     AccountName__c,
                     OrganizationNumber__c,
+                    Application__r.AccountName__c,
+                    Application__r.OrganizationNumber__c,
+                    Access_Request__r.Account__r.Name,
+                    Access_Request__r.Account__r.INT_OrganizationNumber__c,
                     DataProcessorName__c,
                     DataProcessorOrganizationNumber__c,
                     APIAccess__c,

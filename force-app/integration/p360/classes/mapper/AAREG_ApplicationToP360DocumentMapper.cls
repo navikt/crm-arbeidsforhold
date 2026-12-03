@@ -27,6 +27,9 @@ public with sharing class AAREG_ApplicationToP360DocumentMapper {
 
         /** Mock or pre-loaded file inputs to include in the document request. */
         public List<AAREG_ApplicationFileToP360FileMapper.Input> files;
+
+        /** Applicant organisation, sent as the document's external sender. */
+        public AAREG_OrganisationToP360ContactMapper.Input organisation;
     }
 
     /**
@@ -61,6 +64,8 @@ public with sharing class AAREG_ApplicationToP360DocumentMapper {
         request.accessCode = value('AccessCode').p360Code;
         request.accessGroup = value('DocumentAccessGroup').p360Code;
         request.files = mapFiles(input.files);
+        request.unregisteredContacts = new AAREG_OrganisationToP360ContactMapper(codeTableService)
+            .mapToContacts(input.organisation, AAREG_OrganisationToP360ContactMapper.SENDER);
         return request;
     }
 
@@ -96,5 +101,6 @@ public with sharing class AAREG_ApplicationToP360DocumentMapper {
         if (String.isBlank(input.externalSystem)) {
             throw new P360_ContractException('Application document mapping external system is required.');
         }
+        AAREG_OrganisationToP360ContactMapper.requireOrganisation(input.organisation, 'Application');
     }
 }

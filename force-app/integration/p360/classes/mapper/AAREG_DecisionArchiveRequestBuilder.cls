@@ -95,6 +95,15 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
         input.externalId = job.Idempotency_Key__c;
         input.externalSystem = AAREG_ApplicationArchiveRequestBuilder.externalSystem();
         input.files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{ file };
+        input.organisation = new AAREG_OrganisationToP360ContactMapper.Input();
+        input.organisation.name = AAREG_ApplicationArchiveRequestBuilder.firstNonBlank(
+            decision.Application__r.AccountName__c,
+            decision.Application__r.Account__r?.Name
+        );
+        input.organisation.organisationNumber = AAREG_ApplicationArchiveRequestBuilder.firstNonBlank(
+            decision.Application__r.OrganizationNumber__c,
+            decision.Application__r.Account__r?.INT_OrganizationNumber__c
+        );
 
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
         request.correlationId = job.Correlation_Id__c;
@@ -126,6 +135,8 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
                     Application__r.Access_Request__c,
                     Application__r.AccountName__c,
                     Application__r.OrganizationNumber__c,
+                    Application__r.Account__r.Name,
+                    Application__r.Account__r.INT_OrganizationNumber__c,
                     Application__r.MailingAddress__c,
                     Application__r.MailingPostalCode__c,
                     Application__r.MailingCity__c,

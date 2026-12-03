@@ -105,6 +105,45 @@ private class P360_SifRequestSerializerTest {
     }
 
     /**
+     * Serializes unregistered document contacts with role and organisation identity, omitting blank values.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void documentContactsCarryRoleNameAndOrganisationNumber() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            P360_UnregisteredContactParameterDto contact = new P360_UnregisteredContactParameterDto();
+            contact.role = 'Mottaker';
+            contact.contactName = 'Syntetisk Kommune';
+            contact.referenceNumber = '999999999';
+            contact.zipCode = '0001';
+            P360_CreateDocumentRequestDto request = new P360_CreateDocumentRequestDto();
+            request.unregisteredContacts = new List<P360_UnregisteredContactParameterDto>{ contact };
+            Map<String, Object> parameter = (Map<String, Object>) ((Map<String, Object>) JSON.deserializeUntyped(
+                    P360_SifRequestSerializer.createDocument(request)
+                ))
+                .get('parameter');
+            System.Test.stopTest();
+
+            System.Assert.areEqual(
+                new List<Object>{
+                    new Map<String, Object>{
+                        'Role' => 'Mottaker',
+                        'ContactName' => 'Syntetisk Kommune',
+                        'ReferenceNumber' => '999999999',
+                        'ZipCode' => '0001'
+                    }
+                },
+                parameter.get('UnregisteredContacts'),
+                'Expected the recipient with only the supplied values.'
+            );
+        }
+    }
+
+    /**
      * Omits empty collections and missing identities rather than supplying defaults.
      *
      * @since 2026-11
@@ -123,6 +162,7 @@ private class P360_SifRequestSerializerTest {
             );
             P360_CreateDocumentRequestDto documentRequest = new P360_CreateDocumentRequestDto();
             documentRequest.files = new List<P360_FileParameterDto>();
+            documentRequest.unregisteredContacts = new List<P360_UnregisteredContactParameterDto>();
             Map<String, Object> documentEnvelope = (Map<String, Object>) JSON.deserializeUntyped(
                 P360_SifRequestSerializer.createDocument(documentRequest)
             );

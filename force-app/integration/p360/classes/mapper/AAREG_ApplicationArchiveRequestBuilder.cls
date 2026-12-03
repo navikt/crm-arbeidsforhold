@@ -101,6 +101,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         documentInput.externalId = job.Idempotency_Key__c;
         documentInput.externalSystem = externalSystem;
         documentInput.files = files;
+        documentInput.organisation = applicant(application);
 
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
         request.correlationId = job.Correlation_Id__c;
@@ -116,6 +117,30 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
             request.createCase = new AAREG_ApplicationToP360CaseMapper(codeTableService).mapToCreateCase(caseInput);
         }
         return request;
+    }
+
+    private static AAREG_OrganisationToP360ContactMapper.Input applicant(Application__c application) {
+        AAREG_OrganisationToP360ContactMapper.Input organisation = new AAREG_OrganisationToP360ContactMapper.Input();
+        organisation.name = firstNonBlank(application.AccountName__c, application.Account__r?.Name);
+        organisation.organisationNumber = firstNonBlank(
+            application.OrganizationNumber__c,
+            application.Account__r?.INT_OrganizationNumber__c
+        );
+        organisation.address = application.MailingAddress__c;
+        organisation.zipCode = application.MailingPostalCode__c;
+        organisation.zipPlace = application.MailingCity__c;
+        return organisation;
+    }
+
+    /**
+     * Returns the first value that is not blank.
+     *
+     * @param preferred Value to use when present.
+     * @param fallback Value to use otherwise.
+     * @return `preferred` when not blank, otherwise `fallback`.
+     */
+    public static String firstNonBlank(String preferred, String fallback) {
+        return String.isBlank(preferred) ? fallback : preferred;
     }
 
     private static AAREG_ApplicationFileToP360FileMapper.Input applicationDocumentFile(

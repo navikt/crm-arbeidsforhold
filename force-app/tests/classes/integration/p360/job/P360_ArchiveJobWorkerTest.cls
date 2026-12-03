@@ -97,7 +97,12 @@ private class P360_ArchiveJobWorkerTest {
         Id applicationId;
         System.runAs(applicant) {
             applicationId = AAREG_ApplicationController.processApplication(
-                new Application__c(Account__c = account.Id, IsConfirmationEmailSent__c = true),
+                new Application__c(
+                    Account__c = account.Id,
+                    AccountName__c = account.Name,
+                    OrganizationNumber__c = account.INT_OrganizationNumber__c,
+                    IsConfirmationEmailSent__c = true
+                ),
                 new List<ApplicationBasisCode__c>(),
                 new List<RelatedContact__c>(),
                 attachmentBase64,
@@ -233,7 +238,11 @@ private class P360_ArchiveJobWorkerTest {
         System.runAs(processingUser) {
             Access_Request__c accessRequest = new Access_Request__c();
             insert as system accessRequest;
-            Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+            Application__c application = new Application__c(
+                Access_Request__c = accessRequest.Id,
+                AccountName__c = 'Fylke',
+                OrganizationNumber__c = '929882989'
+            );
             insert as system application;
             ContentVersion attachment = new ContentVersion(
                 Title = 'attachment',
@@ -570,7 +579,11 @@ private class P360_ArchiveJobWorkerTest {
         System.runAs(processingUser) {
             Access_Request__c accessRequest = new Access_Request__c();
             insert as system accessRequest;
-            Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+            Application__c application = new Application__c(
+                Access_Request__c = accessRequest.Id,
+                AccountName__c = 'Fylke',
+                OrganizationNumber__c = '929882989'
+            );
             insert as system application;
             for (Integer i = 0; i < 4; i++) {
                 insertAttachment(application.Id, 1500000);
@@ -612,8 +625,16 @@ private class P360_ArchiveJobWorkerTest {
     static void createdCaseNumberIsReusedByNextApplicationOnSameAccessRequest() {
         User processingUser = createProcessingUser();
         Access_Request__c accessRequest = capturingAccessRequest(processingUser);
-        Application__c first = new Application__c(Access_Request__c = accessRequest.Id);
-        Application__c second = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c first = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
+        Application__c second = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         System.runAs(processingUser) {
             insert as system new List<Application__c>{ first, second };
         }
@@ -648,7 +669,11 @@ private class P360_ArchiveJobWorkerTest {
     static void retryAfterDocumentFailureReusesCaseCreatedInFailedAttempt() {
         User processingUser = createProcessingUser();
         Access_Request__c accessRequest = capturingAccessRequest(processingUser);
-        Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         System.runAs(processingUser) {
             insert as system application;
         }
@@ -692,8 +717,16 @@ private class P360_ArchiveJobWorkerTest {
     static void applicationsOnSameAccessRequestInOneBatchShareOneCase() {
         User processingUser = createProcessingUser();
         Access_Request__c accessRequest = capturingAccessRequest(processingUser);
-        Application__c first = new Application__c(Access_Request__c = accessRequest.Id);
-        Application__c second = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c first = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
+        Application__c second = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         System.runAs(processingUser) {
             insert as system new List<Application__c>{ first, second };
         }
@@ -923,7 +956,9 @@ private class P360_ArchiveJobWorkerTest {
     private static Application_Decision__c insertDecision(Id accessRequestId) {
         Application__c application = new Application__c(
             Access_Request__c = accessRequestId,
-            ApplicationSubmittedDate__c = Date.newInstance(2026, 1, 5)
+            ApplicationSubmittedDate__c = Date.newInstance(2026, 1, 5),
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
         );
         insert as system application;
         Application_Decision__c decision = new Application_Decision__c(
@@ -997,7 +1032,11 @@ private class P360_ArchiveJobWorkerTest {
     private static Id claimedJobId(String correlationId) {
         Access_Request__c accessRequest = new Access_Request__c();
         insert as system accessRequest;
-        Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         insert as system application;
 
         P360_Archive_Job__c job = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(

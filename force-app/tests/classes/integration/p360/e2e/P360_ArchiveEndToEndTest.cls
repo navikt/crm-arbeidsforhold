@@ -313,7 +313,12 @@ private class P360_ArchiveEndToEndTest {
         Account account = AAREG_TestDataFactory.getAccountCounty();
         insert as system account;
         return submitAsApplicant(
-            new Application__c(Account__c = account.Id, IsConfirmationEmailSent__c = true),
+            new Application__c(
+                Account__c = account.Id,
+                AccountName__c = account.Name,
+                OrganizationNumber__c = account.INT_OrganizationNumber__c,
+                IsConfirmationEmailSent__c = true
+            ),
             'vedlegg.pdf'
         );
     }
@@ -376,7 +381,11 @@ private class P360_ArchiveEndToEndTest {
         Id accessRequestId = [SELECT Access_Request__c FROM Application__c WHERE Id = :applicationId WITH SYSTEM_MODE]
         .Access_Request__c;
         System.runAs(caseworker) {
-            insert new Agreement__c(Access_Request__c = accessRequestId, Status__c = 'Active');
+            insert new Agreement__c(
+                Application__c = applicationId,
+                Access_Request__c = accessRequestId,
+                Status__c = 'Active'
+            );
         }
     }
 
@@ -414,6 +423,16 @@ private class P360_ArchiveEndToEndTest {
         String kind = String.valueOf(document.get('Title'));
         System.Assert.areEqual(P360_FakeSifServer.CASE_NUMBER, document.get('CaseNumber'), kind);
         System.Assert.areEqual(expectedCategory, document.get('Category'), kind);
+        List<Object> contacts = (List<Object>) document.get('UnregisteredContacts');
+        System.Assert.areEqual(1, contacts?.size(), kind + ' must name the applicant as its external party.');
+        Map<String, Object> applicantContact = (Map<String, Object>) contacts[0];
+        System.Assert.areEqual(
+            expectedCategory == 'Dokument inn' ? 'Avsender' : 'Mottaker',
+            applicantContact.get('Role'),
+            kind
+        );
+        System.Assert.isNotNull(applicantContact.get('ContactName'), kind + ' must name the organisation.');
+        System.Assert.isNotNull(applicantContact.get('ReferenceNumber'), kind + ' must carry the organisation number.');
         Map<String, Object> generatedFile = (Map<String, Object>) ((List<Object>) document.get('Files'))[0];
         System.Assert.areEqual('html', generatedFile.get('Format'), kind);
         System.Assert.areEqual('P', generatedFile.get('VersionFormat'), kind);
