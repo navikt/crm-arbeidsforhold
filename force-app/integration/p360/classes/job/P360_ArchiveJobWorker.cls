@@ -62,9 +62,11 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
                 Application__c,
                 Application_Decision__c,
                 Agreement__c,
-                Access_Request__c
+                Access_Request__c,
+                Is_Migration__c
             FROM P360_Archive_Job__c
             WHERE Id IN :jobIds
+            ORDER BY Sequence_Key__c ASC NULLS LAST, Queued_Date__c ASC, Id ASC
         ];
 
         List<P360_Archive_Job__c> toUpdate = new List<P360_Archive_Job__c>();

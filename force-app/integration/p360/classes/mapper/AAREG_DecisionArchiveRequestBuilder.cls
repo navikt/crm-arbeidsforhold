@@ -66,7 +66,8 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
         }
         AAREG_LetterDocuments.Letter source = AAREG_LetterDocuments.build(
             AAREG_LetterDocuments.Kind.DECISION,
-            job.Application_Decision__c
+            job.Application_Decision__c,
+            AAREG_LetterDocuments.archiveOptions(job.Is_Migration__c)
         );
         if (source == null) {
             throw new P360_ContractException('Decision archive source is unavailable.');
