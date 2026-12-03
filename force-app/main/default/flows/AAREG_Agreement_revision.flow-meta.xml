@@ -1,5 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionCalls>
+        <description>Avslutter revisjonen med strukturert resultat og grunngjeving</description>
+        <name>AAREG_endRevision</name>
+        <label>Avslutt revisjon</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <actionName>AAREG_AgreementRevisionService</actionName>
+        <actionType>apex</actionType>
+        <connector>
+            <targetReference>AAREG_createActivityOnAgreement</targetReference>
+        </connector>
+        <faultConnector>
+            <targetReference>AAREG_revisionErrorScreen</targetReference>
+        </faultConnector>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>agreementId</name>
+            <value>
+                <elementReference>recordId</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>outcome</name>
+            <value>
+                <elementReference>AAREG_revisionOutcome</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>reason</name>
+            <value>
+                <elementReference>AAREG_commentResultStop</elementReference>
+            </value>
+        </inputParameters>
+        <nameSegment>AAREG_AgreementRevisionService</nameSegment>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </actionCalls>
     <apiVersion>66.0</apiVersion>
     <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
     <assignments>
@@ -28,39 +64,69 @@
                 <stringValue>Under review</stringValue>
             </value>
         </assignmentItems>
+        <assignmentItems>
+            <assignToReference>AAREG_getAgreement.RevisionStartDate__c</assignToReference>
+            <operator>Assign</operator>
+            <value>
+                <elementReference>$Flow.CurrentDate</elementReference>
+            </value>
+        </assignmentItems>
         <connector>
             <targetReference>AAREG_updateAgreementStart</targetReference>
         </connector>
     </assignments>
-    <assignments>
-        <name>AAREG_stopRevisionAssignment</name>
-        <label>Stopp revisjon</label>
-        <locationX>0</locationX>
-        <locationY>0</locationY>
-        <assignmentItems>
-            <assignToReference>AAREG_getAgreement.isRevision__c</assignToReference>
-            <operator>Assign</operator>
-            <value>
-                <booleanValue>false</booleanValue>
-            </value>
-        </assignmentItems>
-        <assignmentItems>
-            <assignToReference>AAREG_getAgreement.Status__c</assignToReference>
-            <operator>Assign</operator>
-            <value>
-                <stringValue>Active</stringValue>
-            </value>
-        </assignmentItems>
-        <connector>
-            <targetReference>Update_agreement</targetReference>
-        </connector>
-    </assignments>
+    <choices>
+        <name>AAREG_outcomeContinued</name>
+        <choiceText>Vidareført – avtalen held fram uendra</choiceText>
+        <dataType>String</dataType>
+        <value>
+            <stringValue>Continued</stringValue>
+        </value>
+    </choices>
+    <choices>
+        <name>AAREG_outcomeChanged</name>
+        <choiceText>Endra – avtalen held fram med endringar som er skildra i grunngjevinga</choiceText>
+        <dataType>String</dataType>
+        <value>
+            <stringValue>Changed</stringValue>
+        </value>
+    </choices>
+    <choices>
+        <name>AAREG_outcomeTerminated</name>
+        <choiceText>Avslutta – avtalen blir deaktivert i neste steg</choiceText>
+        <dataType>String</dataType>
+        <value>
+            <stringValue>Terminated</stringValue>
+        </value>
+    </choices>
     <customProperties>
         <name>ScreenProgressIndicator</name>
         <value>
             <stringValue>{&quot;location&quot;:&quot;top&quot;,&quot;type&quot;:&quot;simple&quot;}</stringValue>
         </value>
     </customProperties>
+    <decisions>
+        <name>AAREG_isTerminationRequired</name>
+        <label>Skal avtalen avsluttast?</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <defaultConnectorLabel>Nei</defaultConnectorLabel>
+        <rules>
+            <name>AAREG_terminationRequired</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>AAREG_endRevision.terminationRequired</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <booleanValue>true</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>AAREG_terminateAgreement</targetReference>
+            </connector>
+            <label>Ja</label>
+        </rules>
+    </decisions>
     <decisions>
         <name>AAREG_startOrStopRevision</name>
         <label>Start eller stopp på revisjon</label>
@@ -159,17 +225,23 @@
         </connector>
         <inputReference>AAREG_getAgreement</inputReference>
     </recordUpdates>
-    <recordUpdates>
-        <description>Oppdaterer avtalen med flagget som sier om avtalepartner er under revison eller ikke</description>
-        <name>Update_agreement</name>
-        <label>Update agreement</label>
+    <screens>
+        <description>Viser feilen når revisjonen ikkje kunne avsluttast</description>
+        <name>AAREG_revisionErrorScreen</name>
+        <label>Revisjonen kunne ikkje avsluttast</label>
         <locationX>0</locationX>
         <locationY>0</locationY>
-        <connector>
-            <targetReference>AAREG_createActivityOnAgreement</targetReference>
-        </connector>
-        <inputReference>AAREG_getAgreement</inputReference>
-    </recordUpdates>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <fields>
+            <name>AAREG_revisionErrorMessage</name>
+            <fieldText>&lt;p&gt;&lt;strong&gt;Revisjonen kunne ikkje avsluttast.&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;{!$Flow.FaultMessage}&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+        </fields>
+        <showFooter>true</showFooter>
+        <showHeader>false</showHeader>
+    </screens>
     <screens>
         <description>Starte en revisjon av avtalen</description>
         <name>AAREG_revisionAgreementScreenStart</name>
@@ -224,7 +296,7 @@
         <allowFinish>true</allowFinish>
         <allowPause>false</allowPause>
         <connector>
-            <targetReference>AAREG_stopRevisionAssignment</targetReference>
+            <targetReference>AAREG_endRevision</targetReference>
         </connector>
         <fields>
             <name>displayMessageStop</name>
@@ -240,12 +312,24 @@
             </styleProperties>
         </fields>
         <fields>
+            <name>AAREG_revisionOutcome</name>
+            <choiceReferences>AAREG_outcomeContinued</choiceReferences>
+            <choiceReferences>AAREG_outcomeChanged</choiceReferences>
+            <choiceReferences>AAREG_outcomeTerminated</choiceReferences>
+            <dataType>String</dataType>
+            <fieldText>Resultat av revisjonen</fieldText>
+            <fieldType>RadioButtons</fieldType>
+            <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
+            <isRequired>true</isRequired>
+        </fields>
+        <fields>
             <name>AAREG_commentResultStop</name>
             <dataType>String</dataType>
             <fieldText>Gi en beskrivelse av sluttresultat</fieldText>
             <fieldType>InputField</fieldType>
+            <helpText>&lt;p&gt;Grunngjevinga er intern og blir lagra på avtalen. Ikkje skriv personopplysningar som namn eller fødselsnummer.&lt;/p&gt;</helpText>
             <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
-            <isRequired>false</isRequired>
+            <isRequired>true</isRequired>
             <styleProperties>
                 <verticalAlignment>
                     <stringValue>top</stringValue>
@@ -272,6 +356,9 @@
         <label>Opprett en aktivitet på avtale</label>
         <locationX>0</locationX>
         <locationY>0</locationY>
+        <connector>
+            <targetReference>AAREG_isTerminationRequired</targetReference>
+        </connector>
         <flowName>AAREG_subflowCreateTask</flowName>
         <inputAssignments>
             <name>varAccessRequest</name>
@@ -333,6 +420,20 @@
             <name>varTypeOfTask</name>
             <value>
                 <stringValue>Revisjon</stringValue>
+            </value>
+        </inputAssignments>
+    </subflows>
+    <subflows>
+        <description>Avslutter avtalen gjennom den eksisterande deaktiveringsflyten når resultatet er Avslutta</description>
+        <name>AAREG_terminateAgreement</name>
+        <label>Avslutt avtalen</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <flowName>AAREG_deactivateAgreement</flowName>
+        <inputAssignments>
+            <name>recordId</name>
+            <value>
+                <elementReference>recordId</elementReference>
             </value>
         </inputAssignments>
     </subflows>
