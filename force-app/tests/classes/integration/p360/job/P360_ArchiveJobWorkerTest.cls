@@ -616,6 +616,51 @@ private class P360_ArchiveJobWorkerTest {
     }
 
     /**
+     * Verifies that an invalid letter configuration stops only the affected job for manual review, without a call
+     * to P360 and without breaking the rest of the batch.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void invalidLetterConfigurationMovesJobToManualReview() {
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
+        System.runAs(processingUser) {
+            insert as system application;
+        }
+        AAREG_Letter_Element__mdt unknownToken = new AAREG_Letter_Element__mdt(
+            DeveloperName = 'UnknownToken',
+            Letter_Kind__c = 'APPLICATION',
+            Element_Key__c = 'application.fileTitle',
+            Action__c = 'Override',
+            Text__c = 'Søknad {contact.socialSecurityNumber}',
+            Is_Active__c = true
+        );
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{ unknownToken };
+        Id jobId = queueJob(processingUser, accessRequest.Id, application.Id, 'correlation-invalid-letter');
+
+        System.Test.startTest();
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        P360_Archive_Job__c job = [
+            SELECT Status__c, Last_Error_Code__c, Last_Error_Message__c
+            FROM P360_Archive_Job__c
+            WHERE Id = :jobId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Manual Review', job.Status__c, 'A configuration error is not fixed by retrying.');
+        System.Assert.areEqual('P360_ContractException', job.Last_Error_Code__c);
+        System.Assert.isTrue(job.Last_Error_Message__c.contains('contact.socialSecurityNumber'));
+        System.Assert.isTrue(P360_CapturingRpcClient.requests.isEmpty(), 'Nothing may be sent to P360.');
+    }
+
+    /**
      * Verifies that the P360 case created for the first archived application is reused by the next application
      * on the same access request, so a resubmission does not create a second case.
      *

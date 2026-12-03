@@ -49,6 +49,8 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
             return buildRequest(job);
         } catch (P360_IntegrationException integrationError) {
             throw integrationError;
+        } catch (AAREG_LetterLayout.ConfigurationException configurationError) {
+            throw new P360_ContractException('Letter configuration is invalid: ' + configurationError.getMessage());
         } catch (Exception unexpectedError) {
             throw new P360_ContractException(
                 'Agreement archive request could not be built: ' + unexpectedError.getTypeName()

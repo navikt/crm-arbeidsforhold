@@ -61,7 +61,11 @@ public with sharing class AAREG_LetterPdfController {
         if (letterKind == null || recordId == null || !AAREG_CustomerLetterCopyGate.isEnabled() || !canRead(recordId)) {
             return unavailable();
         }
-        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
+        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(
+            letterKind,
+            recordId,
+            new AAREG_LetterDocuments.Options(AAREG_LetterLayout.CHANNEL_CUSTOMER)
+        );
         return letter == null
             ? unavailable()
             : letter.document.linkLogo(PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl())

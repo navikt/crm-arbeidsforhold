@@ -85,6 +85,7 @@ public with sharing class P360_HtmlDocument {
     private String linkedLogoUrl;
     private final Set<Integer> archiveNoteIndexes = new Set<Integer>();
     private Boolean archiveNotesHidden = false;
+    private String missingValueText = MISSING_VALUE;
 
     /**
      * Letterhead values shown above the title. Blank values are left out.
@@ -108,6 +109,20 @@ public with sharing class P360_HtmlDocument {
         public String yourReference;
         /** Letter date. */
         public Date letterDate;
+        /** Label before the organisation number. */
+        public String organisationNumberLabel = 'Org.nr.';
+        /** Label before the contact person. */
+        public String attentionLabel = 'Att.:';
+        /** Label before the data processor. */
+        public String dataProcessorLabel = 'Databehandler:';
+        /** Label before the data processor's organisation number. */
+        public String dataProcessorOrganisationNumberLabel = 'org.nr.';
+        /** Label of Nav's reference. */
+        public String ourReferenceLabel = 'Vår referanse';
+        /** Label of the recipient's reference. */
+        public String yourReferenceLabel = 'Deres referanse';
+        /** Label of the letter date. */
+        public String dateLabel = 'Dato';
     }
 
     /**
@@ -132,25 +147,30 @@ public with sharing class P360_HtmlDocument {
             addLine(recipient, line);
         }
         if (String.isNotBlank(head.organisationNumber)) {
-            recipient.add('Org.nr. ' + escape(head.organisationNumber));
+            recipient.add(escape(head.organisationNumberLabel) + ' ' + escape(head.organisationNumber));
         }
         if (String.isNotBlank(head.attention)) {
-            recipient.add('Att.: ' + escape(head.attention));
+            recipient.add(escape(head.attentionLabel) + ' ' + escape(head.attention));
         }
         if (String.isNotBlank(head.dataProcessorName)) {
             recipient.add(
-                'Databehandler: ' +
+                escape(head.dataProcessorLabel) +
+                    ' ' +
                     escape(head.dataProcessorName) +
                     (String.isBlank(head.dataProcessorOrganisationNumber)
                         ? ''
-                        : ' (org.nr. ' + escape(head.dataProcessorOrganisationNumber) + ')')
+                        : ' (' +
+                          escape(head.dataProcessorOrganisationNumberLabel) +
+                          ' ' +
+                          escape(head.dataProcessorOrganisationNumber) +
+                          ')')
             );
         }
 
         List<String> references = new List<String>();
-        addReference(references, 'Vår referanse', head.ourReference);
-        addReference(references, 'Deres referanse', head.yourReference);
-        addReference(references, 'Dato', head.letterDate == null ? null : formatValue(head.letterDate));
+        addReference(references, head.ourReferenceLabel, head.ourReference);
+        addReference(references, head.yourReferenceLabel, head.yourReference);
+        addReference(references, head.dateLabel, head.letterDate == null ? null : formatValue(head.letterDate));
 
         letterheadMarkup =
             (recipient.isEmpty() ? '' : '<address class="recipient">' + String.join(recipient, '<br>') + '</address>') +
@@ -275,8 +295,25 @@ public with sharing class P360_HtmlDocument {
             body.add('<table class="facts"><tbody>');
             factTableOpen = true;
         }
-        body.add('<tr><th scope="row">' + escape(label) + '</th><td>' + escape(formatValue(value)) + '</td></tr>');
+        body.add('<tr><th scope="row">' + escape(label) + '</th><td>' + escape(display(value)) + '</td></tr>');
         return this;
+    }
+
+    /**
+     * Replaces the text shown for missing values in facts and tables of this document.
+     *
+     * @param text Plain text; blank keeps {@link #MISSING_VALUE}.
+     * @return This document.
+     * @since 2026-12
+     */
+    public P360_HtmlDocument withMissingValue(String text) {
+        missingValueText = String.isBlank(text) ? MISSING_VALUE : text;
+        return this;
+    }
+
+    private String display(Object value) {
+        String shown = formatValue(value);
+        return shown == MISSING_VALUE ? missingValueText : shown;
     }
 
     /**
@@ -295,7 +332,7 @@ public with sharing class P360_HtmlDocument {
         for (List<Object> row : rows) {
             parts.add('<tr>');
             for (Object value : row) {
-                parts.add('<td>' + escape(formatValue(value)) + '</td>');
+                parts.add('<td>' + escape(display(value)) + '</td>');
             }
             parts.add('</tr>');
         }
