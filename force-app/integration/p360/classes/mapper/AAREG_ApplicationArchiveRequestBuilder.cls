@@ -72,7 +72,8 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         }
         AAREG_LetterDocuments.Letter source = AAREG_LetterDocuments.build(
             AAREG_LetterDocuments.Kind.APPLICATION,
-            job.Application__c
+            job.Application__c,
+            AAREG_LetterDocuments.archiveOptions(job.Is_Migration__c)
         );
         if (source == null || source.application.Access_Request__c == null) {
             throw new P360_ContractException('Application archive source is unavailable.');

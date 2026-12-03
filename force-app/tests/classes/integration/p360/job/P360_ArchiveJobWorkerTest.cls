@@ -8,6 +8,14 @@
 @IsTest
 private class P360_ArchiveJobWorkerTest {
     /**
+     * These tests cover archiving after the P360 migration, so the migration is marked as completed.
+     */
+    @TestSetup
+    static void markMigrationCompleted() {
+        P360_TestDataFactory.setMigrationCompleted(true);
+    }
+
+    /**
      * Verifies that the processing user can persist the timestamp required by the worker.
      *
      * @since 2026-11
@@ -81,7 +89,8 @@ private class P360_ArchiveJobWorkerTest {
     @IsTest
     static void submittedApplicationIsArchivedThroughConfiguredRpcClient() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
-        insert as system new P360_Integration_Setting__c(
+        upsert as system new P360_Integration_Setting__c(
+            Id = P360_Integration_Setting__c.getOrgDefaults().Id,
             SetupOwnerId = UserInfo.getOrganizationId(),
             Rpc_Client_Class__c = 'P360_CapturingRpcClient',
             External_System__c = 'Scratch P360'
@@ -847,6 +856,74 @@ private class P360_ArchiveJobWorkerTest {
     }
 
     /**
+     * Verifies that a migrated decision is archived with the letter text configured for the MIGRATION variant, while
+     * a live decision keeps the default text.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void migratedDecisionUsesTheMigrationLetterText() {
+        AAREG_Letter_Element__mdt migrationTitle = new AAREG_Letter_Element__mdt(
+            DeveloperName = 'MigratedDecisionTitle',
+            Letter_Kind__c = 'DECISION',
+            Element_Key__c = 'decision.fileTitle',
+            Action__c = 'Override',
+            Is_Active__c = true,
+            Text__c = 'Migrert vedtak {decision.name}',
+            Variants__c = AAREG_LetterLayout.VARIANT_MIGRATION
+        );
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{ migrationTitle };
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = '26/00042');
+        Application_Decision__c migratedDecision = insertDecision(accessRequest.Id);
+        Application_Decision__c liveDecision = insertDecision(accessRequest.Id);
+        Id migrationJobId = queueDecisionJob(accessRequest.Id, migratedDecision.Id);
+        update as system new P360_Archive_Job__c(
+            Id = migrationJobId,
+            Is_Migration__c = true,
+            Sequence_Key__c = '20240101|migrated'
+        );
+        Id liveJobId = P360_ArchiveJobService.getOrCreateDecisionDocumentJob(
+                accessRequest.Id,
+                liveDecision.Id,
+                'corr-live-decision'
+            )
+            .Id;
+
+        System.Test.startTest();
+        System.runAs(processingUser) {
+            System.Assert.areEqual(2, P360_ArchiveJobClaimService.claimNextBatch(10).size(), 'Expected both jobs.');
+            new P360_ArchiveJobWorker(new Set<Id>{ liveJobId, migrationJobId }).execute(null);
+        }
+        System.Test.stopTest();
+
+        Map<Id, Application_Decision__c> decisions = new Map<Id, Application_Decision__c>(
+            [
+                SELECT Name
+                FROM Application_Decision__c
+                WHERE Id IN :new List<Id>{ migratedDecision.Id, liveDecision.Id }
+                WITH SYSTEM_MODE
+            ]
+        );
+        System.Assert.areEqual(
+            'Migrert vedtak ' + decisions.get(migratedDecision.Id).Name,
+            letterTitle(0),
+            'The migrated decision must use the MIGRATION text.'
+        );
+        System.Assert.areEqual(
+            'Vedtak ' + decisions.get(liveDecision.Id).Name,
+            letterTitle(1),
+            'A live decision must keep the default text.'
+        );
+    }
+
+    private static Object letterTitle(Integer requestIndex) {
+        List<Object> files = (List<Object>) P360_CapturingRpcClient.parameter(requestIndex).get('Files');
+        return ((Map<String, Object>) files[0]).get('Title');
+    }
+
+    /**
      * Verifies that a decision waits for the application's P360 case instead of creating a second case.
      *
      * @since 2026-11
@@ -1026,7 +1103,8 @@ private class P360_ArchiveJobWorkerTest {
 
     private static Access_Request__c capturingAccessRequest(User owner) {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
-        insert as system new P360_Integration_Setting__c(
+        upsert as system new P360_Integration_Setting__c(
+            Id = P360_Integration_Setting__c.getOrgDefaults().Id,
             SetupOwnerId = UserInfo.getOrganizationId(),
             Rpc_Client_Class__c = 'P360_CapturingRpcClient'
         );

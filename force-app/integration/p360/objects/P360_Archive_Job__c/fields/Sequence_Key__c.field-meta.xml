@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Sequence_Key__c</fullName>
+    <description>Sort key for migration jobs: the chain's first submission date, the access request, the event date, the event rank and the source record. Jobs are sent to P360 in ascending order.</description>
+    <externalId>false</externalId>
+    <label>Sequence Key</label>
+    <length>120</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

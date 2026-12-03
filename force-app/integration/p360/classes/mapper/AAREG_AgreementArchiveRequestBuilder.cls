@@ -71,7 +71,8 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
             job.Archive_Event_Type__c == AGREEMENT_TERMINATION_EVENT
                 ? AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION
                 : AAREG_LetterDocuments.Kind.AGREEMENT,
-            job.Agreement__c
+            job.Agreement__c,
+            AAREG_LetterDocuments.archiveOptions(job.Is_Migration__c)
         );
         if (source == null) {
             throw new P360_ContractException('Agreement archive source is unavailable.');

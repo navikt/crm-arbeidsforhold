@@ -109,6 +109,18 @@ public with sharing class P360_TestDataFactory {
     }
 
     /**
+     * Sets the org-default P360 migration marker, which decides whether new archive jobs are released.
+     *
+     * @param completed Whether the P360 migration is marked as completed.
+     * @since 2026-12
+     */
+    public static void setMigrationCompleted(Boolean completed) {
+        P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
+        settings.Migration_Completed__c = completed;
+        upsert as system settings;
+    }
+
+    /**
      * Removes the P360 processing flag from test metadata fixtures.
      *
      * @since 2026-10
