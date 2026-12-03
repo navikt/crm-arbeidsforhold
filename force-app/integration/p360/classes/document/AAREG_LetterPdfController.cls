@@ -64,7 +64,9 @@ public with sharing class AAREG_LetterPdfController {
         AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
         return letter == null
             ? unavailable()
-            : letter.document.linkLogo(PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl()).render();
+            : letter.document.linkLogo(PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl())
+                  .withoutArchiveNotes()
+                  .render();
     }
 
     /**

@@ -8,6 +8,7 @@
 @IsTest
 private class AAREG_LetterPdfControllerTest {
     private static final String DECISION_TITLE = 'Vedtak om tilgang til Arbeidsgiver- og arbeidstakerregisteret';
+    private static final String ARCHIVE_NOTE = 'for oversendelse til arkivet';
     private static final String TERMINATION_TITLE = 'Avslutning av avtale om tilgang til Arbeidsgiver- og arbeidstakerregisteret';
 
     @IsTest
@@ -49,6 +50,34 @@ private class AAREG_LetterPdfControllerTest {
 
         System.Assert.isTrue(html.contains('<h1>' + TERMINATION_TITLE + '</h1>'));
         System.Assert.isTrue(html.contains('<th scope="row">Dato</th><td>01.03.2026</td>'));
+    }
+
+    @IsTest
+    static void customerLettersLeaveOutTheArchiveNoteThatP360Keeps() {
+        Application__c application = givenApplication();
+        Agreement__c agreement = new Agreement__c(
+            Application__c = application.Id,
+            Status__c = 'Deactivated',
+            AA_ConfirmedAgreementCancellationDate__c = Date.newInstance(2026, 3, 1)
+        );
+        insert as system agreement;
+
+        System.Test.startTest();
+        String applicationPage = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id);
+        String terminationPage = openPage(AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION, agreement.Id);
+        String archivedApplication = AAREG_LetterDocuments.build(AAREG_LetterDocuments.Kind.APPLICATION, application.Id)
+            .document.render();
+        String archivedTermination = AAREG_LetterDocuments.build(
+                AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
+                agreement.Id
+            )
+            .document.render();
+        System.Test.stopTest();
+
+        System.Assert.isFalse(applicationPage.contains(ARCHIVE_NOTE), 'The customer application has no archive note.');
+        System.Assert.isFalse(terminationPage.contains(ARCHIVE_NOTE), 'The customer termination has no archive note.');
+        System.Assert.isTrue(archivedApplication.contains(ARCHIVE_NOTE), 'P360 keeps the note on the application.');
+        System.Assert.isTrue(archivedTermination.contains(ARCHIVE_NOTE), 'P360 keeps the note on the termination.');
     }
 
     @IsTest

@@ -79,7 +79,9 @@ public with sharing class AAREG_ApplicationArchiveDocument {
                     ? 'Søker har godkjent bruksvilkårene. Dette er obligatorisk for å kunne sende inn søknaden.'
                     : 'Søker har ikke godkjent bruksvilkårene.'
             )
-            .note('Dette dokumentet er elektronisk generert for oversendelse til arkivet og skal ikke signeres.');
+            .archiveNote(
+                'Dette dokumentet er elektronisk generert for oversendelse til arkivet og skal ikke signeres.'
+            );
     }
 
     private static void addBases(P360_HtmlDocument document, List<ApplicationBasisCode__c> bases) {

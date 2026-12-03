@@ -59,7 +59,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
             .fact('Virksomhet', partyName(agreement))
             .fact('Organisasjonsnummer', partyOrganisationNumber(agreement))
             .paragraph('Avtalen er avsluttet.')
-            .note(GENERATED_NOTE);
+            .archiveNote(GENERATED_NOTE);
     }
 
     /**
@@ -112,7 +112,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
         }
         document.heading('Kontaktpersoner');
         AAREG_ApplicationArchiveDocument.addContacts(document, contacts);
-        return document.note(GENERATED_NOTE);
+        return document.archiveNote(GENERATED_NOTE);
     }
 
     private static String statusLabel(String status) {

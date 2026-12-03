@@ -76,6 +76,8 @@ Kunden kan laste ned søknad, vedtak, avtale og avslutning av avtale som PDF. Al
   fordi ein Queueable ikkje har nettstadkontekst.
 - `getContentAsPDF` tel som callout. Jobben lagar derfor alle PDF-ane før han skriv noko til databasen.
 - Feil blir logga med post-ID, utan innhald frå dokumentet.
+- Kundekopien har ikkje notatet om at dokumentet er generert for oversending til arkivet. Arkivdokumenta legg
+  notatet til med `archiveNote`, og `AAREG_LetterPDF` brukar `withoutArchiveNotes`. P360 får notatet som før.
 - Testen med ekte portalbrukar, `AAREG_CustomerLetterCopyPortalTest`, krev nettstaden i scratch-org. Han ligg
   derfor i `scripts/scratch/p360/tests/` og blir køyrd med `npm run p360:scratch -- test`, ikkje i CI.
 

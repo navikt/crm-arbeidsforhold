@@ -83,6 +83,8 @@ public with sharing class P360_HtmlDocument {
     private Boolean factTableOpen = false;
     private String letterheadMarkup;
     private String linkedLogoUrl;
+    private final Set<Integer> archiveNoteIndexes = new Set<Integer>();
+    private Boolean archiveNotesHidden = false;
 
     /**
      * Letterhead values shown above the title. Blank values are left out.
@@ -172,6 +174,17 @@ public with sharing class P360_HtmlDocument {
     }
 
     /**
+     * Leaves out notes added with {@link #archiveNote(String)}. Use this for the copy the customer sees. The archived
+     * document keeps the notes.
+     *
+     * @return This document.
+     */
+    public P360_HtmlDocument withoutArchiveNotes() {
+        archiveNotesHidden = true;
+        return this;
+    }
+
+    /**
      * Adds the note that the letter is approved electronically and has no handwritten signature.
      *
      * @return This document.
@@ -218,6 +231,20 @@ public with sharing class P360_HtmlDocument {
      */
     public P360_HtmlDocument note(String text) {
         return append('<p class="note">' + escape(text) + '</p>');
+    }
+
+    /**
+     * Adds a small-print paragraph that only belongs in the archived document, such as a note that the document was
+     * generated for the archive.
+     *
+     * @param text Plain text.
+     * @return This document.
+     * @see #withoutArchiveNotes()
+     */
+    public P360_HtmlDocument archiveNote(String text) {
+        note(text);
+        archiveNoteIndexes.add(body.size() - 1);
+        return this;
     }
 
     /**
@@ -302,7 +329,7 @@ public with sharing class P360_HtmlDocument {
             '<h1>' +
             title +
             '</h1>' +
-            String.join(body, '') +
+            String.join(visibleBody(), '') +
             '</body></html>';
     }
 
@@ -408,6 +435,19 @@ public with sharing class P360_HtmlDocument {
             .replace('>', '&gt;')
             .replace('"', '&quot;')
             .replace('\'', '&#39;');
+    }
+
+    private List<String> visibleBody() {
+        if (!archiveNotesHidden) {
+            return body;
+        }
+        List<String> visible = new List<String>();
+        for (Integer index = 0; index < body.size(); index++) {
+            if (!archiveNoteIndexes.contains(index)) {
+                visible.add(body[index]);
+            }
+        }
+        return visible;
     }
 
     private P360_HtmlDocument append(String markup) {
