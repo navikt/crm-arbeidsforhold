@@ -1,10 +1,7 @@
 <template>
     <lightning-card title="Saksreise" icon-name="standard:timeline">
         <div class="slds-p-horizontal_medium">
-            <p class="slds-text-body_small slds-m-bottom_small">
-                Alt som har skjedd med éin søknad, frå oppretting til arkiv, i tidsrekkjefølgje. Eldste hending står
-                øvst.
-            </p>
+            <p class="slds-text-body_small slds-m-bottom_small">{journeyDescription}</p>
             <template lwc:if={isAppPage}>
                 <lightning-record-picker
                     label="Vel søknad"
@@ -20,36 +17,65 @@
                 <div class="slds-text-color_error slds-m-top_small" role="alert">{error}</div>
             </template>
             <template lwc:if={journey}>
-                <h2 class="slds-text-heading_small slds-m-vertical_small">{journey.applicationName}</h2>
-                <ol class="slds-list_vertical-space-medium">
-                    <template for:each={entries} for:item="entry">
-                        <li key={entry.key} data-source={entry.source} class="slds-border_bottom slds-p-bottom_x-small">
-                            <template lwc:if={entry.dateOnly}>
-                                <lightning-formatted-date-time
-                                    value={entry.timestamp}
-                                    year="numeric"
-                                    month="2-digit"
-                                    day="2-digit"
-                                ></lightning-formatted-date-time>
-                            </template>
-                            <template lwc:else>
-                                <lightning-formatted-date-time
-                                    value={entry.timestamp}
-                                    year="numeric"
-                                    month="2-digit"
-                                    day="2-digit"
-                                    hour="2-digit"
-                                    minute="2-digit"
-                                ></lightning-formatted-date-time>
-                            </template>
-                            <span class="slds-badge slds-m-horizontal_x-small">{entry.sourceLabel}</span>
-                            <a href={entry.url} target="_blank" rel="noopener noreferrer">{entry.title}</a>
-                            <template lwc:if={entry.detail}>
-                                <div class="slds-text-body_small slds-text-color_weak">{entry.detail}</div>
-                            </template>
-                        </li>
-                    </template>
-                </ol>
+                <h2 class="slds-text-heading_small slds-m-vertical_small">{journeyTitle}</h2>
+                <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <lightning-combobox
+                            label="Fase"
+                            value={selectedPhase}
+                            options={phaseOptions}
+                            onchange={handlePhaseFilter}
+                        ></lightning-combobox>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <lightning-combobox
+                            label="Kjelde"
+                            value={selectedSource}
+                            options={sourceOptions}
+                            onchange={handleSourceFilter}
+                        ></lightning-combobox>
+                    </div>
+                </div>
+                <template lwc:if={hasTimelineEntries}>
+                    <ol class="slds-list_vertical-space-medium">
+                        <template for:each={timelineEntries} for:item="entry">
+                            <li
+                                key={entry.key}
+                                data-source={entry.source}
+                                data-phase={entry.phase}
+                                class="slds-border_bottom slds-p-bottom_x-small"
+                            >
+                                <template lwc:if={entry.dateOnly}>
+                                    <lightning-formatted-date-time
+                                        value={entry.timestamp}
+                                        year="numeric"
+                                        month="2-digit"
+                                        day="2-digit"
+                                    ></lightning-formatted-date-time>
+                                </template>
+                                <template lwc:else>
+                                    <lightning-formatted-date-time
+                                        value={entry.timestamp}
+                                        year="numeric"
+                                        month="2-digit"
+                                        day="2-digit"
+                                        hour="2-digit"
+                                        minute="2-digit"
+                                    ></lightning-formatted-date-time>
+                                </template>
+                                <span class="slds-badge slds-m-horizontal_x-small">{entry.phaseLabel}</span>
+                                <span class="slds-badge slds-m-horizontal_x-small">{entry.sourceLabel}</span>
+                                <a href={entry.url} target="_blank" rel="noopener noreferrer">{entry.title}</a>
+                                <template lwc:if={entry.detail}>
+                                    <div class="slds-text-body_small slds-text-color_weak">{entry.detail}</div>
+                                </template>
+                            </li>
+                        </template>
+                    </ol>
+                </template>
+                <template lwc:else>
+                    <p class="slds-text-color_weak">Ingen hendingar passar filtreringa.</p>
+                </template>
                 <template for:each={missingSteps} for:item="missing">
                     <p key={missing.step} class="slds-text-color_weak slds-m-top_x-small">{missing.text}</p>
                 </template>
