@@ -1,8 +1,12 @@
 import { createElement } from 'lwc';
 import AaregAdminJourney from 'c/aaregAdminJourney';
 import getJourney from '@salesforce/apex/AAREG_AdminJourneyController.getJourney';
+import getAccessRequestJourney from '@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney';
 
 jest.mock('@salesforce/apex/AAREG_AdminJourneyController.getJourney', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney', () => ({ default: jest.fn() }), {
     virtual: true
 });
 
@@ -26,8 +30,11 @@ const JOURNEY = {
     notes: ['SMS blir knytt til henvendingar.']
 };
 
-function mount(recordId) {
+function mount(recordId, objectApiName) {
     const element = createElement('c-aareg-admin-journey', { is: AaregAdminJourney });
+    if (objectApiName) {
+        element.objectApiName = objectApiName;
+    }
     if (recordId) {
         element.recordId = recordId;
     }
@@ -51,8 +58,65 @@ describe('c-aareg-admin-journey', () => {
         expect(getJourney).toHaveBeenCalledWith({ applicationId: 'a0A1' });
         const items = element.shadowRoot.querySelectorAll('li[data-source]');
         expect(items).toHaveLength(2);
+        expect(element.shadowRoot.textContent).toContain('Alt som har skjedd med éin søknad');
         expect(element.shadowRoot.textContent).toContain('Ikkje registrert: Arkivert i P360');
         expect(element.shadowRoot.textContent).toContain('2 postar er skjulte');
+    });
+
+    it('loads the full journey for an Access Request record page', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            ...JOURNEY,
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001'
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R1' });
+        expect(element.shadowRoot.textContent).toContain('AAREG-0001');
+        expect(element.shadowRoot.textContent).toContain('søknadene under tilgangsførespurnaden');
+    });
+
+    it('filters timeline entries by phase and source', async () => {
+        getJourney.mockResolvedValue(JOURNEY);
+        const element = mount('a0A1', 'Application__c');
+        await flush();
+
+        const [phaseFilter, sourceFilter] = element.shadowRoot.querySelectorAll('lightning-combobox');
+        phaseFilter.dispatchEvent(new CustomEvent('change', { detail: { value: 'ARCHIVE' } }));
+        await flush();
+        let items = [...element.shadowRoot.querySelectorAll('li[data-phase]')];
+        expect(items.map((item) => item.dataset.phase)).toEqual(['ARCHIVE']);
+
+        sourceFilter.dispatchEvent(new CustomEvent('change', { detail: { value: 'P360_Archive_Job__c' } }));
+        await flush();
+        items = [...element.shadowRoot.querySelectorAll('li[data-phase]')];
+        expect(items.map((item) => item.dataset.source)).toEqual(['P360_Archive_Job__c']);
+    });
+
+    it('shows an empty state for an Access Request without events', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(element.shadowRoot.textContent).toContain('Ingen hendingar passar filtreringa.');
+    });
+
+    it('explains access errors for an Access Request', async () => {
+        getAccessRequestJourney.mockRejectedValue({
+            body: { message: 'Du har ikkje lesetilgang til tilgangsførespurnader.' }
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(element.shadowRoot.textContent).toContain('Du har ikkje lesetilgang til tilgangsførespurnader.');
     });
 
     it('shows date-only steps without a time of day', async () => {
