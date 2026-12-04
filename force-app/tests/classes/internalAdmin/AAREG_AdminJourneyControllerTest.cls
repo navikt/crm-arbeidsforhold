@@ -83,6 +83,199 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         System.Assert.isTrue(journey.missingSteps.contains('Arkivert i P360'), 'Missing archive is shown');
     }
 
+    /**
+     * The Access Request journey includes events from every related application.
+     * @since 2026-12
+     */
+    @IsTest
+    static void accessRequestJourneyCombinesMultipleApplications() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        Application__c firstApplication = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            ApplicationSubmittedDate__c = Date.newInstance(2026, 11, 20)
+        );
+        Application__c secondApplication = new Application__c(Access_Request__c = accessRequest.Id);
+        insert as system new List<Application__c>{ firstApplication, secondApplication };
+        insert as system new Application_Decision__c(Application__c = secondApplication.Id);
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        Set<Id> applicationEvents = new Set<Id>();
+        Boolean includesDecision = false;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'Application__c' && entry.title == 'Søknad oppretta') {
+                applicationEvents.add(entry.recordId);
+            }
+            includesDecision = includesDecision || entry.source == 'Application_Decision__c';
+        }
+        System.Assert.areEqual(
+            new Set<Id>{ firstApplication.Id, secondApplication.Id },
+            applicationEvents,
+            'Both applications under the Access Request must appear'
+        );
+        System.Assert.isTrue(includesDecision, 'A decision under a related application must appear');
+    }
+
+    /**
+     * Agreements related to an application are included in the Access Request journey.
+     * @since 2026-12
+     */
+    @IsTest
+    static void agreementAppearsInAccessRequestJourney() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
+        insert as system agreement;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        Boolean agreementIncluded = false;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            agreementIncluded = agreementIncluded || (entry.source == 'Agreement__c' && entry.recordId == agreement.Id);
+        }
+        System.Assert.isTrue(agreementIncluded, 'Agreement must be visible in the full timeline');
+    }
+
+    /**
+     * A file linked to an application appears in the parent Access Request journey.
+     * @since 2026-12
+     */
+    @IsTest
+    static void accessRequestJourneyIncludesLinkedDocument() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        ContentVersion version = new ContentVersion(
+            Title = 'Synthetic timeline file',
+            PathOnClient = 'timeline-file.txt',
+            VersionData = Blob.valueOf('Synthetic test content'),
+            FirstPublishLocationId = application.Id
+        );
+        insert as system version;
+        ContentVersion savedVersion = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :version.Id];
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        Boolean fileIncluded = false;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            fileIncluded =
+                fileIncluded || (entry.source == 'ContentDocument' && entry.recordId == savedVersion.ContentDocumentId);
+        }
+        System.Assert.isTrue(fileIncluded, 'Linked documents must appear in the full timeline');
+    }
+
+    /**
+     * An Access Request the current user cannot read is rejected explicitly.
+     * @since 2026-12
+     */
+    @IsTest
+    static void accessRequestWithoutReadAccessGetsExplanation() {
+        Application__c application = insertApplication(System.today());
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        String message;
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            try {
+                AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            } catch (AuraHandledException error) {
+                message = error.getMessage();
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.isNotNull(message, 'Unreadable Access Request must be explained');
+    }
+
+    /**
+     * Applications hidden by record sharing are counted without exposing their entries.
+     * @since 2026-12
+     */
+    @IsTest
+    static void inaccessibleApplicationsAreNotCountedOrReturned() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        PermissionSet viewer = [SELECT Id FROM PermissionSet WHERE Name = 'AAREG_Admin_Viewer' LIMIT 1];
+        User runningUser = new User(Id = UserInfo.getUserId());
+        System.runAs(runningUser) {
+            insert new PermissionSetAssignment(AssigneeId = minimumAccessUser.Id, PermissionSetId = viewer.Id);
+        }
+
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+        insert as system application;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual(0, journey.hiddenCount, 'Unreadable related record counts must not be disclosed');
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            System.Assert.areNotEqual(
+                application.Id,
+                entry.recordId,
+                'The unreadable application must not be included in the timeline'
+            );
+        }
+    }
+
+    /**
+     * The per-source limit does not classify omitted visible tasks as inaccessible.
+     * @since 2026-12
+     */
+    @IsTest
+    static void boundedTimelineDoesNotReportOmittedTasksAsHidden() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        List<Task> tasks = new List<Task>();
+        for (Integer index = 0; index < 101; index++) {
+            tasks.add(
+                new Task(
+                    WhatId = application.Id,
+                    Subject = 'Timeline task',
+                    Status = 'Not Started',
+                    Priority = 'Normal'
+                )
+            );
+        }
+        insert as system tasks;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        Integer visibleTasks = 0;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'Task') {
+                visibleTasks++;
+            }
+        }
+        System.Assert.areEqual(100, visibleTasks, 'The timeline remains bounded to 100 tasks');
+        System.Assert.areEqual(0, journey.hiddenCount, 'Visible tasks omitted by the limit are not hidden by access');
+    }
+
     @IsTest
     static void succeededArchiveJobCountsAsArchivedAndDateOnlyStepFollowsSameDayEvents() {
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
@@ -216,10 +409,14 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         System.Assert.isTrue(found.contains('Thread__c'), 'Related dialogue is included');
         for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
             if (entry.source == 'Application_Log__c') {
-                System.Assert.isTrue(entry.detail.length() <= 255, 'Long log messages are shortened');
+                System.Assert.isNull(entry.detail, 'Log messages may contain payloads and are never shown');
             }
             if (entry.source == 'EmailMessage') {
                 System.Assert.areEqual('E-post motteken', entry.title, 'Incoming email is labelled as received');
+                System.Assert.isNull(entry.detail, 'Email content is never shown');
+            }
+            if (entry.source == 'Thread__c') {
+                System.Assert.isNull(entry.detail, 'Dialogue names may contain free text and are never shown');
             }
         }
     }
