@@ -17,6 +17,7 @@ private class AAREG_LetterPdfControllerTest {
         Application__c application = givenApplication();
         Application_Decision__c decision = new Application_Decision__c(
             Application__c = application.Id,
+            Process_status__c = 'Completed',
             Decision_date__c = Date.newInstance(2026, 2, 10),
             Decision_description__c = 'Tilgang er innvilget.'
         );
@@ -33,6 +34,24 @@ private class AAREG_LetterPdfControllerTest {
             'The PDF renderer cannot show embedded images, so the page links the logo resource.'
         );
         System.Assert.isFalse(html.contains('data:image'), 'The page does not embed the logo.');
+    }
+
+    /**
+     * Allows a caseworker to prepare a decision letter before completing the decision.
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseworkerCanPrepareAnUnfinishedDecisionLetter() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        User caseworker = P360_TestDataFactory.createMinimumAccessUser();
+        AAREG_TestDataFactory.assignPermissionSet(caseworker.Id, 'AAREG_Arbeidsforhold_Saksbehandling');
+        System.runAs(caseworker) {
+            Application_Decision__c decision = new Application_Decision__c(Application__c = givenApplication().Id);
+            insert as system decision;
+
+            String html = openPage(AAREG_LetterDocuments.Kind.DECISION, decision.Id);
+            System.Assert.isTrue(html.contains('<h1>' + DECISION_TITLE + '</h1>'));
+        }
     }
 
     /**
