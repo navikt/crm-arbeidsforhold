@@ -4,8 +4,8 @@
  * The letter is the same document that is archived in P360, built by {@link AAREG_LetterDocuments}.
  *
  * Security: the letter source is read in system mode, so the controller first requires the running user to have
- * read access to the requested record. Without access, or for an unknown type or record, the page shows only a
- * neutral message and no record data.
+ * read access to the requested record. Decisions must be completed unless an internal user can edit the record
+ * and its process status; termination letters require a deactivated agreement. Unavailable letters show no record data.
  *
  * @author Kenneth Sørensen
  * @since 2026-12
@@ -58,15 +58,40 @@ public with sharing class AAREG_LetterPdfController {
     }
 
     private static String render(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
-        if (letterKind == null || recordId == null || !AAREG_CustomerLetterCopyGate.isEnabled() || !canRead(recordId)) {
+        if (letterKind == null || recordId == null || !AAREG_CustomerLetterCopyGate.isEnabled()) {
+            return unavailable();
+        }
+        UserRecordAccess access = recordAccess(recordId);
+        if (access == null || !access.HasReadAccess) {
             return unavailable();
         }
         AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
-        return letter == null
-            ? unavailable()
-            : letter.document.linkLogo(PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl())
-                  .withoutArchiveNotes()
-                  .render();
+        if (letter == null) {
+            return unavailable();
+        }
+        if (
+            letterKind == AAREG_LetterDocuments.Kind.DECISION &&
+            letter.decision.Process_status__c != 'Completed' &&
+            !canPrepareDecision(access)
+        ) {
+            return unavailable();
+        }
+        if (
+            letterKind == AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION &&
+            letter.agreement.Status__c != 'Deactivated'
+        ) {
+            return unavailable();
+        }
+        return letter.document.linkLogo(PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl())
+            .withoutArchiveNotes()
+            .render();
+    }
+
+    private static Boolean canPrepareDecision(UserRecordAccess access) {
+        return UserInfo.getUserType() == 'Standard' &&
+            access.HasEditAccess &&
+            Application_Decision__c.SObjectType.getDescribe().isUpdateable() &&
+            Application_Decision__c.Process_status__c.getDescribe().isUpdateable();
     }
 
     /**
@@ -76,16 +101,20 @@ public with sharing class AAREG_LetterPdfController {
      * @return True when the running user has read access to the record.
      */
     public static Boolean canRead(Id recordId) {
+        return recordAccess(recordId)?.HasReadAccess == true;
+    }
+
+    private static UserRecordAccess recordAccess(Id recordId) {
         if (recordId == null) {
-            return false;
+            return null;
         }
         List<UserRecordAccess> access = [
-            SELECT RecordId, HasReadAccess
+            SELECT RecordId, HasReadAccess, HasEditAccess
             FROM UserRecordAccess
             WHERE UserId = :UserInfo.getUserId() AND RecordId = :recordId
             LIMIT 1
         ];
-        return !access.isEmpty() && access[0].HasReadAccess;
+        return access.isEmpty() ? null : access[0];
     }
 
     private static Id toId(String value) {

@@ -50,8 +50,8 @@ public with sharing class AAREG_CustomerLetterCopyService {
      *
      * @param letterKind `APPLICATION`, `AGREEMENT` or `AGREEMENT_TERMINATION`.
      * @param recordId Application__c id for application letters, Agreement__c id for the others.
-     * @return The rendered letter, or `null` when the kind is not a copy kind, the record does not exist, or the
-     *         running user cannot read it.
+     * @return The rendered letter, or `null` for an unsupported kind, an unavailable or unreadable record, or a
+     *         termination letter for an agreement that is not deactivated.
      */
     public static RenderedCopy render(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
         if (
@@ -62,7 +62,11 @@ public with sharing class AAREG_CustomerLetterCopyService {
             return null;
         }
         AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
-        if (letter == null) {
+        if (
+            letter == null ||
+            (letterKind == AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION &&
+            letter.agreement.Status__c != 'Deactivated')
+        ) {
             return null;
         }
         RenderedCopy rendered = new RenderedCopy();
@@ -106,6 +110,8 @@ public with sharing class AAREG_CustomerLetterCopyService {
         } catch (Exception error) {
             Database.rollback(beforeCopy);
             throw error;
+        } finally {
+            Database.releaseSavepoint(beforeCopy);
         }
         return copy.Id;
     }

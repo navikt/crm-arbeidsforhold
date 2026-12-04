@@ -336,6 +336,21 @@ private class P360_ArchiveAdapterTest {
         }
     }
 
+    /**
+     * Rejects a case update that P360 did not explicitly confirm.
+     * @since 2026-12
+     */
+    @IsTest
+    static void unconfirmedCaseUpdateIsAContractError() {
+        P360_CapturingRpcClient.queuedResponses.add(P360_CapturingRpcClient.response(200, '{}'));
+        try {
+            new P360_ArchiveAdapter(new P360_CapturingRpcClient()).archive(caseUpdate(null));
+            System.Assert.fail('Expected a contract exception.');
+        } catch (P360_ContractException caughtError) {
+            System.Assert.areEqual('P360 UpdateCase was not successful.', caughtError.getMessage());
+        }
+    }
+
     private static P360_ArchiveRequestDto caseUpdate(String navIdent) {
         P360_ArchiveRequestDto request = new P360_ArchiveRequestDto();
         request.externalId = 'CASE_RESPONSIBLE_PERSON:a02:1';

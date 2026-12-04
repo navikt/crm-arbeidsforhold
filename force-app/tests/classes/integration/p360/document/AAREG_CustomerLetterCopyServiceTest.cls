@@ -161,6 +161,28 @@ private class AAREG_CustomerLetterCopyServiceTest {
         );
     }
 
+    /**
+     * Stores six new files in one job without exhausting the active savepoint limit.
+     * @since 2026-12
+     */
+    @IsTest
+    static void oneJobStoresSixNewCopies() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Set<Id> applicationIds = new Set<Id>();
+        for (Integer index = 0; index < 6; index++) {
+            applicationIds.add(givenApplication().Id);
+        }
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.enqueue(AAREG_LetterDocuments.Kind.APPLICATION, applicationIds);
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            6,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE]
+        );
+    }
+
     @IsTest
     static void oneJobStoresAtMostOneBatchAndCompletesWithMoreCopiesLeft() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);

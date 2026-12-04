@@ -85,9 +85,12 @@ public with sharing class P360_ConnectivityCheck {
         try {
             Object parsed = String.isBlank(response.body) ? null : JSON.deserializeUntyped(response.body);
             if (parsed == null) {
-                // P360 answers void operations such as Ping with HTTP 200 and a JSON null body.
-                result.successful = true;
-                result.outcome = 'OK';
+                if (result.operation == 'CaseService/Ping') {
+                    result.successful = true;
+                    result.outcome = 'OK';
+                } else {
+                    result.outcome = 'UNREADABLE_RESPONSE';
+                }
                 return;
             }
             Map<String, Object> body = (Map<String, Object>) parsed;

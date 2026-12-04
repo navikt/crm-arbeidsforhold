@@ -35,6 +35,48 @@ private class AAREG_LetterPdfControllerTest {
         System.Assert.isFalse(html.contains('data:image'), 'The page does not embed the logo.');
     }
 
+    /**
+     * Hides unfinished decisions even from a record owner without caseworker rights.
+     * @since 2026-12
+     */
+    @IsTest
+    static void unfinishedDecisionIsHiddenFromAReaderWithoutCaseworkerRights() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        AAREG_TestDataFactory.assignPermissionSet(minimumAccessUser.Id, 'AAREG_Admin_Viewer');
+        System.runAs(minimumAccessUser) {
+            Application_Decision__c decision = new Application_Decision__c(Application__c = givenApplication().Id);
+            insert as system decision;
+
+            System.Assert.isTrue(AAREG_LetterPdfController.canRead(decision.Id), 'The reader can see the record.');
+            String html = openPage(AAREG_LetterDocuments.Kind.DECISION, decision.Id);
+            System.Assert.isTrue(html.contains(AAREG_LetterPdfController.UNAVAILABLE_MESSAGE));
+
+            decision.Process_status__c = 'Completed';
+            update as system decision;
+            html = openPage(AAREG_LetterDocuments.Kind.DECISION, decision.Id);
+            System.Assert.isTrue(html.contains('<h1>' + DECISION_TITLE + '</h1>'));
+        }
+    }
+
+    /**
+     * Hides the termination letter while the agreement is active.
+     * @since 2026-12
+     */
+    @IsTest
+    static void activeAgreementHasNoTerminationLetter() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Agreement__c agreement = new Agreement__c(Application__c = givenApplication().Id, Status__c = 'Active');
+        insert as system agreement;
+
+        String html = openPage(AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION, agreement.Id);
+        System.Assert.isTrue(html.contains(AAREG_LetterPdfController.UNAVAILABLE_MESSAGE));
+        System.Assert.isNull(
+            AAREG_CustomerLetterCopyService.saveCopy(AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION, agreement.Id),
+            'No termination file is stored for an active agreement.'
+        );
+    }
+
     @IsTest
     static void terminatedAgreementPageShowsTheTerminationLetter() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);

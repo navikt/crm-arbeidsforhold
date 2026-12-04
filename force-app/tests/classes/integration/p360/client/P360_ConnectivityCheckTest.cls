@@ -84,6 +84,20 @@ private class P360_ConnectivityCheckTest {
     }
 
     /**
+     * Reports a missing case lookup response as unreadable.
+     * @since 2026-12
+     */
+    @IsTest
+    static void emptyCaseLookupResponseIsUnreadable() {
+        P360_FakeSifServer.start().answer('CaseService/GetCases', 200, 'null');
+        System.Test.startTest();
+        P360_ConnectivityCheck.Result result = new P360_ConnectivityCheck().findCase(P360_FakeSifServer.CASE_NUMBER);
+        System.Test.stopTest();
+        System.Assert.areEqual('UNREADABLE_RESPONSE', result.outcome);
+        System.Assert.areEqual(null, result.successful);
+    }
+
+    /**
      * Verifies that rejected and failed calls are reported by type without P360 error text.
      *
      * @since 2026-12

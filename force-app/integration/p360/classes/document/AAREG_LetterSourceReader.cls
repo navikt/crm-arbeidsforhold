@@ -152,6 +152,7 @@ public without sharing class AAREG_LetterSourceReader {
                 Name,
                 Status__c,
                 Decision_date__c,
+                Process_status__c,
                 decision_description__c,
                 Letter_terms_text__c,
                 Letter_complaint_text__c,

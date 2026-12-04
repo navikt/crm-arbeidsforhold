@@ -158,6 +158,9 @@ public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
                 'P360 ' + operationName + ' was not successful' + rejectionHint(result) + '.'
             );
         }
+        if (operationName == 'UpdateCase' && result.get('Successful') != true) {
+            throw new P360_ContractException('P360 UpdateCase was not successful.');
+        }
         return result;
     }
 
