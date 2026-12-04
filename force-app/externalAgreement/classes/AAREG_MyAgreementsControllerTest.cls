@@ -962,15 +962,22 @@ public class AAREG_MyAgreementsControllerTest {
     @IsTest
     static void agreementLetterUrlsOfferTheAgreementAndTerminationLetters() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
-        Agreement__c agreement = [SELECT Id FROM Agreement__c LIMIT 1];
+        Agreement__c agreement = [SELECT Id, Status__c FROM Agreement__c LIMIT 1];
         Id agreementCopyId = AAREG_CustomerLetterCopyService.saveCopy(
             AAREG_LetterDocuments.Kind.AGREEMENT,
             agreement.Id
         );
+        System.Assert.isNull(
+            AAREG_CustomerLetterCopyService.saveCopy(AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION, agreement.Id),
+            'An active agreement cannot produce a termination copy.'
+        );
+        agreement.Status__c = 'Deactivated';
+        update as system agreement;
         Id terminationCopyId = AAREG_CustomerLetterCopyService.saveCopy(
             AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
             agreement.Id
         );
+        System.Assert.isNotNull(terminationCopyId, 'A deactivated agreement produces a termination copy.');
         Map<Id, Id> documentIds = new Map<Id, Id>();
         for (ContentVersion copy : [
             SELECT Id, ContentDocumentId
