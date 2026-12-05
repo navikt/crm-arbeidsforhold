@@ -55,6 +55,18 @@
             </value>
         </inputParameters>
         <inputParameters>
+            <name>expectedLastModified</name>
+            <value>
+                <elementReference>AAREG_getAgreement.LastModifiedDate</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>keepAccess</name>
+            <value>
+                <elementReference>AAREG_keepAccess</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
             <name>reason</name>
             <value>
                 <elementReference>AAREG_revisionReason</elementReference>
@@ -143,7 +155,7 @@
     </choices>
     <choices>
         <name>AAREG_outcomeTerminated</name>
-        <choiceText>Avslutta – avtalen blir deaktivert i neste steg</choiceText>
+        <choiceText>Avslutta – avtalen blir deaktivert</choiceText>
         <dataType>String</dataType>
         <value>
             <stringValue>Terminated</stringValue>
@@ -176,31 +188,6 @@
             </conditions>
             <connector>
                 <targetReference>AAREG_revisionOutcomeScreen</targetReference>
-            </connector>
-            <label>Ja</label>
-        </rules>
-    </decisions>
-    <decisions>
-        <name>AAREG_isTerminationSelected</name>
-        <label>Skal avtalen avsluttast?</label>
-        <locationX>0</locationX>
-        <locationY>0</locationY>
-        <defaultConnector>
-            <targetReference>AAREG_endRevision</targetReference>
-        </defaultConnector>
-        <defaultConnectorLabel>Nei</defaultConnectorLabel>
-        <rules>
-            <name>AAREG_terminationSelected</name>
-            <conditionLogic>and</conditionLogic>
-            <conditions>
-                <leftValueReference>AAREG_revisionOutcome</leftValueReference>
-                <operator>EqualTo</operator>
-                <rightValue>
-                    <stringValue>Terminated</stringValue>
-                </rightValue>
-            </conditions>
-            <connector>
-                <targetReference>AAREG_terminateAgreement</targetReference>
             </connector>
             <label>Ja</label>
         </rules>
@@ -413,7 +400,7 @@
         <allowFinish>true</allowFinish>
         <allowPause>false</allowPause>
         <connector>
-            <targetReference>AAREG_isTerminationSelected</targetReference>
+            <targetReference>AAREG_endRevision</targetReference>
         </connector>
         <fields>
             <name>displayMessageOutcome</name>
@@ -438,6 +425,24 @@
             <fieldType>RadioButtons</fieldType>
             <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
             <isRequired>true</isRequired>
+        </fields>
+        <fields>
+            <name>AAREG_keepAccess</name>
+            <dataType>Boolean</dataType>
+            <fieldText>Behald tilgangane (API, uttrekk og nettilgang)</fieldText>
+            <fieldType>InputField</fieldType>
+            <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
+            <isRequired>true</isRequired>
+            <visibilityRule>
+                <conditionLogic>and</conditionLogic>
+                <conditions>
+                    <leftValueReference>AAREG_revisionOutcome</leftValueReference>
+                    <operator>EqualTo</operator>
+                    <rightValue>
+                        <stringValue>Terminated</stringValue>
+                    </rightValue>
+                </conditions>
+            </visibilityRule>
         </fields>
         <fields>
             <name>AAREG_revisionReason</name>
@@ -578,29 +583,6 @@
             <name>varTypeOfTask</name>
             <value>
                 <stringValue>Revisjon</stringValue>
-            </value>
-        </inputAssignments>
-    </subflows>
-    <subflows>
-        <description>Avslutter avtalen gjennom den eksisterande deaktiveringsflyten når resultatet er Avslutta</description>
-        <name>AAREG_terminateAgreement</name>
-        <label>Avslutt avtalen</label>
-        <locationX>0</locationX>
-        <locationY>0</locationY>
-        <connector>
-            <targetReference>AAREG_endRevision</targetReference>
-        </connector>
-        <flowName>AAREG_deactivateAgreement</flowName>
-        <inputAssignments>
-            <name>allowUnderReview</name>
-            <value>
-                <booleanValue>true</booleanValue>
-            </value>
-        </inputAssignments>
-        <inputAssignments>
-            <name>recordId</name>
-            <value>
-                <elementReference>recordId</elementReference>
             </value>
         </inputAssignments>
     </subflows>

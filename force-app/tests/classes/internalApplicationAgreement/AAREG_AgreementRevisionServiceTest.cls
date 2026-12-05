@@ -54,11 +54,9 @@ private class AAREG_AgreementRevisionServiceTest {
     }
 
     @IsTest
-    static void terminatedOutcomeIsRecordedAfterTheAgreementIsDeactivated() {
+    static void terminatedOutcomeDeactivatesAgreementAndAccess() {
         User caseworker = createCaseworker();
         Agreement__c agreement = insertAgreementUnderRevision(caseworker.Id);
-        agreement.Status__c = 'Deactivated';
-        update as system agreement;
 
         List<AAREG_AgreementRevisionService.EndRevisionResult> results;
         System.Test.startTest();
@@ -73,15 +71,78 @@ private class AAREG_AgreementRevisionServiceTest {
 
         Agreement__c stored = reload(agreement.Id);
         System.Assert.isTrue(results[0].ended, 'The revision should be ended');
-        System.Assert.areEqual('Deactivated', stored.Status__c, 'A terminated agreement stays deactivated');
+        System.Assert.areEqual('Deactivated', stored.Status__c, 'A terminated agreement is deactivated');
         System.Assert.isFalse(stored.isRevision__c, 'The agreement is no longer under revision');
         System.Assert.areEqual(AAREG_AgreementRevisionService.OUTCOME_TERMINATED, stored.LastRevisionOutcome__c);
+        System.Assert.isTrue(stored.AA_ConfirmedAgreementCancellation__c, 'The cancellation is confirmed');
+        System.Assert.areEqual(System.today(), stored.AA_ConfirmedAgreementCancellationDate__c);
+        System.Assert.isFalse(stored.APIAccess__c, 'API access is revoked');
+        System.Assert.isFalse(stored.OnlineAccess__c, 'Online access is revoked');
+        System.Assert.isFalse(stored.ExtractionAccess__c, 'Extraction access is revoked');
     }
 
     @IsTest
-    static void terminatedOutcomeIsRejectedUntilTheAgreementIsDeactivated() {
+    static void terminatedOutcomeCanKeepAccess() {
         User caseworker = createCaseworker();
         Agreement__c agreement = insertAgreementUnderRevision(caseworker.Id);
+        AAREG_AgreementRevisionService.EndRevisionRequest keepAccess = request(
+            agreement.Id,
+            AAREG_AgreementRevisionService.OUTCOME_TERMINATED,
+            REASON
+        );
+        keepAccess.keepAccess = true;
+
+        System.Test.startTest();
+        System.runAs(caseworker) {
+            AAREG_AgreementRevisionService.endRevision(
+                new List<AAREG_AgreementRevisionService.EndRevisionRequest>{ keepAccess }
+            );
+        }
+        System.Test.stopTest();
+
+        Agreement__c stored = reload(agreement.Id);
+        System.Assert.areEqual('Deactivated', stored.Status__c, 'A terminated agreement is deactivated');
+        System.Assert.isTrue(stored.isNoDeactivationAccess__c, 'The agreement records that access was kept');
+        System.Assert.isTrue(stored.APIAccess__c, 'API access is kept');
+        System.Assert.isTrue(stored.ExtractionAccess__c, 'Extraction access is kept');
+    }
+
+    @IsTest
+    static void staleScreenCannotEndARevisionThatChangedAfterItWasOpened() {
+        User caseworker = createCaseworker();
+        Agreement__c agreement = insertAgreementUnderRevision(caseworker.Id);
+        AAREG_AgreementRevisionService.EndRevisionRequest stale = request(
+            agreement.Id,
+            AAREG_AgreementRevisionService.OUTCOME_CONTINUED,
+            REASON
+        );
+        stale.expectedLastModified = stale.expectedLastModified.addSeconds(-5);
+
+        String message;
+        System.Test.startTest();
+        System.runAs(caseworker) {
+            try {
+                AAREG_AgreementRevisionService.endRevision(
+                    new List<AAREG_AgreementRevisionService.EndRevisionRequest>{ stale }
+                );
+            } catch (AAREG_AgreementRevisionService.RevisionException e) {
+                message = e.getMessage();
+            }
+        }
+        System.Test.stopTest();
+
+        Agreement__c stored = reload(agreement.Id);
+        System.Assert.isNotNull(message, 'A screen opened before the last change must be reloaded');
+        System.Assert.isTrue(stored.isRevision__c, 'The agreement stays under revision');
+        System.Assert.isNull(stored.LastRevisionOutcome__c, 'No outcome is recorded');
+    }
+
+    @IsTest
+    static void continuedOutcomeCannotReactivateADeactivatedAgreement() {
+        User caseworker = createCaseworker();
+        Agreement__c agreement = insertAgreementUnderRevision(caseworker.Id);
+        agreement.Status__c = 'Deactivated';
+        update as system agreement;
 
         String message;
         System.Test.startTest();
@@ -89,7 +150,7 @@ private class AAREG_AgreementRevisionServiceTest {
             try {
                 AAREG_AgreementRevisionService.endRevision(
                     new List<AAREG_AgreementRevisionService.EndRevisionRequest>{
-                        request(agreement.Id, AAREG_AgreementRevisionService.OUTCOME_TERMINATED, REASON)
+                        request(agreement.Id, AAREG_AgreementRevisionService.OUTCOME_CONTINUED, REASON)
                     }
                 );
             } catch (AAREG_AgreementRevisionService.RevisionException e) {
@@ -99,10 +160,9 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Test.stopTest();
 
         Agreement__c stored = reload(agreement.Id);
-        System.Assert.isNotNull(message, 'A terminated outcome needs a completed deactivation');
-        System.Assert.isTrue(stored.isRevision__c, 'The agreement stays under revision');
-        System.Assert.areEqual('Under review', stored.Status__c, 'The status is unchanged');
-        System.Assert.isNull(stored.LastRevisionOutcome__c, 'No outcome is recorded');
+        System.Assert.isNotNull(message, 'Only agreements under review can end a revision');
+        System.Assert.areEqual('Deactivated', stored.Status__c, 'The deactivated status is kept');
+        System.Assert.isTrue(stored.isRevision__c, 'The revision flag is unchanged');
     }
 
     @IsTest
@@ -190,8 +250,15 @@ private class AAREG_AgreementRevisionServiceTest {
         }
         insert agreements;
         List<AAREG_AgreementRevisionService.EndRevisionRequest> requests = new List<AAREG_AgreementRevisionService.EndRevisionRequest>();
-        for (Agreement__c agreement : agreements) {
-            requests.add(request(agreement.Id, AAREG_AgreementRevisionService.OUTCOME_CONTINUED, REASON));
+        for (Agreement__c agreement : [SELECT Id, LastModifiedDate FROM Agreement__c WITH SYSTEM_MODE]) {
+            requests.add(
+                request(
+                    agreement.Id,
+                    AAREG_AgreementRevisionService.OUTCOME_CONTINUED,
+                    REASON,
+                    agreement.LastModifiedDate
+                )
+            );
         }
 
         List<AAREG_AgreementRevisionService.EndRevisionResult> results;
@@ -218,13 +285,16 @@ private class AAREG_AgreementRevisionServiceTest {
         Agreement__c agreement = insertAgreementUnderRevision(UserInfo.getUserId());
 
         Boolean denied = false;
+        AAREG_AgreementRevisionService.EndRevisionRequest continued = request(
+            agreement.Id,
+            AAREG_AgreementRevisionService.OUTCOME_CONTINUED,
+            REASON
+        );
         System.Test.startTest();
         System.runAs(minimumAccessUser) {
             try {
                 AAREG_AgreementRevisionService.endRevision(
-                    new List<AAREG_AgreementRevisionService.EndRevisionRequest>{
-                        request(agreement.Id, AAREG_AgreementRevisionService.OUTCOME_CONTINUED, REASON)
-                    }
+                    new List<AAREG_AgreementRevisionService.EndRevisionRequest>{ continued }
                 );
             } catch (AAREG_AgreementRevisionService.RevisionException e) {
                 denied = true;
@@ -241,10 +311,25 @@ private class AAREG_AgreementRevisionServiceTest {
         String outcome,
         String reason
     ) {
+        return request(
+            agreementId,
+            outcome,
+            reason,
+            [SELECT LastModifiedDate FROM Agreement__c WHERE Id = :agreementId WITH SYSTEM_MODE].LastModifiedDate
+        );
+    }
+
+    private static AAREG_AgreementRevisionService.EndRevisionRequest request(
+        Id agreementId,
+        String outcome,
+        String reason,
+        Datetime expectedLastModified
+    ) {
         AAREG_AgreementRevisionService.EndRevisionRequest request = new AAREG_AgreementRevisionService.EndRevisionRequest();
         request.agreementId = agreementId;
         request.outcome = outcome;
         request.reason = reason;
+        request.expectedLastModified = expectedLastModified;
         return request;
     }
 
@@ -265,7 +350,18 @@ private class AAREG_AgreementRevisionServiceTest {
 
     private static Agreement__c reload(Id agreementId) {
         return [
-            SELECT Status__c, isRevision__c, lastRevisionDate__c, LastRevisionOutcome__c, LastRevisionReason__c
+            SELECT
+                Status__c,
+                isRevision__c,
+                lastRevisionDate__c,
+                LastRevisionOutcome__c,
+                LastRevisionReason__c,
+                AA_ConfirmedAgreementCancellation__c,
+                AA_ConfirmedAgreementCancellationDate__c,
+                APIAccess__c,
+                OnlineAccess__c,
+                ExtractionAccess__c,
+                isNoDeactivationAccess__c
             FROM Agreement__c
             WHERE Id = :agreementId
         ];
