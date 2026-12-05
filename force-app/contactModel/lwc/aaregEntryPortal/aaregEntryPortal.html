@@ -3,10 +3,10 @@
     <template lwc:if={showPortal}>
         <main class="portal" aria-labelledby="portal-heading">
             <header class="intro">
-                <h1 id="portal-heading" class="navds-heading navds-heading--xlarge">
+                <h1 id="portal-heading" class="aksel-heading aksel-heading--xlarge">
                     Brukerstøtte og søknad om tilgang til Aa-registeret
                 </h1>
-                <p class="navds-body-long lead">Hvordan vil du bruke tjenesten?</p>
+                <p class="aksel-body-long lead">Hvordan vil du bruke tjenesten?</p>
             </header>
 
             <template lwc:if={message}>
@@ -19,7 +19,7 @@
                         <li key={role.roleKey} class="role">
                             <a
                                 href={role.href}
-                                class="navds-panel navds-link-panel navds-panel--border role-link"
+                                class="aksel-panel aksel-link-panel aksel-panel--border role-link"
                                 data-role={role.roleKey}
                                 onclick={handleRole}
                             >
@@ -27,14 +27,14 @@
                                     <c-aareg-icon name={role.icon}></c-aareg-icon>
                                 </span>
                                 <span class="role-text">
-                                    <span class="navds-link-panel__title navds-heading navds-heading--small role-title"
+                                    <span class="aksel-link-panel__title aksel-heading aksel-heading--small role-title"
                                         >{role.title}</span
                                     >
-                                    <span class="navds-link-panel__description navds-body-long role-description"
+                                    <span class="aksel-link-panel__description aksel-body-long role-description"
                                         >{role.description}</span
                                     >
                                 </span>
-                                <c-aareg-icon class="navds-link-panel__chevron" name="ChevronRight"></c-aareg-icon>
+                                <c-aareg-icon class="aksel-link-panel__chevron" name="ChevronRight"></c-aareg-icon>
                             </a>
                         </li>
                     </template>

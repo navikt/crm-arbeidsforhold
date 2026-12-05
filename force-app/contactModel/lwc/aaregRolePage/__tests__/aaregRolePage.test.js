@@ -4,11 +4,14 @@ import decide from '@salesforce/apex/AAREG_EntryPortalController.decide';
 import getOrganizations from '@salesforce/apex/AAREG_EntryPortalController.getOrganizations';
 import { CurrentPageReference, getNavigateCalls, resetNavigateCalls } from 'lightning/navigation';
 import { readContext, rememberContext } from 'c/aaregPortalContext';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 jest.mock('@salesforce/apex/AAREG_EntryPortalController.decide', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AAREG_EntryPortalController.getOrganizations', () => ({ default: jest.fn() }), {
     virtual: true
 });
+
+jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }));
 
 const ORGANIZATIONS = [{ organizationNumber: '910000001', name: 'Bedrift AS' }];
 const granted = (capabilities, organizationNumber = '910000001') => ({
@@ -245,5 +248,14 @@ describe('c-aareg-role-page', () => {
 
         expect(readContext()).toEqual({});
         expect(getNavigateCalls()).toEqual([{ type: 'comm__namedPage', attributes: { name: 'Home' }, state: {} }]);
+    });
+
+    it('loads the Aksel styles for the portal page', async () => {
+        loadAkselStyles.mockClear();
+        decide.mockResolvedValue(granted(['APPLICATION']));
+        getOrganizations.mockResolvedValue(ORGANIZATIONS);
+        await mount();
+
+        expect(loadAkselStyles).toHaveBeenCalled();
     });
 });

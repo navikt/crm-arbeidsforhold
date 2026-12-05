@@ -5,6 +5,7 @@ import getOrganizations from '@salesforce/apex/AAREG_ContactModelPortalControlle
 import getProfile from '@salesforce/apex/AAREG_ContactModelPortalController.getProfile';
 import saveAddress from '@salesforce/apex/AAREG_ContactModelPortalController.saveAddress';
 import { rememberContext } from 'c/aaregPortalContext';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 jest.mock('@salesforce/apex/AAREG_ContactModelPortalController.getSettings', () => ({ default: jest.fn() }), {
     virtual: true
@@ -18,6 +19,8 @@ jest.mock('@salesforce/apex/AAREG_ContactModelPortalController.getProfile', () =
 jest.mock('@salesforce/apex/AAREG_ContactModelPortalController.saveAddress', () => ({ default: jest.fn() }), {
     virtual: true
 });
+
+jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }));
 
 const ORGANIZATIONS = [{ organizationNumber: '889640782', name: 'Arbeids- og velferdsetaten' }];
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -198,5 +201,13 @@ describe('c-aareg-my-profile', () => {
 
         expect(byId(element, 'disabled')).not.toBeNull();
         expect(getOrganizations).not.toHaveBeenCalled();
+    });
+
+    it('loads the Aksel styles for the portal page', async () => {
+        loadAkselStyles.mockClear();
+        getOrganizations.mockResolvedValue(ORGANIZATIONS);
+        await mount();
+
+        expect(loadAkselStyles).toHaveBeenCalled();
     });
 });

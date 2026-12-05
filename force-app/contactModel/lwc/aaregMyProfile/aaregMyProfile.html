@@ -1,7 +1,7 @@
 <template>
     <main class="profile" aria-labelledby="profile-heading">
-        <h1 id="profile-heading" class="navds-heading navds-heading--xlarge heading">Min profil</h1>
-        <p class="navds-body-long lead">Vel først kven det gjeld. Du ser berre adressa for konteksten du har valt.</p>
+        <h1 id="profile-heading" class="aksel-heading aksel-heading--xlarge heading">Min profil</h1>
+        <p class="aksel-body-long lead">Vel først kven det gjeld. Du ser berre adressa for konteksten du har valt.</p>
 
         <template lwc:if={loading}>
             <c-aareg-loader data-id="loading" label="Hentar …"></c-aareg-loader>
@@ -36,7 +36,7 @@
             ></c-aareg-org-selector>
 
             <template lwc:if={nothingSelected}>
-                <p class="navds-body-long placeholder" data-id="choose-first">
+                <p class="aksel-body-long placeholder" data-id="choose-first">
                     Ingen opplysningar blir viste før du har valt «Meg selv» eller ein organisasjon. Vi stadfestar rolla
                     di i Altinn kvar gong du vel ein organisasjon.
                 </p>
@@ -55,9 +55,9 @@
             </template>
 
             <template lwc:if={showForm}>
-                <form class="navds-panel navds-panel--border card" onsubmit={handleSave} data-id="form" novalidate>
-                    <h2 class="navds-heading navds-heading--medium card-heading">{contextHeading}</h2>
-                    <p class="navds-body-long hint">{contextExplanation}</p>
+                <form class="aksel-panel aksel-panel--border card" onsubmit={handleSave} data-id="form" novalidate>
+                    <h2 class="aksel-heading aksel-heading--medium card-heading">{contextHeading}</h2>
+                    <p class="aksel-body-long hint">{contextExplanation}</p>
                     <c-aareg-text-field
                         class="field"
                         data-id="email"
@@ -80,12 +80,13 @@
                     ></c-aareg-text-field>
                     <div class="actions">
                         <button
-                            class="navds-button navds-button--primary"
+                            data-variant="primary"
+                            class="aksel-button"
                             type="submit"
                             disabled={saving}
                             data-id="save"
                         >
-                            <span class="navds-label">Lagre adressa</span>
+                            <span class="aksel-label">Lagre adressa</span>
                         </button>
                     </div>
                     <template lwc:if={saved}>
