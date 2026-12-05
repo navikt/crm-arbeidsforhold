@@ -252,6 +252,7 @@ public without sharing class AAREG_ApplicationController {
         submission.Id = application.Id;
         update sanitizeApplicationForDml(submission);
         P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequestId, application.Id);
+        AAREG_CustomerLetterCopyJob.enqueue(AAREG_LetterDocuments.Kind.APPLICATION, new Set<Id>{ application.Id });
         AAREG_ContactModelShadowWriteJob.enqueueForCurrentUser(application.Id);
         return application.Id;
     }

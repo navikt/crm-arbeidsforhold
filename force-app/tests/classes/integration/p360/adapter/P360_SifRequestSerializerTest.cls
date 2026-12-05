@@ -55,6 +55,66 @@ private class P360_SifRequestSerializerTest {
     }
 
     /**
+     * Sends the caseworker's NAV ident as the case's responsible person, and leaves it out when there is none.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseResponsiblePersonIsIdentifiedByNavIdent() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            P360_CreateCaseRequestDto withCaseworker = new P360_CreateCaseRequestDto();
+            withCaseworker.title = 'Synthetic case';
+            withCaseworker.responsiblePersonIdNumber = 'X123456';
+            P360_CreateCaseRequestDto withoutCaseworker = new P360_CreateCaseRequestDto();
+            withoutCaseworker.title = 'Synthetic case';
+
+            System.Assert.areEqual(
+                'X123456',
+                parameter(P360_SifRequestSerializer.createCase(withCaseworker)).get('ResponsiblePersonIdNumber')
+            );
+            System.Assert.isFalse(
+                parameter(P360_SifRequestSerializer.createCase(withoutCaseworker))
+                    .containsKey('ResponsiblePersonIdNumber'),
+                'A new application without a caseworker has no responsible person.'
+            );
+        }
+    }
+
+    /**
+     * Identifies the case to update by its case number and either sets or removes the responsible person.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseUpdateSetsOrRemovesResponsiblePerson() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            P360_UpdateCaseRequestDto assign = new P360_UpdateCaseRequestDto();
+            assign.caseNumber = '26/00042';
+            assign.responsiblePersonIdNumber = 'X123456';
+            P360_UpdateCaseRequestDto remove = new P360_UpdateCaseRequestDto();
+            remove.caseNumber = '26/00042';
+            remove.removeResponsiblePerson = true;
+
+            System.Assert.areEqual(
+                new Map<String, Object>{ 'CaseNumber' => '26/00042', 'ResponsiblePersonIdNumber' => 'X123456' },
+                parameter(P360_SifRequestSerializer.updateCase(assign))
+            );
+            System.Assert.areEqual(
+                new Map<String, Object>{ 'CaseNumber' => '26/00042', 'RemoveResponsiblePerson' => true },
+                parameter(P360_SifRequestSerializer.updateCase(remove))
+            );
+        }
+    }
+
+    private static Map<String, Object> parameter(String body) {
+        return (Map<String, Object>) ((Map<String, Object>) JSON.deserializeUntyped(body)).get('parameter');
+    }
+
+    /**
      * Serializes document identity and file parameters without applying context or service defaults.
      *
      * @since 2026-11
@@ -105,6 +165,45 @@ private class P360_SifRequestSerializerTest {
     }
 
     /**
+     * Serializes unregistered document contacts with role and organisation identity, omitting blank values.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void documentContactsCarryRoleNameAndOrganisationNumber() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            P360_UnregisteredContactParameterDto contact = new P360_UnregisteredContactParameterDto();
+            contact.role = 'Mottaker';
+            contact.contactName = 'Syntetisk Kommune';
+            contact.referenceNumber = '999999999';
+            contact.zipCode = '0001';
+            P360_CreateDocumentRequestDto request = new P360_CreateDocumentRequestDto();
+            request.unregisteredContacts = new List<P360_UnregisteredContactParameterDto>{ contact };
+            Map<String, Object> parameter = (Map<String, Object>) ((Map<String, Object>) JSON.deserializeUntyped(
+                    P360_SifRequestSerializer.createDocument(request)
+                ))
+                .get('parameter');
+            System.Test.stopTest();
+
+            System.Assert.areEqual(
+                new List<Object>{
+                    new Map<String, Object>{
+                        'Role' => 'Mottaker',
+                        'ContactName' => 'Syntetisk Kommune',
+                        'ReferenceNumber' => '999999999',
+                        'ZipCode' => '0001'
+                    }
+                },
+                parameter.get('UnregisteredContacts'),
+                'Expected the recipient with only the supplied values.'
+            );
+        }
+    }
+
+    /**
      * Omits empty collections and missing identities rather than supplying defaults.
      *
      * @since 2026-11
@@ -123,6 +222,7 @@ private class P360_SifRequestSerializerTest {
             );
             P360_CreateDocumentRequestDto documentRequest = new P360_CreateDocumentRequestDto();
             documentRequest.files = new List<P360_FileParameterDto>();
+            documentRequest.unregisteredContacts = new List<P360_UnregisteredContactParameterDto>();
             Map<String, Object> documentEnvelope = (Map<String, Object>) JSON.deserializeUntyped(
                 P360_SifRequestSerializer.createDocument(documentRequest)
             );

@@ -264,4 +264,28 @@ public with sharing class AAREG_MyApplicationsController {
     private static String translateStatusForTest(String status) {
         return translateStatus(status);
     }
+
+    /**
+     * Returns the download URLs of the customer copies of the given applications. Only copies filed on applications
+     * the running user can see are returned.
+     * Result is cacheable (`cacheable=true`).
+     *
+     * @param applicationIds Applications to find copies for.
+     * @return Download URL per application id, for applications with a copy.
+     * @throws AuraHandledException When the copies cannot be read.
+     * @since December 2026
+     */
+    @AuraEnabled(cacheable=true)
+    public static Map<Id, String> getApplicationCopyUrls(List<Id> applicationIds) {
+        try {
+            return applicationIds == null
+                ? new Map<Id, String>()
+                : AAREG_CustomerLetterCopyService.downloadUrls(
+                      AAREG_LetterDocuments.Kind.APPLICATION,
+                      new Set<Id>(applicationIds)
+                  );
+        } catch (Exception e) {
+            throw new AuraHandledException('Error retrieving the application copies.');
+        }
+    }
 }

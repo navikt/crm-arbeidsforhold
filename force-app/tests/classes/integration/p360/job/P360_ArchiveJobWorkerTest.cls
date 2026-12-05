@@ -30,7 +30,7 @@ private class P360_ArchiveJobWorkerTest {
     }
 
     /**
-     * Verifies that a non-retryable failure (the default HTTP transport is not implemented yet)
+     * Verifies that a non-retryable failure (the default HTTP transport has no Named Credential configured)
      * moves the job straight to Manual Review, without waiting for retries.
      *
      * @since 2026-09
@@ -61,7 +61,7 @@ private class P360_ArchiveJobWorkerTest {
                 'Expected a non-retryable error to require manual review.'
             );
             System.Assert.areEqual(
-                'P360_TransportException',
+                'P360_ConfigException',
                 job.Last_Error_Code__c,
                 'Expected the exception type name as the error code.'
             );
@@ -74,7 +74,7 @@ private class P360_ArchiveJobWorkerTest {
 
     /**
      * Verifies the runnable submission path: submitting an application queues one archive job, and the worker
-     * sends the generated application summary and the submitted attachment through the configured RPC client.
+     * sends the generated application document and the submitted attachment through the configured RPC client.
      *
      * @since 2026-11
      */
@@ -97,7 +97,12 @@ private class P360_ArchiveJobWorkerTest {
         Id applicationId;
         System.runAs(applicant) {
             applicationId = AAREG_ApplicationController.processApplication(
-                new Application__c(Account__c = account.Id, IsConfirmationEmailSent__c = true),
+                new Application__c(
+                    Account__c = account.Id,
+                    AccountName__c = account.Name,
+                    OrganizationNumber__c = account.INT_OrganizationNumber__c,
+                    IsConfirmationEmailSent__c = true
+                ),
                 new List<ApplicationBasisCode__c>(),
                 new List<RelatedContact__c>(),
                 attachmentBase64,
@@ -133,12 +138,16 @@ private class P360_ArchiveJobWorkerTest {
         );
         System.Assert.areEqual('26/00001', documentParameter.get('CaseNumber'));
         List<Object> files = (List<Object>) documentParameter.get('Files');
-        System.Assert.areEqual(2, files.size(), 'Expected the application summary and the attachment.');
-        Map<String, Object> summary = (Map<String, Object>) files[0];
-        System.Assert.areEqual('txt', summary.get('Format'));
+        System.Assert.areEqual(2, files.size(), 'Expected the application document and the attachment.');
+        Map<String, Object> applicationDocument = (Map<String, Object>) files[0];
+        System.Assert.areEqual('html', applicationDocument.get('Format'), 'P360 converts the HTML to PDF/A.');
+        Application__c submitted = [SELECT Name FROM Application__c WHERE Id = :applicationId WITH SYSTEM_MODE];
+        System.Assert.areEqual('Søknad ' + submitted.Name, applicationDocument.get('Title'));
+        String html = EncodingUtil.base64Decode((String) applicationDocument.get('Base64Data')).toString();
+        System.Assert.isTrue(html.startsWith('<!DOCTYPE html>'), 'The application must be a readable HTML document.');
         System.Assert.isTrue(
-            EncodingUtil.base64Decode((String) summary.get('Base64Data')).toString().contains(applicationId),
-            'The summary must identify the submitted application.'
+            html.contains('<th scope="row">Deres referanse</th><td>' + submitted.Name + '</td>'),
+            'The document must identify the submitted application.'
         );
         Map<String, Object> attachment = (Map<String, Object>) files[1];
         System.Assert.areEqual('vedlegg.pdf', attachment.get('Title'));
@@ -211,8 +220,8 @@ private class P360_ArchiveJobWorkerTest {
         System.Assert.areEqual('ManualReview', payload.get('status'));
         System.Assert.areEqual(correlationId, payload.get('correlationId'));
         System.Assert.areEqual(4, payload.size());
-        System.Assert.isFalse(savedLog.Log_Message__c.contains('not implemented yet'));
-        System.Assert.isFalse(savedLog.Pay_Load__c.contains('not implemented yet'));
+        System.Assert.isFalse(savedLog.Log_Message__c.contains('Named_Credential_Name__c'));
+        System.Assert.isFalse(savedLog.Pay_Load__c.contains('Named_Credential_Name__c'));
     }
 
     /**
@@ -229,7 +238,11 @@ private class P360_ArchiveJobWorkerTest {
         System.runAs(processingUser) {
             Access_Request__c accessRequest = new Access_Request__c();
             insert as system accessRequest;
-            Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+            Application__c application = new Application__c(
+                Access_Request__c = accessRequest.Id,
+                AccountName__c = 'Fylke',
+                OrganizationNumber__c = '929882989'
+            );
             insert as system application;
             ContentVersion attachment = new ContentVersion(
                 Title = 'attachment',
@@ -566,7 +579,11 @@ private class P360_ArchiveJobWorkerTest {
         System.runAs(processingUser) {
             Access_Request__c accessRequest = new Access_Request__c();
             insert as system accessRequest;
-            Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+            Application__c application = new Application__c(
+                Access_Request__c = accessRequest.Id,
+                AccountName__c = 'Fylke',
+                OrganizationNumber__c = '929882989'
+            );
             insert as system application;
             for (Integer i = 0; i < 4; i++) {
                 insertAttachment(application.Id, 1500000);
@@ -608,8 +625,16 @@ private class P360_ArchiveJobWorkerTest {
     static void createdCaseNumberIsReusedByNextApplicationOnSameAccessRequest() {
         User processingUser = createProcessingUser();
         Access_Request__c accessRequest = capturingAccessRequest(processingUser);
-        Application__c first = new Application__c(Access_Request__c = accessRequest.Id);
-        Application__c second = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c first = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
+        Application__c second = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         System.runAs(processingUser) {
             insert as system new List<Application__c>{ first, second };
         }
@@ -644,7 +669,11 @@ private class P360_ArchiveJobWorkerTest {
     static void retryAfterDocumentFailureReusesCaseCreatedInFailedAttempt() {
         User processingUser = createProcessingUser();
         Access_Request__c accessRequest = capturingAccessRequest(processingUser);
-        Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         System.runAs(processingUser) {
             insert as system application;
         }
@@ -688,8 +717,16 @@ private class P360_ArchiveJobWorkerTest {
     static void applicationsOnSameAccessRequestInOneBatchShareOneCase() {
         User processingUser = createProcessingUser();
         Access_Request__c accessRequest = capturingAccessRequest(processingUser);
-        Application__c first = new Application__c(Access_Request__c = accessRequest.Id);
-        Application__c second = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c first = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
+        Application__c second = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         System.runAs(processingUser) {
             insert as system new List<Application__c>{ first, second };
         }
@@ -716,6 +753,230 @@ private class P360_ArchiveJobWorkerTest {
             [SELECT P360_Case_Number__c FROM Access_Request__c WHERE Id = :accessRequest.Id WITH SYSTEM_MODE]
             .P360_Case_Number__c
         );
+    }
+
+    /**
+     * Verifies that a decision is archived as a readable HTML letter in the access request's existing P360 case.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void decisionIsArchivedAsHtmlLetterInExistingCase() {
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = '26/00042');
+        Application_Decision__c decision = insertDecision(accessRequest.Id);
+
+        System.Test.startTest();
+        Id jobId = queueDecisionJob(accessRequest.Id, decision.Id);
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        P360_Archive_Job__c job = [
+            SELECT Status__c, Last_Error_Message__c
+            FROM P360_Archive_Job__c
+            WHERE Id = :jobId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Succeeded', job.Status__c, 'Archive job failed: ' + job.Last_Error_Message__c);
+        System.Assert.areEqual(new List<String>{ 'CreateDocument' }, capturedOperations());
+        Map<String, Object> documentParameter = P360_CapturingRpcClient.parameter(0);
+        System.Assert.areEqual('26/00042', documentParameter.get('CaseNumber'));
+        Application_Decision__c saved = [
+            SELECT Name, Status__c
+            FROM Application_Decision__c
+            WHERE Id = :decision.Id
+            WITH SYSTEM_MODE
+        ];
+        List<Object> files = (List<Object>) documentParameter.get('Files');
+        System.Assert.areEqual(1, files.size());
+        Map<String, Object> letter = (Map<String, Object>) files[0];
+        System.Assert.areEqual('html', letter.get('Format'));
+        System.Assert.areEqual('Vedtak ' + saved.Name, letter.get('Title'));
+        String html = EncodingUtil.base64Decode((String) letter.get('Base64Data')).toString();
+        System.Assert.isTrue(
+            html.contains('Søknaden er ' + saved.Status__c.toLowerCase() + '.'),
+            'The letter must state the outcome.'
+        );
+        System.Assert.isTrue(html.contains('Kontroll av førerkort'), 'The letter must list the granted purpose.');
+    }
+
+    /**
+     * Verifies that a decision waits for the application's P360 case instead of creating a second case.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void decisionWaitsForApplicationCase() {
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        Application_Decision__c decision = insertDecision(accessRequest.Id);
+
+        System.Test.startTest();
+        Id jobId = queueDecisionJob(accessRequest.Id, decision.Id);
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        P360_Archive_Job__c job = [
+            SELECT Status__c, Next_Attempt_Date__c
+            FROM P360_Archive_Job__c
+            WHERE Id = :jobId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Failed', job.Status__c, 'The decision must be retried once the case exists.');
+        System.Assert.isNotNull(job.Next_Attempt_Date__c);
+        System.Assert.isTrue(P360_CapturingRpcClient.requests.isEmpty(), 'No P360 call may be made without a case.');
+    }
+
+    /**
+     * Verifies that an agreement is archived as a readable HTML document in the access request's P360 case.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void agreementIsArchivedAsHtmlDocumentInExistingCase() {
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = '26/00042');
+        Application_Decision__c decision = insertDecision(accessRequest.Id);
+        Application_Decision__c savedDecision = [
+            SELECT Application__c
+            FROM Application_Decision__c
+            WHERE Id = :decision.Id
+            WITH SYSTEM_MODE
+        ];
+        Agreement__c agreement = new Agreement__c(
+            Application__c = savedDecision.Application__c,
+            Access_Request__c = accessRequest.Id,
+            Status__c = 'Active',
+            APIAccess__c = true
+        );
+        insert as system agreement;
+        Application_Decision_Details__c detail = [
+            SELECT Id
+            FROM Application_Decision_Details__c
+            WHERE Application_Decision__c = :decision.Id
+            WITH SYSTEM_MODE
+        ];
+        update as system new Application_Decision_Details__c(Id = detail.Id, Agreement__c = agreement.Id);
+
+        System.Test.startTest();
+        Id jobId = P360_ArchiveJobService.getOrCreateAgreementDocumentJob(accessRequest.Id, agreement.Id, 'corr-agr')
+            .Id;
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        P360_Archive_Job__c job = [
+            SELECT Status__c, Last_Error_Message__c
+            FROM P360_Archive_Job__c
+            WHERE Id = :jobId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Succeeded', job.Status__c, 'Archive job failed: ' + job.Last_Error_Message__c);
+        System.Assert.areEqual(new List<String>{ 'CreateDocument' }, capturedOperations());
+        Map<String, Object> documentParameter = P360_CapturingRpcClient.parameter(0);
+        System.Assert.areEqual('26/00042', documentParameter.get('CaseNumber'));
+        Agreement__c saved = [SELECT Name FROM Agreement__c WHERE Id = :agreement.Id WITH SYSTEM_MODE];
+        Map<String, Object> file = (Map<String, Object>) ((List<Object>) documentParameter.get('Files'))[0];
+        System.Assert.areEqual('html', file.get('Format'));
+        System.Assert.areEqual('Avtale ' + saved.Name, file.get('Title'));
+        String html = EncodingUtil.base64Decode((String) file.get('Base64Data')).toString();
+        System.Assert.isTrue(html.contains('<li>Integrert oppslag (API)</li>'), 'Granted access must be listed.');
+        System.Assert.isTrue(
+            html.contains('Kontroll av førerkort'),
+            'Purposes linked to the agreement must be listed.'
+        );
+    }
+
+    /**
+     * Verifies that a decision is never filed in the P360 case of another access request than its application's.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void decisionIsNotFiledInAnotherApplicantsCase() {
+        User processingUser = createProcessingUser();
+        Access_Request__c decisionAccessRequest = capturingAccessRequest(processingUser);
+        Access_Request__c otherAccessRequest = new Access_Request__c(P360_Case_Number__c = '26/00099');
+        insert as system otherAccessRequest;
+        Application_Decision__c decision = insertDecision(decisionAccessRequest.Id);
+
+        System.Test.startTest();
+        Id jobId = queueDecisionJob(otherAccessRequest.Id, decision.Id);
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        assertStoppedWithoutP360Call(jobId);
+    }
+
+    /**
+     * Verifies that an agreement is never filed in the P360 case of another access request than its own.
+     *
+     * @since 2026-11
+     */
+    @IsTest
+    static void agreementIsNotFiledInAnotherApplicantsCase() {
+        User processingUser = createProcessingUser();
+        Access_Request__c agreementAccessRequest = capturingAccessRequest(processingUser);
+        Access_Request__c otherAccessRequest = new Access_Request__c(P360_Case_Number__c = '26/00099');
+        insert as system otherAccessRequest;
+        Agreement__c agreement = new Agreement__c(Access_Request__c = agreementAccessRequest.Id, Status__c = 'Active');
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        insert as system agreement;
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+
+        System.Test.startTest();
+        Id jobId = P360_ArchiveJobService.getOrCreateAgreementDocumentJob(
+                otherAccessRequest.Id,
+                agreement.Id,
+                'corr-agr'
+            )
+            .Id;
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        assertStoppedWithoutP360Call(jobId);
+    }
+
+    private static void assertStoppedWithoutP360Call(Id jobId) {
+        P360_Archive_Job__c job = [
+            SELECT Status__c, Last_Error_Code__c
+            FROM P360_Archive_Job__c
+            WHERE Id = :jobId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Manual Review', job.Status__c, 'A mismatched case must be reviewed by a person.');
+        System.Assert.areEqual('P360_ContractException', job.Last_Error_Code__c);
+        System.Assert.isTrue(
+            P360_CapturingRpcClient.requests.isEmpty(),
+            'No document may be sent to another applicant\'s case.'
+        );
+    }
+
+    private static Application_Decision__c insertDecision(Id accessRequestId) {
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequestId,
+            ApplicationSubmittedDate__c = Date.newInstance(2026, 1, 5),
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
+        insert as system application;
+        Application_Decision__c decision = new Application_Decision__c(
+            Application__c = application.Id,
+            Decision_date__c = Date.newInstance(2026, 2, 10)
+        );
+        insert as system decision;
+        insert as system new Application_Decision_Details__c(
+            Application_Decision__c = decision.Id,
+            Approved__c = true,
+            Purpose__c = 'Kontroll av førerkort',
+            API_Access__c = true
+        );
+        return decision;
+    }
+
+    private static Id queueDecisionJob(Id accessRequestId, Id decisionId) {
+        return P360_ArchiveJobService.getOrCreateDecisionDocumentJob(accessRequestId, decisionId, 'corr-decision').Id;
     }
 
     private static Access_Request__c capturingAccessRequest(User owner) {
@@ -771,7 +1032,11 @@ private class P360_ArchiveJobWorkerTest {
     private static Id claimedJobId(String correlationId) {
         Access_Request__c accessRequest = new Access_Request__c();
         insert as system accessRequest;
-        Application__c application = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989'
+        );
         insert as system application;
 
         P360_Archive_Job__c job = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(

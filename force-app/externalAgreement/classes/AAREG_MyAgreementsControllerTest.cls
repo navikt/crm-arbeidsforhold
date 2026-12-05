@@ -953,4 +953,50 @@ public class AAREG_MyAgreementsControllerTest {
         System.Assert.isNotNull(resultWithApp, 'Result list should be returned for application branch.');
         System.Assert.isNotNull(resultWithoutApp, 'Result list should be returned for delete branch.');
     }
+
+    /**
+     * Customers can download the stored copies of their agreement and of the letter that ended it.
+     *
+     * @since December 2026
+     */
+    @IsTest
+    static void agreementLetterUrlsOfferTheAgreementAndTerminationLetters() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Agreement__c agreement = [SELECT Id, Status__c FROM Agreement__c LIMIT 1];
+        Id agreementCopyId = AAREG_CustomerLetterCopyService.saveCopy(
+            AAREG_LetterDocuments.Kind.AGREEMENT,
+            agreement.Id
+        );
+        System.Assert.isNull(
+            AAREG_CustomerLetterCopyService.saveCopy(AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION, agreement.Id),
+            'An active agreement cannot produce a termination copy.'
+        );
+        agreement.Status__c = 'Deactivated';
+        update as system agreement;
+        Id terminationCopyId = AAREG_CustomerLetterCopyService.saveCopy(
+            AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
+            agreement.Id
+        );
+        System.Assert.isNotNull(terminationCopyId, 'A deactivated agreement produces a termination copy.');
+        Map<Id, Id> documentIds = new Map<Id, Id>();
+        for (ContentVersion copy : [
+            SELECT Id, ContentDocumentId
+            FROM ContentVersion
+            WHERE Id IN (:agreementCopyId, :terminationCopyId)
+            WITH SYSTEM_MODE
+        ]) {
+            documentIds.put(copy.Id, copy.ContentDocumentId);
+        }
+
+        System.Test.startTest();
+        List<AAREG_MyAgreementsController.AgreementLetterUrls> result = AAREG_MyAgreementsController.getAgreementLetterUrls(
+            new List<Id>{ agreement.Id }
+        );
+        System.Test.stopTest();
+
+        System.Assert.areEqual(1, result.size());
+        System.Assert.areEqual(agreement.Id, result[0].agreementId);
+        System.Assert.isTrue(result[0].agreementUrl.contains(documentIds.get(agreementCopyId)));
+        System.Assert.isTrue(result[0].terminationUrl.contains(documentIds.get(terminationCopyId)));
+    }
 }

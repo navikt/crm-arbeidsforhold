@@ -18,4 +18,7 @@ public class P360_ArchiveResponseDto {
 
     /** External P360 document id or equivalent archive document reference. */
     public String externalDocumentId;
+
+    /** True when P360 did not know the requested responsible person and the case was filed without one. */
+    public Boolean responsiblePersonSkipped = false;
 }

@@ -537,4 +537,58 @@ public with sharing class AAREG_MyAgreementsController {
     static String translateStatusForTest(String status) {
         return translateStatus(status);
     }
+
+    /**
+     * Download URLs of the customer copies of an agreement's letters.
+     */
+    public class AgreementLetterUrls {
+        /** Agreement id. */
+        @AuraEnabled
+        public Id agreementId;
+        /** Download URL of the agreement letter, or `null` when there is no copy. */
+        @AuraEnabled
+        public String agreementUrl;
+        /** Download URL of the termination letter, or `null` when there is no copy. */
+        @AuraEnabled
+        public String terminationUrl;
+    }
+
+    /**
+     * Returns the download URLs of the customer copies of the agreement and termination letters. Only copies filed on
+     * agreements the running user can see are returned.
+     * Result is cacheable (`cacheable=true`); the calling LWC must invoke `refreshApex()` to force a refresh.
+     *
+     * @param agreementIds Agreements to find copies for.
+     * @return One entry per agreement id.
+     * @throws AuraHandledException When the copies cannot be read.
+     * @since December 2026
+     */
+    @AuraEnabled(cacheable=true)
+    public static List<AgreementLetterUrls> getAgreementLetterUrls(List<Id> agreementIds) {
+        List<AgreementLetterUrls> result = new List<AgreementLetterUrls>();
+        if (agreementIds == null || agreementIds.isEmpty()) {
+            return result;
+        }
+        try {
+            Set<Id> ids = new Set<Id>(agreementIds);
+            Map<Id, String> agreementUrls = AAREG_CustomerLetterCopyService.downloadUrls(
+                AAREG_LetterDocuments.Kind.AGREEMENT,
+                ids
+            );
+            Map<Id, String> terminationUrls = AAREG_CustomerLetterCopyService.downloadUrls(
+                AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
+                ids
+            );
+            for (Id agreementId : ids) {
+                AgreementLetterUrls urls = new AgreementLetterUrls();
+                urls.agreementId = agreementId;
+                urls.agreementUrl = agreementUrls.get(agreementId);
+                urls.terminationUrl = terminationUrls.get(agreementId);
+                result.add(urls);
+            }
+            return result;
+        } catch (Exception e) {
+            throw new AuraHandledException('Error retrieving the agreement copies.');
+        }
+    }
 }

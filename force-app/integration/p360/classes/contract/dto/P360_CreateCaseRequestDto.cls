@@ -59,4 +59,10 @@ public class P360_CreateCaseRequestDto {
 
     /** Case category code or recno. */
     public String category;
+
+    /**
+     * NAV ident of the case's responsible person ("Ansvarlig person"). P360 looks the person up by contact
+     * external id; null leaves the case without a responsible person.
+     */
+    public String responsiblePersonIdNumber;
 }
