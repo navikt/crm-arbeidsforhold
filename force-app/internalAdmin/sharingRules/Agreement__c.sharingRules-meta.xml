@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SharingRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <sharingCriteriaRules>
+        <fullName>AAREG_Admin_Read</fullName>
+        <accessLevel>Read</accessLevel>
+        <description>ADR-0010: read access to every agreement record for members of the Arbeidsforhold Admin permission set groups. No role hierarchy.</description>
+        <label>AAREG Admin Read</label>
+        <sharedTo>
+            <group>AAREG_Admin_Read</group>
+        </sharedTo>
+        <criteriaItems>
+            <field>Name</field>
+            <operation>notEqual</operation>
+            <value></value>
+        </criteriaItems>
+        <includeRecordsOwnedByAll>true</includeRecordsOwnedByAll>
+    </sharingCriteriaRules>
+    <sharingCriteriaRules>
+        <fullName>AAREG_Admin_Edit</fullName>
+        <accessLevel>Edit</accessLevel>
+        <description>ADR-0010: read/write access to every agreement record for Super User and above (revision). No role hierarchy.</description>
+        <label>AAREG Admin Edit</label>
+        <sharedTo>
+            <group>AAREG_Admin_Edit</group>
+        </sharedTo>
+        <criteriaItems>
+            <field>Name</field>
+            <operation>notEqual</operation>
+            <value></value>
+        </criteriaItems>
+        <includeRecordsOwnedByAll>true</includeRecordsOwnedByAll>
+    </sharingCriteriaRules>
+</SharingRules>

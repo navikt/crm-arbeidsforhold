@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Allows downloading or viewing P360 files from Arbeidsforhold Admin. Every download is audited.</description>
+    <isLicensed>false</isLicensed>
+    <label>AAREG P360 File Download</label>
+</CustomPermission>

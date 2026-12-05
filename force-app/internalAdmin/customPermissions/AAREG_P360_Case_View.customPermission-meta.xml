@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Allows viewing the live P360 case, documents and file metadata for an Access Request in Arbeidsforhold Admin.</description>
+    <isLicensed>false</isLicensed>
+    <label>AAREG P360 Case View</label>
+</CustomPermission>
