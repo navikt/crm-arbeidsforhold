@@ -5,6 +5,7 @@ import getOrganizations from '@salesforce/apex/AAREG_EntryPortalController.getOr
 import basePath from '@salesforce/community/basePath';
 import { clearContext, readContext, rememberContext } from 'c/aaregPortalContext';
 import { loadAkselStyles } from 'c/aaregAkselStyles';
+import { getPortalEnabled } from 'c/aaregPortalFlag';
 
 export const ROLE_TITLES = {
     Employer: 'Arbeidsgiver',
@@ -91,7 +92,9 @@ export default class AaregRolePage extends NavigationMixin(LightningElement) {
     initialised = false;
 
     connectedCallback() {
-        loadAkselStyles(this);
+        getPortalEnabled()
+            .then((enabled) => enabled && loadAkselStyles(this))
+            .catch(() => undefined);
     }
 
     @wire(CurrentPageReference)

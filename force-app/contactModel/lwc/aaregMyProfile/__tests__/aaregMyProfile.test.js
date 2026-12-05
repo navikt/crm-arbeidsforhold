@@ -6,6 +6,7 @@ import getProfile from '@salesforce/apex/AAREG_ContactModelPortalController.getP
 import saveAddress from '@salesforce/apex/AAREG_ContactModelPortalController.saveAddress';
 import { rememberContext } from 'c/aaregPortalContext';
 import { loadAkselStyles } from 'c/aaregAkselStyles';
+import { getPortalEnabled } from 'c/aaregPortalFlag';
 
 jest.mock('@salesforce/apex/AAREG_ContactModelPortalController.getSettings', () => ({ default: jest.fn() }), {
     virtual: true
@@ -21,6 +22,7 @@ jest.mock('@salesforce/apex/AAREG_ContactModelPortalController.saveAddress', () 
 });
 
 jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }));
+jest.mock('c/aaregPortalFlag', () => ({ getPortalEnabled: jest.fn(() => Promise.resolve(true)) }));
 
 const ORGANIZATIONS = [{ organizationNumber: '889640782', name: 'Arbeids- og velferdsetaten' }];
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -209,5 +211,17 @@ describe('c-aareg-my-profile', () => {
         await mount();
 
         expect(loadAkselStyles).toHaveBeenCalled();
+    });
+
+    it.each([
+        ['is off', () => Promise.resolve(false)],
+        ['cannot be read', () => Promise.reject(new Error('offline'))]
+    ])('does not load the Aksel styles when the portal flag %s', async (_case, portal) => {
+        loadAkselStyles.mockClear();
+        getPortalEnabled.mockImplementationOnce(portal);
+        getOrganizations.mockResolvedValue(ORGANIZATIONS);
+        await mount();
+
+        expect(loadAkselStyles).not.toHaveBeenCalled();
     });
 });
