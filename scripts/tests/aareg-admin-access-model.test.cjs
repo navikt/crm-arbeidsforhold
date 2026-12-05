@@ -158,6 +158,7 @@ test('sharing rules share every private Aa-registeret record to the admin groups
             assert.equal(criteria.length, 1);
             assert.equal(tagValues(criteria[0], 'field')[0], 'Name');
             assert.equal(tagValues(criteria[0], 'operation')[0], 'notEqual');
+            assert.deepEqual(tagValues(criteria[0], 'value'), [''], `${objectName} ${group} matches every Name`);
         }
     }
 });
