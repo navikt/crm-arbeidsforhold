@@ -1,27 +1,27 @@
 <template>
-    <div class="navds-form-field selector">
-        <label class="navds-form-field__label navds-label label" for={inputId}>{label}</label>
-        <p class="navds-form-field__description navds-body-short hint" id={hintId}>{hint}</p>
+    <div class="aksel-form-field selector">
+        <label class="aksel-form-field__label aksel-label label" for={inputId}>{label}</label>
+        <p class="aksel-form-field__description aksel-body-short hint" id={hintId}>{hint}</p>
         <template lwc:if={selectedOption}>
             <div class="current current_selected" data-id="current" aria-live="polite">
                 <c-aareg-icon class="current-icon" name={selectedIcon}></c-aareg-icon>
                 <span class="current-text">
-                    <span class="navds-detail current-label">Valgt</span>
-                    <strong class="navds-body-short current-name">{selectedOption.name}</strong>
+                    <span class="aksel-detail current-label">Valgt</span>
+                    <strong class="aksel-body-short current-name">{selectedOption.name}</strong>
                     <template lwc:if={selectedOption.number}>
-                        <span class="navds-body-short current-number">Org.nr. {selectedOption.number}</span>
+                        <span class="aksel-body-short current-number">Org.nr. {selectedOption.number}</span>
                     </template>
                 </span>
             </div>
         </template>
         <template lwc:else>
-            <p class="navds-body-short current" data-id="current">Ingen valgt ennå</p>
+            <p class="aksel-body-short current" data-id="current">Ingen valgt ennå</p>
         </template>
         <div class="combobox">
             <c-aareg-icon class="search-icon" name="MagnifyingGlass"></c-aareg-icon>
             <input
                 id={inputId}
-                class="navds-text-field__input navds-body-long input"
+                class="aksel-text-field__input aksel-body-long input"
                 type="text"
                 role="combobox"
                 autocomplete="off"
@@ -38,7 +38,7 @@
                 onblur={handleBlur}
             />
             <template lwc:if={open}>
-                <ul class="navds-body-short listbox" id={listboxId} role="listbox" aria-label={label}>
+                <ul class="aksel-body-short listbox" id={listboxId} role="listbox" aria-label={label}>
                     <template for:each={filtered} for:item="option">
                         <li
                             key={option.id}
@@ -51,9 +51,9 @@
                             onclick={handleOptionClick}
                         >
                             <span class="option-name">{option.name}</span>
-                            <span class="navds-detail option-number">{option.number}</span>
+                            <span class="aksel-detail option-number">{option.number}</span>
                             <template lwc:if={option.hasParent}>
-                                <span class="navds-detail option-parent">Underenhet av {option.parentName}</span>
+                                <span class="aksel-detail option-parent">Underenhet av {option.parentName}</span>
                             </template>
                         </li>
                     </template>
@@ -65,6 +65,6 @@
                 </ul>
             </template>
         </div>
-        <p class="navds-sr-only" id={statusId} role="status" aria-live="polite">{statusText}</p>
+        <p class="aksel-sr-only" id={statusId} role="status" aria-live="polite">{statusText}</p>
     </div>
 </template>

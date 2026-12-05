@@ -1,7 +1,7 @@
 .portal {
     max-width: 60rem;
     margin: 0 auto;
-    padding: var(--a-spacing-10) var(--a-spacing-4) var(--a-spacing-16);
+    padding: var(--ax-space-40) var(--ax-space-16) var(--ax-space-64);
 }
 .sr-only {
     position: absolute;
@@ -15,29 +15,29 @@
     border: 0;
 }
 .intro {
-    margin-bottom: var(--a-spacing-8);
+    margin-bottom: var(--ax-space-32);
 }
-.intro .navds-heading {
-    margin: 0 0 var(--a-spacing-3);
+.intro .aksel-heading {
+    margin: 0 0 var(--ax-space-12);
 }
 .lead {
     margin: 0;
-    font-size: var(--a-font-size-heading-small, 1.25rem);
-    color: var(--a-text-subtle);
+    font-size: var(--ax-font-size-heading-small, 1.25rem);
+    color: var(--ax-text-neutral-subtle);
 }
 .message {
-    margin-bottom: var(--a-spacing-6);
+    margin-bottom: var(--ax-space-24);
 }
 .roles {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: var(--a-spacing-4);
+    gap: var(--ax-space-16);
 }
 .role-link {
-    padding: var(--a-spacing-6);
-    background: var(--a-surface-default);
+    padding: var(--ax-space-24);
+    background: var(--ax-bg-default);
 }
 .role-icon {
     display: inline-flex;
@@ -47,8 +47,8 @@
     width: 3.5rem;
     height: 3.5rem;
     border-radius: 50%;
-    background: var(--a-surface-action-subtle);
-    color: var(--a-icon-action);
+    background: var(--ax-bg-accent-soft);
+    color: var(--ax-text-accent-decoration);
     font-size: 2rem;
 }
 .role-text {
@@ -57,22 +57,22 @@
     min-width: 0;
 }
 .role-title {
-    color: var(--a-text-action);
+    color: var(--ax-text-accent-subtle);
 }
 .role-description {
-    color: var(--a-text-subtle);
+    color: var(--ax-text-neutral-subtle);
 }
 .profile {
-    margin-top: var(--a-spacing-10);
-    padding-top: var(--a-spacing-6);
-    border-top: 1px solid var(--a-border-divider);
+    margin-top: var(--ax-space-40);
+    padding-top: var(--ax-space-24);
+    border-top: 1px solid var(--ax-border-neutral-subtle);
 }
 @media (max-width: 480px) {
     .portal {
-        padding-top: var(--a-spacing-6);
+        padding-top: var(--ax-space-24);
     }
     .role-link {
-        padding: var(--a-spacing-4);
+        padding: var(--ax-space-16);
     }
     .role-icon {
         width: 2.5rem;

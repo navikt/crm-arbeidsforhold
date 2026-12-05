@@ -73,9 +73,11 @@ flowchart LR
 - **Smal skjerm (under 480px):** Berre lenkja «Tilbake til {forelder}» blir vist.
 - **Tilgjengelegheit:** `<nav aria-label="Brødsmulesti">`, ordna liste og `aria-current="page"` på siste ledd.
   Panela er ekte lenkjer, så Ctrl-/Cmd-klikk opnar i ny fane.
-- **Aksel:** Nettstaden lastar Aksel v2-CSS globalt gjennom `crm-community-base`. Komponentane brukar difor
-  `navds-*`-klassar og `--a-*`-tokens, ikkje React-pakken. Overgang til Aksel v8 (`--ax-*`) krev endring i
-  `crm-community-base`, som Team Platforce eig. Det er ei eiga oppfølging.
+- **Aksel:** Portalkomponentane brukar Aksel v8 (`aksel-*`-klassar og `--ax-*`-tokens) utan React-pakken.
+  Dekoratøren har berre delar av Aksel, så `c/aaregAkselStyles` lastar `@navikt/ds-css` 8.24.0 (`AAREG_AkselCss`)
+  éin gong per side når portalbrytaren er på. Aksel ligg i CSS-lag, og SLDS og temaet styler overskrifter, tekst og
+  skjemafelt utan lag. Difor gir `AAREG_AkselPortal` Aksel-klassane tilbake sine eigne verdiar med `revert-layer`.
+  Ved ny Aksel-versjon må `AAREG_AkselCss` bytast ut med `dist/index.min.css` frå same versjon.
 - **Éin sti:** Når portalbrytaren er på, skjuler dei gamle stiane seg. `aareg_breadcrumbs` på meldingssida og
   omslaget `aaregLegacyBreadcrumbs` rundt `c-breadcrumbs` i sju eldre komponentar (søknad, avtale, avtalekontaktar,
   mine søknader, mine avtaler, mine meldinger og kontaktskjemaet) spør `getPortal()`. Den gamle stien blir viste
