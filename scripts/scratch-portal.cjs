@@ -62,6 +62,36 @@ function portalSitePath(value) {
     return sitePath;
 }
 
+// Playwright errors include the navigation URL; the frontdoor query string carries a session.
+function failureMessage(error) {
+    if (error instanceof ScratchTargetError) {
+        return error.message;
+    }
+    const text = error?.stack ?? String(error);
+    return text.replace(/(https?:\/\/[^\s?#"']+)\?[^\s"']*/g, '$1?[redacted]');
+}
+
+/** Owns the Chromium lifecycle and closes it when the user closes the window or navigation fails. */
+async function openPortalInBrowser(launch, { frontdoor, switchContext, sitePath, log }) {
+    const browser = await launch();
+    try {
+        const disconnected = new Promise((resolve) => browser.on('disconnected', resolve));
+        const context = await browser.newContext({ viewport: null, locale: 'nb-NO' });
+        await installDecoratorRoute(context);
+        const page = await context.newPage();
+        await page.goto(frontdoor, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+        await page.waitForURL(/\/lightning\//, { timeout: 90_000 });
+        await page.goto(portalSwitchUrl(new URL(frontdoor).origin, switchContext));
+        await page.waitForURL(/\.site\.com\//, { timeout: 90_000 });
+        await page.goto(`${new URL(page.url()).origin}${sitePath}`);
+
+        log('The site is open with the NAV decorator. Close the browser window to finish.');
+        await disconnected;
+    } finally {
+        await browser.close().catch(() => {});
+    }
+}
+
 /**
  * Opens the Aa-registeret site in the verified scratch org as the seeded portal user, with the NAV decorator.
  * The frontdoor URL contains a session and is never logged.
@@ -86,21 +116,15 @@ async function main({ argv = process.argv.slice(2), log = console.log, logError 
         }
 
         const { chromium } = require('@playwright/test');
-        const browser = await chromium.launch({ headless: false });
-        const context = await browser.newContext({ viewport: null, locale: 'nb-NO' });
-        await installDecoratorRoute(context);
-        const page = await context.newPage();
-        await page.goto(frontdoor, { waitUntil: 'domcontentloaded', timeout: 90_000 });
-        await page.waitForURL(/\/lightning\//, { timeout: 90_000 });
-        await page.goto(portalSwitchUrl(new URL(frontdoor).origin, { orgId, networkId, portalUserId }));
-        await page.waitForURL(/\.site\.com\//, { timeout: 90_000 });
-        await page.goto(`${new URL(page.url()).origin}${sitePath}`);
-
-        log('The site is open with the NAV decorator. Close the browser window to finish.');
-        await new Promise((resolve) => browser.on('disconnected', resolve));
+        await openPortalInBrowser(() => chromium.launch({ headless: false }), {
+            frontdoor,
+            switchContext: { orgId, networkId, portalUserId },
+            sitePath,
+            log
+        });
         return 0;
     } catch (error) {
-        logError(error instanceof ScratchTargetError ? error.message : error.stack);
+        logError(failureMessage(error));
         return 1;
     }
 }
@@ -113,9 +137,11 @@ if (require.main === module) {
 
 module.exports = {
     DECORATOR_ROUTE,
+    failureMessage,
     handleDecoratorRoute,
     installDecoratorRoute,
     main,
+    openPortalInBrowser,
     portalSitePath,
     portalSwitchUrl
 };

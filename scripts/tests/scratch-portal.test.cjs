@@ -2,8 +2,10 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const {
     DECORATOR_ROUTE,
+    failureMessage,
     handleDecoratorRoute,
     installDecoratorRoute,
+    openPortalInBrowser,
     portalSitePath,
     portalSwitchUrl
 } = require('../scratch-portal.cjs');
@@ -117,4 +119,42 @@ test('only paths on the Aa-registeret site can be opened', () => {
     for (const path of ['https://evil.example/', '//evil.example/aaregisteret/s/', '/other/s/']) {
         assert.throws(() => portalSitePath(path), /STOP/);
     }
+});
+
+test('a failed navigation is reported without the session in the frontdoor URL', () => {
+    const error = new Error(
+        'page.goto: Timeout 90000ms exceeded.\nnavigating to "https://example.scratch.my.salesforce.com/secur/frontdoor.jsp?sid=SECRET_SESSION", waiting until "domcontentloaded"'
+    );
+
+    const message = failureMessage(error);
+
+    assert.doesNotMatch(message, /SECRET_SESSION/);
+    assert.match(message, /https:\/\/example\.scratch\.my\.salesforce\.com\/secur\/frontdoor\.jsp\?\[redacted\]/);
+});
+
+test('the browser is closed when opening the portal fails', async () => {
+    let closed = 0;
+    const page = {
+        goto: async () => {
+            throw new Error('navigation failed');
+        }
+    };
+    const browser = {
+        newContext: async () => ({ route: async () => {}, newPage: async () => page }),
+        on: () => {},
+        close: async () => {
+            closed += 1;
+        }
+    };
+
+    await assert.rejects(
+        openPortalInBrowser(async () => browser, {
+            frontdoor: 'https://example.scratch.my.salesforce.com/secur/frontdoor.jsp?sid=SECRET_SESSION',
+            switchContext: { orgId: '00D', networkId: '0DB', portalUserId: '005' },
+            sitePath: '/aaregisteret/s/',
+            log: () => {}
+        }),
+        /navigation failed/
+    );
+    assert.equal(closed, 1);
 });
