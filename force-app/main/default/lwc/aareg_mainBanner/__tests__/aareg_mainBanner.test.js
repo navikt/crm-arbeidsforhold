@@ -4,8 +4,11 @@ import AaregLegacyBreadcrumbs from 'c/aaregLegacyBreadcrumbs';
 import AaregBreadcrumbs from 'c/aareg_breadcrumbs';
 import { CurrentPageReference } from 'lightning/navigation';
 import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 jest.mock('@salesforce/apex/AAREG_EntryPortalController.getPortal', () => ({ default: jest.fn() }), { virtual: true });
+
+jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }));
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -249,7 +252,7 @@ describe('c-aareg-main-banner', () => {
 
         const heading = element.shadowRoot.querySelector('h1');
         expect(heading.textContent).toContain('Mine Søknader');
-        expect(heading.classList).toContain('navds-heading');
+        expect(heading.classList).toContain('aksel-heading');
         expect(element.shadowRoot.querySelector('.mainbanner')).toBeNull();
     });
 
@@ -265,5 +268,17 @@ describe('c-aareg-main-banner', () => {
         const element = await render();
 
         expect(element.shadowRoot.querySelector('.mainbanner')).not.toBeNull();
+    });
+
+    it('loads the Aksel styles only when the new portal is on', async () => {
+        loadAkselStyles.mockClear();
+        getPortal.mockResolvedValue({ enabled: false, roles: [] });
+        await render();
+        expect(loadAkselStyles).not.toHaveBeenCalled();
+
+        getPortal.mockResolvedValue({ enabled: true, roles: [] });
+        window.history.pushState({}, '', '/aaregisteret/s/aksel');
+        await render();
+        expect(loadAkselStyles).toHaveBeenCalled();
     });
 });

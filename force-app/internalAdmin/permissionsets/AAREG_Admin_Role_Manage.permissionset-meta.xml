@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>AAREG_Manage_Admin_Roles</name>
+    </customPermissions>
+    <description>Assign the Support, Super User and Administrator admin groups. Component of the admin permission set groups.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>AAREG Admin Role Manage</label>
+</PermissionSet>
