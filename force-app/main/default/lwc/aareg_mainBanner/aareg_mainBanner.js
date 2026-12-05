@@ -1,6 +1,7 @@
 import { LightningElement, api, wire } from 'lwc';
 import { CurrentPageReference } from 'lightning/navigation';
 import { getPortalEnabled } from 'c/aaregPortalFlag';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 /**
  * Page title for the legacy Aa-registeret pages. With the new entry portal on, the title is a page heading placed
@@ -57,6 +58,9 @@ export default class Aareg_mainBanner extends LightningElement {
             return;
         }
         this.portalEnabled = enabled;
+        if (enabled) {
+            loadAkselStyles(this);
+        }
         this.resolved = true;
     }
 
@@ -68,6 +72,6 @@ export default class Aareg_mainBanner extends LightningElement {
     }
 
     get titleClass() {
-        return this.portalEnabled ? 'navds-heading navds-heading--xlarge page-title-text' : 'mainbanner-title';
+        return this.portalEnabled ? 'aksel-heading aksel-heading--xlarge page-title-text' : 'mainbanner-title';
     }
 }

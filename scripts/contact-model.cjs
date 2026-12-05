@@ -124,12 +124,18 @@ function createRunner({ runSf, log, workDirectory, expectedOrgId }) {
     let target;
     let runOnTarget;
 
-    function query(soql) {
-        const result = runOnTarget(['data', 'query', '--target-org', target, '--query', soql, '--json']);
+    function queryResult(soql) {
+        const file = path.join(workDirectory, 'query.soql');
+        fs.writeFileSync(file, soql, 'utf8');
+        const result = runOnTarget(['data', 'query', '--target-org', target, '--file', file, '--json']);
         if (result.status !== 0) {
             throw new RunnerFailure(`FAIL: Query failed: ${result.message}`);
         }
-        return result.result.records ?? [];
+        return result.result;
+    }
+
+    function query(soql) {
+        return queryResult(soql).records ?? [];
     }
 
     function runApex(expression, preamble = '') {
@@ -176,11 +182,7 @@ function createRunner({ runSf, log, workDirectory, expectedOrgId }) {
     }
 
     function countOf(soql) {
-        const result = runOnTarget(['data', 'query', '--target-org', target, '--query', soql, '--json']);
-        if (result.status !== 0) {
-            throw new RunnerFailure(`FAIL: Query failed: ${result.message}`);
-        }
-        return result.result.totalSize ?? 0;
+        return queryResult(soql).totalSize ?? 0;
     }
 
     function describeRun(run) {

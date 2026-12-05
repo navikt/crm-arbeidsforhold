@@ -4,6 +4,7 @@ import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
 import getSettings from '@salesforce/apex/AAREG_ContactModelPortalController.getSettings';
 import basePath from '@salesforce/community/basePath';
 import { clearContext, hrefFor } from 'c/aaregPortalContext';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 export const ROLE_TEXT = {
     Employer: {
@@ -59,6 +60,7 @@ export default class AaregEntryPortal extends NavigationMixin(LightningElement) 
             return;
         }
         if (this.enabled) {
+            loadAkselStyles(this);
             clearContext();
             await this.loadProfileSetting();
         }

@@ -1,7 +1,7 @@
 <template>
-    <div class={alertClass}>
-        <c-aareg-icon class="navds-alert__icon" name={iconName} title={iconTitle}></c-aareg-icon>
-        <div class="navds-alert__wrapper navds-body-long">
+    <div class={alertClass} data-color={color}>
+        <c-aareg-icon class="aksel-alert__icon" name={iconName} title={iconTitle}></c-aareg-icon>
+        <div class="aksel-alert__wrapper aksel-body-long">
             <slot></slot>
         </div>
     </div>
