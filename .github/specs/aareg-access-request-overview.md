@@ -19,13 +19,21 @@ The existing application journey (`AAREG_AdminJourneyController`) is extended to
 
 | Phase | Events | Source |
 | --- | --- | --- |
-| Draft | Draft created, draft saved, attachments added, removed or selected, organisation switched | `Application__c` CreatedDate, field history, `ContentDocumentLink`, existing file-selection state |
+| Draft | Draft created, draft saved, attachments added, removed or selected, organisation switched | `Application__c` CreatedDate, draft event log (see below) |
 | Submission | Submitted, resubmitted after a request for more information, confirmation sent | `ApplicationSubmittedDate__c`, status history, email/SMS records |
 | Case handling | Case handler assigned or changed, status changes, deadline set, tasks, threads, requests for more information | Field history, `Task`, `Thread__c` |
 | Decision | Decision created, approved or rejected, released to P360 | `Application_Decision__c` history |
 | Agreement | Agreement created, activated, distribution access granted, revision started, revision ended with result, terminated | `Agreement__c` history, revision tasks, `Application_Log__c` |
 | Archive | P360 case created, each document archived, responsible person updated, migration job | `P360_Archive_Job__c` |
 | Integration | Altinn, distribution access, KRR, email and SMS outcomes | `Application_Log__c` without payload |
+
+### Draft event log
+
+`ContentDocumentLink` and the file-selection state show only the current state. They do not keep deleted links or earlier selections. Field history does not record a draft save that changes no tracked field. These sources cannot rebuild the draft events.
+
+- The write paths for draft save, attachment removal, attachment selection and organisation switch each write a durable, append-only, timestamped event record in the same transaction as the change.
+- The event record stores the application, event type, timestamp and acting user. It stores no payload, file content, file name or personal data.
+- Draft events from before the log existed are shown as "not recorded". They are never reconstructed from the current state.
 
 ### Field history
 
@@ -38,7 +46,8 @@ Keep each object below the 20-field limit. Track no free-text or personal fields
 
 ### Contract
 
-- `with sharing`, user mode, bounded queries (max 100 per source, fixed number of queries regardless of volume).
+- `with sharing`, user mode, bounded queries. Each page load reads at most 100 events per source and uses a fixed number of queries regardless of volume.
+- The timeline is paginated per source. When a source has more history, the timeline shows a visible marker and a control that loads the next page. It never silently drops older events.
 - Records the user cannot read are counted as "hidden due to access", never shown.
 - Expected steps that are missing are shown as "not recorded".
 - Payloads and message bodies are never shown.
@@ -60,7 +69,9 @@ Keep each object below the 20-field limit. Track no free-text or personal fields
 - Given a user without access to `Agreement__c`, the agreement events are counted as hidden and are not shown.
 - Given the application app, the Access Request tab is visible to users with `AAREG_Arbeidsforhold_Saksbehandling`.
 - Given an access request with no agreement, the agreement card shows "Ingen avtale enno" and no error.
-- LWC Jest tests cover empty, partial, full and access-denied states.
+- Given an access request with more than 100 events in one source, the timeline shows the "more history" marker, and loading the next page shows the older events.
+- Given a draft that was saved, had an attachment removed and switched organisation, the timeline shows each of these events from the draft event log.
+- LWC Jest tests cover empty, partial, full, paginated and access-denied states.
 
 ## Out of scope
 
