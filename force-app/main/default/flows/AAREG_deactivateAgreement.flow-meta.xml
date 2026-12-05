@@ -131,10 +131,10 @@
                 </rightValue>
             </conditions>
             <conditions>
-                <leftValueReference>getAgreement.Status__c</leftValueReference>
+                <leftValueReference>var_isDeactivatableStatus</leftValueReference>
                 <operator>EqualTo</operator>
                 <rightValue>
-                    <stringValue>Active</stringValue>
+                    <booleanValue>true</booleanValue>
                 </rightValue>
             </conditions>
             <connector>
@@ -161,10 +161,10 @@
             <name>isDeactivationKeepAccess</name>
             <conditionLogic>and</conditionLogic>
             <conditions>
-                <leftValueReference>getAgreement.Status__c</leftValueReference>
+                <leftValueReference>var_isDeactivatableStatus</leftValueReference>
                 <operator>EqualTo</operator>
                 <rightValue>
-                    <stringValue>Active</stringValue>
+                    <booleanValue>true</booleanValue>
                 </rightValue>
             </conditions>
             <conditions>
@@ -185,6 +185,12 @@
         <name>failed_for_record</name>
         <dataType>String</dataType>
         <expression>&quot;Gjelder &quot; &amp; {!recordId}</expression>
+    </formulas>
+    <formulas>
+        <description>Active agreements can be deactivated. Agreements under review can only be deactivated when the revision flow ends a revision as terminated.</description>
+        <name>var_isDeactivatableStatus</name>
+        <dataType>Boolean</dataType>
+        <expression>OR(TEXT({!getAgreement.Status__c}) = &apos;Active&apos;, AND({!allowUnderReview}, TEXT({!getAgreement.Status__c}) = &apos;Under review&apos;))</expression>
     </formulas>
     <formulas>
         <name>var_FlowNameNoLongerThan32Char</name>
@@ -609,6 +615,17 @@
         </inputAssignments>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </subflows>
+    <variables>
+        <description>Set by AAREG_Agreement_revision so a terminated revision can deactivate an agreement that is still under review.</description>
+        <name>allowUnderReview</name>
+        <dataType>Boolean</dataType>
+        <isCollection>false</isCollection>
+        <isInput>true</isInput>
+        <isOutput>false</isOutput>
+        <value>
+            <booleanValue>false</booleanValue>
+        </value>
+    </variables>
     <variables>
         <name>error_message</name>
         <dataType>String</dataType>
