@@ -397,6 +397,42 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isTrue(reload(agreement.Id).isRevision__c, 'The agreement stays under revision');
     }
 
+    /**
+     * A user who can read the agreement but not edit it cannot end the revision, and nothing is stored.
+     *
+     * @since 2026-12-05
+     */
+    @IsTest
+    static void readOnlyUserCannotEndTheRevision() {
+        User readOnlyUser = createUserWithPermissionSet('AAREG_Arbeidsforhold_Support_Read_Only');
+        Agreement__c agreement = insertAgreementUnderRevision(readOnlyUser.Id);
+
+        String message;
+        System.Test.startTest();
+        System.runAs(readOnlyUser) {
+            try {
+                AAREG_AgreementRevisionService.endRevision(
+                    new List<AAREG_AgreementRevisionService.EndRevisionRequest>{
+                        request(agreement.Id, AAREG_AgreementRevisionService.OUTCOME_TERMINATED, REASON)
+                    }
+                );
+            } catch (AAREG_AgreementRevisionService.RevisionException e) {
+                message = e.getMessage();
+            }
+        }
+        System.Test.stopTest();
+
+        Agreement__c stored = reload(agreement.Id);
+        System.Assert.isNotNull(message, 'A user without edit access gets a revision error');
+        System.Assert.isTrue(
+            message.startsWith('The revision could not be ended'),
+            'The write is denied, not the read: ' + message
+        );
+        System.Assert.isTrue(stored.isRevision__c, 'The agreement stays under revision');
+        System.Assert.areEqual('Under review', stored.Status__c, 'The status is unchanged');
+        System.Assert.isTrue(stored.OnlineAccess__c, 'Access is unchanged');
+    }
+
     private static AAREG_AgreementRevisionService.EndRevisionRequest request(
         Id agreementId,
         String outcome,
@@ -461,20 +497,21 @@ private class AAREG_AgreementRevisionServiceTest {
     }
 
     private static User createCaseworker() {
-        User caseworker;
+        return createUserWithPermissionSet('AAREG_Arbeidsforhold_Saksbehandling');
+    }
+
+    private static User createUserWithPermissionSet(String permissionSetName) {
+        User user;
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            caseworker = Integration_TestDataFactory.createMinimumAccessUser();
-            PermissionSet caseworkerSet = [
+            user = Integration_TestDataFactory.createMinimumAccessUser();
+            PermissionSet permissionSet = [
                 SELECT Id
                 FROM PermissionSet
-                WHERE Name = 'AAREG_Arbeidsforhold_Saksbehandling'
+                WHERE Name = :permissionSetName
                 WITH SYSTEM_MODE
             ];
-            insert as system new PermissionSetAssignment(
-                AssigneeId = caseworker.Id,
-                PermissionSetId = caseworkerSet.Id
-            );
+            insert as system new PermissionSetAssignment(AssigneeId = user.Id, PermissionSetId = permissionSet.Id);
         }
-        return caseworker;
+        return user;
     }
 }

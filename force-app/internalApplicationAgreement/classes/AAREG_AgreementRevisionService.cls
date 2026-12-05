@@ -105,6 +105,13 @@ public with sharing class AAREG_AgreementRevisionService {
             results.add(result);
         }
 
+        if (
+            !toUpdate.isEmpty() && !Agreement__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED).isUpdateable()
+        ) {
+            throw new RevisionException(
+                'The revision could not be ended: you do not have permission to edit agreements.'
+            );
+        }
         try {
             update as user toUpdate.values();
         } catch (DmlException e) {
