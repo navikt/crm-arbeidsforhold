@@ -42,17 +42,18 @@ ADR-er navngis med løpenummer og kort tittel.
 
 ## ADR-er i dette repoet
 
-| ADR                                                               | Tittel                                                                                             | Status           | Dato       |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------- | ---------- |
-| [ADR-0001](0001-arkitekturprinsipp-lagdeling-og-namnestandard.md) | Etablere felles arkitekturprinsipp, lagdeling og namnestandard for Aa-registeret Salesforce-pakken | UNDER BEHANDLING | 2026-04-26 |
-| [ADR-0002](0002-accountcontactrelation-for-personkontoer.md)      | AccountContactRelation objekt brukes for kontakter tilknyttet Personkontoer                        | Foreslått        | 2026-08-26 |
-| [ADR-0003](0003-e-post-for-personkonto-via-aareg-og-krr.md)       | Håndtering av e-postadresse for personkonto via AAREG og KRR                                       | Foreslått        | 2026-08-27 |
-| [ADR-0004](0004-p360-composition-root-og-kontraktsgrense.md)      | P360 composition root og kontraktsgrense                                                           | Foreslått        | 2026-09-10 |
-| [ADR-0005](0005-repositorystruktur-ny-kode-og-legacy.md)          | Avgrense repositorystrukturen til ny kode                                                          | Foreslått        | 2026-10-04 |
-| [ADR-0006](0006-kontaktmodell-ein-kontakt-acr-og-roller.md)       | Éin kontakt per person, ACR for organisasjonar og roller på RelatedContact                         | Foreslått        | 2026-11-23 |
-| [ADR-0007](0007-kontaktpunkt-i-eige-objekt.md)                    | Adresser i eige kontaktpunktobjekt, ikkje på ACR eller Contact                                     | Foreslått        | 2026-11-23 |
-| [ADR-0008](0008-skjerming-i-kontaktmodellen.md)                   | Skjerma personar blir haldne utanfor kontaktmodellen                                               | Foreslått        | 2026-11-24 |
-| [ADR-0009](0009-experience-bundle-i-git-med-auto-deploy.md)       | Experience-bundlen i Git med automatisk deploy og miljøbyte                                        | Foreslått        | 2026-11-30 |
+| ADR                                                                       | Tittel                                                                                             | Status           | Dato       |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------- | ---------- |
+| [ADR-0001](0001-arkitekturprinsipp-lagdeling-og-namnestandard.md)         | Etablere felles arkitekturprinsipp, lagdeling og namnestandard for Aa-registeret Salesforce-pakken | UNDER BEHANDLING | 2026-04-26 |
+| [ADR-0002](0002-accountcontactrelation-for-personkontoer.md)              | AccountContactRelation objekt brukes for kontakter tilknyttet Personkontoer                        | Foreslått        | 2026-08-26 |
+| [ADR-0003](0003-e-post-for-personkonto-via-aareg-og-krr.md)               | Håndtering av e-postadresse for personkonto via AAREG og KRR                                       | Foreslått        | 2026-08-27 |
+| [ADR-0004](0004-p360-composition-root-og-kontraktsgrense.md)              | P360 composition root og kontraktsgrense                                                           | Foreslått        | 2026-09-10 |
+| [ADR-0005](0005-repositorystruktur-ny-kode-og-legacy.md)                  | Avgrense repositorystrukturen til ny kode                                                          | Foreslått        | 2026-10-04 |
+| [ADR-0006](0006-kontaktmodell-ein-kontakt-acr-og-roller.md)               | Éin kontakt per person, ACR for organisasjonar og roller på RelatedContact                         | Foreslått        | 2026-11-23 |
+| [ADR-0007](0007-kontaktpunkt-i-eige-objekt.md)                            | Adresser i eige kontaktpunktobjekt, ikkje på ACR eller Contact                                     | Foreslått        | 2026-11-23 |
+| [ADR-0008](0008-skjerming-i-kontaktmodellen.md)                           | Skjerma personar blir haldne utanfor kontaktmodellen                                               | Foreslått        | 2026-11-24 |
+| [ADR-0009](0009-experience-bundle-i-git-med-auto-deploy.md)               | Experience-bundlen i Git med automatisk deploy og miljøbyte                                        | Foreslått        | 2026-11-30 |
+| [ADR-0010](0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md) | Synlegheit i Arbeidsforhold Admin med public groups og sharing rules, utan rollehierarki           | Vedteken         | 2026-12-03 |
 
 ## Repo-lokal konvensjon
 
