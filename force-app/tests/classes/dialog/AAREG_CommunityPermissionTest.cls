@@ -2,6 +2,7 @@
  * Verifies that the AAREG_CommunityPermission permission set gives portal users what they need to start a
  * support thread, independent of the profile they are assigned.
  *
+ * @author Kenneth Sørensen
  * @since December 2026
  * @group AAREG DIALOG
  */
@@ -33,6 +34,11 @@ private class AAREG_CommunityPermissionTest {
         return user;
     }
 
+    /**
+     * A minimum-access user with the community permission can insert an AAREG support thread in user mode.
+     *
+     * @since 2026-12-05
+     */
     @IsTest
     static void portalUserCanCreateAaregThreadInUserMode() {
         User minimumAccessUser = createMinimumAccessUserWithCommunityPermission();
