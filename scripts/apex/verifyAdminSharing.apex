@@ -49,24 +49,44 @@ if (!created.isEmpty()) {
     System.debug('VERIFY created users; run the script again to check visibility');
     return;
 }
-Map<String, List<Id>> recordsByObject = new Map<String, List<Id>>{
-    'Application__c' => new List<Id>(new Map<Id, Application__c>([SELECT Id FROM Application__c LIMIT 200]).keySet()),
-    'Agreement__c' => new List<Id>(new Map<Id, Agreement__c>([SELECT Id FROM Agreement__c LIMIT 200]).keySet()),
-    'Inquiry__c' => new List<Id>(new Map<Id, Inquiry__c>([SELECT Id FROM Inquiry__c LIMIT 200]).keySet())
+// UserRecordAccess accepts at most 200 record ids per query, so every record is checked in pages.
+Map<String, Integer> totalByObject = new Map<String, Integer>{
+    'Application__c' => [SELECT COUNT() FROM Application__c],
+    'Agreement__c' => [SELECT COUNT() FROM Agreement__c],
+    'Inquiry__c' => [SELECT COUNT() FROM Inquiry__c]
 };
-for (String alias : groupByAlias.keySet()) {
-    for (String objectName : recordsByObject.keySet()) {
-        List<Id> ids = recordsByObject.get(objectName);
-        Integer readable = 0;
-        Integer editable = 0;
-        for (UserRecordAccess access : [
-            SELECT RecordId, HasReadAccess, HasEditAccess
-            FROM UserRecordAccess
-            WHERE UserId = :users.get(alias).Id AND RecordId IN :ids
-        ]) {
-            readable += access.HasReadAccess ? 1 : 0;
-            editable += access.HasEditAccess ? 1 : 0;
+for (String objectName : totalByObject.keySet()) {
+    Map<String, Integer> readable = new Map<String, Integer>();
+    Map<String, Integer> editable = new Map<String, Integer>();
+    for (String alias : groupByAlias.keySet()) {
+        readable.put(alias, 0);
+        editable.put(alias, 0);
+    }
+    Integer checked = 0;
+    Boolean complete = true;
+    for (List<SObject> page : Database.query('SELECT Id FROM ' + objectName + ' ORDER BY Id')) {
+        Set<Id> ids = new Map<Id, SObject>(page).keySet();
+        if (Limits.getQueries() + groupByAlias.size() >= Limits.getLimitQueries()) {
+            complete = false;
+            break;
         }
-        System.debug('VERIFY ' + groupByAlias.get(alias) + ' ' + objectName + ' total=' + ids.size() + ' read=' + readable + ' edit=' + editable);
+        for (String alias : groupByAlias.keySet()) {
+            for (UserRecordAccess access : [
+                SELECT RecordId, HasReadAccess, HasEditAccess
+                FROM UserRecordAccess
+                WHERE UserId = :users.get(alias).Id AND RecordId IN :ids
+            ]) {
+                readable.put(alias, readable.get(alias) + (access.HasReadAccess ? 1 : 0));
+                editable.put(alias, editable.get(alias) + (access.HasEditAccess ? 1 : 0));
+            }
+        }
+        checked += ids.size();
+    }
+    Integer total = totalByObject.get(objectName);
+    if (!complete || checked != total) {
+        System.debug('VERIFY INCOMPLETE ' + objectName + ' checked=' + checked + ' total=' + total + ' (SOQL limit reached; results below are partial)');
+    }
+    for (String alias : groupByAlias.keySet()) {
+        System.debug('VERIFY ' + groupByAlias.get(alias) + ' ' + objectName + ' total=' + total + ' checked=' + checked + ' read=' + readable.get(alias) + ' edit=' + editable.get(alias));
     }
 }

@@ -45,6 +45,58 @@ private with sharing class AAREG_AdminNavigationControllerTest {
     }
 
     @IsTest
+    static void everyAdminPermissionSetGroupOpensTheAdminTabs() {
+        List<String> groupNames = new List<String>{
+            'AAREG_Admin_Support',
+            'AAREG_Admin_Super_User',
+            'AAREG_Admin_Administrator',
+            'AAREG_Admin_Full',
+            'AAREG_Admin_Platforce'
+        };
+        Map<String, Id> groupIds = new Map<String, Id>();
+        for (PermissionSetGroup adminGroup : [
+            SELECT Id, DeveloperName
+            FROM PermissionSetGroup
+            WHERE DeveloperName IN :groupNames
+        ]) {
+            groupIds.put(adminGroup.DeveloperName, adminGroup.Id);
+        }
+        System.Assert.areEqual(groupNames.size(), groupIds.size(), 'Every admin permission set group is deployed');
+        System.Test.calculatePermissionSetGroup(groupIds.values());
+        Map<String, User> usersByGroup = new Map<String, User>();
+        List<PermissionSetAssignment> assignments = new List<PermissionSetAssignment>();
+        for (String groupName : groupNames) {
+            User member = P360_TestDataFactory.createMinimumAccessUser();
+            usersByGroup.put(groupName, member);
+            assignments.add(
+                new PermissionSetAssignment(AssigneeId = member.Id, PermissionSetGroupId = groupIds.get(groupName))
+            );
+        }
+        insert assignments;
+
+        Map<String, Map<String, AAREG_AdminNavigationController.LaunchItem>> itemsByGroup = new Map<String, Map<String, AAREG_AdminNavigationController.LaunchItem>>();
+        System.Test.startTest();
+        for (String groupName : groupNames) {
+            System.runAs(usersByGroup.get(groupName)) {
+                itemsByGroup.put(groupName, itemsByKey(AAREG_AdminNavigationController.getLaunchpad()));
+            }
+        }
+        System.Test.stopTest();
+
+        for (String groupName : groupNames) {
+            Map<String, AAREG_AdminNavigationController.LaunchItem> items = itemsByGroup.get(groupName);
+            System.Assert.isTrue(
+                items.get('navItem:AAREG_Admin_Journey').available,
+                groupName + ' members can open the admin journey'
+            );
+            System.Assert.isTrue(
+                items.get('navItem:AAREG_Admin_Permissions').available,
+                groupName + ' members can open the permission overview'
+            );
+        }
+    }
+
+    @IsTest
     static void minimumAccessUserGetsReasonsInsteadOfBrokenLinks() {
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
         List<AAREG_AdminNavigationController.LaunchGroup> groups;
