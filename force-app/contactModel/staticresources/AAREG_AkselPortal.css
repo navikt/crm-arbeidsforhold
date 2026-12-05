@@ -1,0 +1,24 @@
+/*
+ * Aksel keeps its CSS in cascade layers. Salesforce SLDS and the site theme style headings, text and form
+ * controls without a layer, so they win over Aksel. These rules give the Aksel classes back their own values.
+ */
+.aksel-heading,
+.aksel-body-long,
+.aksel-body-short,
+.aksel-label,
+.aksel-detail {
+    font-family: var(--ax-font-family, 'Source Sans 3', 'Source Sans Pro', Arial, sans-serif);
+    font-size: revert-layer;
+    font-weight: revert-layer;
+    line-height: revert-layer;
+    letter-spacing: revert-layer;
+}
+
+.aksel-button,
+.aksel-text-field__input {
+    color: revert-layer;
+    font-family: var(--ax-font-family, 'Source Sans 3', 'Source Sans Pro', Arial, sans-serif);
+    font-size: revert-layer;
+    font-weight: revert-layer;
+    line-height: revert-layer;
+}

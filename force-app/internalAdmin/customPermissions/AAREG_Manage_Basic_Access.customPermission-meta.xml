@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Allows assigning and removing the access on the AAREG_Assignable_Access__mdt allowlist for active internal users.</description>
+    <isLicensed>false</isLicensed>
+    <label>AAREG Manage Basic Access</label>
+</CustomPermission>

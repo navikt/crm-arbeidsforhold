@@ -4,6 +4,7 @@ import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
 import getSettings from '@salesforce/apex/AAREG_ContactModelPortalController.getSettings';
 import { CurrentPageReference, getNavigateCalls, resetNavigateCalls } from 'lightning/navigation';
 import { readContext, rememberContext } from 'c/aaregPortalContext';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 jest.mock('@salesforce/apex/AAREG_EntryPortalController.getPortal', () => ({ default: jest.fn() }), {
     virtual: true
@@ -11,6 +12,8 @@ jest.mock('@salesforce/apex/AAREG_EntryPortalController.getPortal', () => ({ def
 jest.mock('@salesforce/apex/AAREG_ContactModelPortalController.getSettings', () => ({ default: jest.fn() }), {
     virtual: true
 });
+
+jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }));
 
 const ROLES = [
     { roleKey: 'Employer', contextType: 'Organization', pageApiName: 'Arbeidsgiver__c' },
@@ -203,5 +206,16 @@ describe('c-aareg-entry-portal', () => {
         const element = await mount();
 
         expect(byId(element, 'profile')).toBeNull();
+    });
+
+    it('loads the Aksel styles only when the portal is on', async () => {
+        loadAkselStyles.mockClear();
+        getPortal.mockResolvedValue({ enabled: false, roles: [] });
+        await mount();
+        expect(loadAkselStyles).not.toHaveBeenCalled();
+
+        getPortal.mockResolvedValue({ enabled: true, roles: ROLES });
+        await mount();
+        expect(loadAkselStyles).toHaveBeenCalled();
     });
 });

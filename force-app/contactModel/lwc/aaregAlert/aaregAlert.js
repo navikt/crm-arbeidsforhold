@@ -1,10 +1,10 @@
 import { LightningElement, api } from 'lwc';
 
 const VARIANTS = {
-    info: { icon: 'InformationSquareFill', title: 'Informasjon' },
-    warning: { icon: 'ExclamationmarkTriangleFill', title: 'Advarsel' },
-    error: { icon: 'XMarkOctagonFill', title: 'Feil' },
-    success: { icon: 'CheckmarkCircleFill', title: 'Suksess' }
+    info: { icon: 'InformationSquareFill', title: 'Informasjon', color: 'info' },
+    warning: { icon: 'ExclamationmarkTriangleFill', title: 'Advarsel', color: 'warning' },
+    error: { icon: 'XMarkOctagonFill', title: 'Feil', color: 'danger' },
+    success: { icon: 'CheckmarkCircleFill', title: 'Suksess', color: 'success' }
 };
 
 export default class AaregAlert extends LightningElement {
@@ -16,8 +16,13 @@ export default class AaregAlert extends LightningElement {
     }
 
     get alertClass() {
-        const size = this.size === 'small' ? ' navds-alert--small' : '';
-        return `navds-alert navds-alert--${VARIANTS[this.variant] ? this.variant : 'info'}${size}`;
+        const variant = VARIANTS[this.variant] ? this.variant : 'info';
+        const size = this.size === 'small' ? 'small' : 'medium';
+        return `aksel-alert aksel-alert--${variant} aksel-alert--${size}`;
+    }
+
+    get color() {
+        return this.config.color;
     }
 
     get iconName() {

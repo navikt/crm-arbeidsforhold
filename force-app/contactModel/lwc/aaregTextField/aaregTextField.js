@@ -44,8 +44,8 @@ export default class AaregTextField extends LightningElement {
 
     get fieldClass() {
         return this.error
-            ? 'navds-form-field navds-text-field navds-text-field--error'
-            : 'navds-form-field navds-text-field';
+            ? 'aksel-form-field aksel-form-field--medium aksel-text-field--error'
+            : 'aksel-form-field aksel-form-field--medium';
     }
 
     get ariaInvalid() {

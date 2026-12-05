@@ -3,11 +3,145 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { FLAGS, PHASES, flagRecord, main } = require('../contact-model.cjs');
+const { sfInvocation } = require('../p360-scratch-contract.cjs');
 
 const FLAG_DIRECTORY = path.join(__dirname, '../../force-app/contactModel/customMetadata');
+const SCRATCH = {
+    alias: 'crm-arbeidsforhold',
+    isScratchOrg: true,
+    isDevHub: false,
+    isExpired: false,
+    instanceUrl: 'https://example-1.scratch.my.salesforce.com',
+    username: 'scratch@example.com',
+    orgId: 'synthetic-scratch-identity'
+};
 
 function source(flag) {
     return fs.readFileSync(path.join(FLAG_DIRECTORY, `Feature_Flag.${flag}.md-meta.xml`), 'utf8');
+}
+
+function runWithFakeSf({ platform = 'win32', mode = 'status', argument, failQuery } = {}) {
+    const scopes = mode === 'flags' ? Object.fromEntries(FLAGS.map((flag) => [flag, argument])) : PHASES.shadow;
+    const output = [];
+    const errors = [];
+    const queries = [];
+    const queryFiles = new Set();
+    const apex = [];
+    let deployments = 0;
+    const runSf = (args, options) => {
+        sfInvocation(platform, args, options?.target);
+        const command = args.slice(0, 2).join(' ');
+        if (command === 'alias list') {
+            return { status: 0, result: [{ alias: SCRATCH.alias, value: SCRATCH.username }] };
+        }
+        if (args.slice(0, 3).join(' ') === 'org list auth') return { status: 0, result: [SCRATCH] };
+        assert.equal(args[args.indexOf('--target-org') + 1], SCRATCH.username);
+        assert.equal(options.target, SCRATCH.username);
+        if (command === 'project deploy') {
+            deployments += 1;
+            return { status: 0, result: { success: true } };
+        }
+        if (command === 'apex run') {
+            apex.push(fs.readFileSync(args[args.indexOf('--file') + 1], 'utf8'));
+            return {
+                status: 0,
+                result: {
+                    success: true,
+                    logs: '|USER_DEBUG|[1]|INFO|AAREG_CONTACT_MODEL_RESULT="synthetic-run"'
+                }
+            };
+        }
+        assert.equal(command, 'data query');
+        const file = args.includes('--file') ? args[args.indexOf('--file') + 1] : null;
+        const soql = file ? fs.readFileSync(file, 'utf8') : args[args.indexOf('--query') + 1];
+        if (file) queryFiles.add(file);
+        if (soql.includes('FROM Organization')) {
+            return { status: 0, result: { records: [{ Id: SCRATCH.orgId, IsSandbox: true }] } };
+        }
+        queries.push(soql);
+        if (failQuery && soql.includes(failQuery)) return { status: 1, message: 'Synthetic query failure' };
+        if (soql.includes('FROM Feature_Flag__mdt')) {
+            return {
+                status: 0,
+                result: {
+                    records: FLAGS.map((flag) => ({
+                        DeveloperName: flag,
+                        Is_Enabled__c: scopes[flag] === 'all',
+                        Required_Custom_Permission__c: null
+                    }))
+                }
+            };
+        }
+        if (soql.includes('FROM AAREG_Contact_Migration_Run__c')) {
+            return {
+                status: 0,
+                result: {
+                    records: [{ Id: 'synthetic-run', Name: 'Synthetic run', Mode__c: 'APPLY', Status__c: 'Completed' }]
+                }
+            };
+        }
+        if (soql === 'SELECT COUNT() FROM AAREG_Contact_Point__c') {
+            return { status: 0, result: { totalSize: 7 } };
+        }
+        assert.equal(soql, 'SELECT COUNT() FROM RelatedContact__c WHERE Role__c != null');
+        return { status: 0, result: { totalSize: 3 } };
+    };
+    const exitCode = main({
+        mode,
+        argument,
+        runSf,
+        expectedOrgId: SCRATCH.orgId,
+        log: (message) => output.push(message),
+        logError: (message) => errors.push(message)
+    });
+    for (const file of queryFiles) assert.equal(fs.existsSync(file), false, 'Temporary queries must be removed');
+    return { exitCode, output: output.join('\n'), errors, queries, apex, deployments };
+}
+
+for (const platform of ['win32', 'darwin']) {
+    for (const mode of ['status', 'phase', 'flags']) {
+        test(`${mode} completes the entire status report on ${platform}`, () => {
+            const result = runWithFakeSf({
+                platform,
+                mode,
+                argument: mode === 'phase' ? 'shadow' : 'off'
+            });
+            assert.deepEqual(result.errors, []);
+            assert.equal(result.exitCode, 0);
+            assert.equal(result.deployments, mode === 'status' ? 0 : 1);
+            assert.equal(result.queries.length, 4);
+            assert.match(
+                result.output,
+                new RegExp(`AAREG_ContactModel_ShadowWrite\\s+${mode === 'flags' ? 'off' : 'all'}`)
+            );
+            assert.match(result.output, /Latest runs:\n  Synthetic run APPLY Completed/);
+            assert.match(result.output, /Contact points: 7, participations with role: 3/);
+        });
+    }
+
+    for (const mode of ['plan', 'apply', 'verify', 'rollback']) {
+        test(`${mode} can query migration runs on ${platform}`, () => {
+            const result = runWithFakeSf({ platform, mode });
+            assert.deepEqual(result.errors, []);
+            assert.equal(result.exitCode, 0);
+            assert.match(result.output, new RegExp(`Started ${mode.toUpperCase()}: synthetic-run`));
+            assert.match(result.output, /Synthetic run APPLY Completed/);
+            const source = mode === 'verify' || mode === 'rollback' ? "'synthetic-run'" : 'null';
+            assert.ok(result.apex[0].includes(`startRun('${mode.toUpperCase()}', ${source})`));
+            assert.equal(result.queries.length, source === 'null' ? 1 : 2);
+        });
+    }
+}
+
+for (const failQuery of ['FROM Feature_Flag__mdt', 'FROM AAREG_Contact_Migration_Run__c', 'Role__c != null']) {
+    test(`a failed status query containing ${failQuery} is reported after flag deployment`, () => {
+        const result = runWithFakeSf({ mode: 'phase', argument: 'shadow', failQuery });
+        assert.equal(result.exitCode, 1);
+        assert.equal(result.deployments, 1);
+        assert.deepEqual(result.errors, ['FAIL: Query failed: Synthetic query failure']);
+        assert.match(result.output, /Contact model flags set to phase "shadow"/);
+        assert.doesNotMatch(result.output, /Contact points:/);
+    });
 }
 
 test('every flag ships disabled in the repository', () => {
