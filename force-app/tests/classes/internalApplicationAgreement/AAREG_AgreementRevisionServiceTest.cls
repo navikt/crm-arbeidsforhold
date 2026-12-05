@@ -5,7 +5,7 @@ private class AAREG_AgreementRevisionServiceTest {
     @TestSetup
     static void setup() {
         Account account = AAREG_TestDataFactory.getAccount();
-        insert account;
+        insert as system account;
     }
 
     @IsTest
@@ -105,6 +105,28 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isTrue(stored.isNoDeactivationAccess__c, 'The agreement records that access was kept');
         System.Assert.isTrue(stored.APIAccess__c, 'API access is kept');
         System.Assert.isTrue(stored.ExtractionAccess__c, 'Extraction access is kept');
+    }
+
+    @IsTest
+    static void terminatingWithoutKeepingAccessClearsAnEarlierKeepAccessMarker() {
+        User caseworker = createCaseworker();
+        Agreement__c agreement = underRevision([SELECT Id FROM Account LIMIT 1].Id, caseworker.Id);
+        agreement.isNoDeactivationAccess__c = true;
+        insert as system agreement;
+
+        System.Test.startTest();
+        System.runAs(caseworker) {
+            AAREG_AgreementRevisionService.endRevision(
+                new List<AAREG_AgreementRevisionService.EndRevisionRequest>{
+                    request(agreement.Id, AAREG_AgreementRevisionService.OUTCOME_TERMINATED, REASON)
+                }
+            );
+        }
+        System.Test.stopTest();
+
+        Agreement__c stored = reload(agreement.Id);
+        System.Assert.isFalse(stored.isNoDeactivationAccess__c, 'The stored choice reflects the current termination');
+        System.Assert.isFalse(stored.OnlineAccess__c, 'Online access is removed');
     }
 
     @IsTest
@@ -248,7 +270,7 @@ private class AAREG_AgreementRevisionServiceTest {
         for (Integer i = 0; i < 200; i++) {
             agreements.add(underRevision(accountId, caseworker.Id));
         }
-        insert agreements;
+        insert as system agreements;
         List<AAREG_AgreementRevisionService.EndRevisionRequest> requests = new List<AAREG_AgreementRevisionService.EndRevisionRequest>();
         for (Agreement__c agreement : [SELECT Id, LastModifiedDate FROM Agreement__c WITH SYSTEM_MODE]) {
             requests.add(
@@ -271,7 +293,7 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.areEqual(200, results.size(), 'One result per request');
         System.Assert.areEqual(
             0,
-            [SELECT COUNT() FROM Agreement__c WHERE isRevision__c = TRUE],
+            [SELECT COUNT() FROM Agreement__c WHERE isRevision__c = TRUE WITH SYSTEM_MODE],
             'All revisions are ended'
         );
     }
@@ -335,7 +357,7 @@ private class AAREG_AgreementRevisionServiceTest {
 
     private static Agreement__c insertAgreementUnderRevision(Id ownerId) {
         Agreement__c agreement = underRevision([SELECT Id FROM Account LIMIT 1].Id, ownerId);
-        insert agreement;
+        insert as system agreement;
         return agreement;
     }
 
@@ -364,6 +386,7 @@ private class AAREG_AgreementRevisionServiceTest {
                 isNoDeactivationAccess__c
             FROM Agreement__c
             WHERE Id = :agreementId
+            WITH SYSTEM_MODE
         ];
     }
 
@@ -375,8 +398,12 @@ private class AAREG_AgreementRevisionServiceTest {
                 SELECT Id
                 FROM PermissionSet
                 WHERE Name = 'AAREG_Arbeidsforhold_Saksbehandling'
+                WITH SYSTEM_MODE
             ];
-            insert new PermissionSetAssignment(AssigneeId = caseworker.Id, PermissionSetId = caseworkerSet.Id);
+            insert as system new PermissionSetAssignment(
+                AssigneeId = caseworker.Id,
+                PermissionSetId = caseworkerSet.Id
+            );
         }
         return caseworker;
     }

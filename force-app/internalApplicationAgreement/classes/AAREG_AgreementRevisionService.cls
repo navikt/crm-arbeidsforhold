@@ -159,9 +159,8 @@ public with sharing class AAREG_AgreementRevisionService {
             agreement.Status__c = STATUS_DEACTIVATED;
             agreement.AA_ConfirmedAgreementCancellation__c = true;
             agreement.AA_ConfirmedAgreementCancellationDate__c = System.today();
-            if (request.keepAccess == true) {
-                agreement.isNoDeactivationAccess__c = true;
-            } else {
+            agreement.isNoDeactivationAccess__c = request.keepAccess == true;
+            if (request.keepAccess != true) {
                 agreement.APIAccess__c = false;
                 agreement.ExtractionAccess__c = false;
                 agreement.OnlineAccess__c = false;
