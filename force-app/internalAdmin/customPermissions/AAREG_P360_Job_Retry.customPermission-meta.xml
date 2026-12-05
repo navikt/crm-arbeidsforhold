@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Allows retrying or skipping failed P360 archive jobs from Arbeidsforhold Admin.</description>
+    <isLicensed>false</isLicensed>
+    <label>AAREG P360 Job Retry</label>
+</CustomPermission>
