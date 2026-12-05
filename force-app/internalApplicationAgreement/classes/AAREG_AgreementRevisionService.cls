@@ -2,8 +2,10 @@
  * Ends agreement revisions with a structured outcome and reason.
  *
  * Runs in user mode, so the caller needs read and edit access to the agreement and its revision fields.
+ * The agreements are locked before their revision state is read, so concurrent submissions are serialised.
  * Ending a revision that is no longer in progress is a no-op, so a retried flow interview cannot overwrite
- * the first outcome or start a second termination.
+ * the first outcome. A terminated outcome is only recorded after AAREG_deactivateAgreement has deactivated
+ * the agreement, so an abandoned deactivation leaves the revision open.
  *
  * @author Kenneth Sørensen
  * @since 2026-11
@@ -15,7 +17,7 @@ public with sharing class AAREG_AgreementRevisionService {
     public static final String OUTCOME_CONTINUED = 'Continued';
     /** The agreement continues with changes described in the reason. */
     public static final String OUTCOME_CHANGED = 'Changed';
-    /** The agreement is terminated through the existing termination flow. */
+    /** The agreement was deactivated through the existing deactivation flow before the revision ended. */
     public static final String OUTCOME_TERMINATED = 'Terminated';
 
     private static final Set<String> OUTCOMES = new Set<String>{
@@ -24,6 +26,7 @@ public with sharing class AAREG_AgreementRevisionService {
         OUTCOME_TERMINATED
     };
     private static final String STATUS_ACTIVE = 'Active';
+    private static final String STATUS_DEACTIVATED = 'Deactivated';
 
     /** Thrown when a revision cannot be ended; the flow shows the message on its fault path. */
     public class RevisionException extends Exception {
@@ -47,17 +50,16 @@ public with sharing class AAREG_AgreementRevisionService {
         /** True when this call ended the revision; false when it was already ended. */
         @InvocableVariable(label='Ended')
         public Boolean ended = false;
-        /** True when the caller must run the existing termination flow next. */
-        @InvocableVariable(label='Termination required')
-        public Boolean terminationRequired = false;
     }
 
     /**
-     * Ends the revisions, sets the agreements back to Active and stores outcome, reason and end date.
+     * Ends the revisions and stores outcome, reason and end date. Continued and Changed agreements return to
+     * Active; Terminated agreements keep the Deactivated status set by the deactivation flow.
      *
      * @param requests One request per agreement.
      * @return One result per request, in the same order.
-     * @throws RevisionException When an outcome or reason is missing or invalid, or the agreement cannot be read or updated.
+     * @throws RevisionException When an outcome or reason is missing or invalid, a terminated agreement is not
+     *         deactivated, or the agreement cannot be read or updated.
      */
     @InvocableMethod(
         label='End agreement revision'
@@ -81,9 +83,13 @@ public with sharing class AAREG_AgreementRevisionService {
             }
             EndRevisionResult result = new EndRevisionResult();
             if (agreement.isRevision__c && !toUpdate.containsKey(agreement.Id)) {
+                if (request.outcome == OUTCOME_TERMINATED && agreement.Status__c != STATUS_DEACTIVATED) {
+                    throw new RevisionException(
+                        'The agreement must be deactivated before the revision can end as terminated.'
+                    );
+                }
                 toUpdate.put(agreement.Id, ended(agreement.Id, request));
                 result.ended = true;
-                result.terminationRequired = request.outcome == OUTCOME_TERMINATED;
             }
             results.add(result);
         }
@@ -111,7 +117,13 @@ public with sharing class AAREG_AgreementRevisionService {
     private static Map<Id, Agreement__c> loadAgreements(Set<Id> agreementIds) {
         try {
             return new Map<Id, Agreement__c>(
-                [SELECT Id, isRevision__c FROM Agreement__c WHERE Id IN :agreementIds WITH USER_MODE]
+                [
+                    SELECT Id, isRevision__c, Status__c
+                    FROM Agreement__c
+                    WHERE Id IN :agreementIds
+                    WITH USER_MODE
+                    FOR UPDATE
+                ]
             );
         } catch (QueryException e) {
             throw new RevisionException('The agreement was not found or you do not have access to it.');
@@ -122,7 +134,7 @@ public with sharing class AAREG_AgreementRevisionService {
         return new Agreement__c(
             Id = agreementId,
             isRevision__c = false,
-            Status__c = STATUS_ACTIVE,
+            Status__c = request.outcome == OUTCOME_TERMINATED ? STATUS_DEACTIVATED : STATUS_ACTIVE,
             LastRevisionOutcome__c = request.outcome,
             LastRevisionReason__c = request.reason.trim(),
             lastRevisionDate__c = System.today()

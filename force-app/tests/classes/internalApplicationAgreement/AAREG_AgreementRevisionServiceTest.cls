@@ -26,7 +26,6 @@ private class AAREG_AgreementRevisionServiceTest {
 
         Agreement__c stored = reload(agreement.Id);
         System.Assert.isTrue(results[0].ended, 'The revision should be ended');
-        System.Assert.isFalse(results[0].terminationRequired, 'A continued agreement must not be terminated');
         System.Assert.areEqual('Active', stored.Status__c, 'A continued agreement returns to Active');
         System.Assert.isFalse(stored.isRevision__c, 'The agreement is no longer under revision');
         System.Assert.areEqual(AAREG_AgreementRevisionService.OUTCOME_CONTINUED, stored.LastRevisionOutcome__c);
@@ -55,9 +54,11 @@ private class AAREG_AgreementRevisionServiceTest {
     }
 
     @IsTest
-    static void terminatedOutcomeHandsOverToTheExistingTerminationPath() {
+    static void terminatedOutcomeIsRecordedAfterTheAgreementIsDeactivated() {
         User caseworker = createCaseworker();
         Agreement__c agreement = insertAgreementUnderRevision(caseworker.Id);
+        agreement.Status__c = 'Deactivated';
+        update as system agreement;
 
         List<AAREG_AgreementRevisionService.EndRevisionResult> results;
         System.Test.startTest();
@@ -71,13 +72,37 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Test.stopTest();
 
         Agreement__c stored = reload(agreement.Id);
-        System.Assert.isTrue(results[0].terminationRequired, 'The termination flow must run next');
-        System.Assert.areEqual(
-            'Active',
-            stored.Status__c,
-            'The termination flow only deactivates Active agreements, so the status must be Active first'
-        );
+        System.Assert.isTrue(results[0].ended, 'The revision should be ended');
+        System.Assert.areEqual('Deactivated', stored.Status__c, 'A terminated agreement stays deactivated');
+        System.Assert.isFalse(stored.isRevision__c, 'The agreement is no longer under revision');
         System.Assert.areEqual(AAREG_AgreementRevisionService.OUTCOME_TERMINATED, stored.LastRevisionOutcome__c);
+    }
+
+    @IsTest
+    static void terminatedOutcomeIsRejectedUntilTheAgreementIsDeactivated() {
+        User caseworker = createCaseworker();
+        Agreement__c agreement = insertAgreementUnderRevision(caseworker.Id);
+
+        String message;
+        System.Test.startTest();
+        System.runAs(caseworker) {
+            try {
+                AAREG_AgreementRevisionService.endRevision(
+                    new List<AAREG_AgreementRevisionService.EndRevisionRequest>{
+                        request(agreement.Id, AAREG_AgreementRevisionService.OUTCOME_TERMINATED, REASON)
+                    }
+                );
+            } catch (AAREG_AgreementRevisionService.RevisionException e) {
+                message = e.getMessage();
+            }
+        }
+        System.Test.stopTest();
+
+        Agreement__c stored = reload(agreement.Id);
+        System.Assert.isNotNull(message, 'A terminated outcome needs a completed deactivation');
+        System.Assert.isTrue(stored.isRevision__c, 'The agreement stays under revision');
+        System.Assert.areEqual('Under review', stored.Status__c, 'The status is unchanged');
+        System.Assert.isNull(stored.LastRevisionOutcome__c, 'No outcome is recorded');
     }
 
     @IsTest
@@ -151,7 +176,6 @@ private class AAREG_AgreementRevisionServiceTest {
 
         Agreement__c stored = reload(agreement.Id);
         System.Assert.isFalse(retry[0].ended, 'A retry must not end the revision again');
-        System.Assert.isFalse(retry[0].terminationRequired, 'A retry must not start a termination');
         System.Assert.areEqual(AAREG_AgreementRevisionService.OUTCOME_CONTINUED, stored.LastRevisionOutcome__c);
         System.Assert.areEqual(REASON, stored.LastRevisionReason__c);
     }

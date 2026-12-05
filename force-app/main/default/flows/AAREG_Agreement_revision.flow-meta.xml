@@ -36,7 +36,7 @@
         <actionName>AAREG_AgreementRevisionService</actionName>
         <actionType>apex</actionType>
         <connector>
-            <targetReference>AAREG_createActivityOnAgreement</targetReference>
+            <targetReference>AAREG_wasRevisionEnded</targetReference>
         </connector>
         <faultConnector>
             <targetReference>AAREG_revisionErrorScreen</targetReference>
@@ -181,19 +181,22 @@
         </rules>
     </decisions>
     <decisions>
-        <name>AAREG_isTerminationRequired</name>
+        <name>AAREG_isTerminationSelected</name>
         <label>Skal avtalen avsluttast?</label>
         <locationX>0</locationX>
         <locationY>0</locationY>
+        <defaultConnector>
+            <targetReference>AAREG_endRevision</targetReference>
+        </defaultConnector>
         <defaultConnectorLabel>Nei</defaultConnectorLabel>
         <rules>
-            <name>AAREG_terminationRequired</name>
+            <name>AAREG_terminationSelected</name>
             <conditionLogic>and</conditionLogic>
             <conditions>
-                <leftValueReference>AAREG_endRevision.terminationRequired</leftValueReference>
+                <leftValueReference>AAREG_revisionOutcome</leftValueReference>
                 <operator>EqualTo</operator>
                 <rightValue>
-                    <booleanValue>true</booleanValue>
+                    <stringValue>Terminated</stringValue>
                 </rightValue>
             </conditions>
             <connector>
@@ -237,6 +240,29 @@
                 <targetReference>AAREG_revisionAgreementScreenStart</targetReference>
             </connector>
             <label>notRevision</label>
+        </rules>
+    </decisions>
+    <decisions>
+        <description>Ein revisjon som alt er avslutta, får ingen ny aktivitet</description>
+        <name>AAREG_wasRevisionEnded</name>
+        <label>Vart revisjonen avslutta no?</label>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <defaultConnectorLabel>Nei</defaultConnectorLabel>
+        <rules>
+            <name>AAREG_revisionEnded</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>AAREG_endRevision.ended</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <booleanValue>true</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>AAREG_createActivityOnAgreement</targetReference>
+            </connector>
+            <label>Ja</label>
         </rules>
     </decisions>
     <description>Arbeidsforhold - starter en revisjon av avtalen</description>
@@ -387,7 +413,7 @@
         <allowFinish>true</allowFinish>
         <allowPause>false</allowPause>
         <connector>
-            <targetReference>AAREG_endRevision</targetReference>
+            <targetReference>AAREG_isTerminationSelected</targetReference>
         </connector>
         <fields>
             <name>displayMessageOutcome</name>
@@ -491,9 +517,6 @@
         <label>Opprett en aktivitet på avtale</label>
         <locationX>0</locationX>
         <locationY>0</locationY>
-        <connector>
-            <targetReference>AAREG_isTerminationRequired</targetReference>
-        </connector>
         <flowName>AAREG_subflowCreateTask</flowName>
         <inputAssignments>
             <name>varAccessRequest</name>
@@ -564,7 +587,16 @@
         <label>Avslutt avtalen</label>
         <locationX>0</locationX>
         <locationY>0</locationY>
+        <connector>
+            <targetReference>AAREG_endRevision</targetReference>
+        </connector>
         <flowName>AAREG_deactivateAgreement</flowName>
+        <inputAssignments>
+            <name>allowUnderReview</name>
+            <value>
+                <booleanValue>true</booleanValue>
+            </value>
+        </inputAssignments>
         <inputAssignments>
             <name>recordId</name>
             <value>
