@@ -1,3 +1,11 @@
+/**
+ * Tests that ending an agreement revision stores the outcome atomically, applies termination choices and rejects
+ * stale, invalid or unauthorised requests.
+ *
+ * @author Kenneth Sørensen
+ * @since 2026-12-04
+ * @group Agreement
+ */
 @IsTest
 private class AAREG_AgreementRevisionServiceTest {
     private static final String REASON = 'Vilkåra er gjennomgått og stadfesta.';
@@ -8,6 +16,11 @@ private class AAREG_AgreementRevisionServiceTest {
         insert as system account;
     }
 
+    /**
+     * A continued outcome returns the agreement to Active and stores the outcome.
+     *
+     * @since 2026-12-04
+     */
     @IsTest
     static void continuedOutcomeReactivatesAgreementAndStoresOutcome() {
         User caseworker = createCaseworker();
@@ -33,6 +46,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.areEqual(System.today(), stored.lastRevisionDate__c, 'The revision end date is recorded');
     }
 
+    /**
+     * A changed outcome returns the agreement to Active and stores the outcome.
+     *
+     * @since 2026-12-04
+     */
     @IsTest
     static void changedOutcomeReactivatesAgreementAndStoresOutcome() {
         User caseworker = createCaseworker();
@@ -53,6 +71,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.areEqual(AAREG_AgreementRevisionService.OUTCOME_CHANGED, stored.LastRevisionOutcome__c);
     }
 
+    /**
+     * A terminated outcome deactivates the agreement, confirms cancellation and removes all access.
+     *
+     * @since 2026-12-05
+     */
     @IsTest
     static void terminatedOutcomeDeactivatesAgreementAndAccess() {
         User caseworker = createCaseworker();
@@ -81,6 +104,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isFalse(stored.ExtractionAccess__c, 'Extraction access is revoked');
     }
 
+    /**
+     * A terminated outcome with keep access deactivates the agreement but keeps all access.
+     *
+     * @since 2026-12-05
+     */
     @IsTest
     static void terminatedOutcomeCanKeepAccess() {
         User caseworker = createCaseworker();
@@ -105,8 +133,14 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isTrue(stored.isNoDeactivationAccess__c, 'The agreement records that access was kept');
         System.Assert.isTrue(stored.APIAccess__c, 'API access is kept');
         System.Assert.isTrue(stored.ExtractionAccess__c, 'Extraction access is kept');
+        System.Assert.isTrue(stored.OnlineAccess__c, 'Online access is kept');
     }
 
+    /**
+     * Terminating without keeping access clears a keep-access marker from an earlier deactivation.
+     *
+     * @since 2026-12-05
+     */
     @IsTest
     static void terminatingWithoutKeepingAccessClearsAnEarlierKeepAccessMarker() {
         User caseworker = createCaseworker();
@@ -129,6 +163,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isFalse(stored.OnlineAccess__c, 'Online access is removed');
     }
 
+    /**
+     * A screen opened before the agreement last changed cannot end the revision.
+     *
+     * @since 2026-12-05
+     */
     @IsTest
     static void staleScreenCannotEndARevisionThatChangedAfterItWasOpened() {
         User caseworker = createCaseworker();
@@ -159,6 +198,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isNull(stored.LastRevisionOutcome__c, 'No outcome is recorded');
     }
 
+    /**
+     * A continued outcome cannot reactivate an agreement that is no longer under review.
+     *
+     * @since 2026-12-05
+     */
     @IsTest
     static void continuedOutcomeCannotReactivateADeactivatedAgreement() {
         User caseworker = createCaseworker();
@@ -187,6 +231,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isTrue(stored.isRevision__c, 'The revision flag is unchanged');
     }
 
+    /**
+     * Ending a revision without a reason is rejected.
+     *
+     * @since 2026-12-04
+     */
     @IsTest
     static void endingWithoutReasonIsRejected() {
         User caseworker = createCaseworker();
@@ -211,6 +260,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isTrue(reload(agreement.Id).isRevision__c, 'The agreement stays under revision');
     }
 
+    /**
+     * Ending a revision with an unknown outcome is rejected.
+     *
+     * @since 2026-12-04
+     */
     @IsTest
     static void endingWithUnknownOutcomeIsRejected() {
         User caseworker = createCaseworker();
@@ -235,6 +289,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.isTrue(reload(agreement.Id).isRevision__c, 'The agreement stays under revision');
     }
 
+    /**
+     * Ending the same revision twice keeps the first outcome.
+     *
+     * @since 2026-12-04
+     */
     @IsTest
     static void endingTheSameRevisionTwiceLeavesTheFirstOutcome() {
         User caseworker = createCaseworker();
@@ -262,6 +321,11 @@ private class AAREG_AgreementRevisionServiceTest {
         System.Assert.areEqual(REASON, stored.LastRevisionReason__c);
     }
 
+    /**
+     * Two hundred revisions end in one bulk transaction.
+     *
+     * @since 2026-12-04
+     */
     @IsTest
     static void endsManyRevisionsInOneTransaction() {
         User caseworker = createCaseworker();
@@ -298,6 +362,11 @@ private class AAREG_AgreementRevisionServiceTest {
         );
     }
 
+    /**
+     * A user without access to the agreement cannot end its revision.
+     *
+     * @since 2026-12-04
+     */
     @IsTest
     static void userWithoutAccessToTheAgreementCannotEndTheRevision() {
         User minimumAccessUser;
@@ -365,6 +434,7 @@ private class AAREG_AgreementRevisionServiceTest {
         Agreement__c agreement = AAREG_TestDataFactory.getAgreement(accountId);
         agreement.Status__c = 'Under review';
         agreement.isRevision__c = true;
+        agreement.OnlineAccess__c = true;
         agreement.RevisionStartDate__c = System.today().addDays(-7);
         agreement.OwnerId = ownerId;
         return agreement;
