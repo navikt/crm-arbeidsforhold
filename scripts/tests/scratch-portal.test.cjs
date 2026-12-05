@@ -116,7 +116,14 @@ test('the portal switch URL logs in as the seeded portal user', () => {
 test('only paths on the Aa-registeret site can be opened', () => {
     assert.equal(portalSitePath(undefined), '/aaregisteret/s/');
     assert.equal(portalSitePath('/aaregisteret/s/min-profil'), '/aaregisteret/s/min-profil');
-    for (const path of ['https://evil.example/', '//evil.example/aaregisteret/s/', '/other/s/']) {
+    for (const path of [
+        'https://evil.example/',
+        '//evil.example/aaregisteret/s/',
+        '/other/s/',
+        '/aaregisteret/../secur/logout.jsp',
+        '/aaregisteret/%2e%2e/secur/logout.jsp',
+        '/aaregisteret\\..\\secur/logout.jsp'
+    ]) {
         assert.throws(() => portalSitePath(path), /STOP/);
     }
 });

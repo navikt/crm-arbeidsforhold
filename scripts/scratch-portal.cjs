@@ -55,11 +55,13 @@ function portalSwitchUrl(instanceUrl, { orgId, networkId, portalUserId }) {
 }
 
 function portalSitePath(value) {
-    const sitePath = value ?? DEFAULT_SITE_PATH;
-    if (!sitePath.startsWith('/aaregisteret/') || sitePath.startsWith('//')) {
+    const base = 'https://site.invalid';
+    // The browser normalises dot segments, encoded dots and backslashes, so check the normalised path.
+    const url = new URL(value ?? DEFAULT_SITE_PATH, base);
+    if (url.origin !== base || !url.pathname.startsWith('/aaregisteret/')) {
         throw new ScratchTargetError('STOP: The path must be on the Aa-registeret site, for example /aaregisteret/s/.');
     }
-    return sitePath;
+    return `${url.pathname}${url.search}${url.hash}`;
 }
 
 // Playwright errors include the navigation URL; the frontdoor query string carries a session.
