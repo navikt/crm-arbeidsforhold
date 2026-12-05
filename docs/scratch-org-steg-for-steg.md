@@ -360,6 +360,11 @@ Prøv dette i orgen:
 2. Opne kontakten og vel **Log in to Experience as User**.
 3. Du er no inne på nettstaden Aa-registeret som arbeidsgjevar.
 
+Nav-dekoratøren (topp- og botntekst, Nav-fontar og CSS) blir ikkje lasta når du
+loggar inn på denne måten, fordi dekoratøren stoppar kall frå scratch-domene.
+Køyr `npm run portal:scratch` i terminalen frå steg 5 for å sjå nettstaden med
+dekoratøren. Sjå [nettstaden Aa-registeret](surfaces/aaregisteret-nettstad.md#lokal-utvikling-og-cors).
+
 ### Kven treng kva rettar?
 
 Skripta gir deg det du treng. Tabellen er til når du lagar nye testbrukarar

@@ -115,12 +115,25 @@ vertane dekoratøren kan bruke (til dømes `cdn.nav.no` og `login.nav.no`) er de
 
 ## Lokal utvikling og CORS
 
-Dekoratøren tillèt berre kall frå `*.nav.no`. Frå ein scratch-org eller sandbox på `*.salesforce.com` eller
-`*.force.com` kan nettlesaren derfor stoppe dekoratøren med CORS-feil. Det er venta og ikkje ein feil i bundlen.
+Dekoratøren tillèt CORS berre frå `*.nav.no`, `localhost` og dei namngitte sandboxane SIT2 og UAT HOT. Scratch-nettstader
+på `*.scratch.my.site.com` blir derfor stoppa med CORS-feil. Domenet kan ikkje opnast i dekoratøren, fordi kven som
+helst kan opprette ein scratch-org.
 
-For å sjå dekoratøren lokalt kan du bruke ein eigen testprofil i nettlesaren med CORS-kontroll slått av, for
-eksempel Chrome med `--disable-web-security` og `--user-data-dir` til ei eiga mappe. Bruk aldri ein slik profil til
-anna nettlesing.
+Bruk `npm run portal:scratch` for å sjå nettstaden med dekoratør i scratch:
+
+```sh
+export AAREG_SCRATCH_ORG_ID=<verifisert scratch-org-ID>
+npm run portal:scratch                              # forsida
+npm run portal:scratch -- /aaregisteret/s/min-profil
+```
+
+Kommandoen verifiserer scratch-målet og loggar inn som den seeda portalbrukaren. Deretter opnar han ein
+Playwright-Chromium der kall til `dekoratoren.ekstern.dev.nav.no` blir henta utanfor nettlesaren. CORS-headerane blir
+lagde til berre for scratch-nettstaden. Same route blir brukt i E2E-testane for portalen. Sesjonssjekken mot
+`login.ekstern.dev.nav.no` feilar framleis, så dekoratøren viser alltid «Logg inn».
+
+Ikkje slå av CORS-kontrollen i nettlesaren med `--disable-web-security`. Det slår av same-origin-vernet for alle
+nettstader i profilen.
 
 ## Deploy og publisering
 
