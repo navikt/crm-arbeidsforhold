@@ -23,13 +23,13 @@ private with sharing class AAREG_AdminAccessModelTest {
 
     private static Map<String, Id> createRecordsOwnedByAnotherUser() {
         Account account = AAREG_TestDataFactory.getAccount();
-        insert account;
+        insert as system account;
         Application__c application = AAREG_TestDataFactory.getApplicationCounty(account);
-        insert application;
+        insert as system application;
         Agreement__c agreement = AAREG_TestDataFactory.getAgreement(account.Id);
-        insert agreement;
+        insert as system agreement;
         Inquiry__c inquiry = AAREG_TestDataFactory.getInquiry();
-        insert inquiry;
+        insert as system inquiry;
         return new Map<String, Id>{
             'Application__c' => application.Id,
             'Agreement__c' => agreement.Id,

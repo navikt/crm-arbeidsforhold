@@ -65,20 +65,39 @@ private with sharing class AAREG_AdminNavigationControllerTest {
 
     @IsTest
     static void tabGrantsMatchPermissionSetMetadata() {
+        Set<String> tabNames = AAREG_AdminNavigationController.TAB_PERMISSION_SETS.keySet();
         Map<String, Set<String>> actual = new Map<String, Set<String>>();
-        for (String tabName : AAREG_AdminNavigationController.TAB_PERMISSION_SETS.keySet()) {
+        for (String tabName : tabNames) {
             actual.put(tabName, new Set<String>());
         }
+        Map<String, Set<String>> grantsByPermissionSet = new Map<String, Set<String>>();
         System.Test.startTest();
+        // Permission set group aggregates are recalculated asynchronously, so group grants are derived from their components.
         for (PermissionSetTabSetting setting : [
             SELECT Name, Parent.Name
             FROM PermissionSetTabSetting
             WHERE
-                Name IN :AAREG_AdminNavigationController.TAB_PERMISSION_SETS.keySet()
+                Name IN :tabNames
                 AND Parent.IsOwnedByProfile = FALSE
+                AND Parent.Type != 'Group'
                 AND Parent.Name LIKE 'AAREG_%'
         ]) {
             actual.get(setting.Name).add(setting.Parent.Name);
+            if (!grantsByPermissionSet.containsKey(setting.Parent.Name)) {
+                grantsByPermissionSet.put(setting.Parent.Name, new Set<String>());
+            }
+            grantsByPermissionSet.get(setting.Parent.Name).add(setting.Name);
+        }
+        for (PermissionSetGroupComponent component : [
+            SELECT PermissionSetGroup.DeveloperName, PermissionSet.Name
+            FROM PermissionSetGroupComponent
+            WHERE
+                PermissionSetGroup.DeveloperName LIKE 'AAREG_%'
+                AND PermissionSet.Name IN :grantsByPermissionSet.keySet()
+        ]) {
+            for (String tabName : grantsByPermissionSet.get(component.PermissionSet.Name)) {
+                actual.get(tabName).add(component.PermissionSetGroup.DeveloperName);
+            }
         }
         System.Test.stopTest();
 
