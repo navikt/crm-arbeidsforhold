@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help>Intern grunngjeving for resultatet. Ikkje skriv personopplysningar som namn eller fødselsnummer.</help>
+    <label>Grunngjeving for siste revisjon</label>
+    <name>LastRevisionReason__c</name>
+</CustomFieldTranslation>
