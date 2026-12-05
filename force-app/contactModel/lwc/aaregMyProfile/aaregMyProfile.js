@@ -4,6 +4,8 @@ import getOrganizations from '@salesforce/apex/AAREG_ContactModelPortalControlle
 import getProfile from '@salesforce/apex/AAREG_ContactModelPortalController.getProfile';
 import saveAddress from '@salesforce/apex/AAREG_ContactModelPortalController.saveAddress';
 import { readContext } from 'c/aaregPortalContext';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
+import { getPortalEnabled } from 'c/aaregPortalFlag';
 
 const message = (error, fallback) => error?.body?.message ?? fallback;
 
@@ -21,6 +23,9 @@ export default class AaregMyProfile extends LightningElement {
     saved;
 
     async connectedCallback() {
+        getPortalEnabled()
+            .then((enabled) => enabled && loadAkselStyles(this))
+            .catch(() => undefined);
         try {
             this.settings = await getSettings();
             if (this.settings?.profile && this.settings?.orgSelector) {

@@ -87,3 +87,14 @@ Sida blir då tilgjengeleg på `/aaregisteret/s/min-profil`.
 | Brytarane er av etter ein deploy                   | Deploy av `force-app` tek med brytarpostane frå repoet, som er av. Køyr `flags pilot` eller `flags all` på nytt. |
 | Profilsida seier «ikkje tilgjengeleg»              | `AAREG_ContactModel_Profile` er av, eller brukaren manglar pilotløyvet.                                          |
 | Organisasjonslista er tom i scratch                | Altinn er ikkje kopla til. «Meg selv» kan framleis testast.                                                      |
+
+### Windows: STOP etter at brytarane er sette
+
+Eldre utgåver kunne vise `STOP: Unsafe Windows Salesforce CLI argument.` under
+statusvisinga etter `phase` eller `flags`. Brytarane kan då allereie vere endra;
+STOP rullar ikkje deployen tilbake. Oppdater til utgåva med denne rettinga og køyr
+`npm run contact-model -- status` før neste steg.
+
+Skriptet sender no SOQL via mellombelse filer med `sf data query --file`, slik at
+`%` og `!=` ikkje blir tolka av Windows-skalet. Filene blir sletta når kommandoen
+er ferdig, også ved feil. Windows-sperra og verifikasjonen av scratch-målet er uendra.
