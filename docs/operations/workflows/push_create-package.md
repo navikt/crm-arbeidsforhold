@@ -31,6 +31,12 @@ through the pinned `navikt/crm-workflows-base` implementation:
     - Create a GitHub Release denoted a "Pre-release" until the package is promoted for full release
     - Requires successful package creation and SIT validation
 
+The PR scratch-org validator removes the Experience Cloud metadata under
+`unpackagable-with-auto-deploy/experiences` but retains
+`unpackagable-with-auto-deploy/sharingRules` for source validation alongside the
+admin public groups. The package builder still excludes the entire
+`unpackagable-with-auto-deploy` folder.
+
 ## Secrets
 
 - Environment secrets

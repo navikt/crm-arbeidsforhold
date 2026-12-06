@@ -7,17 +7,19 @@ endrar org-data eller innstillingar, og røykprøva brukar eit fast org-alias.
 
 ## Oversikt
 
-| Fil                                                                | Føremål                                                                                                               | Salesforce-org                       |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| [`pre-commit.cjs`](pre-commit.cjs)                                 | Kontrollerer staged filer mot pakkemappene i `sfdx-project.json`, og køyrer deretter lokalt installert `lint-staged`. | Nei                                  |
-| [`prettier-staged.cjs`](prettier-staged.cjs)                       | Formaterer filer frå `lint-staged`, eller kontrollerer dei med `--check`.                                             | Nei                                  |
-| [`ci-changes.cjs`](ci-changes.cjs)                                 | Klassifiserer Git-diffen for behovsstyrt Salesforce-/LWC-validering og skriv GitHub Actions-output.                   | Nei                                  |
-| [`tests/ci-changes.test.cjs`](tests/ci-changes.test.cjs)           | Testar endringsfilter, base-konfigurasjon, filnamn, slettingar og omdøypingar.                                        | Nei                                  |
-| [`tests/pre-commit.test.cjs`](tests/pre-commit.test.cjs)           | Node-testar for pre-commit-kontrollen og Husky-hooken.                                                                | Nei                                  |
-| [`tests/prettier-staged.test.cjs`](tests/prettier-staged.test.cjs) | Node-testar for `prettier-staged.cjs`; blir hoppa over utan `npm ci`, men køyrer i PR-LWC-workflowen.                 | Nei                                  |
-| [`p360-mock-smoke.sh`](p360-mock-smoke.sh)                         | Konfigurerer mock-transport for ein P360-røykprøve og kontrollerer oppretta arkivjobbar.                              | Ja; aliaset er fast                  |
-| [`apex/activateMock.apex`](apex/activateMock.apex)                 | Slår på mock-responsar for kvar Salesforce-profil.                                                                    | Ja; endrar innstillingar             |
-| [`apex/p360MockArchiveFlow.apex`](apex/p360MockArchiveFlow.apex)   | Opprettar testdata og startar P360-arkivflyten med mock-transport.                                                    | Ja; endrar org-data og innstillingar |
+| Fil                                                                                  | Føremål                                                                                                               | Salesforce-org                             |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| [`pre-commit.cjs`](pre-commit.cjs)                                                   | Kontrollerer staged filer mot pakkemappene i `sfdx-project.json`, og køyrer deretter lokalt installert `lint-staged`. | Nei                                        |
+| [`prettier-staged.cjs`](prettier-staged.cjs)                                         | Formaterer filer frå `lint-staged`, eller kontrollerer dei med `--check`.                                             | Nei                                        |
+| [`ci-changes.cjs`](ci-changes.cjs)                                                   | Klassifiserer Git-diffen for behovsstyrt Salesforce-/LWC-validering og skriv GitHub Actions-output.                   | Nei                                        |
+| [`tests/ci-changes.test.cjs`](tests/ci-changes.test.cjs)                             | Testar endringsfilter, base-konfigurasjon, filnamn, slettingar og omdøypingar.                                        | Nei                                        |
+| [`tests/pre-commit.test.cjs`](tests/pre-commit.test.cjs)                             | Node-testar for pre-commit-kontrollen og Husky-hooken.                                                                | Nei                                        |
+| [`tests/prettier-staged.test.cjs`](tests/prettier-staged.test.cjs)                   | Node-testar for `prettier-staged.cjs`; blir hoppa over utan `npm ci`, men køyrer i PR-LWC-workflowen.                 | Nei                                        |
+| [`p360-mock-smoke.sh`](p360-mock-smoke.sh)                                           | Konfigurerer mock-transport for ein P360-røykprøve og kontrollerer oppretta arkivjobbar.                              | Ja; aliaset er fast                        |
+| [`apex/activateMock.apex`](apex/activateMock.apex)                                   | Slår på mock-responsar for kvar Salesforce-profil.                                                                    | Ja; endrar innstillingar                   |
+| [`apex/p360MockArchiveFlow.apex`](apex/p360MockArchiveFlow.apex)                     | Opprettar testdata og startar P360-arkivflyten med mock-transport.                                                    | Ja; endrar org-data og innstillingar       |
+| [`tests/aareg-admin-access-model.test.cjs`](tests/aareg-admin-access-model.test.cjs) | Vaktar tilgangsmodellen i Admin: ingen View All/Modify All, PSG-innhald, grupper og sharing rules.                    | Nei                                        |
+| [`apex/verifyAdminSharing.apex`](apex/verifyAdminSharing.apex)                       | Verifiserer at admin-gruppene får synlegheit via sharing rules.                                                       | Ja; opprettar brukarar og gruppemedlemskap |
 
 Det finst ikkje eitt felles grensesnitt for alle filene: Node-verktøya tek
 kommandolinjeargument, shell-røykprøva har eit fast målorg, medan Apex-filene blir
@@ -332,6 +334,40 @@ feature flag; Apex unntak, manglande tilgang, valideringsreglar eller feil i asy
 behandling kan òg stoppe eller påverke køyringa. Køyrekommandoen har ikkje
 opprydding. Oppretta data og mock-innstilling kan bli ståande sjølv om seinare
 steg feilar. Bruk same org- og godkjenningsåtvaring som for shell-røykprøva.
+
+### `apex/verifyAdminSharing.apex`
+
+Fila verifiserer synlegheita frå
+[ADR 0010](../docs/adr/0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md):
+at kriteriebaserte sharing rules gir medlemer av `AAREG_Admin_Read` og
+`AAREG_Admin_Edit` tilgang til søknader, avtalar og henvendingar utan rollehierarki,
+og at ein brukar utan gruppe ikkje ser postar han ikkje eig.
+
+Salesforce reknar ikkje ut kriteriebaserte sharing rules i Apex-testar. Den positive
+synlegheita kan derfor berre stadfestast i ein org, og fila er komplementet til
+`AAREG_AdminAccessModelTest` og `scripts/tests/aareg-admin-access-model.test.cjs`.
+
+Køyr fila to gonger mot verifisert scratch-org:
+
+```sh
+sf apex run --target-org crm-arbeidsforhold \
+  --file scripts/apex/verifyAdminSharing.apex
+```
+
+Første køyring opprettar tre verifiseringsbrukarar (`aaregrd`, `aareged`, `aaregno`)
+med domenet `aareg-sharing-verify.<orgId>.invalid`, gir dei
+`AAREG_Admin_Viewer` og legg dei i kvar si gruppe. Brukarane får profilen
+«Minimum Access - API Only Integrations», fordi scratch-orgen ofte har brukt opp
+Salesforce-lisensane. Gruppedelinga blir rekna ut asynkront, så andre køyring
+rapporterer `UserRecordAccess` per objekt som `ADMIN_SHARING_RESULT=...`.
+
+`HasEditAccess` krev både delingstilgang og objektløyve Edit. Sharing rules for
+`AAREG_Admin_Edit` gir `AccessLevel = Edit` på share-radene, men redigering
+krev i tillegg objekt- og feltløyve frå eit permission set.
+
+Fila opprettar brukarar og gruppemedlemskap utan opprydding. Bruk ho berre i
+verifisert scratch-org eller etter særskild godkjenning i ein annan
+ikkje-produksjonsorg.
 
 ## Plattformar og verifikasjon
 

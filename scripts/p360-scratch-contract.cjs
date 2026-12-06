@@ -422,4 +422,4 @@ if (require.main === module) {
     process.exitCode = main();
 }
 
-module.exports = { FLAG_SOURCE, main, sfInvocation };
+module.exports = { FLAG_SOURCE, main, runSfProcess, sfInvocation };

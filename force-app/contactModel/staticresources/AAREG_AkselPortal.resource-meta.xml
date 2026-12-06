@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Public</cacheControl>
+    <contentType>text/css</contentType>
+    <description>Site fixes that let Aksel typography win over SLDS and the site theme in the Aa-registeret entry portal.</description>
+</StaticResource>

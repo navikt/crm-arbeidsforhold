@@ -4,7 +4,7 @@
             <div class="context-wrap">
                 <c-aareg-alert variant="error" data-id="navigation-error">
                     <p>Vi kunne ikke laste navigasjonen.</p>
-                    <button class="navds-button navds-button--secondary navds-button--small" onclick={handleRetry}>
+                    <button data-variant="secondary" class="aksel-button aksel-button--small" onclick={handleRetry}>
                         Prøv igjen
                     </button>
                 </c-aareg-alert>
@@ -13,14 +13,14 @@
     </div>
     <template lwc:if={visible}>
         <nav class="portal-nav" aria-label="Brødsmulesti">
-            <ol class="crumbs navds-body-short">
+            <ol class="crumbs aksel-body-short">
                 <template for:each={trail} for:item="item">
                     <li key={item.key} class="crumb">
                         <template lwc:if={item.current}>
                             <span class="crumb-current" aria-current="page">{item.label}</span>
                         </template>
                         <template lwc:else>
-                            <a class="navds-link" href={item.href} data-key={item.key} onclick={handleClick}
+                            <a class="aksel-link" href={item.href} data-key={item.key} onclick={handleClick}
                                 >{item.label}</a
                             >
                             <c-aareg-icon class="crumb-separator" name="ChevronRight"></c-aareg-icon>
@@ -29,7 +29,7 @@
                 </template>
             </ol>
             <a
-                class="navds-link back navds-body-short"
+                class="aksel-link back aksel-body-short"
                 href={parent.href}
                 data-key={parent.key}
                 data-id="back"
@@ -41,7 +41,7 @@
         </nav>
         <template lwc:if={showContext}>
             <div class="context-wrap">
-                <section class="context navds-body-short" data-id="context" aria-label="Du bruker tjenesten som">
+                <section class="context aksel-body-short" data-id="context" aria-label="Du bruker tjenesten som">
                     <c-aareg-icon class="context-icon" name={contextIcon}></c-aareg-icon>
                     <template lwc:if={isPrivate}>
                         <span class="context-text">
@@ -49,7 +49,7 @@
                             <span class="context-detail">Du bruker tjenesten på egne vegne</span>
                         </span>
                         <a
-                            class="navds-link context-action"
+                            class="aksel-link context-action"
                             href={homeHref}
                             onclick={handleChangeRole}
                             data-id="change-role"
@@ -70,7 +70,7 @@
                             </template>
                         </span>
                         <a
-                            class="navds-link context-action"
+                            class="aksel-link context-action"
                             href={roleHref}
                             onclick={handleChangeOrganization}
                             data-id="change-organization"

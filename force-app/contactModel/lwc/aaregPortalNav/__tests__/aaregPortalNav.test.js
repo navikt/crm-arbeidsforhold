@@ -5,8 +5,11 @@ import Aareg_breadcrumbs from 'c/aareg_breadcrumbs';
 import { CurrentPageReference, getNavigateCalls, resetNavigateCalls } from 'lightning/navigation';
 import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
 import { rememberContext } from 'c/aaregPortalContext';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 jest.mock('@salesforce/apex/AAREG_EntryPortalController.getPortal', () => ({ default: jest.fn() }), { virtual: true });
+
+jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }));
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -307,5 +310,18 @@ describe('c-aareg-portal-nav', () => {
         const element = await render('/s/');
 
         expect(element.shadowRoot.querySelector('nav')).toBeNull();
+    });
+
+    it('loads the Aksel styles only when the portal is on', async () => {
+        loadAkselStyles.mockClear();
+        getPortal.mockResolvedValue({ enabled: false, roles: [] });
+        await render('/aaregisteret/s/off');
+        await flush();
+        expect(loadAkselStyles).not.toHaveBeenCalled();
+
+        getPortal.mockResolvedValue({ enabled: true, roles: [] });
+        await render('/aaregisteret/s/on');
+        await flush();
+        expect(loadAkselStyles).toHaveBeenCalled();
     });
 });

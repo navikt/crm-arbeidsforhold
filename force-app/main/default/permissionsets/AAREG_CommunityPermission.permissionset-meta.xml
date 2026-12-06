@@ -899,4 +899,8 @@
         <recordType>Application__c.Aa_RegisterAccess</recordType>
         <visible>true</visible>
     </recordTypeVisibilities>
+    <recordTypeVisibilities>
+        <recordType>Thread__c.AAREG_Thread</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
 </PermissionSet>

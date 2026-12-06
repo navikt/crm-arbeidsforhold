@@ -528,17 +528,44 @@ test('PR-controlled Salesforce output cannot issue GitHub workflow commands', ()
     }
 });
 
-test('both routes exclude the non-package sources before validation', () => {
+test('criteria sharing rules stay in the auto-deploy source folder', () => {
+    const repository = path.resolve(__dirname, '../..');
+    for (const objectName of ['Agreement__c', 'Application__c', 'Inquiry__c']) {
+        const sourceFile = path.join(
+            repository,
+            'force-app',
+            'internalAdmin',
+            'sharingRules',
+            `${objectName}.sharingRules-meta.xml`
+        );
+        const deploymentFile = path.join(
+            repository,
+            'force-app',
+            'unpackagable-with-auto-deploy',
+            'sharingRules',
+            `${objectName}.sharingRules-meta.xml`
+        );
+        assert.equal(fs.existsSync(sourceFile), false, `${objectName} must not be under internalAdmin`);
+        assert.equal(fs.existsSync(deploymentFile), true, `${objectName} must remain deployable from source`);
+    }
+});
+
+test('both routes exclude only non-deployable sources before validation', () => {
     const source = reusableWorkflow();
     for (const [job, exclude, validate] of [
-        ['reuse', 'Exclude non-package sources from validation', 'Validate reusable org with tests and coverage'],
-        ['fresh', 'Exclude non-package sources from the new org', 'Deploy source to fresh org']
+        ['reuse', 'Filter sources for reusable-org validation', 'Validate reusable org with tests and coverage'],
+        ['fresh', 'Filter sources for fresh-org deployment', 'Deploy source to fresh org']
     ]) {
         const section = jobSection(source, job);
         const script = stepScript(section, exclude);
-        for (const directory of ['unpackagable', 'unpackagable-with-auto-deploy', 'scratch-org']) {
+        for (const directory of ['unpackagable', 'scratch-org']) {
             assert.ok(script.includes(`rm -rf ./force-app/${directory}\n`), `${job}: ${directory}`);
         }
+        assert.ok(
+            script.includes('rm -rf ./force-app/unpackagable-with-auto-deploy/experiences\n'),
+            `${job}: Experience Cloud metadata`
+        );
+        assert.doesNotMatch(script, /rm -rf \.\/force-app\/unpackagable-with-auto-deploy(?:\s|$)/);
         assert.ok(section.indexOf(`- name: ${exclude}`) < section.indexOf(`- name: ${validate}`), job);
     }
 });

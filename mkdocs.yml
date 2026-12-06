@@ -62,6 +62,7 @@ nav:
                 - 'ADR-0007: Kontaktpunkt i eige objekt': adr/0007-kontaktpunkt-i-eige-objekt.md
                 - 'ADR-0008: Skjerming i kontaktmodellen': adr/0008-skjerming-i-kontaktmodellen.md
                 - 'ADR-0009: Experience-bundle i Git med auto-deploy': adr/0009-experience-bundle-i-git-med-auto-deploy.md
+                - 'ADR-0010: Synlegheit i admin utan rollehierarki': adr/0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md
     - Integrasjonar:
           - Oversikt: integrations/README.md
           - P360:
@@ -120,6 +121,7 @@ nav:
           - Oversikt: surfaces/README.md
           - 'Aa-registeret: nettstad og dekoratør': surfaces/aaregisteret-nettstad.md
           - 'Admin-app: plan': surfaces/aareg-admin-app.md
+          - 'Admin-app: kommandosenter': surfaces/arbeidsforhold-admin-kommandosenter.md
           - CRMAAREG-323 gjennomgang: context/ekstern-brukerflate/crmaareg-323-gjennomgang.md
           - 'Prompt: harmoniser Jira': context/ekstern-brukerflate/prompt-harmoniser-jira.md
     - Testing:

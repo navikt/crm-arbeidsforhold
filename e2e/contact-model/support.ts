@@ -2,6 +2,9 @@ import { expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { installDecoratorRoute, portalSwitchUrl } = require('../../scripts/scratch-portal.cjs');
+
 export type ScratchContext = {
     instanceUrl: string;
     orgId: string;
@@ -44,13 +47,8 @@ export async function documentScreenshot(page: Page, name: string, fullPage = tr
 
 /** Logs in as the seeded portal user and opens a path on the Experience Cloud site. */
 export async function openPortalPage(page: Page, sitePath: string): Promise<void> {
-    const parameters = new URLSearchParams({
-        oid: context.orgId,
-        retURL: `/${context.portalUserId}`,
-        sunetworkid: context.networkId!,
-        sunetworkuserid: context.portalUserId!
-    });
-    await page.goto(`${context.instanceUrl}/servlet/servlet.su?${parameters}`);
+    await installDecoratorRoute(page.context());
+    await page.goto(portalSwitchUrl(context.instanceUrl, context));
     await page.waitForURL(/\.site\.com\//, { timeout: 90_000 });
     const siteOrigin = new URL(page.url()).origin;
     await page.goto(`${siteOrigin}${sitePath}`);

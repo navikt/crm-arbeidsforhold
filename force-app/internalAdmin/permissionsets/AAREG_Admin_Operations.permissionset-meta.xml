@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>AAREG_P360_Job_Retry</name>
+    </customPermissions>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>P360_Archive_Release</name>
+    </customPermissions>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>AAREG_Change_Case_Handler</name>
+    </customPermissions>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>AAREG_Agreement_Revision</name>
+    </customPermissions>
+    <description>Operational actions in Arbeidsforhold Admin: retry or skip P360 jobs, release decisions, change case handler and start or end revisions. Component of the admin permission set groups.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>AAREG Admin Operations</label>
+</PermissionSet>

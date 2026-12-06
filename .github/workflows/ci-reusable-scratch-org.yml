@@ -286,11 +286,11 @@ jobs:
                     echo "::notice title=Reusable CI org::$reason"
                   fi
 
-            - name: Exclude non-package sources from validation
+            - name: Filter sources for reusable-org validation
               if: steps.route.outputs.route == 'reuse'
               run: |
                   rm -rf ./force-app/unpackagable
-                  rm -rf ./force-app/unpackagable-with-auto-deploy
+                  rm -rf ./force-app/unpackagable-with-auto-deploy/experiences
                   rm -rf ./force-app/scratch-org
 
             - name: List changed Apex sources
@@ -498,10 +498,10 @@ jobs:
                   echo "::$command_token::"
                   exit "$status"
 
-            - name: Exclude non-package sources from the new org
+            - name: Filter sources for fresh-org deployment
               run: |
                   rm -rf ./force-app/unpackagable
-                  rm -rf ./force-app/unpackagable-with-auto-deploy
+                  rm -rf ./force-app/unpackagable-with-auto-deploy/experiences
                   rm -rf ./force-app/scratch-org
 
             - name: Create one-time scratch org

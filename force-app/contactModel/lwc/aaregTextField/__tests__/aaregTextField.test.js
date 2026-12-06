@@ -26,7 +26,7 @@ describe('c-aareg-text-field', () => {
 
         const input = element.shadowRoot.querySelector('input');
         expect(input.getAttribute('aria-invalid')).toBe('true');
-        expect(element.shadowRoot.querySelector('.navds-error-message').textContent).toBe('Skriv inn e-postadressa.');
+        expect(element.shadowRoot.querySelector('.aksel-error-message').textContent).toBe('Skriv inn e-postadressa.');
     });
 
     it('rejects a malformed e-mail address and accepts a valid one', async () => {
@@ -40,7 +40,7 @@ describe('c-aareg-text-field', () => {
 
         expect(element.reportValidity()).toBe(true);
         await flush();
-        expect(element.shadowRoot.querySelector('.navds-error-message')).toBeNull();
+        expect(element.shadowRoot.querySelector('.aksel-error-message')).toBeNull();
     });
 
     it('reports the new value to the parent on change', async () => {
