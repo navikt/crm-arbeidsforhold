@@ -156,7 +156,7 @@ private class AAREG_LetterPdfControllerTest {
         application.MailingAddress__c = 'Submitted Street 10';
         application.ApplicationSubmittedDate__c = Date.newInstance(2026, 12, 4);
         update as system application;
-        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(application.Id);
+        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
         update as system new Application__c(
             Id = application.Id,
             MailingAddress__c = 'Updated Street 20',

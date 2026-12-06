@@ -588,7 +588,7 @@ private class P360_ArchiveJobWorkerTest {
             for (Integer i = 0; i < 4; i++) {
                 insertAttachment(application.Id, 1500000);
             }
-            Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(application.Id);
+            Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
             Id jobId = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
                     accessRequest.Id,
                     application.Id,
@@ -999,7 +999,7 @@ private class P360_ArchiveJobWorkerTest {
 
     private static Id queueJob(User processingUser, Id accessRequestId, Id applicationId, String correlationId) {
         Id jobId;
-        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(applicationId);
+        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(applicationId);
         System.runAs(processingUser) {
             jobId = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
                     accessRequestId,
@@ -1049,7 +1049,7 @@ private class P360_ArchiveJobWorkerTest {
         );
         insert as system application;
 
-        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(application.Id);
+        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
         P360_Archive_Job__c job = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
             accessRequest.Id,
             application.Id,

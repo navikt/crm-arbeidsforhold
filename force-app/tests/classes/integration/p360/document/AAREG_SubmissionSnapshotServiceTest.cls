@@ -6,7 +6,7 @@
  * @group P360 Document
  */
 @IsTest
-private class AAREG_ApplicationSubmissionSnapshotServiceTest {
+private class AAREG_SubmissionSnapshotServiceTest {
     /**
      * Keeps the submitted letter content and metadata after its source application changes.
      *
@@ -21,14 +21,14 @@ private class AAREG_ApplicationSubmissionSnapshotServiceTest {
         application.ApplicationSubmittedDate__c = Date.newInstance(2026, 12, 4);
         insert as system application;
 
-        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(application.Id);
+        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
         update as system new Application__c(
             Id = application.Id,
             MailingAddress__c = 'Updated Street 20',
             ApplicationSubmittedDate__c = Date.newInstance(2026, 12, 5)
         );
 
-        AAREG_ApplicationSubmissionSnapshotService.Snapshot snapshot = AAREG_ApplicationSubmissionSnapshotService.read(
+        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
             application.Id,
             snapshotVersionId
         );
@@ -91,7 +91,7 @@ private class AAREG_ApplicationSubmissionSnapshotServiceTest {
         );
 
         try {
-            AAREG_ApplicationSubmissionSnapshotService.read(application.Id, version.Id);
+            AAREG_SubmissionSnapshotService.read(application.Id, version.Id);
             System.Assert.fail('Malformed snapshot content must not escape the service contract.');
         } catch (P360_ContractException error) {
             System.Assert.isTrue(error.getMessage().contains('snapshot is invalid'));
@@ -109,7 +109,7 @@ private class AAREG_ApplicationSubmissionSnapshotServiceTest {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
         Application__c application = createApplication();
 
-        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.createForSubmission(application.Id);
+        Id snapshotVersionId = AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
 
         System.Assert.isNull(snapshotVersionId);
         System.Assert.areEqual(
@@ -129,7 +129,7 @@ private class AAREG_ApplicationSubmissionSnapshotServiceTest {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
 
-        Id archiveSnapshotId = AAREG_ApplicationSubmissionSnapshotService.createForSubmission(archiveApplication.Id);
+        Id archiveSnapshotId = AAREG_SubmissionSnapshotService.createForSubmission(archiveApplication.Id);
 
         System.Assert.isNotNull(archiveSnapshotId, 'P360 archiving needs an immutable letter snapshot.');
 
@@ -137,9 +137,7 @@ private class AAREG_ApplicationSubmissionSnapshotServiceTest {
         P360_TestDataFactory.setArchiveProcessingEnabled(false);
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
 
-        Id customerCopySnapshotId = AAREG_ApplicationSubmissionSnapshotService.createForSubmission(
-            customerCopyApplication.Id
-        );
+        Id customerCopySnapshotId = AAREG_SubmissionSnapshotService.createForSubmission(customerCopyApplication.Id);
 
         System.Assert.isNotNull(customerCopySnapshotId, 'Customer copies need an immutable letter snapshot.');
     }

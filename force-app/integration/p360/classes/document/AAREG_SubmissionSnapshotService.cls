@@ -10,7 +10,7 @@
  * @since 2026-12
  * @group P360 Document
  */
-public with sharing class AAREG_ApplicationSubmissionSnapshotService {
+public with sharing class AAREG_SubmissionSnapshotService {
     /**
      * The immutable letter content and metadata captured when an application is submitted.
      */

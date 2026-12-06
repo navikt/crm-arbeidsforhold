@@ -102,7 +102,7 @@ public with sharing class AAREG_LetterPdfController {
         }
         if (letterKind == AAREG_LetterDocuments.Kind.APPLICATION && snapshotVersionId != null) {
             try {
-                return AAREG_ApplicationSubmissionSnapshotService.read(recordId, snapshotVersionId).customerHtml;
+                return AAREG_SubmissionSnapshotService.read(recordId, snapshotVersionId).customerHtml;
             } catch (P360_ContractException unavailableSnapshot) {
                 return unavailable();
             }

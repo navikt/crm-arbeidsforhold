@@ -251,7 +251,7 @@ public without sharing class AAREG_ApplicationController {
 
         submission.Id = application.Id;
         update sanitizeApplicationForDml(submission);
-        Id submissionSnapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.createForSubmission(application.Id);
+        Id submissionSnapshotVersionId = AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
         P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
             accessRequestId,
             application.Id,

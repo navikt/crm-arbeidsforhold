@@ -94,7 +94,7 @@ public with sharing class AAREG_CustomerLetterCopyService {
         if (!AAREG_CustomerLetterCopyGate.isEnabled() || !AAREG_LetterPdfController.canRead(applicationId)) {
             return null;
         }
-        AAREG_ApplicationSubmissionSnapshotService.Snapshot snapshot = AAREG_ApplicationSubmissionSnapshotService.read(
+        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
             applicationId,
             snapshotVersionId
         );

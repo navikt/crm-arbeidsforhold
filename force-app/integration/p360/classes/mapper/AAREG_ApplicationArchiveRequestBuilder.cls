@@ -80,7 +80,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
             throw new P360_ContractException('Application archive source is unavailable.');
         }
         Application__c application = applications[0];
-        AAREG_ApplicationSubmissionSnapshotService.Snapshot snapshot = AAREG_ApplicationSubmissionSnapshotService.read(
+        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
             application.Id,
             snapshotVersionId(job.Submission_Snapshot_Version_Id__c)
         );
