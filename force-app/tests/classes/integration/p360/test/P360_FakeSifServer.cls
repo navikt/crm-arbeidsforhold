@@ -66,6 +66,20 @@ public with sharing class P360_FakeSifServer implements HttpCalloutMock {
     }
 
     /**
+     * Makes P360 reject one operation only when the request sets a responsible person, like P360 does for a
+     * caseworker it does not know. The same request without the responsible person succeeds.
+     *
+     * @param operation Service and operation, for example `CaseService/UpdateCase`.
+     * @param errorMessage P360 error text; tests use it to prove the text is never stored or logged.
+     * @return This fake server.
+     */
+    public P360_FakeSifServer rejectsResponsiblePerson(String operation, String errorMessage) {
+        rejects(operation, errorMessage);
+        behaviourByOperation.get(operation).onlyWithResponsiblePerson = true;
+        return this;
+    }
+
+    /**
      * Makes one operation answer with the given HTTP status and body.
      *
      * @param operation Service and operation, for example `CaseService/Ping`.
@@ -116,6 +130,9 @@ public with sharing class P360_FakeSifServer implements HttpCalloutMock {
         receivedRequests.add(request);
         String operation = operationOf(request);
         Behaviour behaviour = behaviourByOperation.get(operation);
+        if (behaviour != null && behaviour.onlyWithResponsiblePerson && !setsResponsiblePerson(request)) {
+            behaviour = null;
+        }
         if (behaviour != null && behaviour.calloutError != null) {
             throw new System.CalloutException(behaviour.calloutError);
         }
@@ -177,6 +194,14 @@ public with sharing class P360_FakeSifServer implements HttpCalloutMock {
         return result;
     }
 
+    private static Boolean setsResponsiblePerson(HttpRequest request) {
+        Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(request.getBody());
+        Map<String, Object> parameter = body.containsKey('parameter')
+            ? (Map<String, Object>) body.get('parameter')
+            : body;
+        return parameter.get('ResponsiblePersonIdNumber') != null;
+    }
+
     private static String operationOf(HttpRequest request) {
         List<String> segments = request.getEndpoint().split('/');
         Integer size = segments.size();
@@ -195,5 +220,6 @@ public with sharing class P360_FakeSifServer implements HttpCalloutMock {
         Integer statusCode;
         String body;
         String calloutError;
+        Boolean onlyWithResponsiblePerson = false;
     }
 }

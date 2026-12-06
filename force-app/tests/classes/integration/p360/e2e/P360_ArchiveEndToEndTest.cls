@@ -341,8 +341,8 @@ private class P360_ArchiveEndToEndTest {
     }
 
     /**
-     * A caseworker who is not a P360 user is skipped: the job succeeds instead of waiting for manual review, and the
-     * P360 response text is never stored.
+     * A caseworker who is not a P360 user is skipped: the case update is sent again without the responsible person,
+     * the job succeeds instead of waiting for manual review, and the P360 response text is never stored.
      *
      * @since 2026-12
      */
@@ -350,7 +350,7 @@ private class P360_ArchiveEndToEndTest {
     static void caseworkerUnknownInP360IsSkipped() {
         // Given P360 does not know the caseworker
         P360_FakeSifServer p360 = P360_FakeSifServer.start()
-            .rejects(
+            .rejectsResponsiblePerson(
                 'CaseService/UpdateCase',
                 'Problem setting responsible person. No contact found with ExternalId: ' + CASEWORKER_NAV_IDENT
             );
@@ -361,11 +361,16 @@ private class P360_ArchiveEndToEndTest {
         // When the archive worker runs
         archiveQueuedJobs();
 
-        // Then the job succeeds without the responsible person
+        // Then the case is updated again without the responsible person, and the job succeeds
         P360_Archive_Job__c job = claimedJobs()[0];
         System.Assert.areEqual('Succeeded', job.Status__c);
         System.Assert.isNull(job.Last_Error_Message__c);
-        System.Assert.areEqual(new List<String>{ 'CaseService/UpdateCase' }, p360.operations());
+        System.Assert.areEqual(
+            new List<String>{ 'CaseService/UpdateCase', 'CaseService/UpdateCase' },
+            p360.operations()
+        );
+        System.Assert.areEqual(CASEWORKER_NAV_IDENT, p360.parameter(0).get('ResponsiblePersonIdNumber'));
+        System.Assert.isFalse(p360.parameter(1).containsKey('ResponsiblePersonIdNumber'));
     }
 
     /**
