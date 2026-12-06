@@ -194,6 +194,28 @@ private class AAREG_LetterPdfControllerTest {
         }
     }
 
+    /**
+     * Keeps the internal snapshot unavailable through the PDF page to users without application access.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void userWithoutAccessToTheRecordCannotRenderSnapshot() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        Application__c application = givenApplication();
+        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotVersionId);
+            System.Test.stopTest();
+
+            System.Assert.isTrue(html.contains('<h1>' + AAREG_LetterPdfController.UNAVAILABLE_MESSAGE + '</h1>'));
+            System.Assert.isFalse(html.contains(application.AccountName__c), 'No record data is shown.');
+        }
+    }
+
     @IsTest
     static void recordOfAnotherKindShowsOnlyANeutralMessage() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);

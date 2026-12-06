@@ -59,6 +59,29 @@ private class AAREG_SubmissionSnapshotServiceTest {
     }
 
     /**
+     * Lets the archive worker read a snapshot without granting it access to the application record.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void archiveWorkerCanReadSnapshotWithoutApplicationAccess() {
+        Application__c application = createApplication();
+        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.Test.startTest();
+        System.runAs(minimumAccessUser) {
+            System.Assert.isFalse(AAREG_LetterPdfController.canRead(application.Id));
+            AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
+                application.Id,
+                snapshotVersionId
+            );
+            System.Assert.isFalse(String.isBlank(snapshot.archiveHtml));
+        }
+        System.Test.stopTest();
+    }
+
+    /**
      * Rejects a malformed snapshot through the service contract.
      *
      * @since 2026-12

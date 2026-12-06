@@ -97,6 +97,7 @@ public with sharing class AAREG_SubmissionSnapshotService {
     /**
      * Reads a snapshot only when it is marked as a submission snapshot, linked to the requested application, and
      * restricted to internal users.
+     * User-facing callers must authorize access to the application before calling this privileged read.
      *
      * @param applicationId Application__c that owns the snapshot.
      * @param snapshotVersionId Snapshot ContentVersion id.
@@ -104,46 +105,55 @@ public with sharing class AAREG_SubmissionSnapshotService {
      * @throws P360_ContractException When the snapshot is missing, malformed, or does not belong to the application.
      */
     public static Snapshot read(Id applicationId, Id snapshotVersionId) {
-        if (applicationId == null || snapshotVersionId == null) {
-            throw new P360_ContractException('Application submission snapshot is unavailable.');
-        }
-        List<ContentVersion> versions = [
-            SELECT ApplicationSubmissionSnapshot__c, ContentDocumentId, VersionData
-            FROM ContentVersion
-            WHERE Id = :snapshotVersionId AND ApplicationSubmissionSnapshot__c = TRUE
-            WITH SYSTEM_MODE
-            LIMIT 1
-        ];
-        if (versions.isEmpty()) {
-            throw new P360_ContractException('Application submission snapshot is unavailable.');
-        }
-        List<ContentDocumentLink> links = [
-            SELECT Visibility
-            FROM ContentDocumentLink
-            WHERE ContentDocumentId = :versions[0].ContentDocumentId AND LinkedEntityId = :applicationId
-            WITH SYSTEM_MODE
-            LIMIT 1
-        ];
-        if (links.isEmpty() || links[0].Visibility != 'InternalUsers') {
-            throw new P360_ContractException('Application submission snapshot is unavailable.');
-        }
+        return new SnapshotReader().read(applicationId, snapshotVersionId);
+    }
 
-        Snapshot snapshot;
-        try {
-            snapshot = (Snapshot) JSON.deserialize(versions[0].VersionData.toString(), Snapshot.class);
-        } catch (System.JSONException malformedSnapshot) {
-            throw new P360_ContractException('Application submission snapshot is invalid.');
+    /**
+     * Reads snapshot files despite the archive worker having no record access to the private application.
+     */
+    private without sharing class SnapshotReader {
+        Snapshot read(Id applicationId, Id snapshotVersionId) {
+            if (applicationId == null || snapshotVersionId == null) {
+                throw new P360_ContractException('Application submission snapshot is unavailable.');
+            }
+            List<ContentVersion> versions = [
+                SELECT ApplicationSubmissionSnapshot__c, ContentDocumentId, VersionData
+                FROM ContentVersion
+                WHERE Id = :snapshotVersionId AND ApplicationSubmissionSnapshot__c = TRUE
+                WITH SYSTEM_MODE
+                LIMIT 1
+            ];
+            if (versions.isEmpty()) {
+                throw new P360_ContractException('Application submission snapshot is unavailable.');
+            }
+            List<ContentDocumentLink> links = [
+                SELECT Visibility
+                FROM ContentDocumentLink
+                WHERE ContentDocumentId = :versions[0].ContentDocumentId AND LinkedEntityId = :applicationId
+                WITH SYSTEM_MODE
+                LIMIT 1
+            ];
+            if (links.isEmpty() || links[0].Visibility != 'InternalUsers') {
+                throw new P360_ContractException('Application submission snapshot is unavailable.');
+            }
+
+            Snapshot snapshot;
+            try {
+                snapshot = (Snapshot) JSON.deserialize(versions[0].VersionData.toString(), Snapshot.class);
+            } catch (System.JSONException malformedSnapshot) {
+                throw new P360_ContractException('Application submission snapshot is invalid.');
+            }
+            if (
+                snapshot == null ||
+                String.isBlank(snapshot.archiveHtml) ||
+                String.isBlank(snapshot.customerHtml) ||
+                String.isBlank(snapshot.letterTitle) ||
+                snapshot.documentDate == null ||
+                snapshot.changeApplication == null
+            ) {
+                throw new P360_ContractException('Application submission snapshot is invalid.');
+            }
+            return snapshot;
         }
-        if (
-            snapshot == null ||
-            String.isBlank(snapshot.archiveHtml) ||
-            String.isBlank(snapshot.customerHtml) ||
-            String.isBlank(snapshot.letterTitle) ||
-            snapshot.documentDate == null ||
-            snapshot.changeApplication == null
-        ) {
-            throw new P360_ContractException('Application submission snapshot is invalid.');
-        }
-        return snapshot;
     }
 }
