@@ -1,0 +1,82 @@
+# Aktivering, brytarar og migrering
+
+Status: brytarane er implementerte i [PR #1326](https://github.com/navikt/crm-arbeidsforhold/pull/1326).
+Migreringa ([#1343](https://github.com/navikt/crm-arbeidsforhold/issues/1343)) og dei konfigurerbare
+dokumenta ([#1342](https://github.com/navikt/crm-arbeidsforhold/issues/1342)) kjem i eigne PR-ar.
+
+## Mål
+
+All ny funksjonalitet skal kunne deployast med alt av. Dagens løysing skal då verke som før, til kvar del blir
+slått på med ei eiga avgjerd.
+
+## Brytarar
+
+Begge brytarane er postar i `Feature_Flag__mdt`. Dei ligg i pakka med `Is_Enabled__c = false`.
+
+| Brytar                         | Styrer                                                                                                                              | Når han er av                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `P360_Archive_Processing`      | Oppretting og prosessering av arkivjobbar mot P360                                                                                  | Ingen jobbar blir oppretta eller sende. Påbyrja jobbar blir lagde tilbake som `Pending`.                      |
+| `AAREG_Customer_Letter_Copies` | Kundekopiar av søknad, avtale og avslutning, nedlastingslenker i portalen, sida `AAREG_LetterPDF` og vedtaks-PDF frå felles brevmal | Ingen kopiar blir lagra eller viste. Vedtaks-PDF-en blir laga med den gamle sida `AAREG_decisionInternalPDF`. |
+
+Begge brytarane gjeld for heile orgen og stengjer ved feil. Ein brytar med `Required_Custom_Permission__c` blir
+rekna som av, fordi jobbane ikkje køyrer som sluttbrukaren. Det same gjeld når posten manglar eller ikkje kan lesast.
+
+Klassane er `P360_ArchiveProcessingGate` og `AAREG_CustomerLetterCopyGate`.
+
+> **Pakkeoppgradering skriv over brytarverdiar:** Postane ligg i pakka. Ei ny pakkeversjon set verdien tilbake til det som står i repoet, slik
+> [utrullinga av kontaktmodellen](../../operations/utrulling-kontaktmodell.md) skildrar (R1).
+> Ein brytar som skal vere på over ei oppgradering, må anten setjast til `true` i repoet før pakkebygget,
+> eller slåast på att i Setup etter kvar installasjon.
+
+## Kva som skjer når kundebrevbrytaren er av
+
+| Stad                                           | Oppførsel                                                               |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| `AAREG_CustomerLetterCopyJob.enqueue`          | Legg ingen jobb i kø og returnerer `false`.                             |
+| `AAREG_CustomerLetterCopyJob.execute`          | Gjer ingenting, også for jobbar som var i kø før brytaren gjekk av.     |
+| `AAREG_CustomerLetterCopyService.render`       | Returnerer `null`, så ingen kopi blir lagra.                            |
+| `AAREG_CustomerLetterCopyService.downloadUrls` | Returnerer ingen lenker. Portalen viser ingen kopiknappar.              |
+| `AAREG_LetterPDF`                              | Viser berre den nøytrale meldinga «Dokumentet er ikke tilgjengelig.».   |
+| `AAREG_ApplicationDecisionPDFFileService`      | Lagar PDF med `AAREG_decisionInternalPDF` og set ikkje `LetterKind__c`. |
+
+Kopiar som vart lagra medan brytaren var på, blir verande på postane. Dei blir ikkje viste i portalen før
+brytaren er på att.
+
+`AAREG_decisionPDF` og `DecisionController` er lagde tilbake. Slettinga i
+[#1341](https://github.com/navikt/crm-arbeidsforhold/issues/1341) blir utsett til ein seinare release, etter at
+kundebrevbrytaren er på i produksjon.
+
+## Rekkjefølgje for aktivering
+
+Kvart steg er ei eiga avgjerd. Steg 3–5 krev migreringa i
+[#1343](https://github.com/navikt/crm-arbeidsforhold/issues/1343).
+
+1. Installer pakka med begge brytarane av. Kontroller at innsending, vedtak og avtale verkar som før.
+2. Set opp P360-tilkoplinga etter [SIT2-runbooken](../../operations/p360-sit2-oppsett-runbook.md) eller
+   [produksjonsrunbooken](../../operations/p360-prod-oppsett-runbook.md). Røyktest med `CaseService/Ping`.
+3. Legg migreringsjobbar i kø for alle innsende søknader, sorterte på innsendingsdato.
+4. Slå på `P360_Archive_Processing`. Migreringsjobbane køyrer éi søknadskjede om gongen. Nye jobbar blir lagde i kø,
+   men haldne att.
+5. Når migreringa er ferdig og kontrollert, marker henne som ferdig. Nye jobbar blir då sende i køyrekkjefølgje.
+6. Slå på `AAREG_Customer_Letter_Copies`. Kontroller kopiane og vedtaks-PDF-en i portalen.
+7. I ein seinare release: slett `AAREG_decisionPDF` og `DecisionController` etter
+   [runbooken](../../operations/aareg-decisionpdf-sletting-runbook.md).
+
+Rollback er å slå av brytaren. Ingen data må rullast tilbake. Sendte dokument blir verande i P360.
+
+## Produksjonstryggleik
+
+- Begge brytarane er av i pakka. Ei installasjon endrar ingen oppførsel for brukarane.
+- Den gamle vedtaks-PDF-en er urørd og blir brukt så lenge kundebrevbrytaren er av.
+- Kundekopiar blir lagra i ein eigen asynkron jobb. Ein feil i kopien stoppar aldri innsending eller avtaleendring.
+- Sida `AAREG_LetterPDF` sjekkar lesetilgang til posten før ho viser noko.
+- Agentar skal aldri aksessere produksjon. Team Platforce godkjenner endringar i produksjon og verifiserer dei.
+
+## Testar
+
+Testane set brytarane med `P360_TestDataFactory.setArchiveProcessingEnabled` og
+`P360_TestDataFactory.setCustomerLetterCopiesEnabled`. Desse testane dekkjer oppførselen når brytaren er av:
+
+- `AAREG_CustomerLetterCopyServiceTest.whileCustomerCopiesAreOffNoCopyIsQueuedAndNoDownloadIsOffered`
+- `AAREG_LetterPdfControllerTest.whileCustomerCopiesAreOffThePageShowsOnlyANeutralMessage`
+- `AAREG_ApplicationDecisionPDFFileSerTest.whileCustomerLettersAreOffTheDecisionFileKeepsThePreviousLetter`

@@ -23,9 +23,14 @@ Named Credentials skal ikkje:
 
 ## Typiske metadata
 
+Ingen. Named Credentials for Aa-registeret blir oppretta manuelt per miljø:
+
 ```text
-P360_RPC.namedCredential-meta.xml
+P360AaregIntegrationTest   (nav-test.public360online.com)
+P360AaregIntegrationProd   (nav.public360online.com)
 ```
+
+Sjå [P360 credentials og callout](../../../../docs/integrations/p360/credentials-og-callout.md).
 
 ## Apex-regel
 
@@ -34,14 +39,21 @@ Apex-kode skal bruke Named Credential-alias, ikkje hardkoda endpoint.
 Eksempel på prinsipp:
 
 ```text
-callout:P360_RPC
+callout:P360AaregIntegrationTest/CaseService/CreateCase
 ```
+
+`P360_RpcClient` les namnet frå `P360_Integration_Setting__c.Named_Credential_Name__c`.
 
 ## Miljøstyring
 
 Sjølve Named Credential-recorden blir ikkje oppretta via kjeldekontrollert metadata i dette repoet, sidan oppsettet er miljøspesifikt og knytt til sensitiv External Credential-konfigurasjon. Kva Named Credential-namn Apex skal bruke, blir styrt via Custom Setting `P360_Integration_Setting__c` (`objects/P360_Integration_Setting__c/`), som er data og ikkje blir overskriven av deploy.
 
 Scratch orgar og sandkasser kan køyre utan Named Credential ved å setje `P360_Integration_Setting__c.Use_Mock_Transport__c = true`. Dette er ein eksplisitt miljømodus, ikkje ein automatisk fallback ved transportfeil. Produksjon skal bruke `false` og krev då Named Credential + External Credential.
+
+## Oppsett
+
+- SIT2: [SIT2-runbook](../../../../docs/operations/p360-sit2-oppsett-runbook.md)
+- Produksjon: [produksjonsrunbook](../../../../docs/operations/p360-prod-oppsett-runbook.md)
 
 ## Drift
 

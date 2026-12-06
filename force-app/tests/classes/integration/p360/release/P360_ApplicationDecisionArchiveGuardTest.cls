@@ -188,6 +188,43 @@ private class P360_ApplicationDecisionArchiveGuardTest {
     }
 
     /**
+     * A caseworker who may release decisions but has no access to archive jobs still queues the document job.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseworkerWithoutArchiveJobAccessQueuesDecisionDocumentOnRelease() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        User caseworker;
+        User currentUser = [SELECT Id FROM User WHERE Id = :UserInfo.getUserId()];
+        System.runAs(currentUser) {
+            caseworker = P360_TestDataFactory.createMinimumAccessUser();
+            grantDecisionAccess(caseworker);
+            grantReleasePermission(caseworker);
+        }
+        Id decisionId;
+
+        System.runAs(caseworker) {
+            Application_Decision__c decision = createDecision();
+            decisionId = decision.Id;
+
+            System.Test.startTest();
+            update new Application_Decision__c(Id = decision.Id, Ready_For_P360_Archive__c = true);
+            System.Test.stopTest();
+        }
+
+        List<P360_Archive_Job__c> jobs = [
+            SELECT Archive_Event_Type__c, Status__c
+            FROM P360_Archive_Job__c
+            WHERE Application_Decision__c = :decisionId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(1, jobs.size(), 'Releasing the decision should queue one document job.');
+        System.Assert.areEqual('DecisionDocument', jobs[0].Archive_Event_Type__c);
+        System.Assert.areEqual('Pending', jobs[0].Status__c);
+    }
+
+    /**
      * Verifies that decision updates keep their normal DML behavior while P360 processing is disabled.
      *
      * @since 2026-10

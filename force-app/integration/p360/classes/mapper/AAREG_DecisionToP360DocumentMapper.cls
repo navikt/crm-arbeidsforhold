@@ -27,6 +27,9 @@ public with sharing class AAREG_DecisionToP360DocumentMapper {
 
         /** Mock or pre-loaded file inputs to include in the document request. */
         public List<AAREG_ApplicationFileToP360FileMapper.Input> files;
+
+        /** Applicant organisation, sent as the document's external recipient. */
+        public AAREG_OrganisationToP360ContactMapper.Input organisation;
     }
 
     /**
@@ -61,6 +64,8 @@ public with sharing class AAREG_DecisionToP360DocumentMapper {
         request.accessCode = value('AccessCode', 'Default').p360Code;
         request.accessGroup = value('DocumentAccessGroup', 'Default').p360Code;
         request.files = mapFiles(input.files);
+        request.unregisteredContacts = new AAREG_OrganisationToP360ContactMapper(codeTableService)
+            .mapToContacts(input.organisation, AAREG_OrganisationToP360ContactMapper.RECIPIENT);
         return request;
     }
 
@@ -69,7 +74,7 @@ public with sharing class AAREG_DecisionToP360DocumentMapper {
             return null;
         }
         List<P360_FileParameterDto> files = new List<P360_FileParameterDto>();
-        AAREG_ApplicationFileToP360FileMapper fileMapper = new AAREG_ApplicationFileToP360FileMapper();
+        AAREG_ApplicationFileToP360FileMapper fileMapper = new AAREG_ApplicationFileToP360FileMapper(codeTableService);
         for (AAREG_ApplicationFileToP360FileMapper.Input input : inputs) {
             files.add(fileMapper.mapToFile(input));
         }
@@ -99,5 +104,6 @@ public with sharing class AAREG_DecisionToP360DocumentMapper {
         if (String.isBlank(input.externalSystem)) {
             throw new P360_ContractException('Decision document mapping external system is required.');
         }
+        AAREG_OrganisationToP360ContactMapper.requireOrganisation(input.organisation, 'Decision');
     }
 }

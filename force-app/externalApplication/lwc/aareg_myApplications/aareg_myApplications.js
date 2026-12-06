@@ -5,7 +5,10 @@ import navLogo from '@salesforce/resourceUrl/logo';
 import getUsersApplications from '@salesforce/apex/AAREG_MyApplicationsController.getUsersApplications';
 import getDecisionPDF from '@salesforce/apex/AAREG_MyApplicationsController.getDecisionPDF';
 import getDecisionPDFs from '@salesforce/apex/AAREG_MyApplicationsController.getDecisionPDFs';
+import getApplicationCopyUrls from '@salesforce/apex/AAREG_MyApplicationsController.getApplicationCopyUrls';
+import isCustomerLetterCopiesEnabled from '@salesforce/apex/AAREG_MyApplicationsController.isCustomerLetterCopiesEnabled';
 import {
+    applyApplicationCopies,
     buildDecisionUrl,
     resolveDecisionAvailability,
     updateApplicationsWithDecisionState
@@ -32,6 +35,20 @@ const COLUMNS = [
         type: 'button',
         fixedWidth: 190,
         typeAttributes: {
+            label: 'Last ned søknad',
+            title: 'Last ned søknad',
+            name: 'Kopi',
+            variant: 'Brand Outline',
+            disabled: { fieldName: 'disableCopy' },
+            iconName: 'utility:download',
+            iconPosition: 'right',
+            iconAlternativeText: 'Last ned'
+        }
+    },
+    {
+        type: 'button',
+        fixedWidth: 190,
+        typeAttributes: {
             label: 'Last ned vedtak',
             title: 'Last ned vedtak',
             name: 'Last ned',
@@ -43,11 +60,13 @@ const COLUMNS = [
         }
     }
 ];
+const APPLICATION_COPY_ACTION = 'Kopi';
 
 export default class Aareg_myApplications extends NavigationMixin(LightningElement) {
     initialApplications;
     @track applications;
-    columns = COLUMNS;
+    customerLetterCopiesEnabled = false;
+    applicationCopyLookupGeneration = 0;
     currentUser = Id;
     navLogoUrl = navLogo;
     selectedStatusFilter = 'ALL';
@@ -71,6 +90,12 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
         return Array.isArray(this.applications) && this.applications.length > 0;
     }
 
+    get columns() {
+        return this.customerLetterCopiesEnabled
+            ? COLUMNS
+            : COLUMNS.filter((column) => column.typeAttributes?.name !== APPLICATION_COPY_ACTION);
+    }
+
     get filteredApplications() {
         if (!Array.isArray(this.applications)) {
             return [];
@@ -85,6 +110,19 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
         return this.hasApplications && this.filteredApplications.length === 0;
     }
 
+    connectedCallback() {
+        this.loadCustomerLetterCopyFeatureFlag();
+    }
+
+    async loadCustomerLetterCopyFeatureFlag() {
+        try {
+            this.customerLetterCopiesEnabled = (await isCustomerLetterCopiesEnabled()) === true;
+        } catch (error) {
+            this.customerLetterCopiesEnabled = false;
+            console.error(error);
+        }
+    }
+
     @wire(getUsersApplications, { userId: '$currentUser' })
     wiredGetUsersApplications(result) {
         if (result.data && result.data.length > 0) {
@@ -94,6 +132,8 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
                 ...application,
                 decisionUrl: null,
                 disableButton: true,
+                copyUrl: null,
+                disableCopy: true,
                 disableApplication: ![
                     'Venter på svar',
                     'Utkast',
@@ -107,6 +147,7 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
             }));
             this.updateStatusFilterOptions(rows);
             this.resolveDecisionStateOnLoad(rows);
+            this.resolveApplicationCopiesOnLoad(rows);
         } else if (result.error) {
             console.error(result.error);
         }
@@ -127,6 +168,20 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
                 decisionUrl: url,
                 disableButton: !url
             };
+        });
+    }
+
+    async resolveApplicationCopiesOnLoad(rows) {
+        const lookupGeneration = ++this.applicationCopyLookupGeneration;
+        const resolved = await applyApplicationCopies(rows, getApplicationCopyUrls);
+        if (lookupGeneration !== this.applicationCopyLookupGeneration) {
+            return;
+        }
+        const copyUrlById = new Map(resolved.map((row) => [row.Id, row.copyUrl]));
+
+        this.applications = (this.applications || []).map((application) => {
+            const url = copyUrlById.get(application.Id) || null;
+            return { ...application, copyUrl: url, disableCopy: !url };
         });
     }
 
@@ -159,6 +214,8 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
             this.viewApplication(event);
         } else if (event.detail.action.name === 'Last ned') {
             this.downloadDecision(event);
+        } else if (event.detail.action.name === 'Kopi' && event.detail.row.copyUrl) {
+            this.navigateToDecisionPdf(event.detail.row.copyUrl);
         }
     }
 

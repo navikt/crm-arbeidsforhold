@@ -1,0 +1,12 @@
+<apex:page
+    controller="AAREG_LetterPdfController"
+    renderAs="pdf"
+    applyHtmlTag="false"
+    applyBodyTag="false"
+    showHeader="false"
+    sidebar="false"
+    standardStylesheets="false"
+    contentType="application/pdf"
+>
+    <apex:outputText value="{!html}" escape="false" />
+</apex:page>
