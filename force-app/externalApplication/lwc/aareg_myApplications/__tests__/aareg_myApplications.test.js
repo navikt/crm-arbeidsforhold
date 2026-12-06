@@ -1,10 +1,18 @@
+import { createElement } from 'lwc';
+import { getNavigateCalls, resetNavigateCalls } from 'lightning/navigation';
 import Aareg_myApplications from 'c/aareg_myApplications';
+import getUsersApplications from '@salesforce/apex/AAREG_MyApplicationsController.getUsersApplications';
 import getApplicationCopyUrls from '@salesforce/apex/AAREG_MyApplicationsController.getApplicationCopyUrls';
 import isCustomerLetterCopiesEnabled from '@salesforce/apex/AAREG_MyApplicationsController.isCustomerLetterCopiesEnabled';
 
-jest.mock('@salesforce/apex/AAREG_MyApplicationsController.getUsersApplications', () => ({ default: jest.fn() }), {
-    virtual: true
-});
+jest.mock(
+    '@salesforce/apex/AAREG_MyApplicationsController.getUsersApplications',
+    () => {
+        const { createApexTestWireAdapter } = jest.requireActual('@salesforce/sfdx-lwc-jest');
+        return { default: createApexTestWireAdapter(jest.fn()) };
+    },
+    { virtual: true }
+);
 jest.mock('@salesforce/apex/AAREG_MyApplicationsController.getDecisionPDF', () => ({ default: jest.fn() }), {
     virtual: true
 });
@@ -19,6 +27,8 @@ jest.mock(
     () => ({ default: jest.fn() }),
     { virtual: true }
 );
+jest.mock('c/aaregPortalFlag', () => ({ getPortalEnabled: jest.fn().mockResolvedValue(false) }), { virtual: true });
+jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }), { virtual: true });
 
 function deferred() {
     let resolve;
@@ -28,9 +38,59 @@ function deferred() {
     return { promise, resolve };
 }
 
+const applicationsAdapter = getUsersApplications;
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function mount() {
+    const element = createElement('c-aareg-my-applications', { is: Aareg_myApplications });
+    document.body.appendChild(element);
+    return element;
+}
+
 describe('c-aareg-my-applications', () => {
     afterEach(() => {
+        document.body.innerHTML = '';
         jest.clearAllMocks();
+        jest.restoreAllMocks();
+        resetNavigateCalls();
+    });
+
+    it('hides the copy action from the rendered table when the feature flag is off', async () => {
+        isCustomerLetterCopiesEnabled.mockResolvedValue(false);
+        getApplicationCopyUrls.mockResolvedValue({});
+        const element = mount();
+        applicationsAdapter.emit([{ Id: 'application-1', Name: 'S-1', Status__c: 'Ny' }]);
+        await flushPromises();
+        await flushPromises();
+
+        const table = element.shadowRoot.querySelector('lightning-datatable');
+        expect(table.columns.some((column) => column.typeAttributes?.name === 'Kopi')).toBe(false);
+    });
+
+    it('renders the enabled copy action and navigates to its resolved download URL', async () => {
+        isCustomerLetterCopiesEnabled.mockResolvedValue(true);
+        getApplicationCopyUrls.mockResolvedValue({ 'application-1': '/sfc/application-copy' });
+        const element = mount();
+        applicationsAdapter.emit([{ Id: 'application-1', Name: 'S-1', Status__c: 'Ny' }]);
+        await flushPromises();
+        await flushPromises();
+
+        const table = element.shadowRoot.querySelector('lightning-datatable');
+        expect(table.columns.some((column) => column.typeAttributes?.name === 'Kopi')).toBe(true);
+        expect(table.data[0].copyUrl).toBe('/sfc/application-copy');
+
+        table.dispatchEvent(
+            new CustomEvent('rowaction', {
+                detail: { action: { name: 'Kopi' }, row: table.data[0] },
+                bubbles: true,
+                composed: true
+            })
+        );
+
+        expect(getNavigateCalls()).toContainEqual({
+            type: 'standard__webPage',
+            attributes: { url: window.location.origin + '/sfc/application-copy' }
+        });
     });
 
     it('hides the application-copy action when customer letter copies are disabled', () => {

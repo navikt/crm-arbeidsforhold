@@ -52,9 +52,16 @@ public with sharing class P360_SifRequestSerializer {
         put(parameter, 'ExternalId', externalId(request.externalId, request.externalSystem));
         put(parameter, 'Title', request.title);
         put(parameter, 'UnofficialTitle', request.unofficialTitle);
+        put(parameter, 'StartDate', formatDate(request.startDate));
         put(parameter, 'Status', request.status);
+        put(parameter, 'JournalUnit', request.journalUnit);
+        put(parameter, 'SubArchive', request.subArchive);
+        put(parameter, 'FiledOnPaper', request.filedOnPaper);
         put(parameter, 'ResponsiblePersonIdNumber', request.responsiblePersonIdNumber);
         put(parameter, 'RemoveResponsiblePerson', request.removeResponsiblePerson);
+        put(parameter, 'SyncCaseContacts', request.syncCaseContacts);
+        put(parameter, 'SyncCaseEstates', request.syncCaseEstates);
+        put(parameter, 'SyncArchiveCodes', request.syncArchiveCodes);
         return envelope(parameter);
     }
 

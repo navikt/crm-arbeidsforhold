@@ -1,11 +1,19 @@
+import { createElement } from 'lwc';
+import { getNavigateCalls, resetNavigateCalls } from 'lightning/navigation';
 import Aareg_myAgreements from 'c/aareg_myAgreements';
+import getUsersAgreements from '@salesforce/apex/AAREG_MyAgreementsController.getUsersAgreements';
 import getDecisionPDF from '@salesforce/apex/AAREG_MyAgreementsController.getDecisionPDF';
 import getAgreementLetterUrls from '@salesforce/apex/AAREG_MyAgreementsController.getAgreementLetterUrls';
 import isCustomerLetterCopiesEnabled from '@salesforce/apex/AAREG_MyAgreementsController.isCustomerLetterCopiesEnabled';
 
-jest.mock('@salesforce/apex/AAREG_MyAgreementsController.getUsersAgreements', () => ({ default: jest.fn() }), {
-    virtual: true
-});
+jest.mock(
+    '@salesforce/apex/AAREG_MyAgreementsController.getUsersAgreements',
+    () => {
+        const { createApexTestWireAdapter } = jest.requireActual('@salesforce/sfdx-lwc-jest');
+        return { default: createApexTestWireAdapter(jest.fn()) };
+    },
+    { virtual: true }
+);
 jest.mock('@salesforce/apex/AAREG_MyAgreementsController.endAgreement', () => ({ default: jest.fn() }), {
     virtual: true
 });
@@ -20,33 +28,67 @@ jest.mock(
     () => ({ default: jest.fn() }),
     { virtual: true }
 );
-jest.mock(
-    'c/breadcrumbs',
-    () => {
-        const { LightningElement } = require('lwc');
-        return { default: class Breadcrumbs extends LightningElement {} };
-    },
-    { virtual: true }
-);
-jest.mock(
-    'c/aareg_mainBanner',
-    () => {
-        const { LightningElement } = require('lwc');
-        return { default: class MainBanner extends LightningElement {} };
-    },
-    { virtual: true }
-);
-jest.mock(
-    'c/aareg_modal',
-    () => {
-        const { LightningElement } = require('lwc');
-        return { default: class Modal extends LightningElement {} };
-    },
-    { virtual: true }
-);
+jest.mock('c/aaregPortalFlag', () => ({ getPortalEnabled: jest.fn().mockResolvedValue(false) }), { virtual: true });
+jest.mock('c/aaregAkselStyles', () => ({ loadAkselStyles: jest.fn() }), { virtual: true });
+
+const agreementsAdapter = getUsersAgreements;
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function mount() {
+    const element = createElement('c-aareg-my-agreements', { is: Aareg_myAgreements });
+    document.body.appendChild(element);
+    return element;
+}
+
 describe('c-aareg-my-agreements', () => {
     afterEach(() => {
+        document.body.innerHTML = '';
         jest.clearAllMocks();
+        jest.restoreAllMocks();
+        resetNavigateCalls();
+    });
+
+    it('hides customer-copy actions from the rendered table when the feature flag is off', async () => {
+        isCustomerLetterCopiesEnabled.mockResolvedValue(false);
+        getAgreementLetterUrls.mockResolvedValue([]);
+        const element = mount();
+        agreementsAdapter.emit([{ avtaleId: 'agreement-1', avtaleNummer: 'A1', status: 'Aktiv' }]);
+        await flushPromises();
+        await flushPromises();
+
+        const table = element.shadowRoot.querySelector('lightning-datatable');
+        expect(
+            table.columns.some((column) => ['LastNedAvtale', 'LastNedAvslutning'].includes(column.typeAttributes?.name))
+        ).toBe(false);
+    });
+
+    it('renders enabled customer-copy actions and navigates to the selected letter', async () => {
+        isCustomerLetterCopiesEnabled.mockResolvedValue(true);
+        getAgreementLetterUrls.mockResolvedValue([
+            { agreementId: 'agreement-1', agreementUrl: '/sfc/agreement-copy', terminationUrl: null }
+        ]);
+        getDecisionPDF.mockResolvedValue(null);
+        const element = mount();
+        agreementsAdapter.emit([{ avtaleId: 'agreement-1', avtaleNummer: 'A1', status: 'Aktiv' }]);
+        await flushPromises();
+        await flushPromises();
+
+        const table = element.shadowRoot.querySelector('lightning-datatable');
+        expect(table.columns.some((column) => column.typeAttributes?.name === 'LastNedAvtale')).toBe(true);
+        expect(table.data[0].agreementUrl).toBe('/sfc/agreement-copy');
+
+        table.dispatchEvent(
+            new CustomEvent('rowaction', {
+                detail: { action: { name: 'LastNedAvtale' }, row: table.data[0] },
+                bubbles: true,
+                composed: true
+            })
+        );
+
+        expect(getNavigateCalls()).toContainEqual({
+            type: 'standard__webPage',
+            attributes: { url: window.location.origin + '/sfc/agreement-copy' }
+        });
     });
 
     it('keeps download disabled when PDF is missing or lookup fails, and for ended agreements, but allows under-revision agreements with a PDF', async () => {

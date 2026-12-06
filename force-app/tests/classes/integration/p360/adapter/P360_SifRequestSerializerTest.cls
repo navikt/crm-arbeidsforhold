@@ -94,13 +94,41 @@ private class P360_SifRequestSerializerTest {
         System.runAs(minimumAccessUser) {
             P360_UpdateCaseRequestDto assign = new P360_UpdateCaseRequestDto();
             assign.caseNumber = '26/00042';
+            assign.externalId = 'case-123';
+            assign.externalSystem = 'synthetic-system';
+            assign.adContextUser = 'synthetic-user';
+            assign.title = 'Updated case title';
+            assign.unofficialTitle = 'Screened case title';
+            assign.startDate = Date.newInstance(2026, 12, 1);
+            assign.status = 'recno:2';
+            assign.journalUnit = 'Synthetic journal unit';
+            assign.subArchive = 'Synthetic subarchive';
+            assign.filedOnPaper = false;
             assign.responsiblePersonIdNumber = 'X123456';
+            assign.syncCaseContacts = true;
+            assign.syncCaseEstates = true;
+            assign.syncArchiveCodes = true;
             P360_UpdateCaseRequestDto remove = new P360_UpdateCaseRequestDto();
             remove.caseNumber = '26/00042';
             remove.removeResponsiblePerson = true;
 
             System.Assert.areEqual(
-                new Map<String, Object>{ 'CaseNumber' => '26/00042', 'ResponsiblePersonIdNumber' => 'X123456' },
+                new Map<String, Object>{
+                    'ADContextUser' => 'synthetic-user',
+                    'CaseNumber' => '26/00042',
+                    'ExternalId' => new Map<String, Object>{ 'Id' => 'case-123', 'Type' => 'synthetic-system' },
+                    'Title' => 'Updated case title',
+                    'UnofficialTitle' => 'Screened case title',
+                    'StartDate' => '2026-12-01',
+                    'Status' => 'recno:2',
+                    'JournalUnit' => 'Synthetic journal unit',
+                    'SubArchive' => 'Synthetic subarchive',
+                    'FiledOnPaper' => false,
+                    'ResponsiblePersonIdNumber' => 'X123456',
+                    'SyncCaseContacts' => true,
+                    'SyncCaseEstates' => true,
+                    'SyncArchiveCodes' => true
+                },
                 parameter(P360_SifRequestSerializer.updateCase(assign))
             );
             System.Assert.areEqual(
