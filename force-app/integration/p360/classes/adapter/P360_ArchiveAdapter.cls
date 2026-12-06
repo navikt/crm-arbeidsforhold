@@ -118,6 +118,8 @@ public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
             if (String.isBlank(updateCase.responsiblePersonIdNumber) || !isUnknownResponsiblePerson(rejection)) {
                 throw rejection;
             }
+            updateCase.responsiblePersonIdNumber = null;
+            send('CaseService', 'UpdateCase', P360_SifRequestSerializer.updateCase(updateCase));
             response.responsiblePersonSkipped = true;
             response.message = 'Case updated in P360 without the unknown responsible person.';
         }

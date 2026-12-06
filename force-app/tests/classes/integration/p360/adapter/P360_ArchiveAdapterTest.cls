@@ -307,11 +307,19 @@ private class P360_ArchiveAdapterTest {
                 '{"Successful":false,"ErrorMessage":"Problem setting responsible person. No contact found with ExternalId: secret-detail"}'
             )
         );
+        P360_ArchiveRequestDto request = caseUpdate('X123456');
+        request.updateCase.title = 'Updated case title';
+        request.updateCase.status = 'recno:2';
         P360_ArchiveAdapter adapter = new P360_ArchiveAdapter(new P360_CapturingRpcClient());
 
-        P360_ArchiveResponseDto response = adapter.archive(caseUpdate('X123456'));
+        P360_ArchiveResponseDto response = adapter.archive(request);
 
-        System.Assert.areEqual(1, P360_CapturingRpcClient.requests.size());
+        System.Assert.areEqual(2, P360_CapturingRpcClient.requests.size());
+        System.Assert.areEqual('X123456', P360_CapturingRpcClient.parameter(0).get('ResponsiblePersonIdNumber'));
+        System.Assert.isFalse(P360_CapturingRpcClient.parameter(1).containsKey('ResponsiblePersonIdNumber'));
+        System.Assert.areEqual('25/00042', P360_CapturingRpcClient.parameter(1).get('CaseNumber'));
+        System.Assert.areEqual('Updated case title', P360_CapturingRpcClient.parameter(1).get('Title'));
+        System.Assert.areEqual('recno:2', P360_CapturingRpcClient.parameter(1).get('Status'));
         System.Assert.isTrue(response.success);
         System.Assert.isTrue(response.responsiblePersonSkipped);
     }
