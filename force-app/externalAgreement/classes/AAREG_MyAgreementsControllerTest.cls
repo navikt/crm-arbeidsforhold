@@ -999,4 +999,28 @@ public class AAREG_MyAgreementsControllerTest {
         System.Assert.isTrue(result[0].agreementUrl.contains(documentIds.get(agreementCopyId)));
         System.Assert.isTrue(result[0].terminationUrl.contains(documentIds.get(terminationCopyId)));
     }
+
+    /**
+     * The portal copy-action state follows the org-wide customer-letter feature flag.
+     *
+     * @since December 2026
+     */
+    @IsTest
+    static void agreementCopyFeatureStateReflectsTheOrgFlagForMinimumAccessUsers() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        Boolean disabled;
+        Boolean enabled;
+
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            disabled = AAREG_MyAgreementsController.isCustomerLetterCopiesEnabled();
+            P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+            enabled = AAREG_MyAgreementsController.isCustomerLetterCopiesEnabled();
+            System.Test.stopTest();
+        }
+
+        System.Assert.isFalse(disabled);
+        System.Assert.isTrue(enabled);
+    }
 }

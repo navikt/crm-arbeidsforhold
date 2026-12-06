@@ -5,6 +5,7 @@ import getUsersAgreements from '@salesforce/apex/AAREG_MyAgreementsController.ge
 import endAgreement from '@salesforce/apex/AAREG_MyAgreementsController.endAgreement';
 import getDecisionPDF from '@salesforce/apex/AAREG_MyAgreementsController.getDecisionPDF';
 import getAgreementLetterUrls from '@salesforce/apex/AAREG_MyAgreementsController.getAgreementLetterUrls';
+import isCustomerLetterCopiesEnabled from '@salesforce/apex/AAREG_MyAgreementsController.isCustomerLetterCopiesEnabled';
 
 import { refreshApex } from '@salesforce/apex';
 
@@ -83,6 +84,7 @@ const COLUMNS = [
         }
     }
 ];
+const CUSTOMER_COPY_ACTIONS = new Set(['LastNedAvtale', 'LastNedAvslutning']);
 
 async function loadLetterUrls(rows) {
     const agreementIds = rows.map((row) => row.avtaleId).filter(Boolean);
@@ -99,7 +101,8 @@ async function loadLetterUrls(rows) {
 
 export default class Aareg_myAgreements extends NavigationMixin(LightningElement) {
     @track agreements;
-    columns = COLUMNS;
+    customerLetterCopiesEnabled = false;
+    agreementLoadSequence = 0;
     currentUser = Id;
     error;
     selectedStatusFilter = 'ALL';
@@ -120,6 +123,12 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
 
     get hasAgreements() {
         return Array.isArray(this.agreements) && this.agreements.length > 0;
+    }
+
+    get columns() {
+        return this.customerLetterCopiesEnabled
+            ? COLUMNS
+            : COLUMNS.filter((column) => !CUSTOMER_COPY_ACTIONS.has(column.typeAttributes?.name));
     }
 
     get filteredAgreements() {
@@ -143,6 +152,16 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
     connectedCallback() {
         console.log('parent host tabindex:', this.template.host?.tabIndex);
         this.removeHostTabindex();
+        this.loadCustomerLetterCopyFeatureFlag();
+    }
+
+    async loadCustomerLetterCopyFeatureFlag() {
+        try {
+            this.customerLetterCopiesEnabled = (await isCustomerLetterCopiesEnabled()) === true;
+        } catch (error) {
+            this.customerLetterCopiesEnabled = false;
+            console.error(error);
+        }
     }
 
     renderedCallback() {
@@ -171,6 +190,7 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
     }
 
     async processAgreements(data) {
+        const loadSequence = ++this.agreementLoadSequence;
         const rows = data || [];
 
         this.updateStatusFilterOptions(rows);
@@ -184,6 +204,9 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
         }));
 
         const lettersById = await loadLetterUrls(rows);
+        if (loadSequence !== this.agreementLoadSequence) {
+            return;
+        }
 
         const agreementsWithPdfStatus = await Promise.all(
             rows.map(async (row) => {
@@ -208,7 +231,9 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
                 };
             })
         );
-        this.agreements = agreementsWithPdfStatus;
+        if (loadSequence === this.agreementLoadSequence) {
+            this.agreements = agreementsWithPdfStatus;
+        }
     }
 
     updateStatusFilterOptions(rows) {

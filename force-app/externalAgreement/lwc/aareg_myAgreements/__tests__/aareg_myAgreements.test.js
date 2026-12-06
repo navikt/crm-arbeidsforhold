@@ -1,6 +1,7 @@
 import Aareg_myAgreements from 'c/aareg_myAgreements';
 import getDecisionPDF from '@salesforce/apex/AAREG_MyAgreementsController.getDecisionPDF';
 import getAgreementLetterUrls from '@salesforce/apex/AAREG_MyAgreementsController.getAgreementLetterUrls';
+import isCustomerLetterCopiesEnabled from '@salesforce/apex/AAREG_MyAgreementsController.isCustomerLetterCopiesEnabled';
 
 jest.mock('@salesforce/apex/AAREG_MyAgreementsController.getUsersAgreements', () => ({ default: jest.fn() }), {
     virtual: true
@@ -14,6 +15,11 @@ jest.mock('@salesforce/apex/AAREG_MyAgreementsController.getDecisionPDF', () => 
 jest.mock('@salesforce/apex/AAREG_MyAgreementsController.getAgreementLetterUrls', () => ({ default: jest.fn() }), {
     virtual: true
 });
+jest.mock(
+    '@salesforce/apex/AAREG_MyAgreementsController.isCustomerLetterCopiesEnabled',
+    () => ({ default: jest.fn() }),
+    { virtual: true }
+);
 jest.mock(
     'c/breadcrumbs',
     () => {
@@ -55,6 +61,7 @@ describe('c-aareg-my-agreements', () => {
         });
 
         const context = {
+            agreementLoadSequence: 0,
             selectedStatusFilter: 'Aktiv',
             statusFilterOptions: [],
             agreements: [],
@@ -82,6 +89,7 @@ describe('c-aareg-my-agreements', () => {
             { agreementId: 'ended', agreementUrl: '/sfc/agreement-ended', terminationUrl: '/sfc/termination-ended' }
         ]);
         const context = {
+            agreementLoadSequence: 0,
             selectedStatusFilter: 'ALL',
             statusFilterOptions: [],
             agreements: [],
@@ -115,6 +123,7 @@ describe('c-aareg-my-agreements', () => {
         getDecisionPDF.mockResolvedValue(null);
         getAgreementLetterUrls.mockRejectedValue(new Error('lookup failed'));
         const context = {
+            agreementLoadSequence: 0,
             selectedStatusFilter: 'ALL',
             statusFilterOptions: [],
             agreements: [],
@@ -126,5 +135,79 @@ describe('c-aareg-my-agreements', () => {
         ]);
 
         expect(context.agreements[0]).toMatchObject({ disableAgreementCopy: true, disableTerminationCopy: true });
+    });
+
+    it('hides customer-copy actions when customer letter copies are disabled', () => {
+        const getColumns = Object.getOwnPropertyDescriptor(Aareg_myAgreements.prototype, 'columns').get;
+
+        const columns = getColumns.call({ customerLetterCopiesEnabled: false });
+
+        expect(
+            columns.some((column) => ['LastNedAvtale', 'LastNedAvslutning'].includes(column.typeAttributes?.name))
+        ).toBe(false);
+    });
+
+    it('uses the feature flag response to decide whether to show agreement-copy actions', async () => {
+        isCustomerLetterCopiesEnabled.mockResolvedValue(false);
+        const context = {
+            customerLetterCopiesEnabled: true
+        };
+
+        await Aareg_myAgreements.prototype.loadCustomerLetterCopyFeatureFlag.call(context);
+
+        const getColumns = Object.getOwnPropertyDescriptor(Aareg_myAgreements.prototype, 'columns').get;
+        const hasCopyAction = () =>
+            getColumns
+                .call(context)
+                .some((column) => ['LastNedAvtale', 'LastNedAvslutning'].includes(column.typeAttributes?.name));
+        expect(hasCopyAction()).toBe(false);
+
+        isCustomerLetterCopiesEnabled.mockResolvedValue(true);
+        await Aareg_myAgreements.prototype.loadCustomerLetterCopyFeatureFlag.call(context);
+        expect(hasCopyAction()).toBe(true);
+    });
+
+    it('keeps the newest agreement-copy lookup when an older lookup resolves last', async () => {
+        let resolveOldLookup;
+        let resolveNewLookup;
+        getAgreementLetterUrls
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveOldLookup = resolve;
+                })
+            )
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveNewLookup = resolve;
+                })
+            );
+        getDecisionPDF.mockResolvedValue(null);
+        const context = {
+            agreementLoadSequence: 0,
+            agreements: [],
+            selectedStatusFilter: 'ALL',
+            statusFilterOptions: [],
+            updateStatusFilterOptions: Aareg_myAgreements.prototype.updateStatusFilterOptions
+        };
+
+        const oldLoad = Aareg_myAgreements.prototype.processAgreements.call(context, [
+            { avtaleId: 'old', avtaleNummer: 'A1', status: 'Aktiv' }
+        ]);
+        const newLoad = Aareg_myAgreements.prototype.processAgreements.call(context, [
+            { avtaleId: 'new', avtaleNummer: 'A2', status: 'Aktiv' }
+        ]);
+
+        resolveNewLookup([{ agreementId: 'new', agreementUrl: '/sfc/new-copy' }]);
+        await newLoad;
+        resolveOldLookup([{ agreementId: 'old', agreementUrl: '/sfc/old-copy' }]);
+        await oldLoad;
+
+        expect(context.agreements).toEqual([
+            expect.objectContaining({
+                avtaleId: 'new',
+                agreementUrl: '/sfc/new-copy',
+                disableAgreementCopy: false
+            })
+        ]);
     });
 });

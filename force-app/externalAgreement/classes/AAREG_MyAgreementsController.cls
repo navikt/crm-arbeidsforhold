@@ -556,14 +556,13 @@ public with sharing class AAREG_MyAgreementsController {
     /**
      * Returns the download URLs of the customer copies of the agreement and termination letters. Only copies filed on
      * agreements the running user can see are returned.
-     * Result is cacheable (`cacheable=true`); the calling LWC must invoke `refreshApex()` to force a refresh.
      *
      * @param agreementIds Agreements to find copies for.
      * @return One entry per agreement id.
      * @throws AuraHandledException When the copies cannot be read.
      * @since December 2026
      */
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static List<AgreementLetterUrls> getAgreementLetterUrls(List<Id> agreementIds) {
         List<AgreementLetterUrls> result = new List<AgreementLetterUrls>();
         if (agreementIds == null || agreementIds.isEmpty()) {
@@ -590,5 +589,15 @@ public with sharing class AAREG_MyAgreementsController {
         } catch (Exception e) {
             throw new AuraHandledException('Error retrieving the agreement copies.');
         }
+    }
+
+    /**
+     * Returns whether customer letter copies are enabled in this org.
+     *
+     * @return True when the customer letter copy feature is enabled.
+     */
+    @AuraEnabled
+    public static Boolean isCustomerLetterCopiesEnabled() {
+        return AAREG_CustomerLetterCopyGate.isEnabled();
     }
 }

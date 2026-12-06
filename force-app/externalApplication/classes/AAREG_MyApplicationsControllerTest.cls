@@ -348,4 +348,28 @@ public class AAREG_MyApplicationsControllerTest {
             urls.get(application.Id)
         );
     }
+
+    /**
+     * The portal copy-action state follows the org-wide customer-letter feature flag.
+     *
+     * @since December 2026
+     */
+    @IsTest
+    static void applicationCopyFeatureStateReflectsTheOrgFlagForMinimumAccessUsers() {
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        Boolean disabled;
+        Boolean enabled;
+
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            disabled = AAREG_MyApplicationsController.isCustomerLetterCopiesEnabled();
+            P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+            enabled = AAREG_MyApplicationsController.isCustomerLetterCopiesEnabled();
+            System.Test.stopTest();
+        }
+
+        System.Assert.isFalse(disabled);
+        System.Assert.isTrue(enabled);
+    }
 }

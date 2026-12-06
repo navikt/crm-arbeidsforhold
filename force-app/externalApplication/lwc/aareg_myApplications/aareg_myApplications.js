@@ -6,6 +6,7 @@ import getUsersApplications from '@salesforce/apex/AAREG_MyApplicationsControlle
 import getDecisionPDF from '@salesforce/apex/AAREG_MyApplicationsController.getDecisionPDF';
 import getDecisionPDFs from '@salesforce/apex/AAREG_MyApplicationsController.getDecisionPDFs';
 import getApplicationCopyUrls from '@salesforce/apex/AAREG_MyApplicationsController.getApplicationCopyUrls';
+import isCustomerLetterCopiesEnabled from '@salesforce/apex/AAREG_MyApplicationsController.isCustomerLetterCopiesEnabled';
 import {
     applyApplicationCopies,
     buildDecisionUrl,
@@ -59,11 +60,13 @@ const COLUMNS = [
         }
     }
 ];
+const APPLICATION_COPY_ACTION = 'Kopi';
 
 export default class Aareg_myApplications extends NavigationMixin(LightningElement) {
     initialApplications;
     @track applications;
-    columns = COLUMNS;
+    customerLetterCopiesEnabled = false;
+    applicationCopyLookupGeneration = 0;
     currentUser = Id;
     navLogoUrl = navLogo;
     selectedStatusFilter = 'ALL';
@@ -87,6 +90,12 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
         return Array.isArray(this.applications) && this.applications.length > 0;
     }
 
+    get columns() {
+        return this.customerLetterCopiesEnabled
+            ? COLUMNS
+            : COLUMNS.filter((column) => column.typeAttributes?.name !== APPLICATION_COPY_ACTION);
+    }
+
     get filteredApplications() {
         if (!Array.isArray(this.applications)) {
             return [];
@@ -99,6 +108,19 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
 
     get showNoFilteredResults() {
         return this.hasApplications && this.filteredApplications.length === 0;
+    }
+
+    connectedCallback() {
+        this.loadCustomerLetterCopyFeatureFlag();
+    }
+
+    async loadCustomerLetterCopyFeatureFlag() {
+        try {
+            this.customerLetterCopiesEnabled = (await isCustomerLetterCopiesEnabled()) === true;
+        } catch (error) {
+            this.customerLetterCopiesEnabled = false;
+            console.error(error);
+        }
     }
 
     @wire(getUsersApplications, { userId: '$currentUser' })
@@ -150,7 +172,11 @@ export default class Aareg_myApplications extends NavigationMixin(LightningEleme
     }
 
     async resolveApplicationCopiesOnLoad(rows) {
+        const lookupGeneration = ++this.applicationCopyLookupGeneration;
         const resolved = await applyApplicationCopies(rows, getApplicationCopyUrls);
+        if (lookupGeneration !== this.applicationCopyLookupGeneration) {
+            return;
+        }
         const copyUrlById = new Map(resolved.map((row) => [row.Id, row.copyUrl]));
 
         this.applications = (this.applications || []).map((application) => {
