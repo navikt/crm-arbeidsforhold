@@ -156,6 +156,39 @@ private class P360_ArchiveEndToEndTest {
     }
 
     /**
+     * The archive worker uses the application letter captured at submission, not later record values.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void applicationArchiveUsesSubmittedSnapshotAfterSourceChanges() {
+        P360_FakeSifServer p360 = P360_FakeSifServer.start();
+        configureP360Transport(false);
+        Account account = AAREG_TestDataFactory.getAccountCounty();
+        insert as system account;
+        Id applicationId = submitAsApplicant(
+            new Application__c(
+                Account__c = account.Id,
+                AccountName__c = account.Name,
+                MailingAddress__c = 'Submitted Street 10',
+                OrganizationNumber__c = account.INT_OrganizationNumber__c,
+                IsConfirmationEmailSent__c = true
+            ),
+            'submission.pdf'
+        );
+        update as system new Application__c(Id = applicationId, MailingAddress__c = 'Updated Street 20');
+        claimQueuedJobs(1);
+        archiveQueuedJobs();
+
+        Map<String, Object> document = p360.parameter(1);
+        Map<String, Object> generatedFile = (Map<String, Object>) ((List<Object>) document.get('Files'))[0];
+        String html = EncodingUtil.base64Decode(String.valueOf(generatedFile.get('Base64Data'))).toString();
+        System.Assert.isTrue(html.contains('Submitted Street 10'));
+        System.Assert.isFalse(html.contains('Updated Street 20'));
+        System.Assert.areEqual('Succeeded', outcomeFor(applicationId).job.Status__c);
+    }
+
+    /**
      * The rest of the case after the first filing: the applicant is asked for more information and resubmits with a
      * new attachment, the caseworker releases the decision, creates the agreement and later ends it. Each step is filed
      * as its own

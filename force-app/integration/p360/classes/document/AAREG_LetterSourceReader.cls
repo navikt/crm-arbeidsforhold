@@ -133,7 +133,11 @@ public without sharing class AAREG_LetterSourceReader {
         return [
             SELECT Title, FileExtension, VersionData
             FROM ContentVersion
-            WHERE ContentDocumentId IN :documentIds AND IsLatest = TRUE AND LetterKind__c = NULL
+            WHERE
+                ContentDocumentId IN :documentIds
+                AND IsLatest = TRUE
+                AND LetterKind__c = NULL
+                AND ApplicationSubmissionSnapshot__c = FALSE
             WITH SYSTEM_MODE
             ORDER BY CreatedDate ASC, Id ASC
         ];

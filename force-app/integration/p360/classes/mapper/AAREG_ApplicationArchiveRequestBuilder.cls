@@ -67,27 +67,31 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
     }
 
     private P360_ArchiveRequestDto buildRequest(P360_Archive_Job__c job) {
-        if (job == null || job.Application__c == null || String.isBlank(job.Idempotency_Key__c)) {
+        if (
+            job == null ||
+            job.Application__c == null ||
+            String.isBlank(job.Idempotency_Key__c) ||
+            String.isBlank(job.Submission_Snapshot_Version_Id__c)
+        ) {
             throw new P360_ContractException('Application archive job is incomplete.');
         }
-        AAREG_LetterDocuments.Letter source = AAREG_LetterDocuments.build(
-            AAREG_LetterDocuments.Kind.APPLICATION,
-            job.Application__c
-        );
-        if (source == null || source.application.Access_Request__c == null) {
+        List<Application__c> applications = new AAREG_LetterSourceReader().application(job.Application__c);
+        if (applications.isEmpty() || applications[0].Access_Request__c == null) {
             throw new P360_ContractException('Application archive source is unavailable.');
         }
-        Application__c application = source.application;
+        Application__c application = applications[0];
+        AAREG_ApplicationSubmissionSnapshotService.Snapshot snapshot = AAREG_ApplicationSubmissionSnapshotService.read(
+            application.Id,
+            snapshotVersionId(job.Submission_Snapshot_Version_Id__c)
+        );
         String externalSystem = externalSystem();
         String existingCaseNumber = application.Access_Request__r.P360_Case_Number__c;
         String title = TITLE + ' ' + application.Name;
-        String documentTitle = application.AA_changesInApplication__c == true
-            ? CHANGE_TITLE + ' ' + application.Name
-            : title;
-        Date documentDate = source.documentDate;
+        String documentTitle = snapshot.changeApplication ? CHANGE_TITLE + ' ' + application.Name : title;
+        Date documentDate = snapshot.documentDate;
 
         List<AAREG_ApplicationFileToP360FileMapper.Input> files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{
-            file(source.title, 'html', EncodingUtil.base64Encode(source.document.toBlob()))
+            file(snapshot.letterTitle, 'html', EncodingUtil.base64Encode(Blob.valueOf(snapshot.archiveHtml)))
         };
         for (ContentVersion version : new AAREG_LetterSourceReader().currentAttachments(application.Id)) {
             files.add(file(version.Title, version.FileExtension, EncodingUtil.base64Encode(version.VersionData)));
@@ -118,6 +122,14 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
             request.createCase = new AAREG_ApplicationToP360CaseMapper(codeTableService).mapToCreateCase(caseInput);
         }
         return request;
+    }
+
+    private static Id snapshotVersionId(String value) {
+        try {
+            return Id.valueOf(value);
+        } catch (StringException invalidId) {
+            throw new P360_ContractException('Application archive snapshot id is invalid.');
+        }
     }
 
     private static AAREG_OrganisationToP360ContactMapper.Input applicant(Application__c application) {

@@ -27,7 +27,8 @@ public with sharing class AAREG_CustomerLetterCopyService {
     public class RenderedCopy {
         private AAREG_LetterDocuments.Kind letterKind;
         private Id recordId;
-        private AAREG_LetterDocuments.Letter letter;
+        private String title;
+        private Set<Id> linkTargetIds;
         private Blob pdf;
     }
 
@@ -72,8 +73,47 @@ public with sharing class AAREG_CustomerLetterCopyService {
         RenderedCopy rendered = new RenderedCopy();
         rendered.letterKind = letterKind;
         rendered.recordId = recordId;
-        rendered.letter = letter;
+        rendered.title = letter.title;
+        rendered.linkTargetIds = linkTargets(letter);
         rendered.pdf = AAREG_LetterPdfController.renderPdf(letterKind, recordId);
+        return rendered;
+    }
+
+    /**
+     * Renders a submitted application copy from its immutable snapshot, after confirming the running user can read
+     * the application. The snapshot itself remains internal-only; the PDF is shared through the existing customer
+     * copy flow.
+     *
+     * @param applicationId Submitted Application__c id.
+     * @param snapshotVersionId Snapshot ContentVersion id.
+     * @return Rendered customer copy, or `null` when the running user cannot read the application.
+     * @throws P360_ContractException When the snapshot is unavailable or does not belong to the application.
+     * @since 2026-12
+     */
+    public static RenderedCopy renderApplicationSubmissionSnapshot(Id applicationId, Id snapshotVersionId) {
+        if (!AAREG_CustomerLetterCopyGate.isEnabled() || !AAREG_LetterPdfController.canRead(applicationId)) {
+            return null;
+        }
+        AAREG_ApplicationSubmissionSnapshotService.Snapshot snapshot = AAREG_ApplicationSubmissionSnapshotService.read(
+            applicationId,
+            snapshotVersionId
+        );
+        List<Application__c> applications = new AAREG_LetterSourceReader().application(applicationId);
+        if (applications.isEmpty()) {
+            return null;
+        }
+
+        RenderedCopy rendered = new RenderedCopy();
+        rendered.letterKind = AAREG_LetterDocuments.Kind.APPLICATION;
+        rendered.recordId = applicationId;
+        rendered.title = snapshot.letterTitle;
+        rendered.linkTargetIds = new Set<Id>{ applicationId, applications[0].Access_Request__c };
+        rendered.linkTargetIds.remove(null);
+        rendered.pdf = AAREG_LetterPdfController.renderPdf(
+            AAREG_LetterDocuments.Kind.APPLICATION,
+            applicationId,
+            snapshotVersionId
+        );
         return rendered;
     }
 
@@ -91,11 +131,11 @@ public with sharing class AAREG_CustomerLetterCopyService {
             return null;
         }
         ContentVersion copy = new ContentVersion(
-            Title = rendered.letter.title,
-            PathOnClient = rendered.letter.title + '.pdf',
+            Title = rendered.title,
+            PathOnClient = rendered.title + '.pdf',
             VersionData = rendered.pdf,
             LetterKind__c = rendered.letterKind.name(),
-            NetworkId = portalNetworkId()
+            NetworkId = contentNetworkId()
         );
         Id existingDocumentId = latestCopyDocumentIds(rendered.letterKind, new Set<Id>{ rendered.recordId })
             .get(rendered.recordId);
@@ -106,7 +146,7 @@ public with sharing class AAREG_CustomerLetterCopyService {
         Savepoint beforeCopy = Database.setSavepoint();
         try {
             insert as system copy;
-            shareWithCustomer(copy.Id, rendered.recordId, linkTargets(rendered.letter));
+            shareWithCustomer(copy.Id, rendered.recordId, rendered.linkTargetIds);
         } catch (Exception error) {
             Database.rollback(beforeCopy);
             throw error;
@@ -137,8 +177,10 @@ public with sharing class AAREG_CustomerLetterCopyService {
 
     /**
      * Portal users can only create files inside a site. Queueables have no site context, so the user's own site is used.
+     *
+     * @return The current or membership Network id for portal users, or `null` for standard users.
      */
-    private static Id portalNetworkId() {
+    public static Id contentNetworkId() {
         if (UserInfo.getUserType() == 'Standard') {
             return null;
         }

@@ -26,7 +26,11 @@ public with sharing class AAREG_LetterPdfController {
      */
     public AAREG_LetterPdfController() {
         Map<String, String> parameters = ApexPages.currentPage().getParameters();
-        html = render(AAREG_LetterDocuments.kindOf(parameters.get('type')), toId(parameters.get('id')));
+        html = render(
+            AAREG_LetterDocuments.kindOf(parameters.get('type')),
+            toId(parameters.get('id')),
+            toId(parameters.get('snapshotVersionId'))
+        );
     }
 
     /**
@@ -37,9 +41,24 @@ public with sharing class AAREG_LetterPdfController {
      * @return Page reference with the `type` and `id` parameters.
      */
     public static PageReference page(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
+        return page(letterKind, recordId, null);
+    }
+
+    /**
+     * Returns the URL of the letter page for a specific application submission snapshot.
+     *
+     * @param letterKind Letter kind.
+     * @param recordId Application record.
+     * @param snapshotVersionId Immutable application snapshot ContentVersion id.
+     * @return Page reference with the `type`, `id` and `snapshotVersionId` parameters.
+     */
+    public static PageReference page(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
         PageReference letterPage = Page.AAREG_LetterPDF;
         letterPage.getParameters().put('type', letterKind.name().toLowerCase());
         letterPage.getParameters().put('id', recordId);
+        if (snapshotVersionId != null) {
+            letterPage.getParameters().put('snapshotVersionId', snapshotVersionId);
+        }
         return letterPage;
     }
 
@@ -52,18 +71,41 @@ public with sharing class AAREG_LetterPdfController {
      * @return The PDF content.
      */
     public static Blob renderPdf(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
+        return renderPdf(letterKind, recordId, null);
+    }
+
+    /**
+     * Renders the immutable submission snapshot as PDF.
+     *
+     * @param letterKind Letter kind.
+     * @param recordId Application record.
+     * @param snapshotVersionId Immutable application snapshot ContentVersion id.
+     * @return The PDF content.
+     */
+    public static Blob renderPdf(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
         return System.Test.isRunningTest()
             ? Blob.valueOf(TEST_PDF_CONTENT)
-            : page(letterKind, recordId).getContentAsPDF();
+            : page(letterKind, recordId, snapshotVersionId).getContentAsPDF();
     }
 
     private static String render(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
+        return render(letterKind, recordId, null);
+    }
+
+    private static String render(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
         if (letterKind == null || recordId == null || !AAREG_CustomerLetterCopyGate.isEnabled()) {
             return unavailable();
         }
         UserRecordAccess access = recordAccess(recordId);
         if (access == null || !access.HasReadAccess) {
             return unavailable();
+        }
+        if (letterKind == AAREG_LetterDocuments.Kind.APPLICATION && snapshotVersionId != null) {
+            try {
+                return AAREG_ApplicationSubmissionSnapshotService.read(recordId, snapshotVersionId).customerHtml;
+            } catch (P360_ContractException unavailableSnapshot) {
+                return unavailable();
+            }
         }
         AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
         if (letter == null) {

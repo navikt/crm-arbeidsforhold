@@ -144,6 +144,40 @@ private class AAREG_LetterPdfControllerTest {
         System.Assert.isTrue(archivedTermination.contains(ARCHIVE_NOTE), 'P360 keeps the note on the termination.');
     }
 
+    /**
+     * The customer PDF page renders the captured application content after its source record changes.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void applicationSnapshotPageShowsSubmittedContentAfterSourceChanges() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        application.MailingAddress__c = 'Submitted Street 10';
+        application.ApplicationSubmittedDate__c = Date.newInstance(2026, 12, 4);
+        update as system application;
+        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(application.Id);
+        update as system new Application__c(
+            Id = application.Id,
+            MailingAddress__c = 'Updated Street 20',
+            ApplicationSubmittedDate__c = Date.newInstance(2026, 12, 5)
+        );
+
+        System.Test.startTest();
+        String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotVersionId);
+        System.Test.stopTest();
+
+        System.Assert.isTrue(html.contains('Submitted Street 10'));
+        System.Assert.isFalse(html.contains('Updated Street 20'));
+        System.Assert.isFalse(html.contains(ARCHIVE_NOTE));
+        System.Assert.areEqual(
+            String.valueOf(snapshotVersionId),
+            AAREG_LetterPdfController.page(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotVersionId)
+                .getParameters()
+                .get('snapshotVersionId')
+        );
+    }
+
     @IsTest
     static void userWithoutAccessToTheRecordSeesOnlyANeutralMessage() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
@@ -211,6 +245,11 @@ private class AAREG_LetterPdfControllerTest {
 
     private static String openPage(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
         System.Test.setCurrentPage(AAREG_LetterPdfController.page(letterKind, recordId));
+        return new AAREG_LetterPdfController().html;
+    }
+
+    private static String openPage(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
+        System.Test.setCurrentPage(AAREG_LetterPdfController.page(letterKind, recordId, snapshotVersionId));
         return new AAREG_LetterPdfController().html;
     }
 }

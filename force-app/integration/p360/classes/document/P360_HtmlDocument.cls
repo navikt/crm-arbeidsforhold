@@ -319,17 +319,32 @@ public with sharing class P360_HtmlDocument {
      * @return Standalone HTML5 document.
      */
     public String render() {
+        return renderDocument(!archiveNotesHidden, linkedLogoUrl);
+    }
+
+    /**
+     * Renders the customer-copy variant without archive-only notes and with a linked logo for Visualforce PDF.
+     *
+     * @param logoUrl URL of the static-resource logo used by the PDF renderer.
+     * @return Standalone customer-facing HTML5 document.
+     * @since 2026-12
+     */
+    public String renderCustomerCopy(String logoUrl) {
+        return renderDocument(false, logoUrl);
+    }
+
+    private String renderDocument(Boolean includeArchiveNotes, String logoUrl) {
         closeFactTable();
         return '<!DOCTYPE html><html lang="nb"><head><meta charset="utf-8"><title>' +
             title +
             '</title><style>' +
             STYLE +
             '</style></head><body>' +
-            renderLetterhead() +
+            renderLetterhead(logoUrl) +
             '<h1>' +
             title +
             '</h1>' +
-            String.join(visibleBody(), '') +
+            String.join(visibleBody(includeArchiveNotes), '') +
             '</body></html>';
     }
 
@@ -437,8 +452,8 @@ public with sharing class P360_HtmlDocument {
             .replace('\'', '&#39;');
     }
 
-    private List<String> visibleBody() {
-        if (!archiveNotesHidden) {
+    private List<String> visibleBody(Boolean includeArchiveNotes) {
+        if (includeArchiveNotes) {
             return body;
         }
         List<String> visible = new List<String>();
@@ -468,13 +483,13 @@ public with sharing class P360_HtmlDocument {
         }
     }
 
-    private String renderLetterhead() {
+    private String renderLetterhead(String logoUrl) {
         if (letterheadMarkup == null) {
             return '';
         }
         String logo = logoDataUri();
-        if (logo != null && String.isNotBlank(linkedLogoUrl)) {
-            logo = escape(linkedLogoUrl);
+        if (logo != null && String.isNotBlank(logoUrl)) {
+            logo = escape(logoUrl);
         }
         return '<header class="letterhead">' +
             (logo == null ? '' : '<img class="logo" alt="Nav" src="' + logo + '">') +

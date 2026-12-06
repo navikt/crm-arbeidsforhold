@@ -17,10 +17,16 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
 
     private final AAREG_LetterDocuments.Kind letterKind;
     private final List<Id> recordIds;
+    private final Map<Id, Id> snapshotVersionIdsByRecordId;
 
-    private AAREG_CustomerLetterCopyJob(AAREG_LetterDocuments.Kind letterKind, List<Id> recordIds) {
+    private AAREG_CustomerLetterCopyJob(
+        AAREG_LetterDocuments.Kind letterKind,
+        List<Id> recordIds,
+        Map<Id, Id> snapshotVersionIdsByRecordId
+    ) {
         this.letterKind = letterKind;
         this.recordIds = recordIds;
+        this.snapshotVersionIdsByRecordId = new Map<Id, Id>(snapshotVersionIdsByRecordId);
     }
 
     /**
@@ -31,6 +37,32 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
      * @return True when a job was enqueued; false while customer letters are switched off.
      */
     public static Boolean enqueue(AAREG_LetterDocuments.Kind letterKind, Set<Id> recordIds) {
+        return enqueue(letterKind, recordIds, new Map<Id, Id>());
+    }
+
+    /**
+     * Enqueues the customer PDF copy of a submitted application from the immutable submission snapshot.
+     *
+     * @param applicationId Submitted Application__c id.
+     * @param snapshotVersionId Snapshot ContentVersion id.
+     * @return True when a job was enqueued; false when the copy gate is off or an id is missing.
+     */
+    public static Boolean enqueueApplicationSubmission(Id applicationId, Id snapshotVersionId) {
+        if (applicationId == null || snapshotVersionId == null) {
+            return false;
+        }
+        return enqueue(
+            AAREG_LetterDocuments.Kind.APPLICATION,
+            new Set<Id>{ applicationId },
+            new Map<Id, Id>{ applicationId => snapshotVersionId }
+        );
+    }
+
+    private static Boolean enqueue(
+        AAREG_LetterDocuments.Kind letterKind,
+        Set<Id> recordIds,
+        Map<Id, Id> snapshotVersionIdsByRecordId
+    ) {
         try {
             if (
                 letterKind == null ||
@@ -44,7 +76,9 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
                 log('Customer letter copies skipped: queueable limit reached for ' + recordIds);
                 return false;
             }
-            System.enqueueJob(new AAREG_CustomerLetterCopyJob(letterKind, new List<Id>(recordIds)));
+            System.enqueueJob(
+                new AAREG_CustomerLetterCopyJob(letterKind, new List<Id>(recordIds), snapshotVersionIdsByRecordId)
+            );
             return true;
         } catch (Exception error) {
             log('Customer letter copies could not be enqueued for ' + recordIds + ': ' + error.getMessage());
@@ -93,7 +127,16 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
         for (Integer index = 0; index < count; index++) {
             Id recordId = recordIds[index];
             try {
-                rendered.put(recordId, AAREG_CustomerLetterCopyService.render(letterKind, recordId));
+                Id snapshotVersionId = snapshotVersionIdsByRecordId.get(recordId);
+                rendered.put(
+                    recordId,
+                    snapshotVersionId == null
+                        ? AAREG_CustomerLetterCopyService.render(letterKind, recordId)
+                        : AAREG_CustomerLetterCopyService.renderApplicationSubmissionSnapshot(
+                              recordId,
+                              snapshotVersionId
+                          )
+                );
             } catch (Exception error) {
                 problems.put(recordId, 'Customer letter copy failed for ' + recordId + ': ' + error.getMessage());
             }
@@ -108,7 +151,14 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
             }
         }
         if (recordIds.size() > count) {
-            enqueue(letterKind, new Set<Id>(slice(recordIds, count)));
+            Set<Id> remainingRecordIds = new Set<Id>(slice(recordIds, count));
+            Map<Id, Id> remainingSnapshotIds = new Map<Id, Id>();
+            for (Id recordId : remainingRecordIds) {
+                if (snapshotVersionIdsByRecordId.containsKey(recordId)) {
+                    remainingSnapshotIds.put(recordId, snapshotVersionIdsByRecordId.get(recordId));
+                }
+            }
+            enqueue(letterKind, remainingRecordIds, remainingSnapshotIds);
         }
         for (String problem : problems.values()) {
             log(problem);

@@ -60,6 +60,7 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
                 Correlation_Id__c,
                 Archive_Event_Type__c,
                 Application__c,
+                Submission_Snapshot_Version_Id__c,
                 Application_Decision__c,
                 Agreement__c,
                 Access_Request__c

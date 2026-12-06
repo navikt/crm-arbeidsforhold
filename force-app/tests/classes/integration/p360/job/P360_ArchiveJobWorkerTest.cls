@@ -588,12 +588,17 @@ private class P360_ArchiveJobWorkerTest {
             for (Integer i = 0; i < 4; i++) {
                 insertAttachment(application.Id, 1500000);
             }
+            Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(application.Id);
             Id jobId = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
                     accessRequest.Id,
                     application.Id,
                     'correlation-worker-oversized'
                 )
                 .Id;
+            update as system new P360_Archive_Job__c(
+                Id = jobId,
+                Submission_Snapshot_Version_Id__c = String.valueOf(snapshotVersionId)
+            );
             System.Assert.isTrue(
                 new Set<Id>(P360_ArchiveJobClaimService.claimNextBatch(10)).contains(jobId),
                 'The application document job must be claimed.'
@@ -994,6 +999,7 @@ private class P360_ArchiveJobWorkerTest {
 
     private static Id queueJob(User processingUser, Id accessRequestId, Id applicationId, String correlationId) {
         Id jobId;
+        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(applicationId);
         System.runAs(processingUser) {
             jobId = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
                     accessRequestId,
@@ -1001,6 +1007,10 @@ private class P360_ArchiveJobWorkerTest {
                     correlationId
                 )
                 .Id;
+            update as system new P360_Archive_Job__c(
+                Id = jobId,
+                Submission_Snapshot_Version_Id__c = String.valueOf(snapshotVersionId)
+            );
         }
         return jobId;
     }
@@ -1039,10 +1049,15 @@ private class P360_ArchiveJobWorkerTest {
         );
         insert as system application;
 
+        Id snapshotVersionId = AAREG_ApplicationSubmissionSnapshotService.create(application.Id);
         P360_Archive_Job__c job = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
             accessRequest.Id,
             application.Id,
             correlationId
+        );
+        update as system new P360_Archive_Job__c(
+            Id = job.Id,
+            Submission_Snapshot_Version_Id__c = String.valueOf(snapshotVersionId)
         );
         List<Id> claimedIds = P360_ArchiveJobClaimService.claimNextBatch(1);
         return claimedIds[0];
