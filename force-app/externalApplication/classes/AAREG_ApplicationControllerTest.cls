@@ -316,6 +316,50 @@ private class AAREG_ApplicationControllerTest {
     }
 
     /**
+     * A failing submission snapshot does not block the submission while only customer copies are enabled; the copy
+     * is stored from the current application instead.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    private static void copyOnlySnapshotFailureStillSubmitsAndStoresTheCustomerCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        AAREG_SubmissionSnapshotService.simulatedCreateFailure = new DmlException('Simulated snapshot failure');
+        Account account = [SELECT Id FROM Account LIMIT 1];
+        User applicant = createApplicant();
+
+        Id applicationId;
+        System.Test.startTest();
+        System.runAs(applicant) {
+            applicationId = AAREG_ApplicationController.processApplication(
+                new Application__c(Account__c = account.Id, IsConfirmationEmailSent__c = true),
+                new List<ApplicationBasisCode__c>(),
+                new List<RelatedContact__c>(),
+                null,
+                null
+            );
+        }
+        System.Test.stopTest();
+
+        String applicationKind = AAREG_LetterDocuments.Kind.APPLICATION.name();
+        System.Assert.isNotNull(applicationId, 'The submission must succeed without its snapshot.');
+        System.Assert.areEqual(0, [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE]);
+        System.Assert.areEqual(
+            1,
+            [
+                SELECT COUNT()
+                FROM ContentDocumentLink
+                WHERE
+                    LinkedEntityId = :applicationId
+                    AND ContentDocument.LatestPublishedVersion.LetterKind__c = :applicationKind
+                WITH SYSTEM_MODE
+            ],
+            'The applicant still gets a copy of the submitted application.'
+        );
+    }
+
+    /**
      * Resubmitting an application requiring additional information keeps it in progress.
      *
      * @since October 2026

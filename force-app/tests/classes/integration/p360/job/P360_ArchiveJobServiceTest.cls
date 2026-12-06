@@ -247,13 +247,9 @@ private class P360_ArchiveJobServiceTest {
             insert accessRequest;
             Application__c application = new Application__c();
             insert application;
-            Id firstSnapshotVersionId = createSnapshot(application.Id);
+            Id firstSnapshotId = createSnapshot(application.Id);
 
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
-                accessRequest.Id,
-                application.Id,
-                firstSnapshotVersionId
-            );
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, firstSnapshotId);
             P360_Archive_Job__c firstJob = [
                 SELECT Id, Idempotency_Key__c
                 FROM P360_Archive_Job__c
@@ -261,17 +257,17 @@ private class P360_ArchiveJobServiceTest {
             ];
             update new P360_Archive_Job__c(Id = firstJob.Id, Status__c = 'Succeeded');
 
-            Id secondSnapshotVersionId = createSnapshot(application.Id);
+            Id secondSnapshotId = createSnapshot(application.Id);
             System.Test.startTest();
             P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
                 accessRequest.Id,
                 application.Id,
-                secondSnapshotVersionId
+                secondSnapshotId
             );
             System.Test.stopTest();
 
             List<P360_Archive_Job__c> jobs = [
-                SELECT Idempotency_Key__c, Correlation_Id__c, Status__c, Submission_Snapshot_Version_Id__c
+                SELECT Idempotency_Key__c, Correlation_Id__c, Status__c, Submission_Snapshot_Id__c
                 FROM P360_Archive_Job__c
                 WHERE Application__c = :application.Id AND Id != :firstJob.Id
             ];
@@ -285,7 +281,7 @@ private class P360_ArchiveJobServiceTest {
                 P360_IdempotencyKey.forApplicationDocumentSubmission(application.Id, 2),
                 jobs[0].Idempotency_Key__c
             );
-            System.Assert.areEqual(String.valueOf(secondSnapshotVersionId), jobs[0].Submission_Snapshot_Version_Id__c);
+            System.Assert.areEqual(String.valueOf(secondSnapshotId), jobs[0].Submission_Snapshot_Id__c);
             System.Assert.areNotEqual(firstJob.Idempotency_Key__c, jobs[0].Idempotency_Key__c);
         }
     }
@@ -305,21 +301,13 @@ private class P360_ArchiveJobServiceTest {
             insert accessRequest;
             Application__c application = new Application__c();
             insert application;
-            Id snapshotVersionId = createSnapshot(application.Id);
+            Id snapshotId = createSnapshot(application.Id);
 
             System.Test.startTest();
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
-                accessRequest.Id,
-                application.Id,
-                snapshotVersionId
-            );
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, snapshotId);
             P360_Archive_Job__c firstJob = [SELECT Id FROM P360_Archive_Job__c WHERE Application__c = :application.Id];
             update new P360_Archive_Job__c(Id = firstJob.Id, Status__c = 'Failed');
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
-                accessRequest.Id,
-                application.Id,
-                snapshotVersionId
-            );
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, snapshotId);
             System.Test.stopTest();
 
             System.Assert.areEqual(
@@ -328,9 +316,9 @@ private class P360_ArchiveJobServiceTest {
                 'An open archive job must be reused instead of duplicated.'
             );
             System.Assert.areEqual(
-                String.valueOf(snapshotVersionId),
-                [SELECT Submission_Snapshot_Version_Id__c FROM P360_Archive_Job__c WHERE Id = :firstJob.Id]
-                .Submission_Snapshot_Version_Id__c
+                String.valueOf(snapshotId),
+                [SELECT Submission_Snapshot_Id__c FROM P360_Archive_Job__c WHERE Id = :firstJob.Id]
+                .Submission_Snapshot_Id__c
             );
         }
     }
@@ -350,31 +338,27 @@ private class P360_ArchiveJobServiceTest {
             insert accessRequest;
             Application__c application = new Application__c();
             insert application;
-            Id firstSnapshotVersionId = createSnapshot(application.Id);
-            Id secondSnapshotVersionId = createSnapshot(application.Id);
+            Id firstSnapshotId = createSnapshot(application.Id);
+            Id secondSnapshotId = createSnapshot(application.Id);
 
             System.Test.startTest();
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, firstSnapshotId);
             P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
                 accessRequest.Id,
                 application.Id,
-                firstSnapshotVersionId
-            );
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
-                accessRequest.Id,
-                application.Id,
-                secondSnapshotVersionId
+                secondSnapshotId
             );
             System.Test.stopTest();
 
             List<P360_Archive_Job__c> jobs = [
-                SELECT Submission_Snapshot_Version_Id__c
+                SELECT Submission_Snapshot_Id__c
                 FROM P360_Archive_Job__c
                 WHERE Application__c = :application.Id
             ];
             System.Assert.areEqual(2, jobs.size());
             System.Assert.areEqual(
-                new Set<String>{ String.valueOf(firstSnapshotVersionId), String.valueOf(secondSnapshotVersionId) },
-                new Set<String>{ jobs[0].Submission_Snapshot_Version_Id__c, jobs[1].Submission_Snapshot_Version_Id__c }
+                new Set<String>{ String.valueOf(firstSnapshotId), String.valueOf(secondSnapshotId) },
+                new Set<String>{ jobs[0].Submission_Snapshot_Id__c, jobs[1].Submission_Snapshot_Id__c }
             );
         }
     }
@@ -415,25 +399,11 @@ private class P360_ArchiveJobServiceTest {
     }
 
     private static Id createSnapshot(Id applicationId) {
-        ContentVersion snapshotVersion = new ContentVersion(
-            Title = 'Application submission snapshot',
-            PathOnClient = 'ApplicationSubmissionSnapshot.json',
-            VersionData = Blob.valueOf('{}'),
-            ApplicationSubmissionSnapshot__c = true
+        Application_Submission_Snapshot__c snapshot = new Application_Submission_Snapshot__c(
+            Application__c = applicationId,
+            Content__c = '{}'
         );
-        insert as system snapshotVersion;
-        ContentVersion savedVersion = [
-            SELECT ContentDocumentId
-            FROM ContentVersion
-            WHERE Id = :snapshotVersion.Id
-            WITH SYSTEM_MODE
-        ];
-        insert as system new ContentDocumentLink(
-            ContentDocumentId = savedVersion.ContentDocumentId,
-            LinkedEntityId = applicationId,
-            ShareType = 'V',
-            Visibility = 'InternalUsers'
-        );
-        return snapshotVersion.Id;
+        insert as system snapshot;
+        return snapshot.Id;
     }
 }

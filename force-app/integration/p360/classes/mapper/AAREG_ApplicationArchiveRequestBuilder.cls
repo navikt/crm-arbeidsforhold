@@ -66,12 +66,20 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         }
     }
 
+    private static Id snapshotId(String value) {
+        try {
+            return Id.valueOf(value);
+        } catch (StringException invalidId) {
+            throw new P360_ContractException('Application archive snapshot id is invalid.');
+        }
+    }
+
     private P360_ArchiveRequestDto buildRequest(P360_Archive_Job__c job) {
         if (
             job == null ||
             job.Application__c == null ||
             String.isBlank(job.Idempotency_Key__c) ||
-            String.isBlank(job.Submission_Snapshot_Version_Id__c)
+            String.isBlank(job.Submission_Snapshot_Id__c)
         ) {
             throw new P360_ContractException('Application archive job is incomplete.');
         }
@@ -82,7 +90,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         Application__c application = applications[0];
         AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
             application.Id,
-            snapshotVersionId(job.Submission_Snapshot_Version_Id__c)
+            snapshotId(job.Submission_Snapshot_Id__c)
         );
         String externalSystem = externalSystem();
         String existingCaseNumber = application.Access_Request__r.P360_Case_Number__c;
@@ -93,7 +101,12 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         List<AAREG_ApplicationFileToP360FileMapper.Input> files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{
             file(snapshot.letterTitle, 'html', EncodingUtil.base64Encode(Blob.valueOf(snapshot.archiveHtml)))
         };
-        for (ContentVersion version : new AAREG_LetterSourceReader().currentAttachments(application.Id)) {
+        List<ContentVersion> attachments = new AAREG_LetterSourceReader()
+            .attachmentVersions(application.Id, snapshot.attachmentVersionIds);
+        if (attachments.size() != new Set<Id>(snapshot.attachmentVersionIds).size()) {
+            throw new P360_ContractException('Application submission attachments are unavailable.');
+        }
+        for (ContentVersion version : attachments) {
             files.add(file(version.Title, version.FileExtension, EncodingUtil.base64Encode(version.VersionData)));
         }
         requireInlineSize(files);
@@ -122,14 +135,6 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
             request.createCase = new AAREG_ApplicationToP360CaseMapper(codeTableService).mapToCreateCase(caseInput);
         }
         return request;
-    }
-
-    private static Id snapshotVersionId(String value) {
-        try {
-            return Id.valueOf(value);
-        } catch (StringException invalidId) {
-            throw new P360_ContractException('Application archive snapshot id is invalid.');
-        }
     }
 
     private static AAREG_OrganisationToP360ContactMapper.Input applicant(Application__c application) {

@@ -29,7 +29,7 @@ public with sharing class AAREG_LetterPdfController {
         html = render(
             AAREG_LetterDocuments.kindOf(parameters.get('type')),
             toId(parameters.get('id')),
-            toId(parameters.get('snapshotVersionId'))
+            toId(parameters.get('snapshotId'))
         );
     }
 
@@ -49,15 +49,15 @@ public with sharing class AAREG_LetterPdfController {
      *
      * @param letterKind Letter kind.
      * @param recordId Application record.
-     * @param snapshotVersionId Immutable application snapshot ContentVersion id.
-     * @return Page reference with the `type`, `id` and `snapshotVersionId` parameters.
+     * @param snapshotId Immutable application snapshot record id.
+     * @return Page reference with the `type`, `id` and `snapshotId` parameters.
      */
-    public static PageReference page(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
+    public static PageReference page(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotId) {
         PageReference letterPage = Page.AAREG_LetterPDF;
         letterPage.getParameters().put('type', letterKind.name().toLowerCase());
         letterPage.getParameters().put('id', recordId);
-        if (snapshotVersionId != null) {
-            letterPage.getParameters().put('snapshotVersionId', snapshotVersionId);
+        if (snapshotId != null) {
+            letterPage.getParameters().put('snapshotId', snapshotId);
         }
         return letterPage;
     }
@@ -79,20 +79,20 @@ public with sharing class AAREG_LetterPdfController {
      *
      * @param letterKind Letter kind.
      * @param recordId Application record.
-     * @param snapshotVersionId Immutable application snapshot ContentVersion id.
+     * @param snapshotId Immutable application snapshot record id.
      * @return The PDF content.
      */
-    public static Blob renderPdf(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
+    public static Blob renderPdf(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotId) {
         return System.Test.isRunningTest()
             ? Blob.valueOf(TEST_PDF_CONTENT)
-            : page(letterKind, recordId, snapshotVersionId).getContentAsPDF();
+            : page(letterKind, recordId, snapshotId).getContentAsPDF();
     }
 
     private static String render(AAREG_LetterDocuments.Kind letterKind, Id recordId) {
         return render(letterKind, recordId, null);
     }
 
-    private static String render(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
+    private static String render(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotId) {
         if (letterKind == null || recordId == null || !AAREG_CustomerLetterCopyGate.isEnabled()) {
             return unavailable();
         }
@@ -100,9 +100,9 @@ public with sharing class AAREG_LetterPdfController {
         if (access == null || !access.HasReadAccess) {
             return unavailable();
         }
-        if (letterKind == AAREG_LetterDocuments.Kind.APPLICATION && snapshotVersionId != null) {
+        if (letterKind == AAREG_LetterDocuments.Kind.APPLICATION && snapshotId != null) {
             try {
-                return AAREG_SubmissionSnapshotService.read(recordId, snapshotVersionId).customerHtml;
+                return AAREG_SubmissionSnapshotService.read(recordId, snapshotId).customerHtml;
             } catch (P360_ContractException unavailableSnapshot) {
                 return unavailable();
             }

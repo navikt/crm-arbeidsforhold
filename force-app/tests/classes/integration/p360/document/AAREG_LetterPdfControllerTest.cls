@@ -156,7 +156,7 @@ private class AAREG_LetterPdfControllerTest {
         application.MailingAddress__c = 'Submitted Street 10';
         application.ApplicationSubmittedDate__c = Date.newInstance(2026, 12, 4);
         update as system application;
-        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
+        Id snapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
         update as system new Application__c(
             Id = application.Id,
             MailingAddress__c = 'Updated Street 20',
@@ -164,17 +164,17 @@ private class AAREG_LetterPdfControllerTest {
         );
 
         System.Test.startTest();
-        String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotVersionId);
+        String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotId);
         System.Test.stopTest();
 
         System.Assert.isTrue(html.contains('Submitted Street 10'));
         System.Assert.isFalse(html.contains('Updated Street 20'));
         System.Assert.isFalse(html.contains(ARCHIVE_NOTE));
         System.Assert.areEqual(
-            String.valueOf(snapshotVersionId),
-            AAREG_LetterPdfController.page(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotVersionId)
+            String.valueOf(snapshotId),
+            AAREG_LetterPdfController.page(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotId)
                 .getParameters()
-                .get('snapshotVersionId')
+                .get('snapshotId')
         );
     }
 
@@ -204,11 +204,11 @@ private class AAREG_LetterPdfControllerTest {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
         Application__c application = givenApplication();
-        Id snapshotVersionId = AAREG_SubmissionSnapshotService.create(application.Id);
+        Id snapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
 
         System.runAs(minimumAccessUser) {
             System.Test.startTest();
-            String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotVersionId);
+            String html = openPage(AAREG_LetterDocuments.Kind.APPLICATION, application.Id, snapshotId);
             System.Test.stopTest();
 
             System.Assert.isTrue(html.contains('<h1>' + AAREG_LetterPdfController.UNAVAILABLE_MESSAGE + '</h1>'));
@@ -270,8 +270,8 @@ private class AAREG_LetterPdfControllerTest {
         return new AAREG_LetterPdfController().html;
     }
 
-    private static String openPage(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotVersionId) {
-        System.Test.setCurrentPage(AAREG_LetterPdfController.page(letterKind, recordId, snapshotVersionId));
+    private static String openPage(AAREG_LetterDocuments.Kind letterKind, Id recordId, Id snapshotId) {
+        System.Test.setCurrentPage(AAREG_LetterPdfController.page(letterKind, recordId, snapshotId));
         return new AAREG_LetterPdfController().html;
     }
 }

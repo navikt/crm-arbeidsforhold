@@ -17,16 +17,16 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
 
     private final AAREG_LetterDocuments.Kind letterKind;
     private final List<Id> recordIds;
-    private final Map<Id, Id> snapshotVersionIdsByRecordId;
+    private final Map<Id, Id> snapshotIdsByRecordId;
 
     private AAREG_CustomerLetterCopyJob(
         AAREG_LetterDocuments.Kind letterKind,
         List<Id> recordIds,
-        Map<Id, Id> snapshotVersionIdsByRecordId
+        Map<Id, Id> snapshotIdsByRecordId
     ) {
         this.letterKind = letterKind;
         this.recordIds = recordIds;
-        this.snapshotVersionIdsByRecordId = new Map<Id, Id>(snapshotVersionIdsByRecordId);
+        this.snapshotIdsByRecordId = new Map<Id, Id>(snapshotIdsByRecordId);
     }
 
     /**
@@ -41,27 +41,29 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
     }
 
     /**
-     * Enqueues the customer PDF copy of a submitted application from the immutable submission snapshot.
+     * Enqueues the customer PDF copy of a submitted application from the immutable submission snapshot. Without a
+     * snapshot, for example when it could not be created, the copy is rendered from the current application instead.
+     * A copy from a snapshot that a resubmission has superseded is skipped, so it never replaces a newer copy.
      *
      * @param applicationId Submitted Application__c id.
-     * @param snapshotVersionId Snapshot ContentVersion id.
-     * @return True when a job was enqueued; false when the copy gate is off or an id is missing.
+     * @param snapshotId Application_Submission_Snapshot__c id, or `null` to render the current application.
+     * @return True when a job was enqueued; false when the copy gate is off or the application id is missing.
      */
-    public static Boolean enqueueApplicationSubmission(Id applicationId, Id snapshotVersionId) {
-        if (applicationId == null || snapshotVersionId == null) {
+    public static Boolean enqueueApplicationSubmission(Id applicationId, Id snapshotId) {
+        if (applicationId == null) {
             return false;
         }
-        return enqueue(
-            AAREG_LetterDocuments.Kind.APPLICATION,
-            new Set<Id>{ applicationId },
-            new Map<Id, Id>{ applicationId => snapshotVersionId }
-        );
+        Map<Id, Id> snapshotIdsByRecordId = new Map<Id, Id>();
+        if (snapshotId != null) {
+            snapshotIdsByRecordId.put(applicationId, snapshotId);
+        }
+        return enqueue(AAREG_LetterDocuments.Kind.APPLICATION, new Set<Id>{ applicationId }, snapshotIdsByRecordId);
     }
 
     private static Boolean enqueue(
         AAREG_LetterDocuments.Kind letterKind,
         Set<Id> recordIds,
-        Map<Id, Id> snapshotVersionIdsByRecordId
+        Map<Id, Id> snapshotIdsByRecordId
     ) {
         try {
             if (
@@ -77,7 +79,7 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
                 return false;
             }
             System.enqueueJob(
-                new AAREG_CustomerLetterCopyJob(letterKind, new List<Id>(recordIds), snapshotVersionIdsByRecordId)
+                new AAREG_CustomerLetterCopyJob(letterKind, new List<Id>(recordIds), snapshotIdsByRecordId)
             );
             return true;
         } catch (Exception error) {
@@ -113,7 +115,7 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
 
     /**
      * Renders all copies first, because rendering counts as a callout and cannot follow DML, then stores them.
-     * Errors are logged per record and not rethrown.
+     * Copies from superseded submission snapshots are not stored. Errors are logged per record and not rethrown.
      *
      * @param context Queueable context.
      */
@@ -127,15 +129,12 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
         for (Integer index = 0; index < count; index++) {
             Id recordId = recordIds[index];
             try {
-                Id snapshotVersionId = snapshotVersionIdsByRecordId.get(recordId);
+                Id snapshotId = snapshotIdsByRecordId.get(recordId);
                 rendered.put(
                     recordId,
-                    snapshotVersionId == null
+                    snapshotId == null
                         ? AAREG_CustomerLetterCopyService.render(letterKind, recordId)
-                        : AAREG_CustomerLetterCopyService.renderApplicationSubmissionSnapshot(
-                              recordId,
-                              snapshotVersionId
-                          )
+                        : AAREG_CustomerLetterCopyService.renderApplicationSubmissionSnapshot(recordId, snapshotId)
                 );
             } catch (Exception error) {
                 problems.put(recordId, 'Customer letter copy failed for ' + recordId + ': ' + error.getMessage());
@@ -143,6 +142,10 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
         }
         for (Id recordId : rendered.keySet()) {
             try {
+                Id snapshotId = snapshotIdsByRecordId.get(recordId);
+                if (snapshotId != null && AAREG_SubmissionSnapshotService.isSuperseded(recordId, snapshotId)) {
+                    continue;
+                }
                 if (AAREG_CustomerLetterCopyService.store(rendered.get(recordId)) == null) {
                     problems.put(recordId, 'Customer letter copy not stored for ' + recordId);
                 }
@@ -154,8 +157,8 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
             Set<Id> remainingRecordIds = new Set<Id>(slice(recordIds, count));
             Map<Id, Id> remainingSnapshotIds = new Map<Id, Id>();
             for (Id recordId : remainingRecordIds) {
-                if (snapshotVersionIdsByRecordId.containsKey(recordId)) {
-                    remainingSnapshotIds.put(recordId, snapshotVersionIdsByRecordId.get(recordId));
+                if (snapshotIdsByRecordId.containsKey(recordId)) {
+                    remainingSnapshotIds.put(recordId, snapshotIdsByRecordId.get(recordId));
                 }
             }
             enqueue(letterKind, remainingRecordIds, remainingSnapshotIds);

@@ -85,18 +85,18 @@ public with sharing class AAREG_CustomerLetterCopyService {
      * copy flow.
      *
      * @param applicationId Submitted Application__c id.
-     * @param snapshotVersionId Snapshot ContentVersion id.
+     * @param snapshotId Application_Submission_Snapshot__c id.
      * @return Rendered customer copy, or `null` when the running user cannot read the application.
      * @throws P360_ContractException When the snapshot is unavailable or does not belong to the application.
      * @since 2026-12
      */
-    public static RenderedCopy renderApplicationSubmissionSnapshot(Id applicationId, Id snapshotVersionId) {
+    public static RenderedCopy renderApplicationSubmissionSnapshot(Id applicationId, Id snapshotId) {
         if (!AAREG_CustomerLetterCopyGate.isEnabled() || !AAREG_LetterPdfController.canRead(applicationId)) {
             return null;
         }
         AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
             applicationId,
-            snapshotVersionId
+            snapshotId
         );
         List<Application__c> applications = new AAREG_LetterSourceReader().application(applicationId);
         if (applications.isEmpty()) {
@@ -112,7 +112,7 @@ public with sharing class AAREG_CustomerLetterCopyService {
         rendered.pdf = AAREG_LetterPdfController.renderPdf(
             AAREG_LetterDocuments.Kind.APPLICATION,
             applicationId,
-            snapshotVersionId
+            snapshotId
         );
         return rendered;
     }

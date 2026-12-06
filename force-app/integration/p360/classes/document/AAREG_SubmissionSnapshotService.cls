@@ -1,8 +1,12 @@
 /**
  * Stores and reads immutable application-letter snapshots for asynchronous archive and customer-copy jobs.
  *
- * Snapshots are JSON ContentVersions linked only to the application with InternalUsers visibility. They are created
- * only while at least one consumer is enabled and remain with the application under its file-retention lifecycle.
+ * A snapshot is an `Application_Submission_Snapshot__c` record in master-detail to the application. It holds the
+ * submitted letter and the ids of the attachment versions that were current at submission, so later edits or
+ * resubmissions never change what an earlier job archives or copies. No permission set grants access to the object,
+ * so applicants cannot read, download or delete snapshots even though they create them; the snapshot is deleted with
+ * the application. Snapshots are created only while at least one consumer is enabled.
+ *
  * Snapshot reads use system mode for the archive worker; callers exposed to users must authorize access to the
  * application before reading.
  *
@@ -11,6 +15,11 @@
  * @group P360 Document
  */
 public with sharing class AAREG_SubmissionSnapshotService {
+    private static final Integer MAX_CONTENT_LENGTH = 131072;
+
+    @TestVisible
+    private static Exception simulatedCreateFailure;
+
     /**
      * The immutable letter content and metadata captured when an application is submitted.
      */
@@ -25,30 +34,53 @@ public with sharing class AAREG_SubmissionSnapshotService {
         public Date documentDate;
         /** Letter file title at submission. */
         public String letterTitle;
+        /** ContentVersion ids of the attachments that were current at submission, oldest first. */
+        public List<Id> attachmentVersionIds;
     }
 
     /**
      * Creates a snapshot when P360 archiving or customer letter copies are enabled.
      *
+     * While archiving is enabled a failure is thrown, so the submission is never accepted without its archive source.
+     * While only customer copies are enabled a failure is rolled back and logged without detail, and `null` is
+     * returned so the submission still succeeds and the copy job falls back to the current letter.
+     *
      * @param applicationId Submitted Application__c id.
-     * @return The snapshot ContentVersion id, or `null` when both consumers are disabled.
-     * @throws P360_ContractException When the application cannot be read or the snapshot cannot be created.
+     * @return The snapshot id, or `null` when both consumers are disabled or a copy-only snapshot failed.
+     * @throws P360_ContractException When archiving is enabled and the snapshot cannot be created.
      */
     public static Id createForSubmission(Id applicationId) {
-        if (!P360_ArchiveProcessingGate.isEnabled() && !AAREG_CustomerLetterCopyGate.isEnabled()) {
+        Boolean archiveEnabled = P360_ArchiveProcessingGate.isEnabled();
+        if (!archiveEnabled && !AAREG_CustomerLetterCopyGate.isEnabled()) {
             return null;
         }
-        return create(applicationId);
+        if (archiveEnabled) {
+            return create(applicationId);
+        }
+        Savepoint beforeSnapshot = Database.setSavepoint();
+        try {
+            return create(applicationId);
+        } catch (Exception error) {
+            Database.rollback(beforeSnapshot);
+            logCopyOnlyFailure(applicationId, error);
+            return null;
+        } finally {
+            Database.releaseSavepoint(beforeSnapshot);
+        }
     }
 
     /**
-     * Creates an internal-only snapshot of the submitted application letter.
+     * Creates an internal-only snapshot of the submitted application letter and its current attachment versions.
      *
      * @param applicationId Submitted Application__c id.
-     * @return The snapshot ContentVersion id.
-     * @throws P360_ContractException When the application cannot be read or its letter cannot be built.
+     * @return The snapshot id.
+     * @throws P360_ContractException When the application cannot be read, its letter cannot be built, or the snapshot
+     *         is too large.
      */
     public static Id create(Id applicationId) {
+        if (simulatedCreateFailure != null) {
+            throw simulatedCreateFailure;
+        }
         if (applicationId == null || !AAREG_LetterPdfController.canRead(applicationId)) {
             throw new P360_ContractException('Application submission snapshot source is unavailable.');
         }
@@ -68,79 +100,81 @@ public with sharing class AAREG_SubmissionSnapshotService {
         snapshot.changeApplication = letter.application.AA_changesInApplication__c == true;
         snapshot.documentDate = letter.documentDate;
         snapshot.letterTitle = letter.title;
+        snapshot.attachmentVersionIds = new AAREG_LetterSourceReader().currentAttachmentVersionIds(applicationId);
 
-        ContentVersion snapshotVersion = new ContentVersion(
-            Title = letter.title + ' submission snapshot',
-            PathOnClient = 'ApplicationSubmissionSnapshot.json',
-            VersionData = Blob.valueOf(JSON.serialize(snapshot)),
-            ApplicationSubmissionSnapshot__c = true,
-            NetworkId = AAREG_CustomerLetterCopyService.contentNetworkId()
+        String content = JSON.serialize(snapshot);
+        if (content.length() > MAX_CONTENT_LENGTH) {
+            throw new P360_ContractException('Application submission snapshot is too large.');
+        }
+        Application_Submission_Snapshot__c record = new Application_Submission_Snapshot__c(
+            Application__c = applicationId,
+            Content__c = content
         );
-        insert as system snapshotVersion;
-
-        ContentVersion savedVersion = [
-            SELECT ContentDocumentId
-            FROM ContentVersion
-            WHERE Id = :snapshotVersion.Id
-            WITH SYSTEM_MODE
-            LIMIT 1
-        ];
-        insert as system new ContentDocumentLink(
-            ContentDocumentId = savedVersion.ContentDocumentId,
-            LinkedEntityId = applicationId,
-            ShareType = 'V',
-            Visibility = 'InternalUsers'
-        );
-        return snapshotVersion.Id;
+        insert as system record;
+        return record.Id;
     }
 
     /**
-     * Reads a snapshot only when it is marked as a submission snapshot, linked to the requested application, and
-     * restricted to internal users.
+     * Reads a snapshot only when it belongs to the requested application.
      * User-facing callers must authorize access to the application before calling this privileged read.
      *
      * @param applicationId Application__c that owns the snapshot.
-     * @param snapshotVersionId Snapshot ContentVersion id.
+     * @param snapshotId Application_Submission_Snapshot__c id.
      * @return The immutable letter content and metadata.
      * @throws P360_ContractException When the snapshot is missing, malformed, or does not belong to the application.
      */
-    public static Snapshot read(Id applicationId, Id snapshotVersionId) {
-        return new SnapshotReader().read(applicationId, snapshotVersionId);
+    public static Snapshot read(Id applicationId, Id snapshotId) {
+        return new SnapshotReader().read(applicationId, snapshotId);
     }
 
     /**
-     * Reads snapshot files despite the archive worker having no record access to the private application.
+     * Locks the application until the end of the transaction and tells whether a newer submission snapshot exists.
+     * A resubmission updates the same application, so it waits for the lock: a job that stores output from an older
+     * snapshot either finishes first or sees the newer snapshot and skips.
+     *
+     * @param applicationId Application__c that owns the snapshot.
+     * @param snapshotId Application_Submission_Snapshot__c id.
+     * @return True when a later snapshot of the application exists.
+     * @since 2026-12
+     */
+    public static Boolean isSuperseded(Id applicationId, Id snapshotId) {
+        return new SnapshotReader().isSuperseded(applicationId, snapshotId);
+    }
+
+    private static void logCopyOnlyFailure(Id applicationId, Exception error) {
+        String message = 'Application submission snapshot failed for ' + applicationId + ': ' + error.getTypeName();
+        try {
+            LoggerUtility logger = new LoggerUtility();
+            logger.error(message, null, CRM_ApplicationDomain.Domain.AAREG);
+            logger.publish();
+        } catch (Exception loggingError) {
+            System.debug(LoggingLevel.ERROR, message);
+        }
+    }
+
+    /**
+     * Reads snapshots despite the archive worker having no record access to the private application.
      */
     private without sharing class SnapshotReader {
-        Snapshot read(Id applicationId, Id snapshotVersionId) {
-            if (applicationId == null || snapshotVersionId == null) {
+        Snapshot read(Id applicationId, Id snapshotId) {
+            if (applicationId == null || snapshotId == null) {
                 throw new P360_ContractException('Application submission snapshot is unavailable.');
             }
-            List<ContentVersion> versions = [
-                SELECT ApplicationSubmissionSnapshot__c, ContentDocumentId, VersionData
-                FROM ContentVersion
-                WHERE Id = :snapshotVersionId AND ApplicationSubmissionSnapshot__c = TRUE
+            List<Application_Submission_Snapshot__c> records = [
+                SELECT Content__c
+                FROM Application_Submission_Snapshot__c
+                WHERE Id = :snapshotId AND Application__c = :applicationId
                 WITH SYSTEM_MODE
                 LIMIT 1
             ];
-            if (versions.isEmpty()) {
-                throw new P360_ContractException('Application submission snapshot is unavailable.');
-            }
-            List<ContentDocumentLink> links = [
-                SELECT Visibility
-                FROM ContentDocumentLink
-                WHERE ContentDocumentId = :versions[0].ContentDocumentId AND LinkedEntityId = :applicationId
-                WITH SYSTEM_MODE
-                LIMIT 1
-            ];
-            if (links.isEmpty() || links[0].Visibility != 'InternalUsers') {
+            if (records.isEmpty()) {
                 throw new P360_ContractException('Application submission snapshot is unavailable.');
             }
 
             Snapshot snapshot;
             try {
-                snapshot = (Snapshot) JSON.deserialize(versions[0].VersionData.toString(), Snapshot.class);
-            } catch (System.JSONException malformedSnapshot) {
+                snapshot = (Snapshot) JSON.deserialize(records[0].Content__c, Snapshot.class);
+            } catch (Exception malformedSnapshot) {
                 throw new P360_ContractException('Application submission snapshot is invalid.');
             }
             if (
@@ -149,11 +183,35 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 String.isBlank(snapshot.customerHtml) ||
                 String.isBlank(snapshot.letterTitle) ||
                 snapshot.documentDate == null ||
-                snapshot.changeApplication == null
+                snapshot.changeApplication == null ||
+                snapshot.attachmentVersionIds == null
             ) {
                 throw new P360_ContractException('Application submission snapshot is invalid.');
             }
             return snapshot;
+        }
+
+        Boolean isSuperseded(Id applicationId, Id snapshotId) {
+            List<Application__c> locked = [
+                SELECT Id
+                FROM Application__c
+                WHERE Id = :applicationId
+                WITH SYSTEM_MODE
+                LIMIT 1
+                FOR UPDATE
+            ];
+            if (locked.isEmpty()) {
+                return true;
+            }
+            List<Application_Submission_Snapshot__c> latest = [
+                SELECT Id
+                FROM Application_Submission_Snapshot__c
+                WHERE Application__c = :applicationId
+                WITH SYSTEM_MODE
+                ORDER BY CreatedDate DESC, Id DESC
+                LIMIT 1
+            ];
+            return !latest.isEmpty() && latest[0].Id != snapshotId;
         }
     }
 }

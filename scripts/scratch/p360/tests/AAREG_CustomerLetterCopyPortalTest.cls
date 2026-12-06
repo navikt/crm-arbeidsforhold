@@ -1,5 +1,6 @@
 /**
- * Verifies that a Customer Community Plus applicant stores and downloads the copy of each submission. Requires the
+ * Verifies that a Customer Community Plus applicant stores and downloads the copy of each submission, and cannot reach
+ * the internal submission snapshot. Requires the
  * scratch org's portal network, so the class lives in the scratch bundle and is not part of CI validation.
  *
  * @author Kenneth Sørensen
@@ -52,6 +53,67 @@ private class AAREG_CustomerLetterCopyPortalTest {
                 '?operationContext=S1',
             urls.get(application.Id),
             'The applicant downloads the copy of the latest submission.'
+        );
+    }
+
+    /**
+     * The applicant who submits creates the internal submission snapshot but cannot read or delete it, while the
+     * archive worker can still read it.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void applicantCannotReadOrDeleteTheSubmissionSnapshot() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        User applicant = givenCommunityPlusApplicant();
+        Account organization = AAREG_TestDataFactory.getAccountCounty();
+        insert as system organization;
+        Application__c application = AAREG_ContactModelTestDataFactory.createSubmittedApplication(
+            applicant,
+            organization,
+            'snapshot@example.com'
+        );
+        Id snapshotId;
+        Boolean readDenied = false;
+        Boolean deleteDenied = false;
+
+        System.runAs(applicant) {
+            System.Test.startTest();
+            snapshotId = AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
+            try {
+                Integer readable = [
+                    SELECT COUNT()
+                    FROM Application_Submission_Snapshot__c
+                    WHERE Id = :snapshotId
+                    WITH USER_MODE
+                ];
+                readDenied = readable == 0;
+            } catch (System.SecurityException denied) {
+                readDenied = true;
+            }
+            try {
+                deleteDenied = !Database.delete(
+                        new Application_Submission_Snapshot__c(Id = snapshotId),
+                        false,
+                        AccessLevel.USER_MODE
+                    )
+                    .isSuccess();
+            } catch (System.SecurityException denied) {
+                deleteDenied = true;
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.isNotNull(snapshotId, 'The applicant submission stores a snapshot.');
+        System.Assert.isTrue(readDenied, 'The applicant cannot read the snapshot.');
+        System.Assert.isTrue(deleteDenied, 'The applicant cannot delete the snapshot.');
+        System.Assert.areEqual(
+            1,
+            [SELECT COUNT() FROM Application_Submission_Snapshot__c WHERE Id = :snapshotId WITH SYSTEM_MODE]
+        );
+        System.Assert.isNotNull(
+            AAREG_SubmissionSnapshotService.read(application.Id, snapshotId).archiveHtml,
+            'The archive worker still reads the snapshot.'
         );
     }
 

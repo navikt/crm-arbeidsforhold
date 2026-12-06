@@ -218,10 +218,10 @@ public with sharing class P360_ArchiveJobService {
      *
      * @param accessRequestId Related Access_Request__c identifier.
      * @param applicationId Submitted Application__c identifier.
-     * @param snapshotVersionId Immutable submission snapshot ContentVersion id.
+     * @param snapshotId Immutable submission snapshot record id.
      * @since 2026-12
      */
-    public static void requestApplicationArchiveOnSubmit(Id accessRequestId, Id applicationId, Id snapshotVersionId) {
+    public static void requestApplicationArchiveOnSubmit(Id accessRequestId, Id applicationId, Id snapshotId) {
         String correlationId = APPLICATION_DOCUMENT_EVENT + ':' + applicationId;
         try {
             if (!P360_ArchiveProcessingGate.isEnabled()) {
@@ -229,8 +229,8 @@ public with sharing class P360_ArchiveJobService {
             }
             requireId(accessRequestId, 'Access request id');
             requireId(applicationId, 'Application id');
-            requireId(snapshotVersionId, 'Application submission snapshot id');
-            new SubmissionJobQueue().queue(accessRequestId, applicationId, snapshotVersionId);
+            requireId(snapshotId, 'Application submission snapshot id');
+            new SubmissionJobQueue().queue(accessRequestId, applicationId, snapshotId);
         } catch (Exception error) {
             try {
                 IntegrationLogger.logFailure(
@@ -412,15 +412,15 @@ public with sharing class P360_ArchiveJobService {
      * insert run in system mode. Only server-derived identifiers are used and no job data is returned.
      */
     private without sharing class SubmissionJobQueue {
-        void queue(Id accessRequestId, Id applicationId, Id snapshotVersionId) {
+        void queue(Id accessRequestId, Id applicationId, Id snapshotId) {
             List<P360_Archive_Job__c> existingJobs = [
-                SELECT Id, Status__c, Submission_Snapshot_Version_Id__c
+                SELECT Id, Status__c, Submission_Snapshot_Id__c
                 FROM P360_Archive_Job__c
                 WHERE Application__c = :applicationId AND Archive_Event_Type__c = :APPLICATION_DOCUMENT_EVENT
                 WITH SYSTEM_MODE
             ];
             for (P360_Archive_Job__c existingJob : existingJobs) {
-                if (existingJob.Submission_Snapshot_Version_Id__c == String.valueOf(snapshotVersionId)) {
+                if (existingJob.Submission_Snapshot_Id__c == String.valueOf(snapshotId)) {
                     return;
                 }
             }
@@ -442,7 +442,7 @@ public with sharing class P360_ArchiveJobService {
                 Correlation_Id__c = correlationId,
                 Idempotency_Key__c = idempotencyKey,
                 Queued_Date__c = System.now(),
-                Submission_Snapshot_Version_Id__c = String.valueOf(snapshotVersionId),
+                Submission_Snapshot_Id__c = String.valueOf(snapshotId),
                 Status__c = PENDING_STATUS
             );
             Database.SaveResult result = Database.insert(archiveJob, false, AccessLevel.SYSTEM_MODE);

@@ -162,6 +162,31 @@ private class AAREG_CustomerLetterCopyServiceTest {
     }
 
     /**
+     * A delayed copy job for an earlier submission does not replace the copy of a later resubmission.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void copyFromSupersededSubmissionSnapshotDoesNotReplaceNewerCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+        System.Test.setCreatedDate(earlierSnapshotId, Datetime.now().addMinutes(-5));
+        Id laterSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.enqueueApplicationSubmission(application.Id, laterSnapshotId);
+        AAREG_CustomerLetterCopyJob.enqueueApplicationSubmission(application.Id, earlierSnapshotId);
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            1,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
+            'Only the copy of the latest submission is stored.'
+        );
+    }
+
+    /**
      * Stores six new files in one job without exhausting the active savepoint limit.
      * @since 2026-12
      */

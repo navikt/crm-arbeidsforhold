@@ -118,6 +118,67 @@ public without sharing class AAREG_LetterSourceReader {
      * @return Latest uploaded file versions with title, extension and content, oldest first.
      */
     public List<ContentVersion> currentAttachments(Id applicationId) {
+        Set<Id> documentIds = linkedDocumentIds(applicationId);
+        if (documentIds.isEmpty()) {
+            return new List<ContentVersion>();
+        }
+        return [
+            SELECT Title, FileExtension, VersionData
+            FROM ContentVersion
+            WHERE ContentDocumentId IN :documentIds AND IsLatest = TRUE AND LetterKind__c = NULL
+            WITH SYSTEM_MODE
+            ORDER BY CreatedDate ASC, Id ASC
+        ];
+    }
+
+    /**
+     * Reads the ids of the latest version of every file uploaded to an application, without file content.
+     *
+     * @param applicationId Application__c id.
+     * @return ContentVersion ids in the same order as {@link #currentAttachments}.
+     * @since 2026-12
+     */
+    public List<Id> currentAttachmentVersionIds(Id applicationId) {
+        List<Id> versionIds = new List<Id>();
+        Set<Id> documentIds = linkedDocumentIds(applicationId);
+        if (documentIds.isEmpty()) {
+            return versionIds;
+        }
+        for (ContentVersion version : [
+            SELECT Id
+            FROM ContentVersion
+            WHERE ContentDocumentId IN :documentIds AND IsLatest = TRUE AND LetterKind__c = NULL
+            WITH SYSTEM_MODE
+            ORDER BY CreatedDate ASC, Id ASC
+        ]) {
+            versionIds.add(version.Id);
+        }
+        return versionIds;
+    }
+
+    /**
+     * Reads exact file versions that are still filed on an application, such as the versions captured at submission.
+     *
+     * @param applicationId Application__c id.
+     * @param versionIds ContentVersion ids.
+     * @return The versions with title, extension and content that belong to the application, oldest first.
+     * @since 2026-12
+     */
+    public List<ContentVersion> attachmentVersions(Id applicationId, List<Id> versionIds) {
+        Set<Id> documentIds = linkedDocumentIds(applicationId);
+        if (documentIds.isEmpty() || versionIds == null || versionIds.isEmpty()) {
+            return new List<ContentVersion>();
+        }
+        return [
+            SELECT Title, FileExtension, VersionData
+            FROM ContentVersion
+            WHERE Id IN :versionIds AND ContentDocumentId IN :documentIds AND LetterKind__c = NULL
+            WITH SYSTEM_MODE
+            ORDER BY CreatedDate ASC, Id ASC
+        ];
+    }
+
+    private static Set<Id> linkedDocumentIds(Id applicationId) {
         Set<Id> documentIds = new Set<Id>();
         for (ContentDocumentLink link : [
             SELECT ContentDocumentId
@@ -127,20 +188,7 @@ public without sharing class AAREG_LetterSourceReader {
         ]) {
             documentIds.add(link.ContentDocumentId);
         }
-        if (documentIds.isEmpty()) {
-            return new List<ContentVersion>();
-        }
-        return [
-            SELECT Title, FileExtension, VersionData
-            FROM ContentVersion
-            WHERE
-                ContentDocumentId IN :documentIds
-                AND IsLatest = TRUE
-                AND LetterKind__c = NULL
-                AND ApplicationSubmissionSnapshot__c = FALSE
-            WITH SYSTEM_MODE
-            ORDER BY CreatedDate ASC, Id ASC
-        ];
+        return documentIds;
     }
 
     /**
