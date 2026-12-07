@@ -86,10 +86,6 @@ function Initialize-Output {
     $script:InteractiveOutput = -not [Console]::IsOutputRedirected -and -not $env:CI -and $env:TERM -ne 'dumb'
     $script:UseColor = if ($NoColor) { $false } elseif ($Color) { $true } elseif ($env:NO_COLOR) { $false } elseif ($env:FORCE_COLOR -and $env:FORCE_COLOR -ne '0') { $true } else { $script:InteractiveOutput }
     $script:ShowDetails = $VerbosePreference -eq 'Continue' -or $env:VERBOSE -eq 'true'
-    $locale = if ($env:LC_ALL) { $env:LC_ALL } elseif ($env:LC_CTYPE) { $env:LC_CTYPE } else { $env:LANG }
-    if (($IsWindows -and -not $locale -and [Console]::OutputEncoding.WebName -eq 'utf-8') -or $locale -match '(?i)utf-?8') {
-        $script:Icons = @{ Info = '•'; Step = '▸'; Success = '✔'; Warning = '⚠'; Failure = '✖'; Skip = '○' }
-    }
 }
 
 function Write-RunLine {
@@ -396,6 +392,7 @@ function Invoke-External {
         [Parameter(Mandatory)][string]$Executable,
         [string[]]$Arguments = @(),
         [switch]$PlanOnly,
+        [switch]$HideOutput,
         [string]$Label
     )
     if (-not $Label) { $Label = Get-OperationLabel $Executable $Arguments }
@@ -444,16 +441,17 @@ function Invoke-External {
     }
     $seconds = [int][Math]::Floor($watch.Elapsed.TotalSeconds)
     Write-RunLine "$Label $(if ($result.ExitCode -eq 0) { 'completed' } else { "failed (exit $($result.ExitCode))" }) in ${seconds}s" $(if ($result.ExitCode -eq 0) { 'Success' } else { 'Failure' })
-    if ($script:ShowDetails -or $result.ExitCode -ne 0) {
+    if (-not $HideOutput -and ($script:ShowDetails -or $result.ExitCode -ne 0)) {
         foreach ($line in $result.Output) { [Console]::Out.WriteLine("    $(Protect-OutputText $line)") }
     }
     return $result
 }
 
 function Invoke-SfJson {
-    param([string[]]$Arguments, [switch]$PlanOnly, [switch]$AllowFailure)
-    $result = Invoke-External -Executable 'sf' -Arguments ($Arguments + @('--json')) -PlanOnly:$PlanOnly
+    param([string[]]$Arguments, [switch]$PlanOnly, [switch]$AllowFailure, [switch]$HideOutput)
+    $result = Invoke-External -Executable 'sf' -Arguments ($Arguments + @('--json')) -PlanOnly:$PlanOnly -HideOutput:$HideOutput
     if ($PlanOnly) { return $null }
+    if ($HideOutput -and $result.ExitCode -ne 0) { throw "sf $($Arguments -join ' ') failed (exit $($result.ExitCode)); sensitive response omitted." }
     if ($result.ExitCode -ne 0 -and -not $AllowFailure) { throw "sf $($Arguments -join ' ') failed (exit $($result.ExitCode)): $($result.Output -join "`n")" }
     $jsonStart = -1
     for ($index = 0; $index -lt $result.Output.Count; $index++) {
@@ -464,8 +462,12 @@ function Invoke-SfJson {
         throw "sf $($Arguments -join ' ') returned no JSON."
     }
     try { $parsed = ($result.Output[$jsonStart..($result.Output.Count - 1)] -join "`n") | ConvertFrom-Json }
-    catch { throw "Could not parse JSON from sf $($Arguments -join ' '): $($_.Exception.Message)" }
+    catch {
+        if ($HideOutput) { throw "Could not parse JSON from sf $($Arguments -join ' '); sensitive response omitted." }
+        throw "Could not parse JSON from sf $($Arguments -join ' '): $($_.Exception.Message)"
+    }
     if ((Get-ObjectProperty $parsed 'status' 0) -ne 0 -and -not $AllowFailure) {
+        if ($HideOutput) { throw "sf $($Arguments -join ' ') returned a failed JSON response; sensitive response omitted." }
         throw "sf $($Arguments -join ' ') returned a failed JSON response: $($parsed.message)"
     }
     return $parsed
@@ -704,6 +706,39 @@ function Invoke-OrderedDeploy {
     Invoke-Sf ($prefix + @($groups.Experiences | ForEach-Object { '--source-dir', $_ }) + $suffix) -PlanOnly:$PlanOnly | Out-Null
 }
 
+function Invoke-PermissionSetAssignments {
+    param([string[]]$Names, [string[]]$Usernames = @())
+    $namesToAssign = @($Names | Select-Object -Unique)
+    if ($script:DryRun) {
+        $arguments = @('org', 'assign', 'permset', '--target-org', $script:TargetOrg)
+        foreach ($name in $namesToAssign) { $arguments += @('--name', $name) }
+        foreach ($username in $Usernames) { $arguments += @('--on-behalf-of', $username) }
+        Invoke-SfJson $arguments -PlanOnly | Out-Null
+        return
+    }
+    if ($Usernames.Count -eq 0) {
+        $org = Invoke-SfJson @('org', 'display', '--target-org', $script:TargetOrg) -HideOutput
+        $username = [string]$org.result.username
+        if ([string]::IsNullOrWhiteSpace($username)) { throw 'Could not resolve the permission-set assignee from the target org.' }
+        $Usernames = @($username)
+    }
+    foreach ($username in @($Usernames | Select-Object -Unique)) {
+        $query = "SELECT PermissionSet.Name FROM PermissionSetAssignment WHERE Assignee.Username = $(ConvertTo-SoqlLiteral $username) AND PermissionSetGroupId = null"
+        $response = Invoke-SfJson @('data', 'query', '--target-org', $script:TargetOrg, '--query', $query)
+        if ($response.result.records -isnot [array]) { throw 'Permission-set assignment query returned no records array.' }
+        $existing = @($response.result.records | ForEach-Object { $_.PermissionSet.Name })
+        $missing = @($namesToAssign | Where-Object { $existing -notcontains $_ })
+        foreach ($name in $namesToAssign | Where-Object { $existing -contains $_ }) {
+            Write-RunLine "Already assigned: $name; skipping." Skip
+        }
+        if ($missing.Count -eq 0) { continue }
+        $arguments = @('org', 'assign', 'permset', '--target-org', $script:TargetOrg)
+        foreach ($name in $missing) { $arguments += @('--name', $name) }
+        $arguments += @('--on-behalf-of', $username)
+        Invoke-SfJson $arguments | Out-Null
+    }
+}
+
 function Invoke-PostStep {
     param([string]$Step)
     switch ($Step) {
@@ -720,9 +755,7 @@ function Invoke-PostStep {
         }
         'permsets' {
             if (@($script:Config.permissionSets).Count -eq 0) { Write-RunWarning 'No permission sets configured; skipping.'; return $false }
-            $arguments = @('org', 'assign', 'permset', '--target-org', $script:TargetOrg)
-            foreach ($name in @($script:Config.permissionSets)) { $arguments += @('--name', [string]$name) }
-            Invoke-Sf $arguments -PlanOnly:$script:DryRun | Out-Null
+            Invoke-PermissionSetAssignments -Names @($script:Config.permissionSets)
         }
         'data' {
             if (-not $script:Config.dummyDataPlan) { Write-RunWarning 'No dummy data plan configured; skipping.'; return $false }
@@ -782,10 +815,7 @@ function Invoke-DummyUsers {
     if ($script:DryRun) {
         Write-RunLine "[dry-run] Import missing dummy users from $file; profiles: $($profileNames -join ', ')" Warning
         foreach ($assignment in @($dummy.permissionSetAssignments)) {
-            $arguments = @('org', 'assign', 'permset', '--target-org', $script:TargetOrg)
-            foreach ($permissionSet in @($assignment.permissionSets)) { $arguments += @('--name', [string]$permissionSet) }
-            foreach ($username in @($assignment.usernames)) { $arguments += @('--on-behalf-of', [string]$username) }
-            Invoke-Sf $arguments -PlanOnly | Out-Null
+            Invoke-PermissionSetAssignments -Names @($assignment.permissionSets) -Usernames @($assignment.usernames)
         }
         return
     }
@@ -827,16 +857,7 @@ function Invoke-DummyUsers {
         }
     }
     foreach ($assignment in $permissionAssignments) {
-        $arguments = @('org', 'assign', 'permset', '--target-org', $script:TargetOrg)
-        foreach ($permissionSet in @($assignment.permissionSets)) { $arguments += @('--name', [string]$permissionSet) }
-        foreach ($username in @($assignment.usernames)) { $arguments += @('--on-behalf-of', [string]$username) }
-        $result = Invoke-SfJson $arguments -AllowFailure
-        if ($result.status -ne 0) {
-            $failures = @($result.result.failures)
-            if ($failures.Count -eq 0 -or @($failures | Where-Object { $_.message -notmatch 'Duplicate PermissionSetAssignment' }).Count -gt 0) {
-                throw "Could not assign dummy user permission sets: $($result.message)"
-            }
-        }
+        Invoke-PermissionSetAssignments -Names @($assignment.permissionSets) -Usernames @($assignment.usernames)
     }
 }
 

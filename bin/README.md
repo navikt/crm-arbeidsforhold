@@ -530,6 +530,14 @@ The Bash script supports org create/delete, pool acquisition, package install/up
 
 Output is grouped into numbered phases (`[1/3] Scratch org`, `[2/3] Packages`, `[3/3] Post-steps`) with `[i/N]` counters per package and post-step. Package installs show a spinner with elapsed time in an interactive terminal; Salesforce CLI output from a successful install is hidden unless you pass `--verbose`, and is always shown when an install fails. Colour is used only in a terminal: `NO_COLOR=1` or `--no-color` turns it off, and `FORCE_COLOR=1` or `--color` turns it on for CI logs. Icons fall back to ASCII when the locale is not UTF-8. See [the output specification](../.github/specs/create-scratch-org-output-ux.md).
 
+The setup scripts now use ASCII status markers and separators in every locale,
+including UTF-8, to avoid garbled Windows terminal output. Permission-set commands
+use JSON instead of Salesforce CLI tables. Before assigning permission sets, both
+Bash and PowerShell query the user's existing direct assignments and assign only
+the missing sets. This also applies to dummy users, checked individually. Rerunning
+the steps does not reassign existing sets; query and assignment errors still stop
+setup. Dry runs only show planned assignment commands without checking org state.
+
 PowerShell uses the same output structure: grouped settings, numbered active phases,
 package/post-step counters, operation start/result lines and a final run summary on
 success or failure. Long CLI commands (including org creation, pool acquisition,
