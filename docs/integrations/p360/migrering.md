@@ -5,9 +5,12 @@ Aktiveringsrekkjefølgja står i [Aktivering, brytarar og migrering](aktivering-
 
 ## Mål
 
-Alle søknader som er sende inn før P360-arkiveringa vart slått på, skal arkiverast i P360 før nye dokument blir sende.
-Sakene skal opprettast i den rekkjefølgja søknadene kom inn. Hendingane i kvar sak skal arkiverast i datorekkjefølgje:
-søknad, vedtak, avtale og avslutning.
+Alle hendingar før ein fast migreringsgrense skal arkiverast i P360 før nye dokument blir sende. Grensa er den
+eksklusive datoen `Migration_Cutoff__c`: hendingar på denne datoen eller seinare er ikkje del av migreringa. Set
+grensa før første køyring, og ikkje endre henne mellom køyringar eller reruns.
+
+Kjedene skal fullførast éi om gongen i rekkjefølgja søknadene kom inn. Hendingane i kvar kjede blir arkiverte i
+datorekkjefølgje: søknad, vedtak, avtale og avslutning.
 
 ## Omgrep
 
@@ -16,6 +19,7 @@ søknad, vedtak, avtale og avslutning.
 | Kjede            | Éin `Access_Request__c` med minst éin innsend søknad. Éi kjede blir éi sak i P360.                       |
 | Migreringsjobb   | `P360_Archive_Job__c` med `Is_Migration__c = true`.                                                      |
 | Sekvensnøkkel    | `Sequence_Key__c`. Styrer rekkjefølgja migreringsjobbane blir arkiverte i.                               |
+| Migreringsgrense | `P360_Integration_Setting__c.Migration_Cutoff__c` (org-standard). Første dato som ikkje blir migrert.    |
 | Migreringsmerket | `P360_Integration_Setting__c.Migration_Completed__c` (org-standard). Viser at migreringa er ferdig.      |
 | Live jobb        | Ein jobb som blir oppretta av innsending, vedtaksfrigjeving, avtale eller avslutning når brytaren er på. |
 
@@ -23,16 +27,18 @@ søknad, vedtak, avtale og avslutning.
 
 Batchen `P360_MigrationEnqueueBatch` lagar éin jobb per hending:
 
-| Hending    | Utval                                                                             | Hendingsdato                                                         | Rang |
-| ---------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---- |
-| Søknad     | `Application__c` med `Status__c != 'Draft'` og `ApplicationSubmittedDate__c` sett | `ApplicationSubmittedDate__c`                                        | 1    |
-| Vedtak     | `Application_Decision__c` med `Process_status__c` lik Completed, Archived, Closed | `Decision_date__c`, elles opprettingsdato                            | 2    |
-| Avtale     | Alle `Agreement__c` på kjeda                                                      | `lastRevisionDate__c`, elles opprettingsdato                         | 3    |
-| Avslutning | `Agreement__c` med `Status__c = 'Deactivated'`                                    | `AA_ConfirmedAgreementCancellationDate__c`, elles siste endringsdato | 4    |
+| Hending    | Utval                                                                                              | Hendingsdato                                                         | Rang |
+| ---------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---- |
+| Søknad     | `Application__c` med `Status__c != 'Draft'` og `ApplicationSubmittedDate__c < Migration_Cutoff__c` | `ApplicationSubmittedDate__c`                                        | 1    |
+| Vedtak     | Ferdig vedtak på ei søknad innanfor grensa                                                         | `Decision_date__c`, elles opprettingsdato                            | 2    |
+| Avtale     | Avtalehending på ei kjede innanfor grensa                                                          | `lastRevisionDate__c`, elles opprettingsdato                         | 3    |
+| Avslutning | Deaktivert avtale med avslutningshending innanfor grensa                                           | `AA_ConfirmedAgreementCancellationDate__c`, elles siste endringsdato | 4    |
 
 Avslåtte og trekte søknader blir også migrerte. Vedtak under arbeid (`In progress`) blir ikkje migrerte. Dei blir
 arkiverte som vanleg når dei blir frigjevne. Migreringa krev ikkje `Ready_For_P360_Archive__c`, sidan avslutta vedtak
-frå før P360 aldri har vore frigjevne.
+frå før P360 aldri har vore frigjevne. Grensa blir brukt på kvar hending: for vedtak blir `CreatedDate` brukt når
+vedtaksdato manglar, og for avtaler blir opprettingsdato eller siste endringsdato brukt når den tilsvarande
+hendingstida manglar. Hendingar på grensedatoen er ikkje med.
 
 Dokumenta får den opphavlege datoen frå hendinga, ikkje migreringsdatoen. Søknaden blir arkivert med det
 dokumentsettet han har når jobben køyrer. Tidlegare innsendingsrundar blir ikkje rekonstruerte.
@@ -47,10 +53,11 @@ førsteInnsending(yyyyMMdd)|accessRequestId|hendingsdato(yyyyMMdd)|rang|postId
 
 - Kjedene blir sorterte på datoen den første søknaden i kjeda kom inn.
 - Innanfor ei kjede blir hendingane sorterte på dato, deretter på rang.
-- Claim-tenesta tek berre den første uferdige jobben i kvar kjede. Neste jobb i kjeda blir ikkje teken før den førre
-  har status `Succeeded`. Saka blir derfor oppretta av den første jobben, og resten blir lagde i same sak.
-- Fleire kjeder kan arkiverast i same køyring, opptil batchstorleiken til schedulaen. Rekkjefølgja mellom kjedene
-  følgjer sekvensnøkkelen.
+- Claim-tenesta tek berre den første uferdige jobben i den tidlegaste kjeda. Neste jobb i kjeda blir ikkje teken før
+  den førre har status `Succeeded`. Saka blir derfor oppretta av den første jobben, og resten blir lagde i same sak.
+- Ei kjede blir fullført før neste kjede startar. Ein jobb i `In Progress`, eller ein `Failed`-jobb som ikkje er
+  klar for nytt forsøk, held alle seinare kjeder att.
+- `Manual Review` er det avtalte `stop_chain`-unntaket: den kjeda blir halden att, men neste kjede kan starte.
 - Arbeidaren handsamar jobbane i ei køyring i sekvensrekkjefølgje.
 
 ## Haldne live-jobbar
@@ -66,9 +73,11 @@ Merket er ein Custom Setting-verdi og blir ikkje overskriven av pakkeoppgraderin
 
 Migreringsjobbane brukar same idempotensnøklar som live-jobbane (`P360_IdempotencyKey`). Det gir tre eigenskapar:
 
-- Batchen kan køyrast fleire gonger utan duplikat.
-- Finst det ein open live-jobb for same hending (`Pending`, `In Progress`, `Failed` eller `Manual Review`), blir han
-  merkt som migreringsjobb og får sekvensnøkkel. Han blir då arkivert på rett plass i kjeda.
+- Batchen kan køyrast fleire gonger utan duplikat, og same cutoff avgrensar alle køyringane.
+- Finst det ein open live-jobb for same hending innanfor grensa (`Pending`, `In Progress`, `Failed` eller
+  `Manual Review`) utan sekvensnøkkel, blir han merkt som migreringsjobb og får sekvensnøkkel.
+- Ein jobb som alt har sekvensnøkkel, blir ikkje adoptert på nytt. Dette held eit manuelt hoppa over jobbsteg ute av
+  migreringa ved rerun.
 - Ein live-jobb som alt har status `Succeeded`, blir ikkje endra.
 
 Søknaden får nøkkelen for første innsending. Ei seinare innsending etter krav om meir informasjon får som før ein ny
@@ -76,9 +85,14 @@ jobb med nytt løpenummer.
 
 ## Brevtekst for migrerte dokument
 
-Byggjarane lagar brev for migreringsjobbar med varianten `MIGRATION`. Unntaket er søknadsjobbar som alt har eit innsendingssnapshot: dei arkiverer det frosne brevet og dei frosne vedlegga frå snapshotet. Brevkonfigurasjon kan derfor gje migrerte
-dokument eigne tekstar eller felt, til dømes ein merknad om at dokumentet er arkivert i etterkant. Utan konfigurasjon
-for `MIGRATION` blir breva like som for live-jobbar. Sjå [Brevkonfigurasjon](brevkonfigurasjon.md).
+Byggjarane lagar alltid nye brev for migreringsjobbar med varianten `MIGRATION`, også når ein søknadsjobb har eit
+innsendingssnapshot. Søknadsbrevet blir regenerert frå noverande søknad, og alle noverande vedlegg og lagra PDF-ar blir
+lagde ved. Live-jobbar brukar framleis det frosne snapshotet og held lagra brevkopiar utanfor vedleggslista.
+
+Alle migrerte brev får ei arkivmerknad som ikkje blir vist i kundekopiar: `Migrert frå Salesforce <dato>`. Datoen er
+den faste `Migration_Cutoff__c`, formatert som `dd.MM.yyyy`; merknaden krev ikkje Custom Metadata-konfigurasjon.
+Migrerte avslutningsbrev utan stadfesta sluttdato brukar `LastModifiedDate`, og migrerte vedtaksbrev utan
+vedtaksdato brukar `CreatedDate`, som i sekvensnøkkelen.
 
 ## Prosedyre
 
@@ -86,11 +100,15 @@ Føresetnader: pakka er installert med `P360_Archive_Processing` av, og P360-til
 Utføraren treng opprettingstilgang til `P360_Archive_Job__c` og rett til å køyre anonym Apex.
 I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platforce.
 
-1. Kontroller at migreringsmerket ikkje er sett:
+1. Set `Migration_Cutoff__c` på org-standarden i **Setup → Custom Settings → P360 Integration Setting → Manage**.
+   Bruk den første datoen som ikkje skal migrerast. Kontroller at grensa er sett og at migreringsmerket ikkje er sett:
 
     ```sql
-    SELECT Migration_Completed__c FROM P360_Integration_Setting__c WHERE SetupOwnerId = '<org-id>'
+    SELECT Migration_Cutoff__c, Migration_Completed__c
+    FROM P360_Integration_Setting__c WHERE SetupOwnerId = '<org-id>'
     ```
+
+    Grensa skal ikkje endrast før migreringa er ferdig, heller ikkje mellom batchkøyringar.
 
 2. Legg migreringsjobbane i kø med anonym Apex:
 
@@ -109,11 +127,12 @@ I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platf
     WHERE Is_Migration__c = TRUE GROUP BY Archive_Event_Type__c
     ```
 
-    Talet på søknadsjobbar skal vere likt talet på innsende søknader med søknadsobjekt.
+    Talet på søknadsjobbar skal vere likt talet på innsende søknader før cutoff med søknadsobjekt.
 
-4. Slå på `P360_Archive_Processing`. Schedulaen startar migreringsjobbane i sekvensrekkjefølgje.
-5. Køyr batchen ein gong til. Han fangar opp hendingar mellom steg 2 og 4, og hendingar som ikkje laga live-jobb medan
-   brytaren var av. Eksisterande jobbar blir ikkje dupliserte.
+4. Slå på `P360_Archive_Processing`. Schedulaen fullfører éi kjede om gongen. Live-jobbar blir haldne att medan
+   `Migration_Completed__c` er av.
+5. Køyr batchen ein gong til med same cutoff. Han fangar opp historiske hendingar som mangla live-jobb medan brytaren
+   var av; nye hendingar på eller etter cutoff blir ikkje tekne med. Eksisterande jobbar blir ikkje dupliserte.
 6. Følg framdrifta:
 
     ```sql
@@ -127,8 +146,8 @@ I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platf
 
 ## Stoppa kjeder
 
-Ein jobb i `Manual Review` stoppar berre si eiga kjede. Andre kjeder held fram. Det same gjeld ein jobb i `Failed`
-fram til neste forsøk, og ein jobb i `In Progress`.
+Ein jobb i `Manual Review` stoppar berre si eiga kjede; dette er `stop_chain`-unntaket som lèt neste kjede starte.
+Ein jobb i `In Progress` eller ein `Failed`-jobb som ikkje er klar for nytt forsøk, held alle seinare kjeder att.
 
 Finn stoppa kjeder:
 
@@ -143,8 +162,9 @@ Rett årsaka først, til dømes tilkopling, brevkonfigurasjon eller manglande da
 ut `Manual_Release_Type__c`, `Manual_Release_Reason__c`, `Manual_Released_By__c` og `Manual_Released_Date__c`:
 
 - **Prøv på nytt:** set `Status__c = 'Pending'` og tøm `Next_Attempt_Date__c`.
-- **Hopp over:** set `Is_Migration__c = false`. Jobben blir verande i `Manual Review`, og resten av kjeda held fram.
-  Bruk dette berre når hendinga skal arkiverast manuelt eller ikkje skal arkiverast.
+- **Hopp over:** set `Is_Migration__c = false`. Jobben blir verande i `Manual Review` med `Sequence_Key__c`; resten av
+  kjeda held fram, og ein rerun adopterer ikkje jobben på nytt. Bruk dette berre når hendinga skal arkiverast manuelt
+  eller ikkje skal arkiverast.
 
 ## Rollback
 
@@ -156,22 +176,27 @@ ut `Manual_Release_Type__c`, `Manual_Release_Reason__c`, `Manual_Released_By__c`
 ## Produksjonstryggleik
 
 - Installasjonen endrar ingenting så lenge `P360_Archive_Processing` er av.
-- Batchen les alle søknader, vedtak og avtaler i systemmodus. Han kan berre startast av brukarar som kan opprette
-  arkivjobbar; andre får `P360_ContractException`.
+- Batchen les søknader, vedtak og avtaler i systemmodus. `run()`, `start()` og `execute()` kontrollerer tilgang til å
+  opprette arkivjobbar; andre får `P360_ContractException`.
 - Batchen loggar ikkje persondata. Ved feil blir berre statuskoden rapportert.
 - Live-jobbar kan ikkje passere migreringa før merket er sett.
 - Agentar skal aldri aksessere produksjon. Team Platforce godkjenner og verifiserer produksjonssteg.
 
 ## Testar
 
-| Test                                                                                      | Dekkjer                                           |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `P360_MigrationEnqueueBatchTest.queuesMigrationJobsInSubmissionOrder`                     | Utval, sekvensrekkjefølgje og idempotensnøklar    |
-| `P360_MigrationEnqueueBatchTest.skipsDraftsAndUnfinishedDecisions`                        | Utkast og vedtak under arbeid blir ikkje migrerte |
-| `P360_MigrationEnqueueBatchTest.rerunAndLiveJobsDoNotCreateDuplicates`                    | Ny køyring, opne og ferdige live-jobbar           |
-| `P360_MigrationEnqueueBatchTest.minimumAccessUserCannotQueueMigrationJobs`                | Tilgangskontroll                                  |
-| `P360_ArchiveJobClaimServiceTest.newJobsAreHeldUntilTheMigrationIsCompleted`              | Live-jobbar blir haldne att                       |
-| `P360_ArchiveJobClaimServiceTest.migrationJobsAreClaimedInSequenceOrderOnePerChain`       | Éin jobb per kjede, i sekvensrekkjefølgje         |
-| `P360_ArchiveJobClaimServiceTest.aChainWaitsWhileAnEarlierMigrationJobIsNotArchived`      | Ei kjede ventar på uferdige jobbar                |
-| `P360_ArchiveJobClaimServiceTest.aChainContinuesWhenItsEarlierMigrationJobsHaveSucceeded` | Kjeda held fram etter `Succeeded`                 |
-| `P360_ArchiveJobWorkerTest.migratedDecisionUsesTheMigrationLetterText`                    | `MIGRATION`-varianten i brevet                    |
+| Test                                                                                       | Dekkjer                                           |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `P360_MigrationEnqueueBatchTest.queuesMigrationJobsInSubmissionOrder`                      | Utval, sekvensrekkjefølgje og idempotensnøklar    |
+| `P360_MigrationEnqueueBatchTest.skipsDraftsAndUnfinishedDecisions`                         | Utkast og vedtak under arbeid blir ikkje migrerte |
+| `P360_MigrationEnqueueBatchTest.excludesEventsOnOrAfterTheFixedCutoffAcrossReruns`         | Fast cutoff på søknader og hendingar              |
+| `P360_MigrationEnqueueBatchTest.rerunAndLiveJobsDoNotCreateDuplicates`                     | Ny køyring, opne og ferdige live-jobbar           |
+| `P360_MigrationEnqueueBatchTest.minimumAccessUserCannotQueueMigrationJobs`                 | Tilgangskontroll                                  |
+| `P360_MigrationEnqueueBatchTest.minimumAccessUserCannotCallBatchCallbacks`                 | Tilgangskontroll i batch-callbacks                |
+| `P360_MigrationEnqueueBatchTest.migrationBatchRequiresACutoffDate`                         | Obligatorisk migreringsgrense                     |
+| `P360_ArchiveJobClaimServiceTest.newJobsAreHeldUntilTheMigrationIsCompleted`               | Live-jobbar blir haldne att                       |
+| `P360_ArchiveJobClaimServiceTest.migrationJobsAreClaimedInStrictChainOrder`                | Ei kjede om gongen, i sekvensrekkjefølgje         |
+| `P360_ArchiveJobClaimServiceTest.aChainWaitsWhileAnEarlierMigrationJobIsNotArchived`       | Ei kjede ventar på uferdige jobbar                |
+| `P360_ArchiveJobClaimServiceTest.aChainContinuesWhenItsEarlierMigrationJobsHaveSucceeded`  | Kjeda held fram etter `Succeeded`                 |
+| `P360_ArchiveJobWorkerTest.migratedApplicationRegeneratesSnapshotAndIncludesSavedPdf`      | Regenerert brev, cutoff-merknad og lagra PDF      |
+| `P360_ArchiveJobWorkerTest.migratedDecisionWithoutDecisionDateUsesCreatedDate`             | Historisk fallback for vedtaksdato                |
+| `P360_ArchiveJobWorkerTest.migratedTerminationWithoutCancellationDateUsesLastModifiedDate` | Historisk fallback for avslutningsdato            |

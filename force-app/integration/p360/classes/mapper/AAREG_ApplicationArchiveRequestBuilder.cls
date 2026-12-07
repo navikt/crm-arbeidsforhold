@@ -1,8 +1,8 @@
 /**
  * Builds the complete P360 archive request for a submitted Aa-registeret application.
  * A submission job archives the letter and attachment versions frozen in its
- * {@link AAREG_SubmissionSnapshotService} snapshot. A migration job without a snapshot archives the current letter,
- * built by {@link AAREG_LetterDocuments} with the MIGRATION variant, followed by every current attachment.
+ * {@link AAREG_SubmissionSnapshotService} snapshot. Migration jobs always rebuild the current letter with the
+ * MIGRATION variant and include every current linked file, even when the job has a submission snapshot.
  * P360 stores the HTML as the production format and is responsible for converting it to the archive format. A new case is requested only when the access request has no P360 case number.
  *
  * Internal choices (configurable, pending confirmation by the P360 team): the external system defaults to
@@ -79,9 +79,14 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         if (job == null || job.Application__c == null || String.isBlank(job.Idempotency_Key__c)) {
             throw new P360_ContractException('Application archive job is incomplete.');
         }
-        ArchiveSource source = String.isNotBlank(job.Submission_Snapshot_Id__c)
-            ? snapshotSource(job)
-            : migrationSource(job);
+        ArchiveSource source;
+        if (job.Is_Migration__c == true) {
+            source = migrationSource(job);
+        } else if (String.isNotBlank(job.Submission_Snapshot_Id__c)) {
+            source = snapshotSource(job);
+        } else {
+            throw new P360_ContractException('Application archive job is incomplete.');
+        }
         Application__c application = source.application;
         String externalSystem = externalSystem();
         String existingCaseNumber = application.Access_Request__r.P360_Case_Number__c;
@@ -152,7 +157,7 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
         ArchiveSource source = new ArchiveSource(letter.application, letter.caseTitle, letter.archiveTitle);
         source.documentDate = letter.documentDate;
         source.files.add(file(letter.title, 'html', EncodingUtil.base64Encode(letter.document.toBlob())));
-        source.addAttachments(new AAREG_LetterSourceReader().currentAttachments(letter.application.Id));
+        source.addAttachments(new AAREG_LetterSourceReader().migrationAttachments(letter.application.Id));
         return source;
     }
 

@@ -121,6 +121,18 @@ public with sharing class P360_TestDataFactory {
     }
 
     /**
+     * Sets the exclusive migration cutoff date used to scope backfill jobs.
+     *
+     * @param cutoffDate First date not included in the migration; null models missing configuration.
+     * @since 2026-12
+     */
+    public static void setMigrationCutoffDate(Date cutoffDate) {
+        P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
+        settings.Migration_Cutoff__c = cutoffDate;
+        upsert as system settings;
+    }
+
+    /**
      * Removes the P360 processing flag from test metadata fixtures.
      *
      * @since 2026-10

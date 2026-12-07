@@ -14,9 +14,8 @@ public with sharing class P360_ArchiveJobClaimService {
      * into In Progress with a fresh lease, and increments their attempt count.
      *
      * Until `P360_Integration_Setting__c.Migration_Completed__c` is true, only migration jobs are claimed and all
-     * other jobs are held. Migration jobs are claimed in `Sequence_Key__c` order with at most one job per access
-     * request, and only when every earlier migration job for that access request has succeeded. A job in Manual
-     * Review therefore stops its own chain but not the others.
+     * other jobs are held. Migration jobs advance one access-request chain at a time in `Sequence_Key__c` order.
+     * A head in Manual Review stops its own chain but allows the next chain to proceed.
      *
      * @param batchSize Maximum number of jobs to claim in this call; null or non-positive values claim no jobs.
      * @return Ids of the jobs that were claimed, in claim order.
@@ -40,7 +39,7 @@ public with sharing class P360_ArchiveJobClaimService {
                   ORDER BY Queued_Date__c ASC
                   LIMIT :batchSize
               ]
-            : nextMigrationJobs(batchSize, now);
+            : nextMigrationJobs(now);
 
         if (claimable.isEmpty()) {
             return new List<Id>();
@@ -72,8 +71,8 @@ public with sharing class P360_ArchiveJobClaimService {
         return P360_Integration_Setting__c.getOrgDefaults().Migration_Completed__c == true;
     }
 
-    // The first open job of each chain is its head; a chain whose head is waiting or in Manual Review is skipped.
-    private static List<P360_Archive_Job__c> nextMigrationJobs(Integer batchSize, DateTime now) {
+    // Only the earliest unfinished chain advances; Manual Review is the explicit stop_chain exception.
+    private static List<P360_Archive_Job__c> nextMigrationJobs(DateTime now) {
         Set<Id> seenChains = new Set<Id>();
         List<P360_Archive_Job__c> heads = new List<P360_Archive_Job__c>();
         for (P360_Archive_Job__c job : [
@@ -86,17 +85,19 @@ public with sharing class P360_ArchiveJobClaimService {
             if (!seenChains.add(chain)) {
                 continue;
             }
+            if (job.Status__c == 'Manual Review') {
+                continue;
+            }
             Boolean due =
                 job.Status__c == 'Pending' ||
                 (job.Status__c == 'Failed' &&
                 job.Next_Attempt_Date__c != null &&
                 job.Next_Attempt_Date__c <= now);
-            if (due) {
-                heads.add(job);
-                if (heads.size() == batchSize) {
-                    break;
-                }
+            if (!due) {
+                return heads;
             }
+            heads.add(job);
+            break;
         }
         return heads;
     }

@@ -26,7 +26,7 @@ public with sharing class AAREG_LetterDocuments {
         public Kind letterKind;
         /** File title, such as `Søknad S-000123`, `Vedtak V-0001`, `Avtale A-0001` or `Avslutning av avtale A-0001`. */
         public String title;
-        /** Document date: submission, decision, agreement or cancellation date, or today when unknown. */
+        /** Document date: event date, with historical migration fallbacks and today's fallback for live letters. */
         public Date documentDate;
         /** The rendered letter. */
         public P360_HtmlDocument document;
@@ -74,8 +74,8 @@ public with sharing class AAREG_LetterDocuments {
     }
 
     /**
-     * Creates options for a letter archived in P360. Letters for migrated records get the MIGRATION variant, so
-     * configuration can give them their own texts.
+     * Creates options for a letter archived in P360. Migrated letters get the MIGRATION variant and a default
+     * archive-only note dated with the fixed migration cutoff.
      *
      * @param isMigration Whether the letter belongs to a P360 migration job.
      * @return Options for the P360 channel.
@@ -128,6 +128,7 @@ public with sharing class AAREG_LetterDocuments {
      * @param options Channel and extra variants; `null` means the P360 channel.
      * @return The letter, or `null` as for {@link #build(Kind, Id)}.
      * @throws AAREG_LetterLayout.ConfigurationException When the channel, variant or active configuration is invalid.
+     * @throws P360_ContractException When a migration letter is requested without a configured cutoff date.
      * @since 2026-12
      */
     public static Letter build(Kind letterKind, Id recordId, Options options) {
@@ -140,23 +141,33 @@ public with sharing class AAREG_LetterDocuments {
             layout.variant(variant);
         }
         AAREG_LetterSourceReader reader = new AAREG_LetterSourceReader();
+        Letter letter;
         switch on letterKind {
             when APPLICATION {
-                return recordId.getSObjectType() == Application__c.SObjectType
-                    ? application(reader, recordId, layout)
-                    : null;
+                if (recordId.getSObjectType() != Application__c.SObjectType) {
+                    return null;
+                }
+                letter = application(reader, recordId, layout);
             }
             when DECISION {
-                return recordId.getSObjectType() == Application_Decision__c.SObjectType
-                    ? decision(reader, recordId, layout)
-                    : null;
+                if (recordId.getSObjectType() != Application_Decision__c.SObjectType) {
+                    return null;
+                }
+                letter = decision(reader, recordId, layout);
             }
             when else {
-                return recordId.getSObjectType() == Agreement__c.SObjectType
-                    ? agreement(reader, recordId, letterKind, layout)
-                    : null;
+                if (recordId.getSObjectType() != Agreement__c.SObjectType) {
+                    return null;
+                }
+                letter = agreement(reader, recordId, letterKind, layout);
             }
         }
+        if (letter != null && layout.hasVariant(AAREG_LetterLayout.VARIANT_MIGRATION)) {
+            letter.document.archiveNote(
+                'Migrert frå Salesforce ' + P360_HtmlDocument.formatValue(migrationCutoffDate())
+            );
+        }
+        return letter;
     }
 
     private static Letter application(AAREG_LetterSourceReader reader, Id applicationId, AAREG_LetterLayout layout) {
@@ -202,9 +213,13 @@ public with sharing class AAREG_LetterDocuments {
         letter.letterKind = Kind.DECISION;
         letter.decision = decisions[0];
         letter.layout = layout;
-        letter.documentDate = letter.decision.Decision_date__c == null
-            ? System.today()
-            : letter.decision.Decision_date__c;
+        if (letter.decision.Decision_date__c != null) {
+            letter.documentDate = letter.decision.Decision_date__c;
+        } else if (layout.hasVariant(AAREG_LetterLayout.VARIANT_MIGRATION)) {
+            letter.documentDate = letter.decision.CreatedDate.date();
+        } else {
+            letter.documentDate = System.today();
+        }
         letter.document = AAREG_DecisionArchiveDocument.render(
             layout,
             letter.decision.Application__r,
@@ -231,9 +246,13 @@ public with sharing class AAREG_LetterDocuments {
         letter.agreement = agreements[0];
         letter.layout = layout;
         if (letterKind == Kind.AGREEMENT_TERMINATION) {
-            letter.documentDate = letter.agreement.AA_ConfirmedAgreementCancellationDate__c == null
-                ? System.today()
-                : letter.agreement.AA_ConfirmedAgreementCancellationDate__c;
+            if (letter.agreement.AA_ConfirmedAgreementCancellationDate__c != null) {
+                letter.documentDate = letter.agreement.AA_ConfirmedAgreementCancellationDate__c;
+            } else if (layout.hasVariant(AAREG_LetterLayout.VARIANT_MIGRATION)) {
+                letter.documentDate = letter.agreement.LastModifiedDate.date();
+            } else {
+                letter.documentDate = System.today();
+            }
             letter.document = AAREG_AgreementArchiveDocument.renderTermination(
                 layout,
                 letter.agreement,
@@ -254,5 +273,13 @@ public with sharing class AAREG_LetterDocuments {
         }
         letter.archiveTitle = letter.title;
         return letter;
+    }
+
+    private static Date migrationCutoffDate() {
+        P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
+        if (settings == null || settings.Migration_Cutoff__c == null) {
+            throw new P360_ContractException('A P360 migration cutoff date must be configured before archiving.');
+        }
+        return settings.Migration_Cutoff__c;
     }
 }

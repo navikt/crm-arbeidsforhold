@@ -9,8 +9,8 @@
  * migration sequence instead. Finished live jobs are left as they are.
  *
  * The batch only creates jobs and does not depend on the archive processing flag. It runs without sharing in
- * system mode because it is an operator task over all records, and {@link #run()} refuses users who cannot create
- * archive jobs.
+ * system mode because it is an operator task over all records. Every public entry point that reads or writes records
+ * refuses users who cannot create archive jobs, and a fixed exclusive cutoff scopes every run and rerun alike.
  *
  * @author Kenneth Sørensen
  * @since 2026-12
@@ -34,25 +34,29 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
      * Starts the migration batch with {@link #DEFAULT_SCOPE_SIZE} access requests per transaction.
      *
      * @return Id of the started AsyncApexJob.
-     * @throws P360_ContractException When the running user cannot create P360 archive jobs.
+     * @throws P360_ContractException When the running user cannot create P360 archive jobs or the cutoff is unset.
      */
     public static Id run() {
-        if (!Schema.SObjectType.P360_Archive_Job__c.isCreateable()) {
-            throw new P360_ContractException('The running user cannot create P360 archive jobs.');
-        }
+        requireCreatePermission();
+        migrationCutoffDate();
         return Database.executeBatch(new P360_MigrationEnqueueBatch(), DEFAULT_SCOPE_SIZE);
     }
 
     /**
-     * Selects every access request with at least one submitted application.
+     * Selects access requests with at least one application submitted before the configured migration cutoff.
      *
      * @param context Batch context supplied by the platform.
      * @return Query locator over the access requests to migrate.
+     * @throws P360_ContractException When the running user cannot create P360 archive jobs or the cutoff is unset.
      */
     public Database.QueryLocator start(Database.BatchableContext context) {
+        requireCreatePermission();
+        Date cutoff = migrationCutoffDate();
         return Database.getQueryLocator(
             'SELECT Id FROM Access_Request__c WHERE Id IN (SELECT Access_Request__c FROM Application__c ' +
-            'WHERE Status__c != \'Draft\' AND ApplicationSubmittedDate__c != NULL)',
+                'WHERE Status__c != \'Draft\' AND ApplicationSubmittedDate__c < ' +
+                String.valueOf(cutoff) +
+                ')',
             AccessLevel.SYSTEM_MODE
         );
     }
@@ -62,14 +66,17 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
      *
      * @param context Batch context supplied by the platform; may be null when called directly.
      * @param scope Access requests to migrate.
-     * @throws P360_ContractException When a job cannot be saved for a reason other than an existing job.
+     * @throws P360_ContractException When the running user cannot create P360 archive jobs, the cutoff is unset, or a
+     *         job cannot be saved for a reason other than an existing job.
      */
     public void execute(Database.BatchableContext context, List<Access_Request__c> scope) {
+        requireCreatePermission();
+        Date cutoff = migrationCutoffDate();
         Set<Id> chainIds = new Map<Id, Access_Request__c>(scope).keySet();
         Map<String, P360_Archive_Job__c> jobsByKey = new Map<String, P360_Archive_Job__c>();
-        Map<Id, Date> firstSubmissionByChain = addApplicationJobs(chainIds, jobsByKey);
-        addDecisionJobs(chainIds, firstSubmissionByChain, jobsByKey);
-        addAgreementJobs(chainIds, firstSubmissionByChain, jobsByKey);
+        Map<Id, Date> firstSubmissionByChain = addApplicationJobs(chainIds, jobsByKey, cutoff);
+        addDecisionJobs(firstSubmissionByChain, jobsByKey, cutoff);
+        addAgreementJobs(firstSubmissionByChain, jobsByKey, cutoff);
         saveJobs(jobsByKey);
     }
 
@@ -81,11 +88,15 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
     public void finish(Database.BatchableContext context) {
     }
 
-    private Map<Id, Date> addApplicationJobs(Set<Id> chainIds, Map<String, P360_Archive_Job__c> jobsByKey) {
+    private Map<Id, Date> addApplicationJobs(
+        Set<Id> chainIds,
+        Map<String, P360_Archive_Job__c> jobsByKey,
+        Date cutoff
+    ) {
         List<Application__c> applications = [
             SELECT Id, Access_Request__c, ApplicationSubmittedDate__c
             FROM Application__c
-            WHERE Access_Request__c IN :chainIds AND Status__c != 'Draft' AND ApplicationSubmittedDate__c != NULL
+            WHERE Access_Request__c IN :chainIds AND Status__c != 'Draft' AND ApplicationSubmittedDate__c < :cutoff
             WITH SYSTEM_MODE
         ];
         Map<Id, Date> firstSubmissionByChain = new Map<Id, Date>();
@@ -112,26 +123,37 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
     }
 
     private void addDecisionJobs(
-        Set<Id> chainIds,
         Map<Id, Date> firstSubmissionByChain,
-        Map<String, P360_Archive_Job__c> jobsByKey
+        Map<String, P360_Archive_Job__c> jobsByKey,
+        Date cutoff
     ) {
+        if (firstSubmissionByChain.isEmpty()) {
+            return;
+        }
+        Set<Id> migrationChainIds = firstSubmissionByChain.keySet();
+        DateTime cutoffBoundary = DateTime.newInstance(cutoff, Time.newInstance(0, 0, 0, 0));
         for (Application_Decision__c decision : [
             SELECT Id, Application__r.Access_Request__c, Decision_date__c, CreatedDate
             FROM Application_Decision__c
             WHERE
-                Application__r.Access_Request__c IN :chainIds
+                Application__r.Access_Request__c IN :migrationChainIds
                 AND Process_status__c IN :FINISHED_DECISION_STATUSES
                 AND Application__r.Status__c != 'Draft'
-                AND Application__r.ApplicationSubmittedDate__c != NULL
+                AND Application__r.ApplicationSubmittedDate__c < :cutoff
+                AND (Decision_date__c < :cutoff
+                OR (Decision_date__c = NULL
+                AND CreatedDate < :cutoffBoundary))
             WITH SYSTEM_MODE
         ]) {
+            Date eventDate = decision.Decision_date__c != null
+                ? decision.Decision_date__c
+                : decision.CreatedDate.date();
             P360_Archive_Job__c job = newJob(
                 firstSubmissionByChain,
                 decision.Application__r.Access_Request__c,
                 DECISION_DOCUMENT_EVENT,
                 decision.Id,
-                decision.Decision_date__c != null ? decision.Decision_date__c : decision.CreatedDate.date(),
+                eventDate,
                 2
             );
             job.Application_Decision__c = decision.Id;
@@ -141,10 +163,15 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
     }
 
     private void addAgreementJobs(
-        Set<Id> chainIds,
         Map<Id, Date> firstSubmissionByChain,
-        Map<String, P360_Archive_Job__c> jobsByKey
+        Map<String, P360_Archive_Job__c> jobsByKey,
+        Date cutoff
     ) {
+        if (firstSubmissionByChain.isEmpty()) {
+            return;
+        }
+        Set<Id> migrationChainIds = firstSubmissionByChain.keySet();
+        DateTime cutoffBoundary = DateTime.newInstance(cutoff, Time.newInstance(0, 0, 0, 0));
         for (Agreement__c agreement : [
             SELECT
                 Id,
@@ -155,22 +182,41 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
                 CreatedDate,
                 LastModifiedDate
             FROM Agreement__c
-            WHERE Access_Request__c IN :chainIds
+            WHERE
+                Access_Request__c IN :migrationChainIds
+                AND (lastRevisionDate__c < :cutoff
+                OR (lastRevisionDate__c = NULL
+                AND CreatedDate < :cutoffBoundary)
+                OR (Status__c = :DEACTIVATED_AGREEMENT_STATUS
+                AND (AA_ConfirmedAgreementCancellationDate__c < :cutoff
+                OR (AA_ConfirmedAgreementCancellationDate__c = NULL
+                AND LastModifiedDate < :cutoffBoundary))))
             WITH SYSTEM_MODE
         ]) {
-            P360_Archive_Job__c documentJob = newJob(
-                firstSubmissionByChain,
-                agreement.Access_Request__c,
-                AGREEMENT_DOCUMENT_EVENT,
-                agreement.Id,
-                agreement.lastRevisionDate__c != null ? agreement.lastRevisionDate__c : agreement.CreatedDate.date(),
-                3
-            );
-            documentJob.Agreement__c = agreement.Id;
-            documentJob.Idempotency_Key__c = P360_IdempotencyKey.forAgreementDocument(agreement.Id);
-            jobsByKey.put(documentJob.Idempotency_Key__c, documentJob);
+            Date agreementDate = agreement.lastRevisionDate__c != null
+                ? agreement.lastRevisionDate__c
+                : agreement.CreatedDate.date();
+            if (agreementDate < cutoff) {
+                P360_Archive_Job__c documentJob = newJob(
+                    firstSubmissionByChain,
+                    agreement.Access_Request__c,
+                    AGREEMENT_DOCUMENT_EVENT,
+                    agreement.Id,
+                    agreementDate,
+                    3
+                );
+                documentJob.Agreement__c = agreement.Id;
+                documentJob.Idempotency_Key__c = P360_IdempotencyKey.forAgreementDocument(agreement.Id);
+                jobsByKey.put(documentJob.Idempotency_Key__c, documentJob);
+            }
 
             if (agreement.Status__c != DEACTIVATED_AGREEMENT_STATUS) {
+                continue;
+            }
+            Date terminationDate = agreement.AA_ConfirmedAgreementCancellationDate__c != null
+                ? agreement.AA_ConfirmedAgreementCancellationDate__c
+                : agreement.LastModifiedDate.date();
+            if (terminationDate >= cutoff) {
                 continue;
             }
             P360_Archive_Job__c terminationJob = newJob(
@@ -178,9 +224,7 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
                 agreement.Access_Request__c,
                 AGREEMENT_TERMINATION_EVENT,
                 agreement.Id,
-                agreement.AA_ConfirmedAgreementCancellationDate__c != null
-                    ? agreement.AA_ConfirmedAgreementCancellationDate__c
-                    : agreement.LastModifiedDate.date(),
+                terminationDate,
                 4
             );
             terminationJob.Agreement__c = agreement.Id;
@@ -222,6 +266,20 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
         return String.valueOf(value).remove('-');
     }
 
+    private static void requireCreatePermission() {
+        if (!Schema.SObjectType.P360_Archive_Job__c.isCreateable()) {
+            throw new P360_ContractException('The running user cannot create P360 archive jobs.');
+        }
+    }
+
+    private static Date migrationCutoffDate() {
+        P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
+        if (settings == null || settings.Migration_Cutoff__c == null) {
+            throw new P360_ContractException('A P360 migration cutoff date must be configured before the batch runs.');
+        }
+        return settings.Migration_Cutoff__c;
+    }
+
     private void saveJobs(Map<String, P360_Archive_Job__c> jobsByKey) {
         if (jobsByKey.isEmpty()) {
             return;
@@ -250,7 +308,11 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
         for (P360_Archive_Job__c existing : [
             SELECT Id, Idempotency_Key__c
             FROM P360_Archive_Job__c
-            WHERE Idempotency_Key__c IN :existingKeys AND Is_Migration__c = FALSE AND Status__c != :SUCCEEDED_STATUS
+            WHERE
+                Idempotency_Key__c IN :existingKeys
+                AND Is_Migration__c = FALSE
+                AND Status__c != :SUCCEEDED_STATUS
+                AND Sequence_Key__c = NULL
             WITH SYSTEM_MODE
         ]) {
             adoptedJobs.add(

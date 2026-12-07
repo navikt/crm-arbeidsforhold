@@ -9,6 +9,16 @@
 @IsTest
 private class P360_MigrationEnqueueBatchTest {
     /**
+     * Configures a stable cutoff that includes the historical dates used by these tests.
+     *
+     * @since 2026-12
+     */
+    @TestSetup
+    static void setMigrationCutoff() {
+        P360_TestDataFactory.setMigrationCutoffDate(Date.today().addDays(1));
+    }
+
+    /**
      * Every submitted application, finished decision, agreement and termination gets one Pending migration job,
      * and the sequence keys order the chains by first submission and the events within each chain by date.
      *
@@ -87,11 +97,28 @@ private class P360_MigrationEnqueueBatchTest {
     static void rerunAndLiveJobsDoNotCreateDuplicates() {
         Id accessRequestId = insertAccessRequest();
         Id applicationId = insertApplication(accessRequestId, 'Approved', Date.newInstance(2024, 4, 1));
+        Id skippedApplicationId = insertApplication(accessRequestId, 'Approved', Date.newInstance(2024, 4, 2));
+        Id postCutoffApplicationId = insertApplication(accessRequestId, 'Approved', Date.today().addDays(1));
         Id agreementId = insertAgreement(accessRequestId, Date.newInstance(2024, 4, 3));
         P360_Archive_Job__c openLiveJob = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
             accessRequestId,
             applicationId,
             'live-application'
+        );
+        P360_Archive_Job__c skippedLiveJob = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
+            accessRequestId,
+            skippedApplicationId,
+            'skipped-live-application'
+        );
+        update as system new P360_Archive_Job__c(
+            Id = skippedLiveJob.Id,
+            Status__c = 'Manual Review',
+            Sequence_Key__c = '20240101|skipped'
+        );
+        P360_Archive_Job__c postCutoffLiveJob = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
+            accessRequestId,
+            postCutoffApplicationId,
+            'post-cutoff-live-application'
         );
         P360_Archive_Job__c finishedLiveJob = P360_ArchiveJobService.getOrCreateAgreementDocumentJob(
             accessRequestId,
@@ -108,9 +135,22 @@ private class P360_MigrationEnqueueBatchTest {
         Map<Id, P360_Archive_Job__c> jobsById = new Map<Id, P360_Archive_Job__c>(
             [SELECT Id, Is_Migration__c, Sequence_Key__c, Status__c FROM P360_Archive_Job__c WITH SYSTEM_MODE]
         );
-        System.Assert.areEqual(2, jobsById.size(), 'Expected no duplicate jobs.');
+        System.Assert.areEqual(4, jobsById.size(), 'Expected no duplicate jobs.');
         System.Assert.isTrue(jobsById.get(openLiveJob.Id).Is_Migration__c, 'Expected the open job to be adopted.');
         System.Assert.isNotNull(jobsById.get(openLiveJob.Id).Sequence_Key__c, 'Expected a sequence key.');
+        System.Assert.isFalse(
+            jobsById.get(skippedLiveJob.Id).Is_Migration__c,
+            'A previously sequenced job that was skipped must not be re-adopted.'
+        );
+        System.Assert.areEqual(
+            '20240101|skipped',
+            jobsById.get(skippedLiveJob.Id).Sequence_Key__c,
+            'A skipped job must keep its sequence key.'
+        );
+        System.Assert.isFalse(
+            jobsById.get(postCutoffLiveJob.Id).Is_Migration__c,
+            'A post-cutoff live job must not be adopted.'
+        );
         System.Assert.isFalse(
             jobsById.get(finishedLiveJob.Id).Is_Migration__c,
             'Expected the finished job to stay untouched.'
@@ -145,11 +185,113 @@ private class P360_MigrationEnqueueBatchTest {
         System.Assert.areEqual(0, [SELECT COUNT() FROM P360_Archive_Job__c], 'Expected no jobs.');
     }
 
+    /**
+     * Users without create access cannot bypass the operator check through public batch callbacks.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void minimumAccessUserCannotCallBatchCallbacks() {
+        User minimumAccessUser;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        }
+
+        System.runAs(minimumAccessUser) {
+            P360_MigrationEnqueueBatch batch = new P360_MigrationEnqueueBatch();
+            try {
+                batch.start(null);
+                System.Assert.fail('Expected the batch start callback to be refused.');
+            } catch (P360_ContractException error) {
+                System.Assert.isTrue(error.getMessage().contains('P360 archive jobs'));
+            }
+            try {
+                batch.execute(null, new List<Access_Request__c>());
+                System.Assert.fail('Expected the batch execute callback to be refused.');
+            } catch (P360_ContractException error) {
+                System.Assert.isTrue(error.getMessage().contains('P360 archive jobs'));
+            }
+        }
+    }
+
+    /**
+     * A fixed cutoff is required before any migration batch can start.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void migrationBatchRequiresACutoffDate() {
+        P360_TestDataFactory.setMigrationCutoffDate(null);
+
+        try {
+            P360_MigrationEnqueueBatch.run();
+            System.Assert.fail('Expected the migration batch to require a cutoff date.');
+        } catch (P360_ContractException error) {
+            System.Assert.isTrue(error.getMessage().contains('cutoff date'));
+        }
+    }
+
+    /**
+     * The same exclusive cutoff is applied to submitted applications and each historical event on reruns.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void excludesEventsOnOrAfterTheFixedCutoffAcrossReruns() {
+        Date cutoff = Date.newInstance(2024, 6, 1);
+        P360_TestDataFactory.setMigrationCutoffDate(cutoff);
+        Id accessRequestId = insertAccessRequest();
+        Id historicalApplicationId = insertApplication(accessRequestId, 'Approved', cutoff.addDays(-1));
+        Id postCutoffApplicationId = insertApplication(accessRequestId, 'Approved', cutoff);
+        Id historicalDecisionId = insertDecision(historicalApplicationId, 'Completed', cutoff.addDays(-1));
+        Id boundaryDecisionId = insertDecision(historicalApplicationId, 'Completed', cutoff);
+        insertDecision(postCutoffApplicationId, 'Completed', cutoff.addDays(-1));
+        Id agreementId = insertAgreement(accessRequestId, cutoff);
+        update new Agreement__c(
+            Id = agreementId,
+            Status__c = 'Deactivated',
+            AA_ConfirmedAgreementCancellationDate__c = cutoff.addDays(-1)
+        );
+
+        System.Test.startTest();
+        P360_MigrationEnqueueBatch batch = new P360_MigrationEnqueueBatch();
+        batch.execute(null, new List<Access_Request__c>{ new Access_Request__c(Id = accessRequestId) });
+        batch.execute(null, new List<Access_Request__c>{ new Access_Request__c(Id = accessRequestId) });
+        System.Test.stopTest();
+
+        List<P360_Archive_Job__c> jobs = migrationJobsInSequence();
+        System.Assert.areEqual(3, jobs.size(), 'Only events before the fixed cutoff should be queued.');
+        System.Assert.areEqual(historicalApplicationId, jobs[0].Application__c);
+        System.Assert.areEqual(historicalDecisionId, jobs[1].Application_Decision__c);
+        System.Assert.areEqual('AgreementTermination', jobs[2].Archive_Event_Type__c);
+        System.Assert.areEqual(agreementId, jobs[2].Agreement__c);
+        Set<Id> queuedApplicationIds = new Set<Id>();
+        Set<Id> queuedDecisionIds = new Set<Id>();
+        for (P360_Archive_Job__c job : jobs) {
+            if (job.Application__c != null) {
+                queuedApplicationIds.add(job.Application__c);
+            }
+            if (job.Application_Decision__c != null) {
+                queuedDecisionIds.add(job.Application_Decision__c);
+            }
+        }
+        System.Assert.isFalse(
+            queuedApplicationIds.contains(postCutoffApplicationId),
+            'Applications on the cutoff date must not be queued.'
+        );
+        System.Assert.isFalse(
+            queuedDecisionIds.contains(boundaryDecisionId),
+            'Decision events on the cutoff date must not be queued.'
+        );
+    }
+
     private static List<P360_Archive_Job__c> migrationJobsInSequence() {
         return [
             SELECT
                 Access_Request__c,
                 Application__c,
+                Application_Decision__c,
+                Agreement__c,
                 Attempt_Count__c,
                 Correlation_Id__c,
                 Idempotency_Key__c,

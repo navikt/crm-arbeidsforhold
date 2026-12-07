@@ -200,13 +200,12 @@ private class P360_ArchiveJobClaimServiceTest {
     }
 
     /**
-     * Verifies that migration jobs are claimed in sequence order, one job per chain, so that each chain reaches P360
-     * in the order its documents were created.
+     * Verifies that only the earliest unfinished chain advances until all its jobs have succeeded.
      *
      * @since 2026-12
      */
     @IsTest
-    static void migrationJobsAreClaimedInSequenceOrderOnePerChain() {
+    static void migrationJobsAreClaimedInStrictChainOrder() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
         User processingUser = createProcessingUser();
 
@@ -221,21 +220,33 @@ private class P360_ArchiveJobClaimServiceTest {
             List<Id> claimedIds = P360_ArchiveJobClaimService.claimNextBatch(10);
             System.Test.stopTest();
 
+            System.Assert.areEqual(new List<Id>{ earlierApplication }, claimedIds);
+            System.Assert.isTrue(
+                P360_ArchiveJobClaimService.claimNextBatch(10).isEmpty(),
+                'An In Progress job in the earliest chain must hold every later chain.'
+            );
+            update as system new P360_Archive_Job__c(Id = earlierApplication, Status__c = 'Succeeded');
             System.Assert.areEqual(
-                new List<Id>{ earlierApplication, laterApplication },
-                claimedIds,
-                'Each chain sends its first open job, and the chains go in the order the applications came in.'
+                new List<Id>{ earlierDecision },
+                P360_ArchiveJobClaimService.claimNextBatch(10),
+                'The next event in the same chain must run before another chain.'
+            );
+            update as system new P360_Archive_Job__c(Id = earlierDecision, Status__c = 'Succeeded');
+            System.Assert.areEqual(
+                new List<Id>{ laterApplication },
+                P360_ArchiveJobClaimService.claimNextBatch(10),
+                'The next chain may start after the earliest chain has succeeded.'
             );
             System.Assert.areEqual(
-                'Pending',
-                [SELECT Status__c FROM P360_Archive_Job__c WHERE Id = :earlierDecision].Status__c
+                'In Progress',
+                [SELECT Status__c FROM P360_Archive_Job__c WHERE Id = :laterApplication].Status__c,
+                'The later chain should now be the only active chain.'
             );
         }
     }
 
     /**
-     * Verifies that a chain waits while an earlier migration job in it is not archived, for example in Manual Review,
-     * while the other chains continue.
+     * Verifies that Manual Review stops its own chain, but the explicit stop_chain exception lets the next chain run.
      *
      * @since 2026-12
      */
