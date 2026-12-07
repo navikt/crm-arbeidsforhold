@@ -198,6 +198,35 @@ private class AAREG_LetterLayoutTest {
     }
 
     /**
+     * Rejects an active element with an invalid kind even when it would be filtered out for this letter.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void anInvalidActiveKindOutsideCurrentScopeStopsRendering() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            element('InvalidKind', 'APLICATION', 'application.applicant', 'Override').record
+        };
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        Boolean rejected = false;
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            try {
+                renderApplication(AAREG_LetterLayout.CHANNEL_P360, false);
+                System.Assert.fail('An active element with an invalid kind must stop rendering.');
+            } catch (AAREG_LetterLayout.ConfigurationException error) {
+                rejected = true;
+                System.Assert.isTrue(error.getMessage().contains('InvalidKind'));
+                System.Assert.isTrue(error.getMessage().contains('Unknown letter kind'));
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.isTrue(rejected);
+    }
+
+    /**
      * Validates configured text after the first 255 characters.
      *
      * @since 2026-12-07
@@ -354,15 +383,15 @@ private class AAREG_LetterLayoutTest {
                 .record,
             element('OriginalAgreementStatus', 'AGREEMENT', 'agreement.status.active', 'Override')
                 .withText('Aktiv for {applicant.name}: {agreement.name}')
-                .withVariants('ACTIVE;ORIGINAL')
+                .withVariants('ACTIVE,ORIGINAL')
                 .record,
             element('RevisedAgreementStatus', 'AGREEMENT', 'agreement.status.active', 'Override')
                 .withText('Revidert for {applicant.name}: {agreement.name}')
-                .withVariants('ACTIVE;REVISED')
+                .withVariants('ACTIVE,REVISED')
                 .record,
             element('TerminatedAgreementStatus', 'AGREEMENT_TERMINATION', 'agreement.status.deactivated', 'Override')
                 .withText('Avsluttet for {applicant.name}: {agreement.name}')
-                .withVariants('DEACTIVATED;TERMINATED')
+                .withVariants('DEACTIVATED,TERMINATED')
                 .record
         };
         Access_Request__c accessRequest = new Access_Request__c();
@@ -386,7 +415,7 @@ private class AAREG_LetterLayoutTest {
         );
         insert as system agreement;
         decision = [SELECT Id, Name FROM Application_Decision__c WHERE Id = :decision.Id WITH SYSTEM_MODE];
-        agreement = [SELECT Id, Name FROM Agreement__c WHERE Id = :agreement.Id WITH SYSTEM_MODE];
+        agreement = new AAREG_LetterSourceReader().agreement(agreement.Id).get(0);
 
         System.Test.startTest();
         AAREG_LetterDocuments.Letter decisionLetter = AAREG_LetterDocuments.build(

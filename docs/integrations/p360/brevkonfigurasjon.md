@@ -154,8 +154,8 @@ Rikteksten i vilkår, klage, informasjon og webtilgang kjem frå vedtaksposten o
 | Skjule e-posten til kontaktpersonen i kundekopien | `Letter_Kind__c=APPLICATION`, `Channel__c=CUSTOMER`, `Element_Key__c=application.contact.email`, `Visibility__c=Hidden`                 |
 | Eigen klagetekst ved avslag                       | `Letter_Kind__c=DECISION`, `Element_Key__c=decision.complaint`, `Text__c=…`, `Variants__c=REJECTED`                                     |
 | Vise vilkår også ved avslag                       | `Letter_Kind__c=DECISION`, `Element_Key__c=decision.terms`, `Visibility__c=Shown`, `Variants__c=REJECTED`                               |
-| Flytte erklæringane fyrst                         | `Element_Key__c=application.declarations`, `Sort_Order__c=5`                                                                            |
-| Leggje til søknadsnummer som fakta                | `Action__c=Fact`, `Text__c=Søknadsnummer`, `Field_Token__c=application.name`, `Sort_Order__c=8`                                         |
+| Flytte erklæringane fyrst                         | `Letter_Kind__c=APPLICATION`, `Element_Key__c=application.declarations`, `Sort_Order__c=5`                                              |
+| Leggje til søknadsnummer som fakta                | `Letter_Kind__c=APPLICATION`, `Action__c=Fact`, `Text__c=Søknadsnummer`, `Field_Token__c=application.name`, `Sort_Order__c=8`           |
 | Merke migrerte dokument                           | `Action__c=ArchiveNote`, `Variants__c=MIGRATION`, `Channel__c=P360`, `Text__c=Arkivert i ettertid {today}.`                             |
 | Kalle referansen «Saksnummer»                     | `Element_Key__c=letterhead.ourReference`, `Text__c=Saksnummer`                                                                          |
 

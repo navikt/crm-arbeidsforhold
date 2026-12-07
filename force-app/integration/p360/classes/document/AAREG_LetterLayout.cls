@@ -711,7 +711,7 @@ public with sharing class AAREG_LetterLayout {
     }
 
     private void validateConfiguration() {
-        List<String> errors = validate(elements);
+        List<String> errors = validate(activeElements());
         if (!errors.isEmpty()) {
             throw new ConfigurationException('Invalid letter configuration: ' + String.join(errors, '; '));
         }

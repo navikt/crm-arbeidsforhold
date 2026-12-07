@@ -221,9 +221,9 @@ private class AAREG_CustomerLetterCopyServiceTest {
             application.Id,
             snapshotId
         );
-        AAREG_CustomerLetterCopyService.RenderedCopy rendered = AAREG_CustomerLetterCopyService
-            .renderApplicationSubmissionSnapshot(application.Id, snapshotId);
-        Id copyId = AAREG_CustomerLetterCopyService.store(rendered);
+        Id copyId = AAREG_CustomerLetterCopyService.store(
+            AAREG_CustomerLetterCopyService.renderApplicationSubmissionSnapshot(application.Id, snapshotId)
+        );
 
         System.Assert.areEqual('Arkiv ' + application.Name, snapshot.letterTitle);
         System.Assert.areEqual('Kundekopi ' + application.Name, snapshot.customerLetterTitle);
