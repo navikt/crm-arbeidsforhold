@@ -25,6 +25,7 @@ export default class AaregP360CaseView extends LightningElement {
     loading = true;
     downloading;
     loadSequence = 0;
+    downloadSequence = 0;
 
     @api
     get recordId() {
@@ -46,10 +47,12 @@ export default class AaregP360CaseView extends LightningElement {
 
     async load() {
         const sequence = ++this.loadSequence;
+        this.downloadSequence++;
         const recordId = this.recordId;
         this.loading = true;
         this.error = undefined;
         this.downloadError = undefined;
+        this.downloading = undefined;
         this.view = undefined;
         if (!recordId) {
             this.loading = false;
@@ -77,10 +80,20 @@ export default class AaregP360CaseView extends LightningElement {
 
     async handleDownload(event) {
         const { documentNumber, recno } = event.currentTarget.dataset;
+        const recordId = this.recordId;
+        const loadSequence = this.loadSequence;
+        const downloadSequence = ++this.downloadSequence;
+        const isCurrentDownload = () =>
+            recordId === this.recordId &&
+            loadSequence === this.loadSequence &&
+            downloadSequence === this.downloadSequence;
         this.downloadError = undefined;
         this.downloading = recno;
         try {
-            const file = await downloadFile({ recordId: this.recordId, documentNumber, fileRecno: recno });
+            const file = await downloadFile({ recordId, documentNumber, fileRecno: recno });
+            if (!isCurrentDownload()) {
+                return;
+            }
             if (file.errorMessage) {
                 this.downloadError = file.errorMessage;
                 return;
@@ -92,9 +105,13 @@ export default class AaregP360CaseView extends LightningElement {
             link.click();
             URL.revokeObjectURL(url);
         } catch (error) {
-            this.downloadError = errorMessage(error);
+            if (isCurrentDownload()) {
+                this.downloadError = errorMessage(error);
+            }
         } finally {
-            this.downloading = undefined;
+            if (isCurrentDownload()) {
+                this.downloading = undefined;
+            }
         }
     }
 

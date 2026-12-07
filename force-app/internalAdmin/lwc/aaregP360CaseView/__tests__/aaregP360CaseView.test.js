@@ -185,4 +185,26 @@ describe('c-aareg-p360-case-view', () => {
             'Dokumentet høyrer ikkje til saka.'
         );
     });
+
+    it('ignores a download result after switching to another record', async () => {
+        let resolveDownload;
+        getCaseView.mockResolvedValue(LIVE_VIEW);
+        downloadFile.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    resolveDownload = resolve;
+                })
+        );
+        const element = mount();
+        await flush();
+
+        element.shadowRoot.querySelector('lightning-button-icon').click();
+        await flush();
+        element.recordId = 'a0eXX0000000002';
+        await flush();
+        resolveDownload({ errorMessage: 'The previous case download failed.' });
+        await flush();
+
+        expect(element.shadowRoot.querySelector('[data-id="download-error"]')).toBeNull();
+    });
 });

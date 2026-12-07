@@ -63,6 +63,8 @@ private class P360_CaseViewServiceTest {
         System.Assert.areEqual('Saksbehandlar Test', view.responsiblePersonName);
         System.Assert.areEqual(externalCaseId(), view.externalReference);
         System.Assert.areEqual('https://p360.example.com/locator/case/200001', view.url);
+        System.Assert.areEqual(Datetime.newInstanceGmt(2026, 12, 1, 8, 0, 0), view.createdDate);
+        System.Assert.areEqual(Datetime.newInstanceGmt(2026, 12, 3, 20, 19, 29), view.lastChangedDate);
         System.Assert.areEqual(3, view.documents.size());
 
         P360_CaseViewService.DocumentView application = view.documents[0];
@@ -88,6 +90,50 @@ private class P360_CaseViewServiceTest {
         );
         System.Assert.areEqual(CASE_NUMBER, p360.parameter(0).get('CaseNumber'));
         System.Assert.areEqual(CASE_NUMBER, p360.parameter(1).get('CaseNumber'));
+    }
+
+    /**
+     * Verifies that the stored fallback timestamp includes changes to related records.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void storedTimestampIncludesRelatedRecordChanges() {
+        Access_Request__c accessRequest = [
+            SELECT Id, LastModifiedDate
+            FROM Access_Request__c
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        Application__c application = [
+            SELECT Id, AccountName__c, P360_Document_Number__c
+            FROM Application__c
+            WHERE Access_Request__c = :accessRequest.Id
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        application.AccountName__c = 'Updated after archival';
+        application.P360_Document_Number__c = null;
+        update as system application;
+        application = [
+            SELECT LastModifiedDate
+            FROM Application__c
+            WHERE Id = :application.Id
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.isTrue(application.LastModifiedDate > accessRequest.LastModifiedDate);
+
+        answeringWithCaseAndDocuments();
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual(application.LastModifiedDate, view.storedAt);
     }
 
     /**
@@ -243,6 +289,36 @@ private class P360_CaseViewServiceTest {
     static void malformedDocumentCollectionFallsBackToStoredData() {
         P360_FakeSifServer p360 = answeringWithCaseAndDocuments()
             .answer('DocumentService/GetDocuments', 200, '{"Successful":true,"Documents":{}}');
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('SALESFORCE', view.source);
+        System.Assert.areEqual(
+            'P360 svarte med eit ukjent format. Viser lagra data frå Salesforce.',
+            view.fallbackReason
+        );
+        assertStoredData(view);
+        System.Assert.areEqual(
+            new List<String>{ 'CaseService/GetCases', 'DocumentService/GetDocuments' },
+            p360.operations()
+        );
+    }
+
+    /**
+     * Verifies that a live document without its required identifier falls back to stored data.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void documentWithoutNumberFallsBackToStoredData() {
+        P360_FakeSifServer p360 = answeringWithCaseAndDocuments()
+            .answer('DocumentService/GetDocuments', 200, '{"Successful":true,"Documents":[{"Title":"No number"}]}');
         User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
 
         P360_CaseViewService.CaseView view;
@@ -683,7 +759,7 @@ private class P360_CaseViewServiceTest {
                         'Id' => externalCaseId(),
                         'Type' => AAREG_ApplicationArchiveRequestBuilder.externalSystem()
                     },
-                    'CreatedDate' => '2026-12-01T10:00:00',
+                    'CreatedDate' => '2026-12-01T10:00:00+02:00',
                     'LastChangedDate' => '2026-12-03 21:19:29',
                     'URL' => '/locator/case/200001'
                 }

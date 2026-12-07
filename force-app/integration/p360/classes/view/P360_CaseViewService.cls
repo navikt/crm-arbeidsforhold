@@ -32,8 +32,13 @@ public with sharing class P360_CaseViewService {
     private static final String OUTSIDE_SALESFORCE = 'Oppretta utanfor Salesforce';
     private static final String CASE_EXTERNAL_ID_PREFIX = 'ACCESS_REQUEST:';
     private static final Integer MAX_JOBS = 50;
+    /** Time zone used when a P360 timestamp does not include an explicit offset. */
+    private static final String P360_TIME_ZONE = 'Europe/Oslo';
     private static final Pattern CASE_NUMBER = Pattern.compile('^[0-9]{2}/[0-9]{1,7}$');
     private static final Pattern DOCUMENT_NUMBER = Pattern.compile('^[0-9]{2}/[0-9]{1,7}-[0-9]{1,6}$');
+    private static final Pattern P360_DATETIME = Pattern.compile(
+        '^(\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})?$'
+    );
     private static final Pattern RECNO = Pattern.compile('^[0-9]{1,12}$');
     private static final Map<String, String> CONTENT_TYPES = new Map<String, String>{
         'PDF' => 'application/pdf',
@@ -273,6 +278,27 @@ public with sharing class P360_CaseViewService {
         ]) {
             stored.addDocument(agreement.P360_Document_Number__c, 'Avtale');
         }
+        AggregateResult latestApplicationUpdate = [
+            SELECT MAX(LastModifiedDate) latest
+            FROM Application__c
+            WHERE Access_Request__c = :accessRequestId
+            WITH SYSTEM_MODE
+        ];
+        updateStoredAt(stored, (Datetime) latestApplicationUpdate.get('latest'));
+        AggregateResult latestDecisionUpdate = [
+            SELECT MAX(LastModifiedDate) latest
+            FROM Application_Decision__c
+            WHERE Application__r.Access_Request__c = :accessRequestId
+            WITH SYSTEM_MODE
+        ];
+        updateStoredAt(stored, (Datetime) latestDecisionUpdate.get('latest'));
+        AggregateResult latestAgreementUpdate = [
+            SELECT MAX(LastModifiedDate) latest
+            FROM Agreement__c
+            WHERE Access_Request__c = :accessRequestId
+            WITH SYSTEM_MODE
+        ];
+        updateStoredAt(stored, (Datetime) latestAgreementUpdate.get('latest'));
         for (P360_Archive_Job__c job : [
             SELECT Name, Archive_Event_Type__c, Status__c, Last_Attempt_Date__c, Last_Error_Code__c, LastModifiedDate
             FROM P360_Archive_Job__c
@@ -288,11 +314,15 @@ public with sharing class P360_CaseViewService {
             jobView.lastAttemptDate = job.Last_Attempt_Date__c;
             jobView.lastErrorCode = job.Last_Error_Code__c;
             stored.jobs.add(jobView);
-            if (job.LastModifiedDate > stored.storedAt) {
-                stored.storedAt = job.LastModifiedDate;
-            }
+            updateStoredAt(stored, job.LastModifiedDate);
         }
         return stored;
+    }
+
+    private static void updateStoredAt(StoredCase stored, Datetime modifiedAt) {
+        if (modifiedAt != null && modifiedAt > stored.storedAt) {
+            stored.storedAt = modifiedAt;
+        }
     }
 
     private Map<String, Object> findCase(StoredCase stored) {
@@ -355,6 +385,10 @@ public with sharing class P360_CaseViewService {
         List<Object> documents = (List<Object>) rawDocuments;
         for (Object document : documents) {
             if (!(document instanceof Map<String, Object>)) {
+                throw new LookupFailureException('P360 svarte med eit ukjent format.');
+            }
+            String documentNumber = text(((Map<String, Object>) document).get('DocumentNumber'));
+            if (String.isBlank(documentNumber) || !DOCUMENT_NUMBER.matcher(documentNumber).matches()) {
                 throw new LookupFailureException('P360 svarte med eit ukjent format.');
             }
         }
@@ -545,14 +579,46 @@ public with sharing class P360_CaseViewService {
 
     private static Datetime dateTimeOf(Object value) {
         String raw = text(value);
-        if (String.isBlank(raw) || raw.length() < 19) {
+        if (String.isBlank(raw)) {
             return null;
         }
         try {
-            return Datetime.valueOf(raw.left(19).replace('T', ' '));
+            Matcher matcher = P360_DATETIME.matcher(raw);
+            if (!matcher.matches()) {
+                return null;
+            }
+            Datetime wallClock = Datetime.valueOfGmt(matcher.group(1).replace('T', ' '));
+            String zone = matcher.group(2);
+            if (String.isBlank(zone)) {
+                return p360LocalDateTimeToUtc(wallClock);
+            }
+            if (zone.equalsIgnoreCase('Z')) {
+                return wallClock;
+            }
+            String offset = zone.replace(':', '');
+            Integer offsetMinutes =
+                Integer.valueOf(offset.substring(1, 3)) * 60 + Integer.valueOf(offset.substring(3, 5));
+            if (offset.startsWith('-')) {
+                offsetMinutes *= -1;
+            }
+            return wallClock.addMinutes(-offsetMinutes);
         } catch (Exception error) {
             return null;
         }
+    }
+
+    private static Datetime p360LocalDateTimeToUtc(Datetime wallClock) {
+        TimeZone p360TimeZone = TimeZone.getTimeZone(P360_TIME_ZONE);
+        Integer initialOffset = p360TimeZone.getOffset(wallClock);
+        Datetime utc = wallClock.addSeconds(-(initialOffset / 1000));
+        Integer actualOffset = p360TimeZone.getOffset(utc);
+        if (actualOffset != initialOffset) {
+            utc = wallClock.addSeconds(-(actualOffset / 1000));
+            if (p360TimeZone.getOffset(utc) != actualOffset) {
+                return null;
+            }
+        }
+        return utc;
     }
 
     private static Date dateOf(Object value) {
