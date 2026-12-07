@@ -30,7 +30,7 @@ private class P360_MigrationEnqueueBatchTest {
         Id laterApplicationId = insertApplication(laterChainId, 'Approved', Date.newInstance(2024, 1, 10));
         Id decisionId = insertDecision(laterApplicationId, 'Completed', Date.newInstance(2024, 2, 1));
         Id agreementId = insertAgreement(laterChainId, Date.newInstance(2024, 2, 5));
-        update new Agreement__c(
+        update as system new Agreement__c(
             Id = agreementId,
             Status__c = 'Deactivated',
             AA_ConfirmedAgreementCancellationDate__c = Date.newInstance(2024, 6, 1)
@@ -291,6 +291,7 @@ private class P360_MigrationEnqueueBatchTest {
                 Access_Request__c,
                 Application__c,
                 Application_Decision__c,
+                Archive_Event_Type__c,
                 Agreement__c,
                 Attempt_Count__c,
                 Correlation_Id__c,
