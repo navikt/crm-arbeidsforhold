@@ -247,7 +247,7 @@ private class P360_MigrationEnqueueBatchTest {
         Id boundaryDecisionId = insertDecision(historicalApplicationId, 'Completed', cutoff);
         insertDecision(postCutoffApplicationId, 'Completed', cutoff.addDays(-1));
         Id agreementId = insertAgreement(accessRequestId, cutoff);
-        update new Agreement__c(
+        update as system new Agreement__c(
             Id = agreementId,
             Status__c = 'Deactivated',
             AA_ConfirmedAgreementCancellationDate__c = cutoff.addDays(-1)
@@ -307,7 +307,7 @@ private class P360_MigrationEnqueueBatchTest {
 
     private static Id insertAccessRequest() {
         Access_Request__c accessRequest = new Access_Request__c();
-        insert accessRequest;
+        insert as system accessRequest;
         return accessRequest.Id;
     }
 
@@ -317,7 +317,7 @@ private class P360_MigrationEnqueueBatchTest {
             Status__c = status,
             ApplicationSubmittedDate__c = submittedDate
         );
-        insert application;
+        insert as system application;
         return application.Id;
     }
 
@@ -327,7 +327,7 @@ private class P360_MigrationEnqueueBatchTest {
             Decision_date__c = decisionDate,
             Process_status__c = processStatus
         );
-        insert decision;
+        insert as system decision;
         return decision.Id;
     }
 
@@ -336,7 +336,7 @@ private class P360_MigrationEnqueueBatchTest {
             Access_Request__c = accessRequestId,
             lastRevisionDate__c = revisionDate
         );
-        insert agreement;
+        insert as system agreement;
         return agreement.Id;
     }
 }
