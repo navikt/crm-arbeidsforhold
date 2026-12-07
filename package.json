@@ -34,7 +34,7 @@
         "@salesforce/sfdx-lwc-jest": "^8.0.0",
         "husky": "^9.1.7",
         "jest-canvas-mock": "^2.5.8",
-        "lint-staged": "^17.6.2",
+        "lint-staged": "^17.6.3",
         "prettier": "^3.10.1",
         "prettier-plugin-apex": "^2.4.0"
     },
@@ -42,5 +42,11 @@
         "**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}": [
             "node scripts/prettier-staged.cjs"
         ]
+    },
+    "overrides": {
+        "cross-spawn": "7.1.1",
+        "glob": "14.0.6",
+        "minimatch": "11.0.10",
+        "ws": "8.23.0"
     }
 }

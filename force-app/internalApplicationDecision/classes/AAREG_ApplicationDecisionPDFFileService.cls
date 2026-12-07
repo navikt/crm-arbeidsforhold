@@ -63,11 +63,11 @@ public with sharing class AAREG_ApplicationDecisionPDFFileService {
             String fileTitle = input.decisionFileTitle;
             String fileExtension = 'pdf';
 
-            // Generate PDF from Visualforce page
-            PageReference pdfPage = Page.AAREG_decisionInternalPDF;
-            pdfPage.getParameters().put('id', decisionId);
-
-            Blob pdfBlob = Test.isRunningTest() ? Blob.valueOf('TEST PDF') : pdfPage.getContentAsPDF();
+            // With customer letters on, the decision letter uses the same HTML template that is archived in P360.
+            Boolean sharedLetter = AAREG_CustomerLetterCopyGate.isEnabled();
+            Blob pdfBlob = sharedLetter
+                ? AAREG_LetterPdfController.renderPdf(AAREG_LetterDocuments.Kind.DECISION, decisionId)
+                : renderPreviousDecisionPdf(decisionId);
 
             // Check if user has create access to ContentVersion (CRUD check)
             Schema.DescribeSObjectResult cvDescribe = ContentVersion.sObjectType.getDescribe();
@@ -87,6 +87,7 @@ public with sharing class AAREG_ApplicationDecisionPDFFileService {
             content.Title = fileTitle;
             content.PathOnClient = fileTitle + '.' + fileExtension;
             content.VersionData = pdfBlob;
+            content.LetterKind__c = sharedLetter ? AAREG_LetterDocuments.Kind.DECISION.name() : null;
             insert content;
 
             // Query inserted content with security context to get ContentDocumentId
@@ -210,5 +211,11 @@ public with sharing class AAREG_ApplicationDecisionPDFFileService {
     public class FlowOutput {
         @InvocableVariable(label='ContentdocumentId' required=true)
         public String contentDocumentId;
+    }
+
+    private static Blob renderPreviousDecisionPdf(String decisionId) {
+        PageReference pdfPage = Page.AAREG_decisionInternalPDF;
+        pdfPage.getParameters().put('id', decisionId);
+        return Test.isRunningTest() ? Blob.valueOf('TEST PDF') : pdfPage.getContentAsPDF();
     }
 }

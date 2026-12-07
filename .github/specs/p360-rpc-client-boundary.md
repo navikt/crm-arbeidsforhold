@@ -1,6 +1,7 @@
 ---
 slug: p360-rpc-client-boundary
-status: completed
+status: superseded
+superseded-by: p360-rpc-http-transport
 jira-epic: CRMAAREG-83
 jira-user-story: CRMAAREG-89
 jira-subtask: CRMAAREG-94
@@ -9,6 +10,8 @@ github-issue: 1002
 ---
 
 # P360 RPC client boundary
+
+> Erstatta av [P360 RPC HTTP transport](p360-rpc-http-transport.md). Klienten sender no kall gjennom ein konfigurert Named Credential.
 
 ## Problem statement
 
