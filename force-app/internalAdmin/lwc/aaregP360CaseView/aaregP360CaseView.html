@@ -88,7 +88,9 @@
                                 <p class="slds-text-body_small slds-text-color_weak">
                                     {document.direction} · {document.category} · {document.status} ·
                                     <lightning-formatted-date-time
+                                        data-id="document-date"
                                         value={document.documentDate}
+                                        time-zone="UTC"
                                     ></lightning-formatted-date-time>
                                 </p>
                                 <template lwc:if={document.contactsText}>

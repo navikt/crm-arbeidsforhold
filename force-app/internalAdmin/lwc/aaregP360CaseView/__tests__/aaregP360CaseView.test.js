@@ -23,6 +23,7 @@ const LIVE_VIEW = {
             title: 'Søknad',
             origin: 'Søknad',
             createdBySalesforce: true,
+            documentDate: '2026-12-03',
             contacts: ['Avsendar: Testverksemd AS'],
             files: [{ recno: '310992', title: 'Søknad', format: 'PDF', version: 1, relationType: 'Hovuddokument' }]
         },
@@ -69,6 +70,7 @@ describe('c-aareg-p360-case-view', () => {
         const origins = [...element.shadowRoot.querySelectorAll('[data-id="origin"]')].map((node) => node.textContent);
         expect(origins).toEqual(['Søknad', 'Oppretta utanfor Salesforce']);
         expect(element.shadowRoot.querySelectorAll('[data-id="file"]')).toHaveLength(1);
+        expect(element.shadowRoot.querySelector('[data-id="document-date"]').timeZone).toBe('UTC');
         expect(element.shadowRoot.querySelector('[data-id="fallback"]')).toBeNull();
     });
 
