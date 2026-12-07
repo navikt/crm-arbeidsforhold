@@ -277,7 +277,7 @@ private class AAREG_SubmissionSnapshotServiceTest {
                 Element_Key__c = 'application.fileTitle',
                 Action__c = 'Override',
                 Is_Active__c = true,
-                Text__c = 'Søknad {caseNumber}'
+                Text__c = '{caseNumber}'
             )
         };
         Application__c application = createApplication();
