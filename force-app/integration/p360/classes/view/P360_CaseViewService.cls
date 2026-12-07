@@ -372,9 +372,16 @@ public with sharing class P360_CaseViewService {
         if (String.isBlank(caseNumber) || !CASE_NUMBER.matcher(caseNumber).matches()) {
             throw new LookupFailureException('P360 svarte med eit ukjent format.');
         }
-        return documentsOf(
+        List<Object> documents = documentsOf(
             call('DocumentService', 'GetDocuments', new Map<String, Object>{ 'CaseNumber' => caseNumber })
         );
+        for (Object item : documents) {
+            Map<String, Object> document = (Map<String, Object>) item;
+            if (text(document.get('CaseNumber')) != caseNumber) {
+                throw new LookupFailureException('P360 svarte med eit ukjent format.');
+            }
+        }
+        return documents;
     }
 
     private static List<Object> documentsOf(Map<String, Object> result) {
