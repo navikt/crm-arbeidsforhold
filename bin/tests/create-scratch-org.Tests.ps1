@@ -475,6 +475,92 @@ try {
     Assert-True ($result.Output -match 'Skipped: permsets' -and $result.Output -match 'Ran\s+none') 'skipped post-step is not counted as run'
     Assert-True ($result.Output -match 'COMPLETED WITH WARNINGS' -and $Calls.Count -eq 0) 'warnings are not presented as unconditional success'
 
+    foreach ($existingNames in @(@('PermA', 'PermB'), @('PermA'), @())) {
+        Reset-Scenario
+        $Config.postSteps = @('permsets')
+        $Config['permissionSets'] = @('PermA', 'PermB')
+        Add-Rule sf @('org', 'display') '{"status":0,"result":{"username":"setup@example.test","accessToken":"offline-private-token"}}'
+        $records = @($existingNames | ForEach-Object { @{ PermissionSet = @{ Name = $_ } } })
+        Add-Rule sf @('data', 'query') (ConvertTo-Json -Depth 10 -Compress -InputObject @{ status = 0; result = @{ records = $records } })
+        if ($existingNames.Count -lt 2) { Add-Rule sf @('org', 'assign', 'permset') }
+        $result = Invoke-Scenario -Options @('-PostStepsOnly', '-Verbose')
+        Assert-Exit $result 0 "permission sets can be rerun with $($existingNames.Count) existing assignments"
+        Assert-True ($result.Output -notmatch 'offline-private-token') 'org display credentials are never printed, even in verbose output'
+        $assignCalls = @($Calls | Where-Object { $_.arguments[1] -eq 'assign' })
+        Assert-True ($assignCalls.Count -eq [int]($existingNames.Count -lt 2)) 'all-existing assignments cause no mutation'
+        foreach ($name in $existingNames) {
+            Assert-True (@($assignCalls | Where-Object { $_.arguments -contains $name }).Count -eq 0) "existing $name is not reassigned"
+        }
+        if ($existingNames.Count -lt 2) {
+            Assert-True ($assignCalls[0].arguments -contains 'PermB' -and $assignCalls[0].arguments -contains '--json') 'missing assignments use JSON rather than CLI tables'
+        }
+        $query = @($Calls | Where-Object { $_.arguments[0] -eq 'data' }) | Select-Object -First 1
+        Assert-True (($query.arguments -join ' ') -match "Assignee.Username = 'setup@example.test'.*PermissionSetGroupId = null") 'check targets the actual user and direct assignments'
+    }
+
+    Reset-Scenario
+    $Config.postSteps = @('permsets')
+    $Config['permissionSets'] = @('PermA')
+    Add-Rule sf @('org', 'display') '{"status":0,"result":{"username":"setup@example.test"}}'
+    Add-Rule sf @('data', 'query') '{"status":1,"message":"assignment query denied"}' 1
+    $result = Invoke-Scenario -Options @('-PostStepsOnly')
+    Assert-Exit $result 1 'assignment query errors stop setup'
+    Assert-True ($result.Output -match 'assignment query denied' -and @($Calls | Where-Object { $_.arguments[1] -eq 'assign' }).Count -eq 0) 'failed check is not treated as an empty assignment list'
+
+    foreach ($exitCode in @(0, 1)) {
+        Reset-Scenario
+        $Config.postSteps = @('permsets')
+        $Config['permissionSets'] = @('PermA')
+        Add-Rule sf @('org', 'display') '{"status":1,"message":"offline-private-token","result":{"accessToken":"offline-private-token"}}' $exitCode
+        $result = Invoke-Scenario -Options @('-PostStepsOnly', '-Verbose')
+        Assert-Exit $result 1 'failed org lookup stops permission-set assignment'
+        Assert-True ($result.Output -notmatch 'offline-private-token' -and $result.Output -match 'org display') 'org lookup failure is reported without exposing its raw response'
+        Assert-True ($Calls.Count -eq 1) 'failed org lookup has no subsequent org operations'
+    }
+
+    Reset-Scenario
+    $Config.postSteps = @('data')
+    $Config['dummyDataPlan'] = 'data/Plan.json'
+    Write-Json (Join-Path $ProjectDirectory 'data/User.json') @{ records = @() }
+    $Config['dummyUsers'] = @{
+        file = 'data/User.json'
+        profileName = 'Standard User'
+        permissionSetAssignments = @(@{ permissionSets = @('PermA', 'PermB'); usernames = @('first@example.test', 'second@example.test') })
+    }
+    Add-Rule sf @('data', 'import', 'tree')
+    Add-Rule sf @('data', 'query', '--target-org', 'offline-org', '--query', "SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1") '{"status":0,"result":{"records":[{"Id":"offline-profile"}]}}'
+    foreach ($username in @('first@example.test', 'second@example.test')) {
+        $name = if ($username -eq 'first@example.test') { 'PermA' } else { 'PermB' }
+        $query = "SELECT PermissionSet.Name FROM PermissionSetAssignment WHERE Assignee.Username = '$username' AND PermissionSetGroupId = null"
+        Add-Rule sf @('data', 'query', '--target-org', 'offline-org', '--query', $query) (ConvertTo-Json -Depth 10 -Compress -InputObject @{ status = 0; result = @{ records = @(@{ PermissionSet = @{ Name = $name } }) } })
+    }
+    Add-Rule sf @('org', 'assign', 'permset')
+    $result = Invoke-Scenario -Options @('-PostStepsOnly')
+    Assert-Exit $result 0 'dummy users with different existing sets are checked individually'
+    $assignCalls = @($Calls | Where-Object { $_.arguments[1] -eq 'assign' })
+    Assert-True ($assignCalls.Count -eq 2) 'dummy users receive separate missing-set assignments'
+    foreach ($call in $assignCalls) {
+        $isFirst = $call.arguments -contains 'first@example.test'
+        $missing = if ($isFirst) { 'PermB' } else { 'PermA' }
+        $existing = if ($isFirst) { 'PermA' } else { 'PermB' }
+        Assert-True ($call.arguments -contains $missing -and $call.arguments -notcontains $existing -and $call.arguments -contains '--json') 'each dummy user receives only the missing set using JSON'
+    }
+
+    Reset-Scenario
+    $Config.postSteps = @('permsets')
+    $Config['permissionSets'] = @('PermA')
+    Add-Rule sf @('org', 'display') '{"status":0,"result":{"username":"setup@example.test"}}'
+    Add-Rule sf @('data', 'query') '{"status":0,"result":{"records":[]}}'
+    Add-Rule sf @('org', 'assign', 'permset') '{"status":1,"message":"permission assignment denied"}'
+    $result = Invoke-Scenario -Options @('-PostStepsOnly')
+    Assert-Exit $result 1 'assignment JSON failure is not ignored even with exit zero'
+    Assert-True ($result.Output -match 'permission assignment denied' -and $result.Output -notmatch 'SUCCESS') 'real assignment errors remain visible'
+
+    Reset-Scenario
+    $Overrides['LC_ALL'] = 'en_US.UTF-8'
+    $result = Invoke-Scenario -Options @('-PostStepsOnly', '-DryRun')
+    Assert-True ($result.Output -notmatch '[✔✖⚠▸•○]') 'UTF8 locales also use encoding-safe ASCII status markers'
+
     Reset-Scenario
     $Config.Remove('defaultOrgAlias')
     Add-Rule sf @('config', 'get', 'target-org') '{"status":0,"result":[{"name":"target-org","value":"offline-default"}]}'

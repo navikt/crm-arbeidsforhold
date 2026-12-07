@@ -31,6 +31,28 @@ if [[ -n "${USER_IMPORT_CAPTURE:-}" ]]; then
     done
 fi
 case "$*" in
+    "org display"*)
+        if [[ -n "${ORG_DISPLAY_RESPONSE:-}" ]]; then
+            printf '%s\n' "$ORG_DISPLAY_RESPONSE"
+            exit "${ORG_DISPLAY_EXIT:-0}"
+        fi
+        echo '{"status":0,"result":{"username":"setup@example.test","accessToken":"offline-private-token"}}'
+        ;;
+    *"FROM PermissionSetAssignment"*)
+        if [[ "$*" == *"Assignee.Username = 'second@example.test'"* && -n "${SECOND_ASSIGNMENTS_JSON:-}" ]]; then
+            printf '%s\n' "$SECOND_ASSIGNMENTS_JSON"
+        elif [[ -n "${ASSIGNMENTS_JSON:-}" ]]; then
+            printf '%s\n' "$ASSIGNMENTS_JSON"
+        else
+            echo '{"status":0,"result":{"records":[]}}'
+        fi
+        ;;
+    "org assign permset"*)
+        printf '%s\n' "${ASSIGN_RESPONSE:-}"
+        if [[ -z "${ASSIGN_RESPONSE:-}" ]]; then
+            echo '{"status":0,"result":{}}'
+        fi
+        ;;
     "config get target-dev-hub --json")
         jq -cn --arg value "${DEFAULT_DEVHUB:-offline-devhub}" '{status:0,result:[{name:"target-dev-hub",value:$value}]}'
         ;;
@@ -181,6 +203,72 @@ test_reads_config_values() {
     assert_contains "sf org assign permset --target-org cfg-org --name PermA --name PermB"
     assert_contains "sf community publish --target-org cfg-org --name Config\\ Community"
     assert_not_contains "project deploy start"
+}
+
+test_permission_sets_check_existing_assignments_before_assigning() {
+    new_project existing-permsets
+    write_config '{"defaultOrgAlias":"cfg-org","permissionSets":["PermA","PermB"],"postSteps":["permsets"]}'
+    run_script env ASSIGNMENTS_JSON='{"status":0,"result":{"records":[{"PermissionSet":{"Name":"PermA"}},{"PermissionSet":{"Name":"PermB"}}]}}' bash "$SCRIPT" --post-steps-only
+    assert_exit 0
+    ! grep -q '^org assign permset' "$SF_LOG" && pass || fail "already assigned sets were reassigned"
+    grep -q "Assignee.Username = 'setup@example.test'.*PermissionSetGroupId = null" "$SF_LOG" && pass || fail "assignment check did not target the actual user and direct assignments"
+
+    : > "$SF_LOG"
+    run_script env ASSIGNMENTS_JSON='{"status":0,"result":{"records":[{"PermissionSet":{"Name":"PermA"}}]}}' bash "$SCRIPT" --post-steps-only
+    assert_exit 0
+    assert_logged_arguments sf org assign permset --target-org cfg-org --name PermB --on-behalf-of setup@example.test --json
+    ! grep -q '^org assign permset.*PermA' "$SF_LOG" && pass || fail "existing PermA was reassigned"
+
+    : > "$SF_LOG"
+    script --post-steps-only
+    assert_exit 0
+    assert_not_contains "offline-private-token"
+    assert_logged_arguments sf org assign permset --target-org cfg-org --name PermA --name PermB --on-behalf-of setup@example.test --json
+}
+
+test_failed_org_lookup_never_prints_sensitive_response() {
+    new_project failed-org-lookup
+    write_config '{"defaultOrgAlias":"cfg-org","permissionSets":["PermA"],"postSteps":["permsets"]}'
+    local code
+    for code in 0 1; do
+        : > "$SF_LOG"
+        run_script env ORG_DISPLAY_RESPONSE='{"status":1,"message":"offline-private-token","result":{"accessToken":"offline-private-token"}}' ORG_DISPLAY_EXIT="$code" bash "$SCRIPT" --post-steps-only --verbose
+        assert_exit 1
+        assert_not_contains "offline-private-token"
+        assert_contains '"sf org display" command failed'
+        [[ "$(wc -l < "$SF_LOG")" -eq 1 ]] && pass || fail "failed org lookup allowed subsequent org operations"
+    done
+}
+
+test_permission_set_query_failure_stops_before_assignment() {
+    new_project query-failure
+    write_config '{"defaultOrgAlias":"cfg-org","permissionSets":["PermA"],"postSteps":["permsets"]}'
+    run_script env SF_FAIL_COMMAND='data query' bash "$SCRIPT" --post-steps-only
+    assert_exit 23
+    assert_contains "offline sf failure: data query"
+    ! grep -q '^org assign permset' "$SF_LOG" && pass || fail "failed query was treated as an empty assignment list"
+}
+
+test_dummy_users_only_receive_their_missing_permission_sets() {
+    new_project dummy-existing-permsets
+    mkdir -p "$PROJECT/data"
+    echo '{"records":[]}' > "$PROJECT/data/User.json"
+    echo '[]' > "$PROJECT/data/Plan.json"
+    write_config '{"defaultOrgAlias":"cfg-org","postSteps":["data"],"dummyDataPlan":"data/Plan.json","dummyUsers":{"file":"data/User.json","profileName":"Standard User","permissionSetAssignments":[{"permissionSets":["PermA","PermB"],"usernames":["first@example.test","second@example.test"]}]}}'
+    run_script env ASSIGNMENTS_JSON='{"status":0,"result":{"records":[{"PermissionSet":{"Name":"PermA"}}]}}' SECOND_ASSIGNMENTS_JSON='{"status":0,"result":{"records":[{"PermissionSet":{"Name":"PermB"}}]}}' bash "$SCRIPT" --post-steps-only
+    assert_exit 0
+    assert_logged_arguments sf org assign permset --target-org cfg-org --name PermB --on-behalf-of first@example.test --json
+    assert_logged_arguments sf org assign permset --target-org cfg-org --name PermA --on-behalf-of second@example.test --json
+    [[ "$(grep -c '^org assign permset' "$SF_LOG")" -eq 2 ]] && pass || fail "dummy users were not assigned individually"
+}
+
+test_permission_set_failed_json_status_is_not_ignored() {
+    new_project permset-json-failure
+    write_config '{"defaultOrgAlias":"cfg-org","permissionSets":["PermA"],"postSteps":["permsets"]}'
+    run_script env ASSIGN_RESPONSE='{"status":1,"message":"permission assignment denied"}' bash "$SCRIPT" --post-steps-only
+    assert_exit 1
+    assert_contains "permission assignment denied"
+    assert_not_contains "Scratch org setup completed successfully."
 }
 
 test_missing_dependency_blocks_setup_and_apply_is_explicit() {
@@ -804,7 +892,9 @@ test_no_color_disables_colour_and_cli_flag_wins() {
 test_icons_follow_locale() {
     new_project icons
     run_script env LC_ALL=en_US.UTF-8 bash "$SCRIPT" --dry-run --post-steps none
-    assert_contains "✔ Scratch org setup completed successfully."
+    assert_contains "+ Scratch org setup completed successfully."
+    assert_not_contains "✔"
+    assert_not_contains "▸"
     run_script env LC_ALL=C LC_CTYPE=C LANG=C bash "$SCRIPT" --dry-run --post-steps none
     assert_contains "+ Scratch org setup completed successfully."
     assert_not_contains "✔"
