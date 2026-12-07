@@ -1,41 +1,41 @@
 .profile {
     max-width: 60rem;
     margin: 0 auto;
-    padding: var(--a-spacing-6) var(--a-spacing-4) var(--a-spacing-16);
+    padding: var(--ax-space-24) var(--ax-space-16) var(--ax-space-64);
 }
 
 .profile > * {
     max-width: 40rem;
 }
 .heading {
-    margin: 0 0 var(--a-spacing-3);
+    margin: 0 0 var(--ax-space-12);
 }
 .lead,
 .hint {
-    margin: 0 0 var(--a-spacing-4);
-    color: var(--a-text-subtle);
+    margin: 0 0 var(--ax-space-16);
+    color: var(--ax-text-neutral-subtle);
 }
 .block {
-    margin: var(--a-spacing-4) 0 0;
+    margin: var(--ax-space-16) 0 0;
 }
 .placeholder {
-    margin: var(--a-spacing-4) 0 0;
-    padding: var(--a-spacing-4);
-    color: var(--a-text-subtle);
-    background: var(--a-surface-subtle);
-    border: 1px dashed var(--a-border-default);
-    border-radius: var(--a-border-radius-medium);
+    margin: var(--ax-space-16) 0 0;
+    padding: var(--ax-space-16);
+    color: var(--ax-text-neutral-subtle);
+    background: var(--ax-bg-neutral-soft);
+    border: 1px dashed var(--ax-border-neutral);
+    border-radius: var(--ax-radius-4);
 }
 .card {
-    margin-top: var(--a-spacing-6);
-    padding: var(--a-spacing-6);
+    margin-top: var(--ax-space-24);
+    padding: var(--ax-space-24);
 }
 .card-heading {
-    margin: 0 0 var(--a-spacing-1);
+    margin: 0 0 var(--ax-space-4);
 }
 .field {
-    margin-top: var(--a-spacing-4);
+    margin-top: var(--ax-space-16);
 }
 .actions {
-    margin-top: var(--a-spacing-6);
+    margin-top: var(--ax-space-24);
 }

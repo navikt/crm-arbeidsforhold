@@ -16,8 +16,20 @@ public with sharing class AAREG_AdminNavigationController {
     private static final String KIND_APP = 'app';
     private static final String KIND_DASHBOARD = 'dashboard';
     private static final String KIND_SETUP = 'url';
-    private static final Set<String> ADMIN_VIEWER = new Set<String>{ 'AAREG_Admin_Viewer' };
-    /** Permission sets in this package that grant each launchpad tab; keep in sync with the permission set metadata. */
+    // A permission set group's aggregate permission set carries the group's developer name.
+    private static final Set<String> ADMIN_VIEWER = new Set<String>{
+        'AAREG_Admin_Viewer',
+        'AAREG_Admin_Support',
+        'AAREG_Admin_Super_User',
+        'AAREG_Admin_Administrator',
+        'AAREG_Admin_Full',
+        'AAREG_Admin_Platforce'
+    };
+    private static final Set<String> ADMIN_PERMISSIONS_VIEWERS = new Set<String>{ 'AAREG_Admin_Access_Overview' };
+    static {
+        ADMIN_PERMISSIONS_VIEWERS.addAll(ADMIN_VIEWER);
+    }
+    /** Permission sets and permission set groups in this package that grant each launchpad tab; keep in sync with the metadata. */
     @TestVisible
     private static final Map<String, Set<String>> TAB_PERMISSION_SETS = new Map<String, Set<String>>{
         'AAREG_Admin_Access' => ADMIN_VIEWER,
@@ -25,7 +37,7 @@ public with sharing class AAREG_AdminNavigationController {
         'AAREG_Admin_Journey' => ADMIN_VIEWER,
         'AAREG_Admin_Metadata_Cleanup' => ADMIN_VIEWER,
         'AAREG_Admin_Monitor' => ADMIN_VIEWER,
-        'AAREG_Admin_Permissions' => new Set<String>{ 'AAREG_Admin_Viewer', 'AAREG_Admin_Access_Overview' },
+        'AAREG_Admin_Permissions' => ADMIN_PERMISSIONS_VIEWERS,
         'AAREG_Contact_Model' => new Set<String>{ 'AAREG_ContactModel_Admin' }
     };
 

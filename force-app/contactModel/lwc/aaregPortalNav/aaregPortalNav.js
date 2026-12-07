@@ -4,6 +4,7 @@ import basePath from '@salesforce/community/basePath';
 import getPortal from '@salesforce/apex/AAREG_EntryPortalController.getPortal';
 import { getPortalEnabled } from 'c/aaregPortalFlag';
 import { ROLES, buildTrail, clearContext, readContext, rememberContext } from 'c/aaregPortalContext';
+import { loadAkselStyles } from 'c/aaregAkselStyles';
 
 const formatNumber = (value) => (value ?? '').replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
 
@@ -48,6 +49,9 @@ export default class AaregPortalNav extends NavigationMixin(LightningElement) {
         const pilotEnabled = flagResult.status === 'fulfilled' && flagResult.value;
         this.enabled = pilotEnabled && Boolean(portal?.enabled);
         this.navigationError = pilotEnabled && !portal?.enabled;
+        if (this.enabled) {
+            loadAkselStyles(this);
+        }
         this.organization = portal?.organization ?? undefined;
         this.alignWithServer();
         this.refresh();
