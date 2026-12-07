@@ -34,6 +34,7 @@ nav:
           - Forbetringsforslag og målmodell: architecture/forbetringsforslag-og-malmodell.md
           - Kontaktmodell:
                 - Oversikt: architecture/kontaktmodell/README.md
+                - Relasjonar, roller og flyt: architecture/kontaktmodell/samla-diagram.md
                 - Utrulling og tilbakerulling: architecture/kontaktmodell/utrulling.md
                 - Produksjonsisolering: architecture/kontaktmodell/produksjonsisolering.md
                 - Inngangsportal og rollesider: architecture/kontaktmodell/inngangsportal.md
