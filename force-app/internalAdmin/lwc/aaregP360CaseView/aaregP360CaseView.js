@@ -23,7 +23,7 @@ export default class AaregP360CaseView extends LightningElement {
     error;
     downloadError;
     loading = true;
-    downloading;
+    downloading = false;
     loadSequence = 0;
     downloadSequence = 0;
 
@@ -52,7 +52,7 @@ export default class AaregP360CaseView extends LightningElement {
         this.loading = true;
         this.error = undefined;
         this.downloadError = undefined;
-        this.downloading = undefined;
+        this.downloading = false;
         this.view = undefined;
         if (!recordId) {
             this.loading = false;
@@ -79,6 +79,9 @@ export default class AaregP360CaseView extends LightningElement {
     }
 
     async handleDownload(event) {
+        if (this.downloading) {
+            return;
+        }
         const { documentNumber, recno } = event.currentTarget.dataset;
         const recordId = this.recordId;
         const loadSequence = this.loadSequence;
@@ -88,7 +91,7 @@ export default class AaregP360CaseView extends LightningElement {
             loadSequence === this.loadSequence &&
             downloadSequence === this.downloadSequence;
         this.downloadError = undefined;
-        this.downloading = recno;
+        this.downloading = true;
         try {
             const file = await downloadFile({ recordId, documentNumber, fileRecno: recno });
             if (!isCurrentDownload()) {
@@ -110,7 +113,7 @@ export default class AaregP360CaseView extends LightningElement {
             }
         } finally {
             if (isCurrentDownload()) {
-                this.downloading = undefined;
+                this.downloading = false;
             }
         }
     }
@@ -148,7 +151,7 @@ export default class AaregP360CaseView extends LightningElement {
                 versionText: file.version ? `v${file.version}` : '',
                 canDownload,
                 downloadLabel: `Last ned ${file.title || 'fil'}`,
-                isDownloading: this.downloading === file.recno
+                isDownloading: this.downloading
             }))
         }));
     }

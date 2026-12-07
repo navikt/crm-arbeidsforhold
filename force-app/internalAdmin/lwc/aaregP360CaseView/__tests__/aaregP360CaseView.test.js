@@ -172,6 +172,65 @@ describe('c-aareg-p360-case-view', () => {
         anchorClick.mockRestore();
     });
 
+    it('does not invalidate a pending download when another file is clicked', async () => {
+        getCaseView.mockResolvedValue({
+            ...LIVE_VIEW,
+            documents: [
+                {
+                    ...LIVE_VIEW.documents[0],
+                    files: [
+                        ...LIVE_VIEW.documents[0].files,
+                        {
+                            recno: '310993',
+                            title: 'Vedlegg',
+                            format: 'PDF',
+                            version: 1,
+                            relationType: 'Vedlegg'
+                        }
+                    ]
+                }
+            ]
+        });
+        const pendingDownloads = [];
+        downloadFile.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    pendingDownloads.push(resolve);
+                })
+        );
+        URL.createObjectURL = jest.fn(() => 'blob:p360');
+        URL.revokeObjectURL = jest.fn();
+        const anchorClick = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        const element = mount();
+        await flush();
+
+        element.shadowRoot.querySelector('lightning-button-icon').click();
+        await flush();
+        const buttons = [...element.shadowRoot.querySelectorAll('lightning-button-icon')];
+        const allButtonsDisabledWhileDownloading = buttons.every((button) => button.disabled);
+        buttons[1].click();
+        await flush();
+        const requestCountWhileFirstDownloadIsPending = downloadFile.mock.calls.length;
+
+        pendingDownloads[0]({
+            fileName: 'Søknad.pdf',
+            contentType: 'application/pdf',
+            base64Data: 'JVBERg=='
+        });
+        await flush();
+        const firstDownloadWasSaved = URL.createObjectURL.mock.calls.length === 1;
+        if (pendingDownloads[1]) {
+            pendingDownloads[1]({ errorMessage: 'A later request must not replace the first download.' });
+        }
+        await flush();
+
+        expect(allButtonsDisabledWhileDownloading).toBe(true);
+        expect(requestCountWhileFirstDownloadIsPending).toBe(1);
+        expect(firstDownloadWasSaved).toBe(true);
+        expect(anchorClick).toHaveBeenCalledTimes(1);
+        anchorClick.mockRestore();
+    });
+
     it('shows the reason when a download is refused', async () => {
         getCaseView.mockResolvedValue(LIVE_VIEW);
         downloadFile.mockResolvedValue({ errorMessage: 'Dokumentet høyrer ikkje til saka.' });

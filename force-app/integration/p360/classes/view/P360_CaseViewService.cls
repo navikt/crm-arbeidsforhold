@@ -622,8 +622,19 @@ public with sharing class P360_CaseViewService {
     }
 
     private static Date dateOf(Object value) {
-        Datetime parsed = dateTimeOf(value);
-        return parsed == null ? null : parsed.date();
+        String raw = text(value);
+        if (String.isBlank(raw)) {
+            return null;
+        }
+        Matcher matcher = P360_DATETIME.matcher(raw);
+        if (!matcher.matches()) {
+            return null;
+        }
+        try {
+            return Date.valueOf(matcher.group(1).substring(0, 10));
+        } catch (Exception error) {
+            return null;
+        }
     }
 
     /**

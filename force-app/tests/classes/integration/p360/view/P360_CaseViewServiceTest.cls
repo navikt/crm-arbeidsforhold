@@ -93,6 +93,27 @@ private class P360_CaseViewServiceTest {
     }
 
     /**
+     * Verifies that a P360 document's calendar date is stable for a UTC viewer.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void p360DocumentDateIsStableForUtcViewer() {
+        answeringWithCaseAndDocuments();
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+        update as system new User(Id = viewer.Id, TimeZoneSidKey = 'GMT');
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual(Date.newInstance(2026, 12, 3), view.documents[0].documentDate);
+    }
+
+    /**
      * Verifies that the stored fallback timestamp includes changes to related records.
      *
      * @since 2026-12-07
