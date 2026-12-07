@@ -49,6 +49,24 @@ export async function resolveDecisionAvailability(applications, getDecisionPDFs)
     });
 }
 
+export async function applyApplicationCopies(applications, getApplicationCopyUrls) {
+    const rows = applications || [];
+    let copyUrlsByApplicationId = {};
+    if (rows.length > 0) {
+        try {
+            copyUrlsByApplicationId =
+                (await getApplicationCopyUrls({ applicationIds: rows.map((application) => application.Id) })) || {};
+        } catch (error) {
+            copyUrlsByApplicationId = {};
+        }
+    }
+
+    return rows.map((application) => {
+        const url = copyUrlsByApplicationId[application.Id] || null;
+        return { ...application, copyUrl: url, disableCopy: !url };
+    });
+}
+
 export function buildDecisionUrl(siteOrigin, urlPath) {
     if (siteOrigin === 'https://navdialog--sit2.sandbox.my.site.com') {
         return siteOrigin + '/aaregisteret' + urlPath;

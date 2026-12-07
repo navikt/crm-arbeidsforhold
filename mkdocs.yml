@@ -71,6 +71,7 @@ nav:
                 - Overordna rammeverk: integrations/p360/overordnet-rammeverk.md
                 - Steg for steg: integrations/p360/steg-for-steg-gjennomgang.md
                 - Frå innsending til arkivjobb: integrations/p360/kodegjennomgang.md
+                - Snapshot, kundekopi og arkivflyt: integrations/p360/innsending-snapshot-og-arkivflyt.md
                 - Inngangar og sideeffektar: integrations/p360/kartlegging-av-dagens-flytar.md
                 - Verifikasjonsplan: integrations/p360/inngangar-og-verifikasjonsplan.md
                 - Lagdelt struktur og namnestandard: integrations/p360/lagdelt-struktur-og-namnestandard.md
@@ -80,6 +81,10 @@ nav:
                 - SIF RPC-forståing: integrations/p360/sif-rpc-forstaelse.md
                 - SIF RPC-operasjonar: integrations/p360/sif-rpc-operasjonar.md
                 - SIF RPC-kontraktsoppslag: integrations/p360/sif-rpc-kontrakt-oppslag.md
+                - PDF og arkivformat: integrations/p360/pdf-og-arkivformat.md
+                - Felles brevmal og dokumentkjelde: integrations/p360/brevmal-og-dokumentkjelde.md
+                - Aktivering, brytarar og migrering: integrations/p360/aktivering-og-migrering.md
+                - Credentials og callout: integrations/p360/credentials-og-callout.md
                 - Scratch-org brukarguide: integrations/p360/scratch-brukarguide.md
                 - Scratch-kontrakttest og interne val: integrations/p360/scratch-kontrakttest-og-interne-val.md
                 - Mock-flyt for brukartest: integrations/p360/user-testing-guide.md
@@ -138,6 +143,9 @@ nav:
                 - Promotering: operations/workflows/helper_promotion.md
           - Gjenbrukbar scratch-org i CI: operations/reusable-scratch-org-validation.md
           - Metadataopprydding: operations/salesforce-metadata-cleanup-runbook.md
+          - Sletting av AAREG_decisionPDF: operations/aareg-decisionpdf-sletting-runbook.md
+          - P360-oppsett i SIT2: operations/p360-sit2-oppsett-runbook.md
+          - P360-oppsett i produksjon: operations/p360-prod-oppsett-runbook.md
           - Utrulling av Aa-registeret-nettstaden: operations/utrulling-aaregisteret-nettstad.md
           - Utrulling av kontaktmodellen: operations/utrulling-kontaktmodell.md
           - Feilrapport kontaktkopling: operations/feilrapport-kontaktkopling-ved-innsending.md

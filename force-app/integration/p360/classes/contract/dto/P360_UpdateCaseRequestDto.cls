@@ -39,6 +39,9 @@ public class P360_UpdateCaseRequestDto {
     /** Whether the case is stored on paper. */
     public Boolean filedOnPaper;
 
+    /** NAV ident of the new responsible person; null leaves the responsible person unchanged. */
+    public String responsiblePersonIdNumber;
+
     /** Explicitly removes the responsible person when true. */
     public Boolean removeResponsiblePerson;
 

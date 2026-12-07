@@ -13,6 +13,7 @@ classes/
   adapter/
   client/
   mapper/
+  document/
   contract/
     dto/
   exception/
@@ -44,6 +45,10 @@ Handterer låg-nivå transport mot P360 RPC.
 ### mapper
 
 Transformerer mellom intern modell og P360-kontrakt.
+
+### document
+
+Byggjer lesbare, tilgjengelege HTML-dokument (bokmål) for søknad, endringssøknad, vedtak og avtale via `P360_HtmlDocument`. Alle verdiar blir escapa, og rik tekst går gjennom ei allowlist-sanering. P360 skal konvertere HTML til arkivformat; Salesforce genererer ikkje PDF.
 
 ### contract
 

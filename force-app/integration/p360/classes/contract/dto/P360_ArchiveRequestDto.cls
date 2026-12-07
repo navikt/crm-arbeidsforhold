@@ -21,4 +21,7 @@ public class P360_ArchiveRequestDto {
 
     /** CreateDocument parameters; the case number is filled from CreateCase when blank. */
     public P360_CreateDocumentRequestDto createDocument;
+
+    /** UpdateCase parameters for a case change without a document; used only when CreateDocument is null. */
+    public P360_UpdateCaseRequestDto updateCase;
 }
