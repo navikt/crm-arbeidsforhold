@@ -54,9 +54,11 @@ Kvart steg er ei eiga avgjerd. Steg 3–5 krev migreringa i
 1. Installer pakka med begge brytarane av. Kontroller at innsending, vedtak og avtale verkar som før.
 2. Set opp P360-tilkoplinga etter [SIT2-runbooken](../../operations/p360-sit2-oppsett-runbook.md) eller
    [produksjonsrunbooken](../../operations/p360-prod-oppsett-runbook.md). Røyktest med `CaseService/Ping`.
-3. Legg migreringsjobbar i kø for alle innsende søknader, sorterte på innsendingsdato.
-4. Slå på `P360_Archive_Processing`. Migreringsjobbane køyrer éi søknadskjede om gongen. Nye jobbar blir lagde i kø,
-   men haldne att.
+3. Set `Migration_Cutoff__c` på org-standarden til første dato som ikkje skal migrerast. Køyr migreringsbatchen for
+   hendingar før cutoff, sorterte på innsendingsdato.
+4. Slå på `P360_Archive_Processing`. Migreringsjobbane fullfører éi søknadskjede om gongen. Nye jobbar blir lagde i
+   kø, men haldne att. Ei kjede i `Manual Review` stoppar berre seg sjølv; ei kjede som står i `In Progress` eller
+   ventar på nytt forsøk, held seinare kjeder att.
 5. Når migreringa er ferdig og kontrollert, marker henne som ferdig. Nye jobbar blir då sende i køyrekkjefølgje.
 6. Slå på `AAREG_Customer_Letter_Copies`. Kontroller kopiane og vedtaks-PDF-en i portalen.
 7. I ein seinare release: slett `AAREG_decisionPDF` og `DecisionController` etter
@@ -86,3 +88,14 @@ Testane set brytarane med `P360_TestDataFactory.setArchiveProcessingEnabled` og
 Felt og tekstar i søknads-, vedtaks- og avtalebreva kan styrast med Custom Metadata utan kodeendring.
 Utan konfigurasjon blir breva like som før. Sjå [Brevkonfigurasjon](brevkonfigurasjon.md) for felt, variantar og
 endringsprosedyre. Ein ugyldig brevkonfigurasjon sender aldri noko til P360; arkivjobben går til `Manual Review`.
+
+## Migrering
+
+Steg 3–5 i rekkjefølgja over er skildra i [Migrering av eksisterande saker til P360](migrering.md). Der står utval,
+fast cutoff, sekvensnøkkel, prosedyre, handtering av stoppa kjeder og rollback. Migreringsjobbane blir arkiverte éin
+om gongen per søknadskjede, og ei kjede blir fullført før neste startar, med `Manual Review` som dokumentert
+`stop_chain`-unntak.
+
+Så lenge `P360_Integration_Setting__c.Migration_Completed__c` ikkje er sett, blir nye jobbar haldne att.
+`Migration_Cutoff__c` avgrensar migreringsjobbar og skal stå uendra gjennom alle reruns. Set migreringsmerket i orgar
+som ikkje skal migrere, til dømes scratch-orgar, før arkiveringa blir testa.

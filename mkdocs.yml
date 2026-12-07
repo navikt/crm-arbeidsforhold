@@ -86,6 +86,7 @@ nav:
                 - Felles brevmal og dokumentkjelde: integrations/p360/brevmal-og-dokumentkjelde.md
                 - Brevkonfigurasjon: integrations/p360/brevkonfigurasjon.md
                 - Aktivering, brytarar og migrering: integrations/p360/aktivering-og-migrering.md
+                - Migrering til P360: integrations/p360/migrering.md
                 - Credentials og callout: integrations/p360/credentials-og-callout.md
                 - Scratch-org brukarguide: integrations/p360/scratch-brukarguide.md
                 - Scratch-kontrakttest og interne val: integrations/p360/scratch-kontrakttest-og-interne-val.md

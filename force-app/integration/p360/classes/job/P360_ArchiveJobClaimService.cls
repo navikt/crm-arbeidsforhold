@@ -13,6 +13,10 @@ public with sharing class P360_ArchiveJobClaimService {
      * Claims up to `batchSize` eligible jobs (new Pending jobs, or Failed jobs whose next attempt is due)
      * into In Progress with a fresh lease, and increments their attempt count.
      *
+     * Until `P360_Integration_Setting__c.Migration_Completed__c` is true, only migration jobs are claimed and all
+     * other jobs are held. Migration jobs advance one access-request chain at a time in `Sequence_Key__c` order.
+     * A head in Manual Review stops its own chain but allows the next chain to proceed.
+     *
      * @param batchSize Maximum number of jobs to claim in this call; null or non-positive values claim no jobs.
      * @return Ids of the jobs that were claimed, in claim order.
      * @since 2026-10
@@ -27,13 +31,15 @@ public with sharing class P360_ArchiveJobClaimService {
 
         DateTime now = System.now();
 
-        List<P360_Archive_Job__c> claimable = [
-            SELECT Id, Attempt_Count__c
-            FROM P360_Archive_Job__c
-            WHERE Status__c = 'Pending' OR (Status__c = 'Failed' AND Next_Attempt_Date__c <= :now)
-            ORDER BY Queued_Date__c ASC
-            LIMIT :batchSize
-        ];
+        List<P360_Archive_Job__c> claimable = isMigrationCompleted()
+            ? [
+                  SELECT Id, Attempt_Count__c
+                  FROM P360_Archive_Job__c
+                  WHERE Status__c = 'Pending' OR (Status__c = 'Failed' AND Next_Attempt_Date__c <= :now)
+                  ORDER BY Queued_Date__c ASC
+                  LIMIT :batchSize
+              ]
+            : nextMigrationJobs(now);
 
         if (claimable.isEmpty()) {
             return new List<Id>();
@@ -59,5 +65,40 @@ public with sharing class P360_ArchiveJobClaimService {
             claimedIds.add(job.Id);
         }
         return claimedIds;
+    }
+
+    private static Boolean isMigrationCompleted() {
+        return P360_Integration_Setting__c.getOrgDefaults().Migration_Completed__c == true;
+    }
+
+    // Only the earliest unfinished chain advances; Manual Review is the explicit stop_chain exception.
+    private static List<P360_Archive_Job__c> nextMigrationJobs(DateTime now) {
+        Set<Id> seenChains = new Set<Id>();
+        List<P360_Archive_Job__c> heads = new List<P360_Archive_Job__c>();
+        for (P360_Archive_Job__c job : [
+            SELECT Id, Attempt_Count__c, Access_Request__c, Status__c, Next_Attempt_Date__c
+            FROM P360_Archive_Job__c
+            WHERE Is_Migration__c = TRUE AND Status__c != 'Succeeded'
+            ORDER BY Sequence_Key__c ASC, Queued_Date__c ASC, Id ASC
+        ]) {
+            Id chain = job.Access_Request__c == null ? job.Id : job.Access_Request__c;
+            if (!seenChains.add(chain)) {
+                continue;
+            }
+            if (job.Status__c == 'Manual Review') {
+                continue;
+            }
+            Boolean due =
+                job.Status__c == 'Pending' ||
+                (job.Status__c == 'Failed' &&
+                job.Next_Attempt_Date__c != null &&
+                job.Next_Attempt_Date__c <= now);
+            if (!due) {
+                return heads;
+            }
+            heads.add(job);
+            break;
+        }
+        return heads;
     }
 }

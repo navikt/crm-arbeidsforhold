@@ -12,6 +12,15 @@ private class P360_ArchiveJobWorkerTest {
     }
 
     /**
+     * These tests cover archiving after the P360 migration, so the migration is marked as completed.
+     */
+    @TestSetup
+    static void markMigrationCompleted() {
+        P360_TestDataFactory.setMigrationCompleted(true);
+        P360_TestDataFactory.setMigrationCutoffDate(Date.today().addDays(1));
+    }
+
+    /**
      * Verifies that the processing user can persist the timestamp required by the worker.
      *
      * @since 2026-11
@@ -85,7 +94,8 @@ private class P360_ArchiveJobWorkerTest {
     @IsTest
     static void submittedApplicationIsArchivedThroughConfiguredRpcClient() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
-        insert as system new P360_Integration_Setting__c(
+        upsert as system new P360_Integration_Setting__c(
+            Id = P360_Integration_Setting__c.getOrgDefaults().Id,
             SetupOwnerId = UserInfo.getOrganizationId(),
             Rpc_Client_Class__c = 'P360_CapturingRpcClient',
             External_System__c = 'Scratch P360'
@@ -664,6 +674,151 @@ private class P360_ArchiveJobWorkerTest {
     }
 
     /**
+     * Verifies that a migration regenerates even a snapshotted letter, adds the default note and includes saved PDFs.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void migratedApplicationRegeneratesSnapshotAndIncludesSavedPdf() {
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountName__c = 'Fylke',
+            OrganizationNumber__c = '929882989',
+            ApplicationSubmittedDate__c = Date.newInstance(2024, 1, 1)
+        );
+        System.runAs(processingUser) {
+            insert as system application;
+        }
+        insertAttachment(application.Id, 10);
+        Id jobId = queueJob(processingUser, accessRequest.Id, application.Id, 'corr-migrated-application');
+        insert as system new ContentVersion(
+            Title = 'Saved application PDF',
+            PathOnClient = 'saved-application.pdf',
+            VersionData = Blob.valueOf('saved pdf'),
+            FirstPublishLocationId = application.Id,
+            LetterKind__c = 'APPLICATION'
+        );
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'MigratedApplicationTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Migrert søknad',
+                Variants__c = AAREG_LetterLayout.VARIANT_MIGRATION
+            )
+        };
+        update as system new P360_Archive_Job__c(
+            Id = jobId,
+            Is_Migration__c = true,
+            Sequence_Key__c = '20240101|' + accessRequest.Id + '|20240101|1|' + application.Id
+        );
+
+        System.Test.startTest();
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            'Succeeded',
+            [SELECT Status__c FROM P360_Archive_Job__c WHERE Id = :jobId WITH SYSTEM_MODE].Status__c
+        );
+        List<Object> files = (List<Object>) P360_CapturingRpcClient.parameter(1).get('Files');
+        Map<String, Object> letter = (Map<String, Object>) files[0];
+        System.Assert.areEqual('Migrert søknad', letter.get('Title'));
+        String html = EncodingUtil.base64Decode((String) letter.get('Base64Data')).toString();
+        System.Assert.isTrue(
+            html.contains('Migrert frå Salesforce ' + P360_HtmlDocument.formatValue(Date.today().addDays(1))),
+            'The default migration note must use the fixed cutoff date.'
+        );
+        System.Assert.areEqual(3, files.size(), 'The migration must include both current attachments and saved PDFs.');
+        Set<String> attachmentTitles = new Set<String>();
+        for (Integer index = 1; index < files.size(); index++) {
+            attachmentTitles.add((String) ((Map<String, Object>) files[index]).get('Title'));
+        }
+        System.Assert.isTrue(attachmentTitles.contains('large attachment'));
+        System.Assert.isTrue(attachmentTitles.contains('Saved application PDF'));
+    }
+
+    /**
+     * A completed migrated decision without a decision date uses its creation date as the P360 document date.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void migratedDecisionWithoutDecisionDateUsesCreatedDate() {
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = '26/00042');
+        Application_Decision__c decision = insertDecision(accessRequest.Id);
+        update as system new Application_Decision__c(Id = decision.Id, Decision_date__c = null);
+        Application_Decision__c savedDecision = [
+            SELECT CreatedDate
+            FROM Application_Decision__c
+            WHERE Id = :decision.Id
+            WITH SYSTEM_MODE
+        ];
+        Id jobId = queueDecisionJob(accessRequest.Id, decision.Id);
+        update as system new P360_Archive_Job__c(
+            Id = jobId,
+            Is_Migration__c = true,
+            Sequence_Key__c = '20240101|' +
+                accessRequest.Id +
+                '|' +
+                String.valueOf(savedDecision.CreatedDate.date()).remove('-') +
+                '|2|' +
+                decision.Id
+        );
+
+        System.Test.startTest();
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            String.valueOf(savedDecision.CreatedDate.date()),
+            P360_CapturingRpcClient.parameter(0).get('DocumentDate'),
+            'The outgoing document date must match the batch historical fallback.'
+        );
+    }
+
+    /**
+     * A migrated termination without a cancellation date uses LastModifiedDate; live letters keep today's fallback.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void migratedTerminationWithoutCancellationDateUsesLastModifiedDate() {
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        Agreement__c agreement = new Agreement__c(Access_Request__c = accessRequest.Id, Status__c = 'Deactivated');
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        insert as system agreement;
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        Agreement__c savedAgreement = [
+            SELECT Id, LastModifiedDate
+            FROM Agreement__c
+            WHERE Id = :agreement.Id
+            WITH SYSTEM_MODE
+        ];
+
+        AAREG_LetterDocuments.Letter migrationLetter = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
+            agreement.Id,
+            AAREG_LetterDocuments.archiveOptions(true)
+        );
+        AAREG_LetterDocuments.Letter liveLetter = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
+            agreement.Id,
+            AAREG_LetterDocuments.archiveOptions(false)
+        );
+
+        System.Assert.areEqual(savedAgreement.LastModifiedDate.date(), migrationLetter.documentDate);
+        System.Assert.areEqual(Date.today(), liveLetter.documentDate);
+    }
+
+    /**
      * Verifies that the P360 case created for the first archived application is reused by the next application
      * on the same access request, so a resubmission does not create a second case.
      *
@@ -943,6 +1098,74 @@ private class P360_ArchiveJobWorkerTest {
     }
 
     /**
+     * Verifies that a migrated decision is archived with the letter text configured for the MIGRATION variant, while
+     * a live decision keeps the default text.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void migratedDecisionUsesTheMigrationLetterText() {
+        AAREG_Letter_Element__mdt migrationTitle = new AAREG_Letter_Element__mdt(
+            DeveloperName = 'MigratedDecisionTitle',
+            Letter_Kind__c = 'DECISION',
+            Element_Key__c = 'decision.fileTitle',
+            Action__c = 'Override',
+            Is_Active__c = true,
+            Text__c = 'Migrert vedtak {decision.name}',
+            Variants__c = AAREG_LetterLayout.VARIANT_MIGRATION
+        );
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{ migrationTitle };
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = '26/00042');
+        Application_Decision__c migratedDecision = insertDecision(accessRequest.Id);
+        Application_Decision__c liveDecision = insertDecision(accessRequest.Id);
+        Id migrationJobId = queueDecisionJob(accessRequest.Id, migratedDecision.Id);
+        update as system new P360_Archive_Job__c(
+            Id = migrationJobId,
+            Is_Migration__c = true,
+            Sequence_Key__c = '20240101|migrated'
+        );
+        Id liveJobId = P360_ArchiveJobService.getOrCreateDecisionDocumentJob(
+                accessRequest.Id,
+                liveDecision.Id,
+                'corr-live-decision'
+            )
+            .Id;
+
+        System.Test.startTest();
+        System.runAs(processingUser) {
+            System.Assert.areEqual(2, P360_ArchiveJobClaimService.claimNextBatch(10).size(), 'Expected both jobs.');
+            new P360_ArchiveJobWorker(new Set<Id>{ liveJobId, migrationJobId }).execute(null);
+        }
+        System.Test.stopTest();
+
+        Map<Id, Application_Decision__c> decisions = new Map<Id, Application_Decision__c>(
+            [
+                SELECT Name
+                FROM Application_Decision__c
+                WHERE Id IN :new List<Id>{ migratedDecision.Id, liveDecision.Id }
+                WITH SYSTEM_MODE
+            ]
+        );
+        System.Assert.areEqual(
+            'Migrert vedtak ' + decisions.get(migratedDecision.Id).Name,
+            letterTitle(0),
+            'The migrated decision must use the MIGRATION text.'
+        );
+        System.Assert.areEqual(
+            'Vedtak ' + decisions.get(liveDecision.Id).Name,
+            letterTitle(1),
+            'A live decision must keep the default text.'
+        );
+    }
+
+    private static Object letterTitle(Integer requestIndex) {
+        List<Object> files = (List<Object>) P360_CapturingRpcClient.parameter(requestIndex).get('Files');
+        return ((Map<String, Object>) files[0]).get('Title');
+    }
+
+    /**
      * Verifies that a decision waits for the application's P360 case instead of creating a second case.
      *
      * @since 2026-11
@@ -1122,7 +1345,8 @@ private class P360_ArchiveJobWorkerTest {
 
     private static Access_Request__c capturingAccessRequest(User owner) {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
-        insert as system new P360_Integration_Setting__c(
+        upsert as system new P360_Integration_Setting__c(
+            Id = P360_Integration_Setting__c.getOrgDefaults().Id,
             SetupOwnerId = UserInfo.getOrganizationId(),
             Rpc_Client_Class__c = 'P360_CapturingRpcClient'
         );
@@ -1148,6 +1372,29 @@ private class P360_ArchiveJobWorkerTest {
                 Submission_Snapshot_Id__c = String.valueOf(snapshotId)
             );
         }
+        return jobId;
+    }
+
+    private static Id queueMigrationJob(
+        User processingUser,
+        Id accessRequestId,
+        Id applicationId,
+        String correlationId
+    ) {
+        Id jobId;
+        System.runAs(processingUser) {
+            jobId = P360_ArchiveJobService.getOrCreateApplicationDocumentJob(
+                    accessRequestId,
+                    applicationId,
+                    correlationId
+                )
+                .Id;
+        }
+        update as system new P360_Archive_Job__c(
+            Id = jobId,
+            Is_Migration__c = true,
+            Sequence_Key__c = '20240101|' + correlationId
+        );
         return jobId;
     }
 

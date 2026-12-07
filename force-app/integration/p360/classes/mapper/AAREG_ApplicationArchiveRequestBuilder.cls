@@ -1,8 +1,8 @@
 /**
  * Builds the complete P360 archive request for a submitted Aa-registeret application.
- * The document contains the readable application (or change application) as HTML, built by
- * {@link AAREG_LetterDocuments} from the same source as the customer PDF, followed by every current attachment linked
- * to the application.
+ * A submission job archives the letter and attachment versions frozen in its
+ * {@link AAREG_SubmissionSnapshotService} snapshot. Migration jobs always rebuild the current letter with the
+ * MIGRATION variant and include every current linked file, even when the job has a submission snapshot.
  * P360 stores the HTML as the production format and is responsible for converting it to the archive format. A new case is requested only when the access request has no P360 case number.
  *
  * Internal choices (configurable, pending confirmation by the P360 team): the external system defaults to
@@ -47,7 +47,8 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
     /**
      * Builds the archive request for one application document job.
      *
-     * @param job Archive job with `Application__c`, `Idempotency_Key__c` and `Correlation_Id__c`.
+     * @param job Archive job with `Application__c`, `Idempotency_Key__c`, `Correlation_Id__c` and either
+     *        `Submission_Snapshot_Id__c` or `Is_Migration__c`.
      * @return Archive request with CreateDocument and, for a new case, CreateCase parameters.
      * @throws P360_ContractException When the application cannot be read or the files exceed the inline limit.
      * @throws P360_MissingCodeTableMappingException When a P360 default value is not configured or readable.
@@ -75,40 +76,24 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
     }
 
     private P360_ArchiveRequestDto buildRequest(P360_Archive_Job__c job) {
-        if (
-            job == null ||
-            job.Application__c == null ||
-            String.isBlank(job.Idempotency_Key__c) ||
-            String.isBlank(job.Submission_Snapshot_Id__c)
-        ) {
+        if (job == null || job.Application__c == null || String.isBlank(job.Idempotency_Key__c)) {
             throw new P360_ContractException('Application archive job is incomplete.');
         }
-        List<Application__c> applications = new AAREG_LetterSourceReader().application(job.Application__c);
-        if (applications.isEmpty() || applications[0].Access_Request__c == null) {
-            throw new P360_ContractException('Application archive source is unavailable.');
+        ArchiveSource source;
+        if (job.Is_Migration__c == true) {
+            source = migrationSource(job);
+        } else if (String.isNotBlank(job.Submission_Snapshot_Id__c)) {
+            source = snapshotSource(job);
+        } else {
+            throw new P360_ContractException('Application archive job is incomplete.');
         }
-        Application__c application = applications[0];
-        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
-            application.Id,
-            snapshotId(job.Submission_Snapshot_Id__c)
-        );
+        Application__c application = source.application;
         String externalSystem = externalSystem();
         String existingCaseNumber = application.Access_Request__r.P360_Case_Number__c;
-        String title = snapshot.caseTitle;
-        String documentTitle = snapshot.archiveTitle;
-        Date documentDate = snapshot.documentDate;
-
-        List<AAREG_ApplicationFileToP360FileMapper.Input> files = new List<AAREG_ApplicationFileToP360FileMapper.Input>{
-            file(snapshot.letterTitle, 'html', EncodingUtil.base64Encode(Blob.valueOf(snapshot.archiveHtml)))
-        };
-        List<ContentVersion> attachments = new AAREG_LetterSourceReader()
-            .attachmentVersions(application.Id, snapshot.attachmentVersionIds);
-        if (attachments.size() != new Set<Id>(snapshot.attachmentVersionIds).size()) {
-            throw new P360_ContractException('Application submission attachments are unavailable.');
-        }
-        for (ContentVersion version : attachments) {
-            files.add(file(version.Title, version.FileExtension, EncodingUtil.base64Encode(version.VersionData)));
-        }
+        String title = source.caseTitle;
+        String documentTitle = source.archiveTitle;
+        Date documentDate = source.documentDate;
+        List<AAREG_ApplicationFileToP360FileMapper.Input> files = source.files;
         requireInlineSize(files);
 
         AAREG_ApplicationToP360DocumentMapper.Input documentInput = new AAREG_ApplicationToP360DocumentMapper.Input();
@@ -135,6 +120,76 @@ public with sharing class AAREG_ApplicationArchiveRequestBuilder {
             request.createCase = new AAREG_ApplicationToP360CaseMapper(codeTableService).mapToCreateCase(caseInput);
         }
         return request;
+    }
+
+    private static ArchiveSource snapshotSource(P360_Archive_Job__c job) {
+        Application__c application = application(job.Application__c);
+        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            snapshotId(job.Submission_Snapshot_Id__c)
+        );
+        ArchiveSource source = new ArchiveSource(application, snapshot.caseTitle, snapshot.archiveTitle);
+        source.documentDate = snapshot.documentDate;
+        source.files.add(
+            file(snapshot.letterTitle, 'html', EncodingUtil.base64Encode(Blob.valueOf(snapshot.archiveHtml)))
+        );
+        List<ContentVersion> attachments = new AAREG_LetterSourceReader()
+            .attachmentVersions(application.Id, snapshot.attachmentVersionIds);
+        if (attachments.size() != new Set<Id>(snapshot.attachmentVersionIds).size()) {
+            throw new P360_ContractException('Application submission attachments are unavailable.');
+        }
+        source.addAttachments(attachments);
+        return source;
+    }
+
+    private static ArchiveSource migrationSource(P360_Archive_Job__c job) {
+        if (job.Is_Migration__c != true) {
+            throw new P360_ContractException('Application archive job is incomplete.');
+        }
+        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.APPLICATION,
+            job.Application__c,
+            AAREG_LetterDocuments.archiveOptions(true)
+        );
+        if (letter == null || letter.application.Access_Request__c == null) {
+            throw new P360_ContractException('Application archive source is unavailable.');
+        }
+        ArchiveSource source = new ArchiveSource(letter.application, letter.caseTitle, letter.archiveTitle);
+        source.documentDate = letter.documentDate;
+        source.files.add(file(letter.title, 'html', EncodingUtil.base64Encode(letter.document.toBlob())));
+        source.addAttachments(new AAREG_LetterSourceReader().migrationAttachments(letter.application.Id));
+        return source;
+    }
+
+    private static Application__c application(Id applicationId) {
+        List<Application__c> applications = new AAREG_LetterSourceReader().application(applicationId);
+        if (applications.isEmpty() || applications[0].Access_Request__c == null) {
+            throw new P360_ContractException('Application archive source is unavailable.');
+        }
+        return applications[0];
+    }
+
+    /**
+     * The letter and files to archive: frozen at submission, or read live for a migrated application.
+     */
+    private class ArchiveSource {
+        final Application__c application;
+        final String caseTitle;
+        final String archiveTitle;
+        Date documentDate;
+        final List<AAREG_ApplicationFileToP360FileMapper.Input> files = new List<AAREG_ApplicationFileToP360FileMapper.Input>();
+
+        ArchiveSource(Application__c application, String caseTitle, String archiveTitle) {
+            this.application = application;
+            this.caseTitle = caseTitle;
+            this.archiveTitle = archiveTitle;
+        }
+
+        void addAttachments(List<ContentVersion> attachments) {
+            for (ContentVersion version : attachments) {
+                files.add(file(version.Title, version.FileExtension, EncodingUtil.base64Encode(version.VersionData)));
+            }
+        }
     }
 
     private static AAREG_OrganisationToP360ContactMapper.Input applicant(Application__c application) {
