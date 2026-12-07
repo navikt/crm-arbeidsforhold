@@ -114,6 +114,49 @@ private class P360_CaseViewServiceTest {
     }
 
     /**
+     * Falls back to stored data when P360 returns a document from another case.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void documentFromAnotherCaseIsNotExposed() {
+        Map<String, Object> foreignDocument = document(
+            '26/09999-1',
+            'Private document from another case',
+            'I',
+            'Inngåande'
+        );
+        foreignDocument.put('CaseNumber', '26/09999');
+        Map<String, Object> documentResult = new Map<String, Object>{
+            'Successful' => true,
+            'Documents' => new List<Object>{ document(CASE_NUMBER + '-1', 'Søknad', 'I', 'Inngåande'), foreignDocument }
+        };
+        P360_FakeSifServer p360 = P360_FakeSifServer.start()
+            .answer('CaseService/GetCases', 200, caseResponse(CASE_NUMBER))
+            .answer('DocumentService/GetDocuments', 200, JSON.serialize(documentResult));
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('SALESFORCE', view.source);
+        System.Assert.areEqual(
+            'P360 svarte med eit ukjent format. Viser lagra data frå Salesforce.',
+            view.fallbackReason
+        );
+        assertStoredData(view);
+        System.Assert.isFalse(JSON.serialize(view).contains('Private document from another case'));
+        System.Assert.areEqual(
+            new List<String>{ 'CaseService/GetCases', 'DocumentService/GetDocuments' },
+            p360.operations()
+        );
+    }
+
+    /**
      * Verifies that the stored fallback timestamp includes changes to related records.
      *
      * @since 2026-12-07
