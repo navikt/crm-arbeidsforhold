@@ -157,7 +157,7 @@ Representative område:
 
 Brukarflater er delte i:
 
-- `externalAccess/`, `externalApplication/`, `externalAgreement/`, `externalApplicationDecision/`: Experience Cloud og eksterne organisasjonar.
+- `externalAccess/`, `externalApplication/`, `externalAgreement/`: Experience Cloud og eksterne organisasjonar.
 - `internalApplication/`, `internalApplicationAgreement/`, `internalApplicationDecision/`, `internalApplication/`: interne saksbehandlarflater.
 - `main/default/lwc` og `main/default/flows`: felles eller historisk plasserte flater/automatiseringar.
 

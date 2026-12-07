@@ -33,6 +33,35 @@ public with sharing class P360_SifRequestSerializer {
         put(parameter, 'AccessGroup', request.accessGroup);
         put(parameter, 'ResponsibleEnterpriseNumber', request.responsibleEnterpriseNumber);
         put(parameter, 'Category', request.category);
+        put(parameter, 'ResponsiblePersonIdNumber', request.responsiblePersonIdNumber);
+        return envelope(parameter);
+    }
+
+    /**
+     * Serialises an UpdateCase request. Only non-null values are sent, so P360 leaves every other case field
+     * unchanged.
+     *
+     * @param request UpdateCase parameters with the case number or external id of the case to update.
+     * @return SIF RPC request body.
+     * @since 2026-12
+     */
+    public static String updateCase(P360_UpdateCaseRequestDto request) {
+        Map<String, Object> parameter = new Map<String, Object>();
+        put(parameter, 'ADContextUser', request.adContextUser);
+        put(parameter, 'CaseNumber', request.caseNumber);
+        put(parameter, 'ExternalId', externalId(request.externalId, request.externalSystem));
+        put(parameter, 'Title', request.title);
+        put(parameter, 'UnofficialTitle', request.unofficialTitle);
+        put(parameter, 'StartDate', formatDate(request.startDate));
+        put(parameter, 'Status', request.status);
+        put(parameter, 'JournalUnit', request.journalUnit);
+        put(parameter, 'SubArchive', request.subArchive);
+        put(parameter, 'FiledOnPaper', request.filedOnPaper);
+        put(parameter, 'ResponsiblePersonIdNumber', request.responsiblePersonIdNumber);
+        put(parameter, 'RemoveResponsiblePerson', request.removeResponsiblePerson);
+        put(parameter, 'SyncCaseContacts', request.syncCaseContacts);
+        put(parameter, 'SyncCaseEstates', request.syncCaseEstates);
+        put(parameter, 'SyncArchiveCodes', request.syncArchiveCodes);
         return envelope(parameter);
     }
 
@@ -58,7 +87,53 @@ public with sharing class P360_SifRequestSerializer {
         put(parameter, 'JournalDate', formatDate(request.journalDate));
         put(parameter, 'DispatchedDate', formatDate(request.dispatchedDate));
         put(parameter, 'Files', files(request.files));
+        put(parameter, 'Contacts', contacts(request.contacts));
+        put(parameter, 'UnregisteredContacts', unregisteredContacts(request.unregisteredContacts));
         return envelope(parameter);
+    }
+
+    private static List<Object> contacts(List<P360_ContactParameterDto> contacts) {
+        if (contacts == null || contacts.isEmpty()) {
+            return null;
+        }
+        List<Object> result = new List<Object>();
+        for (P360_ContactParameterDto contact : contacts) {
+            Map<String, Object> item = new Map<String, Object>();
+            put(item, 'ReferenceNumber', contact.referenceNumber);
+            put(item, 'ExternalId', contact.externalId);
+            put(item, 'Role', contact.role);
+            put(item, 'IsUnofficial', contact.isUnofficial);
+            put(item, 'DispatchChannel', contact.dispatchChannel);
+            result.add(item);
+        }
+        return result;
+    }
+
+    private static List<Object> unregisteredContacts(List<P360_UnregisteredContactParameterDto> contacts) {
+        if (contacts == null || contacts.isEmpty()) {
+            return null;
+        }
+        List<Object> result = new List<Object>();
+        for (P360_UnregisteredContactParameterDto contact : contacts) {
+            Map<String, Object> item = new Map<String, Object>();
+            put(item, 'Role', contact.role);
+            put(item, 'IsUnofficial', contact.isUnofficial);
+            put(item, 'DispatchChannel', contact.dispatchChannel);
+            put(item, 'ContactName', contact.contactName);
+            put(item, 'ContactCompanyName', contact.contactCompanyName);
+            put(item, 'ReferenceNumber', contact.referenceNumber);
+            put(item, 'Address', contact.address);
+            put(item, 'Country', contact.country);
+            put(item, 'State', contact.state);
+            put(item, 'ZipCode', contact.zipCode);
+            put(item, 'ZipPlace', contact.zipPlace);
+            put(item, 'Email', contact.email);
+            put(item, 'MobilePhone', contact.mobilePhone);
+            put(item, 'Phone', contact.phone);
+            put(item, 'Fax', contact.fax);
+            result.add(item);
+        }
+        return result;
     }
 
     private static List<Object> archiveCodes(List<P360_ClassCodeParameterDto> codes) {

@@ -34,6 +34,7 @@ Client-laget skal ikkje:
 ```text
 P360_IRpcClient.cls
 P360_RpcClient.cls
+P360_ConnectivityCheck.cls
 P360_RpcRequest.cls
 P360_RpcResponse.cls
 ```
@@ -59,14 +60,32 @@ P360_RpcRequest
 P360_RpcResponse
 ```
 
+## Transport
+
+`P360_RpcClient` sender `POST callout:<Named_Credential_Name__c>/<Service>/<Operation>`.
+Named Credential og External Credential set `Authorization`, `authkey` og `clientid`;
+klienten avviser kallarar som prøver å setje dei. `Send_Flat_Body__c` fjernar
+`parameter`-konvolutten for tenantar som krev flat body.
+
+`P360_ConnectivityCheck` er ein lesande røyktest for runbookane:
+
+```apex
+System.debug(LoggingLevel.ERROR, JSON.serialize(new P360_ConnectivityCheck().ping()));
+```
+
+Sjå [spec for HTTP-transport](../../../../../.github/specs/p360-rpc-http-transport.md).
+
 ## Feilhandtering
 
 Transportfeil skal kastast som definerte P360-exceptions, til dømes:
 
 ```text
-P360_TransportException
-P360_ConfigException
-P360_IntegrationException
+P360_ConfigException           manglande innstilling eller credential-tilgang
+P360_ContractException         ugyldig request
+P360_AuthenticationException   HTTP 401/403
+P360_TimeoutException          read timeout, ikkje automatisk retry
+P360_RetryableException        tilkoplingsfeil
+P360_TransportException        andre callout-feil
 ```
 
 ## Test
@@ -76,3 +95,7 @@ Testar og mocks for client-laget skal liggje under:
 ```text
 force-app/tests/classes/integration/p360/client/
 ```
+
+`P360_FakeSifServer` i `force-app/tests/classes/integration/p360/test/` er ein
+`HttpCalloutMock` for SIF. Ende-til-ende-scenario ligg i
+`force-app/tests/classes/integration/p360/e2e/P360_ArchiveEndToEndTest.cls`.

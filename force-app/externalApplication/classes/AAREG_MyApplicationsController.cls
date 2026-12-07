@@ -264,4 +264,37 @@ public with sharing class AAREG_MyApplicationsController {
     private static String translateStatusForTest(String status) {
         return translateStatus(status);
     }
+
+    /**
+     * Returns the download URLs of the customer copies of the given applications. Only copies filed on applications
+     * the running user can see are returned.
+     *
+     * @param applicationIds Applications to find copies for.
+     * @return Download URL per application id, for applications with a copy.
+     * @throws AuraHandledException When the copies cannot be read.
+     * @since December 2026
+     */
+    @AuraEnabled
+    public static Map<Id, String> getApplicationCopyUrls(List<Id> applicationIds) {
+        try {
+            return applicationIds == null
+                ? new Map<Id, String>()
+                : AAREG_CustomerLetterCopyService.downloadUrls(
+                      AAREG_LetterDocuments.Kind.APPLICATION,
+                      new Set<Id>(applicationIds)
+                  );
+        } catch (Exception e) {
+            throw new AuraHandledException('Error retrieving the application copies.');
+        }
+    }
+
+    /**
+     * Returns whether customer letter copies are enabled in this org.
+     *
+     * @return True when the customer letter copy feature is enabled.
+     */
+    @AuraEnabled
+    public static Boolean isCustomerLetterCopiesEnabled() {
+        return AAREG_CustomerLetterCopyGate.isEnabled();
+    }
 }

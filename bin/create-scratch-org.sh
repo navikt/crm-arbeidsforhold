@@ -170,11 +170,6 @@ init_output() {
         RESET=$'\033[0m'
     fi
 
-    if is_utf8_locale; then
-        ICON_OK="✔" ICON_FAIL="✖" ICON_WARN="⚠" ICON_STEP="▸" ICON_INFO="•" ICON_SKIP="○" ICON_UPDATE="↑" ICON_RULE="─"
-        SPINNER_FRAMES=("⠋" "⠙" "⠹" "⠸" "⠼" "⠴" "⠦" "⠧" "⠇" "⠏")
-    fi
-
     if [[ -t 1 && -z "${CI:-}" && "${TERM:-}" != "dumb" ]]; then
         INTERACTIVE=true
     fi
@@ -2433,12 +2428,16 @@ assign_permission_sets() {
         name_flags+=(--name "$permission_set")
     done
 
-    run_cmd sf org assign permset \
-        --target-org "$TARGET_ORG" \
-        "${name_flags[@]}" \
-        || error $? '"sf org assign permset" command failed.'
-
-    add_action "Assigned permission sets in $TARGET_ORG"
+    if [[ "$DRY_RUN" == "true" ]]; then
+        run_cmd sf org assign permset --target-org "$TARGET_ORG" "${name_flags[@]}" --json
+        return
+    fi
+    local org_json username
+    org_json="$(permission_set_json org display --target-org "$TARGET_ORG")" \
+        || error $? '"sf org display" command failed.'
+    username="$(jq -er '.result.username | strings | select(length > 0)' <<< "$org_json")" \
+        || error 1 'Could not resolve the permission-set assignee from the target org.'
+    assign_permset_to_users "${PERMISSION_SETS//,/ }" "$username"
 }
 
 import_dummy_data() {
@@ -2561,6 +2560,29 @@ import_dummy_users() {
     add_action "Imported $remaining dummy user(s) into $TARGET_ORG"
 }
 
+permission_set_json() {
+    local output json exit_code=0
+    output="$(sf "$@" --json 2>&1)" || exit_code=$?
+    json="$(sed -n '/^{/,$p' <<< "$output")"
+    if [[ "$exit_code" -ne 0 ]]; then
+        if [[ "$1 $2" == "org display" ]]; then
+            printf '%s\n' 'Org lookup failed; sensitive response omitted.' >&2
+        else
+            printf '%s\n' "$output" >&2
+        fi
+        return "$exit_code"
+    fi
+    if ! jq -e '.status == 0' <<< "$json" >/dev/null 2>&1; then
+        if [[ "$1 $2" == "org display" ]]; then
+            printf '%s\n' 'Org lookup returned invalid or failed JSON; sensitive response omitted.' >&2
+        else
+            printf '%s\n' "$output" >&2
+        fi
+        return 1
+    fi
+    printf '%s\n' "$json"
+}
+
 assign_permset_to_users() {
     local permset_list="$1"
     local username_list="$2"
@@ -2577,30 +2599,33 @@ assign_permset_to_users() {
     done
 
     if [[ "$DRY_RUN" == "true" ]]; then
-        echo "  ${YELLOW}[dry-run] Would run:${RESET} ${DIM}$(format_command sf org assign permset --target-org "$TARGET_ORG" "${name_flags[@]}" "${behalf_flags[@]}")${RESET}"
+        echo "  ${YELLOW}[dry-run] Would run:${RESET} ${DIM}$(format_command sf org assign permset --target-org "$TARGET_ORG" "${name_flags[@]}" "${behalf_flags[@]}" --json)${RESET}"
         return 0
     fi
 
-    local output
-    local exit_code=0
-    output="$(sf org assign permset --target-org "$TARGET_ORG" "${name_flags[@]}" "${behalf_flags[@]}" --json 2>&1 | sed -n '/^{/,$p')" || exit_code=$?
-
-    if [[ "$exit_code" -eq 0 ]]; then
-        success "Assigned [$permset_list] to: $username_list"
-        add_action "Assigned permission set(s) [$permset_list] to: $username_list"
-        return 0
-    fi
-
-    local non_duplicate_failures
-    non_duplicate_failures="$(echo "$output" | jq -r '[.result.failures[]?.message // empty] | map(select(contains("Duplicate PermissionSetAssignment") | not)) | length' 2>/dev/null || echo "1")"
-
-    if [[ "$non_duplicate_failures" == "0" ]]; then
-        skipped "Permission set(s) [$permset_list] already assigned to some/all of: $username_list. Skipping."
-        return 0
-    fi
-
-    indent_output "$output"
-    error "$exit_code" '"sf org assign permset" command failed for dummy users.'
+    local response existing username_literal
+    for username in $username_list; do
+        username_literal="$(jq -rn --arg value "$username" "$SOQL_STRING_JQ"' $value | soql_string')"
+        response="$(permission_set_json data query --target-org "$TARGET_ORG" \
+            --query "SELECT PermissionSet.Name FROM PermissionSetAssignment WHERE Assignee.Username = $username_literal AND PermissionSetGroupId = null")" \
+            || error $? '"sf data query" command failed while checking permission-set assignments.'
+        existing="$(jq -ce '.result.records | select(type == "array") | map(.PermissionSet.Name)' <<< "$response")" \
+            || error 1 'Permission-set assignment query returned no records array.'
+        name_flags=()
+        for name in $permset_list; do
+            if jq -e --arg name "$name" 'index($name) != null' <<< "$existing" >/dev/null; then
+                skipped "Already assigned: $name; skipping."
+            elif [[ " ${name_flags[*]-} " != *" --name $name "* ]]; then
+                name_flags+=(--name "$name")
+            fi
+        done
+        [[ "${#name_flags[@]}" -eq 0 ]] && continue
+        response="$(permission_set_json org assign permset --target-org "$TARGET_ORG" \
+            "${name_flags[@]}" --on-behalf-of "$username")" \
+            || error $? '"sf org assign permset" command failed.'
+        success "Assigned missing permission sets."
+        add_action "Assigned missing permission sets in $TARGET_ORG"
+    done
 }
 
 assign_dummy_user_permission_sets() {
