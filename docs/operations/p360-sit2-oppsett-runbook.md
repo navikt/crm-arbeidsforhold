@@ -98,6 +98,10 @@ sjå Named Credential.
 3. Tildel `P360 RPC Callout Access` til:
     - brukaren som køyrer den planlagde arkivjobben,
     - personen som køyrer røyktesten i steg 5.
+4. Når P360-saksvising i Arbeidsforhold Admin skal brukast, legg same principal
+   til `AAREG_Admin_P360_Read`. Settet ligg i admin-PSG-ane og gir dei
+   innlogga brukarane principal-tilgang utan å tildele dei
+   `P360_RPC_Callout_Access`.
 
 ## 4. Integrasjonsinnstilling
 

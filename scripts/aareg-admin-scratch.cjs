@@ -9,7 +9,7 @@ const { sfInvocation } = require('./p360-scratch-contract.cjs');
 const { ScratchTargetError, verifyScratchTarget } = require('./scratch-target.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const MODES = ['verify', 'test', 'testlab', 'seed', 'reset', 'inspect'];
+const MODES = ['verify', 'test', 'testlab', 'seed', 'reset', 'inspect', 'p360-principal'];
 const TESTLAB_SCENARIOS = ['soknad-ny', 'p360-arkivert', 'p360-feila', 'p360-manuell', 'p360-utgatt-lease'];
 const TESTLAB_MARKER = 'AAREG_TESTLAB_RESULT=';
 const TESTLAB_BUNDLE = [
@@ -39,6 +39,11 @@ const ADMIN_TESTS = [
     'AAREG_AdminJourneyControllerTest'
 ];
 const PERMISSION_SETS = ['AAREG_Admin_Viewer'];
+const P360_PRINCIPAL_ACCESS = 'P360AaregIntegration-P360 AAREG System';
+const P360_PERMISSION_SET = path.join(
+    ROOT,
+    'force-app/internalAdmin/permissionsets/AAREG_Admin_P360_Read.permissionset-meta.xml'
+);
 
 class RunnerFailure extends Error {
     constructor(message, exitCode = 1) {
@@ -120,6 +125,68 @@ function createRunner({ runSf, log, workDirectory, expectedOrgId }) {
                 throw new RunnerFailure(`FAIL: ${name} could not be assigned to the scratch CLI user.`);
             }
             log(`Permission set assigned: ${name}`);
+        }
+    }
+
+    function deployP360PrincipalAccess() {
+        const source = fs.readFileSync(P360_PERMISSION_SET, 'utf8');
+        if (source.includes('<externalCredentialPrincipalAccesses>') || !source.includes('</PermissionSet>')) {
+            throw new RunnerFailure('STOP: P360 principal access must remain org-specific, outside package metadata.');
+        }
+
+        const directory = path.join(workDirectory, 'p360-principal');
+        const permissionSetsDirectory = path.join(directory, 'permissionsets');
+        fs.mkdirSync(permissionSetsDirectory, { recursive: true });
+        fs.writeFileSync(
+            path.join(directory, 'package.xml'),
+            [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<Package xmlns="http://soap.sforce.com/2006/04/metadata">',
+                '    <types><members>AAREG_Admin_P360_Read</members><name>PermissionSet</name></types>',
+                '    <version>68.0</version>',
+                '</Package>',
+                ''
+            ].join('\n')
+        );
+        fs.writeFileSync(
+            path.join(permissionSetsDirectory, 'AAREG_Admin_P360_Read.permissionset'),
+            source.replace(
+                '</PermissionSet>',
+                [
+                    '    <externalCredentialPrincipalAccesses>',
+                    '        <enabled>true</enabled>',
+                    `        <externalCredentialPrincipal>${P360_PRINCIPAL_ACCESS}</externalCredentialPrincipal>`,
+                    '    </externalCredentialPrincipalAccesses>',
+                    '</PermissionSet>'
+                ].join('\n')
+            )
+        );
+
+        for (const [extra, description] of [
+            [['--dry-run'], 'P360 principal access preview'],
+            [[], 'P360 principal access deploy']
+        ]) {
+            const result = runOnTarget([
+                'project',
+                'deploy',
+                'start',
+                '--metadata-dir',
+                directory,
+                ...extra,
+                '--target-org',
+                target,
+                '--test-level',
+                'NoTestRun',
+                '--wait',
+                '15',
+                '--json'
+            ]);
+            log(`${description}: ${JSON.stringify(summarize(result), null, 2)}`);
+            if (result.status !== 0 || result.result?.success !== true) {
+                throw new RunnerFailure(
+                    `FAIL: ${description} did not succeed. Review the deploy details and confirm the P360 External Credential principal exists in the scratch org.`
+                );
+            }
         }
     }
 
@@ -217,6 +284,10 @@ function createRunner({ runSf, log, workDirectory, expectedOrgId }) {
                 deployTestLab();
                 runTests(['AAREG_AdminTestLabTest']);
                 if (mode === 'seed') runTestLab(`seed('${scenario}')`);
+                return;
+            }
+            if (mode === 'p360-principal') {
+                deployP360PrincipalAccess();
                 return;
             }
             if (mode === 'reset' || mode === 'inspect') {

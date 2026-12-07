@@ -42,6 +42,12 @@ Factoryen brukes nå av workeren når ingen adapter er injisert. Standardkonstru
 
 Den returnerer `P360_IArchiveAdapter` gjennom `createArchiveAdapter()`.
 Valget flytter ikke forretningslogikk eller mapping inn i factoryen.
+
+`P360_CaseViewService` hentar RPC-klienten frå same factory gjennom
+`createRpcClient()`, slik at `Rpc_Client_Class__c` blir respektert også for
+oppslag og filnedlasting. Når mock-transport er slått på, feilar dette
+oppslaget lukka; det kan ikkje gå rundt mocken og bruke live HTTP-transport.
+
 Adapteren på `P360Test` kan kalle ein injisert klient, men standard
 `P360_RpcClient` kastar framleis ein kontrollert exception. Dette er ikkje
 ferdig live-transport. `P360_Archive_Processing` er ein separat
