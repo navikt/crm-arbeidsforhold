@@ -7,6 +7,10 @@
  */
 @IsTest
 private class P360_ArchiveJobWorkerTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     /**
      * Verifies that the processing user can persist the timestamp required by the worker.
      *

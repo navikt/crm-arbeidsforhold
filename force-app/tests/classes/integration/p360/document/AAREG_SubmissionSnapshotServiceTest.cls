@@ -262,6 +262,37 @@ private class AAREG_SubmissionSnapshotServiceTest {
     }
 
     /**
+     * Blocks a first submission when its configured file title depends on a case number not yet assigned by P360.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void blankResolvedTitleBlocksFirstSubmission() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'ApplicationTitleNeedsCaseNumber',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Søknad {caseNumber}'
+            )
+        };
+        Application__c application = createApplication();
+
+        try {
+            AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
+            System.Assert.fail('A blank file title must block the first submission.');
+        } catch (P360_ContractException error) {
+            System.Assert.isTrue(error.getMessage().contains('Letter configuration is invalid'));
+        }
+
+        System.Assert.areEqual(0, [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE]);
+    }
+
+    /**
      * Reports an earlier submission snapshot as superseded once the application is submitted again.
      *
      * @since 2026-12

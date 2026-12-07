@@ -11,6 +11,10 @@ private class AAREG_CustomerLetterCopyServiceTest {
     private static final String APPLICATION_KIND = AAREG_LetterDocuments.Kind.APPLICATION.name();
     private static final String TERMINATION_KIND = AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION.name();
 
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void applicationCopyIsSharedWithTheCustomerOnTheApplicationAndAccessRequest() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
