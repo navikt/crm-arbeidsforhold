@@ -374,10 +374,14 @@ public with sharing class AAREG_ApplicationArchiveDocument {
     private static String roleLabel(AAREG_LetterLayout layout, String role) {
         switch on role {
             when 'Submitter' {
-                return layout.text('contacts.role.Submitter', 'Innsender');
+                return layout.shows('contacts.role.Submitter')
+                    ? layout.text('contacts.role.Submitter', 'Innsender')
+                    : null;
             }
             when 'NotificationContact' {
-                return layout.text('contacts.role.NotificationContact', 'Varslingskontakt');
+                return layout.shows('contacts.role.NotificationContact')
+                    ? layout.text('contacts.role.NotificationContact', 'Varslingskontakt')
+                    : null;
             }
             when else {
                 return role;

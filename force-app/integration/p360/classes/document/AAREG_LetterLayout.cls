@@ -430,8 +430,12 @@ public with sharing class AAREG_LetterLayout {
      * @return New document.
      */
     public P360_HtmlDocument newDocument(String titleKey, String defaultTitle) {
-        return new P360_HtmlDocument(text(titleKey, defaultTitle))
+        P360_HtmlDocument document = new P360_HtmlDocument(text(titleKey, defaultTitle))
             .withMissingValue(text('letter.missingValue', P360_HtmlDocument.MISSING_VALUE));
+        if (!shows(titleKey)) {
+            document.withoutTitleHeading();
+        }
+        return document;
     }
 
     /**

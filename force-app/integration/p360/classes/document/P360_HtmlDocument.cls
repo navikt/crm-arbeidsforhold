@@ -85,6 +85,7 @@ public with sharing class P360_HtmlDocument {
     private String linkedLogoUrl;
     private final Set<Integer> archiveNoteIndexes = new Set<Integer>();
     private Boolean archiveNotesHidden = false;
+    private Boolean titleHeadingHidden = false;
     private String missingValueText = MISSING_VALUE;
 
     /**
@@ -201,6 +202,17 @@ public with sharing class P360_HtmlDocument {
      */
     public P360_HtmlDocument withoutArchiveNotes() {
         archiveNotesHidden = true;
+        return this;
+    }
+
+    /**
+     * Leaves the document title in the HTML head but omits its visible heading.
+     *
+     * @return This document.
+     * @since 2026-12
+     */
+    public P360_HtmlDocument withoutTitleHeading() {
+        titleHeadingHidden = true;
         return this;
     }
 
@@ -378,9 +390,7 @@ public with sharing class P360_HtmlDocument {
             STYLE +
             '</style></head><body>' +
             renderLetterhead(logoUrl) +
-            '<h1>' +
-            title +
-            '</h1>' +
+            (titleHeadingHidden ? '' : '<h1>' + title + '</h1>') +
             String.join(visibleBody(includeArchiveNotes), '') +
             '</body></html>';
     }

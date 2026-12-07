@@ -178,6 +178,16 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 'Letter configuration is invalid: application.fileTitle resolves to a blank value.'
             );
         }
+        if (channel == AAREG_LetterLayout.CHANNEL_P360 && String.isBlank(letter.caseTitle)) {
+            throw new P360_ContractException(
+                'Letter configuration is invalid: application.caseTitle resolves to a blank value.'
+            );
+        }
+        if (channel == AAREG_LetterLayout.CHANNEL_P360 && String.isBlank(letter.archiveTitle)) {
+            throw new P360_ContractException(
+                'Letter configuration is invalid: application.archiveTitle resolves to a blank value.'
+            );
+        }
         return letter;
     }
 

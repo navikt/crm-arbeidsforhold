@@ -56,6 +56,147 @@ private class AAREG_AgreementArchiveDocumentTest {
         }
     }
 
+    /**
+     * Hides configured agreement status values in agreement and termination documents.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void hiddenStatusLabelsAreOmittedFromAgreementAndTerminationDocuments() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideActiveAgreementStatus',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'agreement.status.active',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideDeactivatedAgreementStatus',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'agreement.status.deactivated',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideUnderReviewAgreementStatus',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'agreement.status.underReview',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideDeactivatedTerminationStatus',
+                Letter_Kind__c = 'AGREEMENT_TERMINATION',
+                Element_Key__c = 'agreement.status.deactivated',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'AgreementTitleUsesHiddenStatus',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'agreement.title',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Agreement {agreement.status}'
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'TerminationTitleUsesHiddenStatus',
+                Letter_Kind__c = 'AGREEMENT_TERMINATION',
+                Element_Key__c = 'termination.title',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Termination {agreement.status}'
+            )
+        };
+        Agreement__c activeAgreement = agreement();
+        Agreement__c deactivatedAgreement = agreement();
+        deactivatedAgreement.Status__c = 'Deactivated';
+        Agreement__c underReviewAgreement = agreement();
+        underReviewAgreement.Status__c = 'Under review';
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            List<String> documents = new List<String>{
+                AAREG_AgreementArchiveDocument.render(
+                        activeAgreement,
+                        new List<Application_Decision_Details__c>(),
+                        new List<RelatedContact__c>()
+                    )
+                    .render(),
+                AAREG_AgreementArchiveDocument.render(
+                        deactivatedAgreement,
+                        new List<Application_Decision_Details__c>(),
+                        new List<RelatedContact__c>()
+                    )
+                    .render(),
+                AAREG_AgreementArchiveDocument.render(
+                        underReviewAgreement,
+                        new List<Application_Decision_Details__c>(),
+                        new List<RelatedContact__c>()
+                    )
+                    .render(),
+                AAREG_AgreementArchiveDocument.renderTermination(deactivatedAgreement, Date.today()).render()
+            };
+            System.Test.stopTest();
+
+            for (String document : documents) {
+                System.Assert.isFalse(document.contains('<th scope="row">Status</th>'));
+                System.Assert.isFalse(document.contains('Aktiv'));
+                System.Assert.isFalse(document.contains('Deaktivert'));
+                System.Assert.isFalse(document.contains('Under revisjon'));
+            }
+        }
+    }
+
+    /**
+     * Hides only the configured contact role labels in agreement documents.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void hiddenContactRoleLabelsAreOmittedFromAgreementDocument() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideAgreementSubmitterRole',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'contacts.role.Submitter',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideAgreementNotificationRole',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'contacts.role.NotificationContact',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            )
+        };
+        RelatedContact__c submitter = new RelatedContact__c(Name = 'Ola Submitter', Role__c = 'Submitter');
+        RelatedContact__c notificationContact = new RelatedContact__c(
+            Name = 'Nina Notification',
+            Role__c = 'NotificationContact'
+        );
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            String document = AAREG_AgreementArchiveDocument.render(
+                    agreement(),
+                    new List<Application_Decision_Details__c>(),
+                    new List<RelatedContact__c>{ submitter, notificationContact }
+                )
+                .render();
+            System.Test.stopTest();
+
+            System.Assert.isFalse(document.contains('Innsender'));
+            System.Assert.isFalse(document.contains('Varslingskontakt'));
+            System.Assert.isTrue(document.contains('Ola Submitter'));
+            System.Assert.isTrue(document.contains('Nina Notification'));
+        }
+    }
+
     @IsTest
     static void fileTitleIdentifiesAgreement() {
         System.Assert.areEqual('Avtale A-0001', AAREG_AgreementArchiveDocument.fileTitle(agreement()));

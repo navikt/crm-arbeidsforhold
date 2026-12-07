@@ -65,6 +65,19 @@ public with sharing class AAREG_ApplicationDecisionPDFFileService {
 
             // With customer letters on, the decision letter uses the same HTML template that is archived in P360.
             Boolean sharedLetter = AAREG_CustomerLetterCopyGate.isEnabled();
+            if (sharedLetter) {
+                Id decisionRecordId = (Id) decisionId;
+                if (AAREG_LetterPdfController.canRead(decisionRecordId)) {
+                    AAREG_LetterDocuments.Letter customerLetter = AAREG_LetterDocuments.build(
+                        AAREG_LetterDocuments.Kind.DECISION,
+                        decisionRecordId,
+                        new AAREG_LetterDocuments.Options(AAREG_LetterLayout.CHANNEL_CUSTOMER)
+                    );
+                    if (customerLetter != null) {
+                        fileTitle = customerLetter.layout.text('decision.fileTitle', fileTitle);
+                    }
+                }
+            }
             Blob pdfBlob = sharedLetter
                 ? AAREG_LetterPdfController.renderPdf(AAREG_LetterDocuments.Kind.DECISION, decisionId)
                 : renderPreviousDecisionPdf(decisionId);

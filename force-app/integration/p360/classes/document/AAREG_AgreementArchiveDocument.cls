@@ -187,12 +187,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
             switch on sectionKey {
                 when 'agreement.summary' {
                     layout.fact(document, 'agreement.summary.agreement', 'Avtale', agreement.Name);
-                    layout.fact(
-                        document,
-                        'agreement.summary.status',
-                        'Status',
-                        statusLabel(layout, agreement.Status__c)
-                    );
+                    addStatusFact(layout, document, 'agreement.summary.status', agreement.Status__c);
                     layout.fact(
                         document,
                         'agreement.summary.created',
@@ -246,12 +241,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
                 }
                 when 'termination.summary' {
                     layout.fact(document, 'termination.summary.agreement', 'Avtale', agreement.Name);
-                    layout.fact(
-                        document,
-                        'termination.summary.status',
-                        'Status',
-                        statusLabel(layout, agreement.Status__c)
-                    );
+                    addStatusFact(layout, document, 'termination.summary.status', agreement.Status__c);
                     layout.fact(document, 'termination.summary.ended', 'Avsluttet', endDate);
                 }
                 when 'termination.party' {
@@ -346,18 +336,56 @@ public with sharing class AAREG_AgreementArchiveDocument {
     }
 
     private static String statusLabel(AAREG_LetterLayout layout, String status) {
+        String elementKey = statusElementKey(status);
+        if (elementKey == null) {
+            return status;
+        }
+        if (!layout.shows(elementKey)) {
+            return null;
+        }
+        String defaultLabel;
         switch on status {
             when 'Active' {
-                return layout.text('agreement.status.active', 'Aktiv');
+                defaultLabel = 'Aktiv';
             }
             when 'Deactivated' {
-                return layout.text('agreement.status.deactivated', 'Deaktivert');
+                defaultLabel = 'Deaktivert';
             }
             when 'Under review' {
-                return layout.text('agreement.status.underReview', 'Under revisjon');
+                defaultLabel = 'Under revisjon';
             }
             when else {
                 return status;
+            }
+        }
+        return layout.text(elementKey, defaultLabel);
+    }
+
+    private static void addStatusFact(
+        AAREG_LetterLayout layout,
+        P360_HtmlDocument document,
+        String elementKey,
+        String status
+    ) {
+        String statusLabelKey = statusElementKey(status);
+        if (statusLabelKey == null || layout.shows(statusLabelKey)) {
+            layout.fact(document, elementKey, 'Status', statusLabel(layout, status));
+        }
+    }
+
+    private static String statusElementKey(String status) {
+        switch on status {
+            when 'Active' {
+                return 'agreement.status.active';
+            }
+            when 'Deactivated' {
+                return 'agreement.status.deactivated';
+            }
+            when 'Under review' {
+                return 'agreement.status.underReview';
+            }
+            when else {
+                return null;
             }
         }
     }
