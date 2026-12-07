@@ -294,7 +294,7 @@ private class AAREG_LetterLayoutTest {
     @IsTest
     static void elementsForOtherLetterKindsOrExcludedVariantsAreIgnored() {
         AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
-            element('AgreementOnly', 'AGREEMENT', 'application.applicant', 'Override').hidden().record,
+            element('AgreementOnly', 'AGREEMENT', 'agreement.party', 'Override').hidden().record,
             element('NotForNew', 'APPLICATION', 'application.contact', 'Override')
                 .hidden()
                 .withExcludedVariants('NEW')
