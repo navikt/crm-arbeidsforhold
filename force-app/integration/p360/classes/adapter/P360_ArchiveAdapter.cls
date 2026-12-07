@@ -1,5 +1,6 @@
 /**
- * P360 archive adapter: files one document via SIF `CaseService/CreateCase` and `DocumentService/CreateDocument`.
+ * P360 archive adapter: files one document via SIF `CaseService/CreateCase` and `DocumentService/CreateDocument`,
+ * or updates an existing case via `CaseService/UpdateCase`.
  * A case is created first unless the document already names an existing case.
  * Transport, credentials and headers belong to the injected RPC client; P360 response details are not propagated.
  *
@@ -8,6 +9,8 @@
  * @group P360 Adapter
  */
 public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
+    private static final String UNKNOWN_RESPONSIBLE_PERSON_HINT = ': the responsible person is not known in P360';
+
     @TestVisible
     private final P360_IRpcClient rpcClient;
 
@@ -36,6 +39,9 @@ public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
         if (String.isBlank(request.externalId)) {
             throw new P360_ContractException('Archive request external id is required.');
         }
+        if (request.updateCase != null && request.createDocument == null) {
+            return updateCase(request.updateCase);
+        }
         if (request.createDocument == null) {
             throw new P360_ContractException('Archive request CreateDocument parameters are required.');
         }
@@ -45,15 +51,33 @@ public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
         if (String.isNotBlank(document.caseNumber) && String.isNotBlank(document.caseExternalId)) {
             throw new P360_ContractException('CreateDocument must use exactly one case identity.');
         }
+        Boolean responsiblePersonSkipped = false;
         if (!hasCaseIdentity) {
             if (request.createCase == null) {
                 throw new P360_ContractException('Archive request requires an existing case or CreateCase parameters.');
             }
-            Map<String, Object> caseResult = send(
-                'CaseService',
-                'CreateCase',
-                P360_SifRequestSerializer.createCase(request.createCase)
-            );
+            Map<String, Object> caseResult;
+            try {
+                caseResult = send(
+                    'CaseService',
+                    'CreateCase',
+                    P360_SifRequestSerializer.createCase(request.createCase)
+                );
+            } catch (P360_ContractException rejection) {
+                if (
+                    String.isBlank(request.createCase.responsiblePersonIdNumber) ||
+                    !isUnknownResponsiblePerson(rejection)
+                ) {
+                    throw rejection;
+                }
+                request.createCase.responsiblePersonIdNumber = null;
+                responsiblePersonSkipped = true;
+                caseResult = send(
+                    'CaseService',
+                    'CreateCase',
+                    P360_SifRequestSerializer.createCase(request.createCase)
+                );
+            }
             document.caseNumber = requireText(caseResult, 'CaseNumber', 'CreateCase');
         }
 
@@ -70,7 +94,40 @@ public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
             ? document.caseNumber
             : document.caseExternalId;
         response.externalDocumentId = requireText(documentResult, 'DocumentNumber', 'CreateDocument');
+        response.responsiblePersonSkipped = responsiblePersonSkipped;
         return response;
+    }
+
+    /**
+     * Updates an existing case without filing a document. A responsible person P360 does not know is skipped and
+     * reported, so a caseworker change never blocks the case.
+     */
+    private P360_ArchiveResponseDto updateCase(P360_UpdateCaseRequestDto updateCase) {
+        if (String.isBlank(updateCase.caseNumber) && String.isBlank(updateCase.externalId)) {
+            throw new P360_RetryableException('The P360 case has not been created yet.');
+        }
+        P360_ArchiveResponseDto response = new P360_ArchiveResponseDto();
+        response.success = true;
+        response.message = 'Case updated in P360.';
+        response.externalCaseId = String.isNotBlank(updateCase.caseNumber)
+            ? updateCase.caseNumber
+            : updateCase.externalId;
+        try {
+            send('CaseService', 'UpdateCase', P360_SifRequestSerializer.updateCase(updateCase));
+        } catch (P360_ContractException rejection) {
+            if (String.isBlank(updateCase.responsiblePersonIdNumber) || !isUnknownResponsiblePerson(rejection)) {
+                throw rejection;
+            }
+            updateCase.responsiblePersonIdNumber = null;
+            send('CaseService', 'UpdateCase', P360_SifRequestSerializer.updateCase(updateCase));
+            response.responsiblePersonSkipped = true;
+            response.message = 'Case updated in P360 without the unknown responsible person.';
+        }
+        return response;
+    }
+
+    private static Boolean isUnknownResponsiblePerson(P360_ContractException rejection) {
+        return rejection.getMessage().contains(UNKNOWN_RESPONSIBLE_PERSON_HINT);
     }
 
     private Map<String, Object> send(String serviceName, String operationName, String body) {
@@ -99,9 +156,32 @@ public with sharing class P360_ArchiveAdapter implements P360_IArchiveAdapter {
             throw new P360_ContractException('P360 ' + operationName + ' returned an unreadable response.');
         }
         if (result == null || result.get('Successful') == false) {
-            throw new P360_ContractException('P360 ' + operationName + ' was not successful.');
+            throw new P360_ContractException(
+                'P360 ' + operationName + ' was not successful' + rejectionHint(result) + '.'
+            );
+        }
+        if (operationName == 'UpdateCase' && result.get('Successful') != true) {
+            throw new P360_ContractException('P360 UpdateCase was not successful.');
         }
         return result;
+    }
+
+    /**
+     * Names known SIF rejection causes with fixed text, so the response text itself is never copied into logs.
+     */
+    private static String rejectionHint(Map<String, Object> result) {
+        Object errorMessage = result == null ? null : result.get('ErrorMessage');
+        String detail = errorMessage == null ? '' : String.valueOf(errorMessage);
+        if (detail.contains('already exists one with ExternalId')) {
+            return ': a record with this external id already exists in P360';
+        }
+        if (detail.contains('Problem setting responsible person')) {
+            return UNKNOWN_RESPONSIBLE_PERSON_HINT;
+        }
+        if (detail.contains('LookupException') || detail.contains('Invalid token or data')) {
+            return ': a code-table value is not known in P360';
+        }
+        return '';
     }
 
     private static String requireText(Map<String, Object> result, String fieldName, String operationName) {

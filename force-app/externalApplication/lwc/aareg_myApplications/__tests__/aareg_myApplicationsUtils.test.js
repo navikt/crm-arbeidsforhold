@@ -1,4 +1,5 @@
 import {
+    applyApplicationCopies,
     buildDecisionUrl,
     resolveDecisionAvailability,
     updateApplicationsWithDecisionState
@@ -92,5 +93,37 @@ describe('aareg_myApplicationsUtils', () => {
         expect(url).toBe(
             'https://navdialog--sit2.sandbox.my.site.com/aaregisteret/sfc/servlet.shepherd/document/download/069'
         );
+    });
+
+    it('offers the stored application copy for download', async () => {
+        const rows = [
+            { Id: 'a01', Status__c: 'Ny' },
+            { Id: 'a02', Status__c: 'Utkast' }
+        ];
+        const getApplicationCopyUrls = jest.fn(() =>
+            Promise.resolve({ a01: '/sfc/servlet.shepherd/document/download/069' })
+        );
+
+        const updated = await applyApplicationCopies(rows, getApplicationCopyUrls);
+
+        expect(getApplicationCopyUrls).toHaveBeenCalledWith({ applicationIds: ['a01', 'a02'] });
+        expect(updated).toEqual([
+            {
+                Id: 'a01',
+                Status__c: 'Ny',
+                copyUrl: '/sfc/servlet.shepherd/document/download/069',
+                disableCopy: false
+            },
+            { Id: 'a02', Status__c: 'Utkast', copyUrl: null, disableCopy: true }
+        ]);
+    });
+
+    it('disables application copy downloads when the lookup fails', async () => {
+        const rows = [{ Id: 'a01', Status__c: 'Ny' }];
+        const getApplicationCopyUrls = jest.fn(() => Promise.reject(new Error('lookup failed')));
+
+        const updated = await applyApplicationCopies(rows, getApplicationCopyUrls);
+
+        expect(updated).toEqual([{ Id: 'a01', Status__c: 'Ny', copyUrl: null, disableCopy: true }]);
     });
 });

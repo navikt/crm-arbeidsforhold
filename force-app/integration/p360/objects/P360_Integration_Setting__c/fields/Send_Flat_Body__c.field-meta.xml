@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Send_Flat_Body__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Når true sender P360_RpcClient innhaldet i SIF-konvolutten {"parameter": ...} som flat JSON, slik NKS og Avvik gjer. Avklarast med første røyktest mot P360-testmiljøet.</description>
+    <externalId>false</externalId>
+    <label>Send Flat Body</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

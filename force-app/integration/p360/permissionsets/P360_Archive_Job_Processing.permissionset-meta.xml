@@ -27,6 +27,11 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>P360_Archive_Job__c.Submission_Snapshot_Id__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>P360_Archive_Job__c.Last_Attempt_Date__c</field>
         <readable>true</readable>

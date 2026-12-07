@@ -4,6 +4,8 @@ import Id from '@salesforce/user/Id';
 import getUsersAgreements from '@salesforce/apex/AAREG_MyAgreementsController.getUsersAgreements';
 import endAgreement from '@salesforce/apex/AAREG_MyAgreementsController.endAgreement';
 import getDecisionPDF from '@salesforce/apex/AAREG_MyAgreementsController.getDecisionPDF';
+import getAgreementLetterUrls from '@salesforce/apex/AAREG_MyAgreementsController.getAgreementLetterUrls';
+import isCustomerLetterCopiesEnabled from '@salesforce/apex/AAREG_MyAgreementsController.isCustomerLetterCopiesEnabled';
 
 import { refreshApex } from '@salesforce/apex';
 
@@ -23,6 +25,34 @@ const COLUMNS = [
             iconPosition: 'right',
             iconAlternativeText: 'Last ned',
             disabled: { fieldName: 'disableDownloadDecision' }
+        }
+    },
+    {
+        type: 'button',
+        fixedWidth: 190,
+        typeAttributes: {
+            label: 'Last ned avtale',
+            title: 'Last ned avtale',
+            name: 'LastNedAvtale',
+            variant: 'brand-outline',
+            iconName: 'utility:download',
+            iconPosition: 'right',
+            iconAlternativeText: 'Last ned',
+            disabled: { fieldName: 'disableAgreementCopy' }
+        }
+    },
+    {
+        type: 'button',
+        fixedWidth: 210,
+        typeAttributes: {
+            label: 'Last ned avslutning',
+            title: 'Last ned avslutning',
+            name: 'LastNedAvslutning',
+            variant: 'brand-outline',
+            iconName: 'utility:download',
+            iconPosition: 'right',
+            iconAlternativeText: 'Last ned',
+            disabled: { fieldName: 'disableTerminationCopy' }
         }
     },
     {
@@ -54,10 +84,25 @@ const COLUMNS = [
         }
     }
 ];
+const CUSTOMER_COPY_ACTIONS = new Set(['LastNedAvtale', 'LastNedAvslutning']);
+
+async function loadLetterUrls(rows) {
+    const agreementIds = rows.map((row) => row.avtaleId).filter(Boolean);
+    if (agreementIds.length === 0) {
+        return new Map();
+    }
+    try {
+        const letters = (await getAgreementLetterUrls({ agreementIds })) || [];
+        return new Map(letters.map((letter) => [letter.agreementId, letter]));
+    } catch (err) {
+        return new Map();
+    }
+}
 
 export default class Aareg_myAgreements extends NavigationMixin(LightningElement) {
     @track agreements;
-    columns = COLUMNS;
+    customerLetterCopiesEnabled = false;
+    agreementLoadSequence = 0;
     currentUser = Id;
     error;
     selectedStatusFilter = 'ALL';
@@ -78,6 +123,12 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
 
     get hasAgreements() {
         return Array.isArray(this.agreements) && this.agreements.length > 0;
+    }
+
+    get columns() {
+        return this.customerLetterCopiesEnabled
+            ? COLUMNS
+            : COLUMNS.filter((column) => !CUSTOMER_COPY_ACTIONS.has(column.typeAttributes?.name));
     }
 
     get filteredAgreements() {
@@ -101,6 +152,16 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
     connectedCallback() {
         console.log('parent host tabindex:', this.template.host?.tabIndex);
         this.removeHostTabindex();
+        this.loadCustomerLetterCopyFeatureFlag();
+    }
+
+    async loadCustomerLetterCopyFeatureFlag() {
+        try {
+            this.customerLetterCopiesEnabled = (await isCustomerLetterCopiesEnabled()) === true;
+        } catch (error) {
+            this.customerLetterCopiesEnabled = false;
+            console.error(error);
+        }
     }
 
     renderedCallback() {
@@ -129,6 +190,7 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
     }
 
     async processAgreements(data) {
+        const loadSequence = ++this.agreementLoadSequence;
         const rows = data || [];
 
         this.updateStatusFilterOptions(rows);
@@ -136,8 +198,15 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
         this.agreements = rows.map((row) => ({
             ...row,
             disableEndAgreement: (row.status ?? '').trim() === 'Avsluttet',
-            disableDownloadDecision: true
+            disableDownloadDecision: true,
+            disableAgreementCopy: true,
+            disableTerminationCopy: true
         }));
+
+        const lettersById = await loadLetterUrls(rows);
+        if (loadSequence !== this.agreementLoadSequence) {
+            return;
+        }
 
         const agreementsWithPdfStatus = await Promise.all(
             rows.map(async (row) => {
@@ -150,14 +219,21 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
                     // Ingen PDF funnet, hold hasPdf som false
                     hasPdf = false;
                 }
+                const letters = lettersById.get(row.avtaleId) || {};
                 return {
                     ...row,
+                    agreementUrl: letters.agreementUrl || null,
+                    terminationUrl: letters.terminationUrl || null,
                     disableEndAgreement: normalizedStatus === 'Avsluttet',
-                    disableDownloadDecision: !hasPdf || normalizedStatus === 'Avsluttet'
+                    disableDownloadDecision: !hasPdf || normalizedStatus === 'Avsluttet',
+                    disableAgreementCopy: !letters.agreementUrl,
+                    disableTerminationCopy: !letters.terminationUrl
                 };
             })
         );
-        this.agreements = agreementsWithPdfStatus;
+        if (loadSequence === this.agreementLoadSequence) {
+            this.agreements = agreementsWithPdfStatus;
+        }
     }
 
     updateStatusFilterOptions(rows) {
@@ -190,6 +266,10 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
 
         if (event.detail.action.name === 'LastNedVedtak') {
             this.downloadDecision(event);
+        } else if (event.detail.action.name === 'LastNedAvtale') {
+            this.navigateToFile(event.detail.row?.agreementUrl);
+        } else if (event.detail.action.name === 'LastNedAvslutning') {
+            this.navigateToFile(event.detail.row?.terminationUrl);
         } else if (event.detail.action.name === 'AvsluttAvtale') {
             this.openEndAgreementModal();
         } else if (event.detail.action.name === 'Kontaktpersoner') {
@@ -232,6 +312,18 @@ export default class Aareg_myAgreements extends NavigationMixin(LightningElement
                 c__agreementId: row?.avtaleId,
                 c__agreementNumber: row?.avtaleNummer
             }
+        });
+    }
+
+    navigateToFile(urlPath) {
+        if (!urlPath) {
+            return;
+        }
+        const siteOrigin = window.location.origin;
+        const prefix = siteOrigin === 'https://navdialog--sit2.sandbox.my.site.com' ? '/aaregisteret' : '';
+        this[NavigationMixin.Navigate]({
+            type: 'standard__webPage',
+            attributes: { url: siteOrigin + prefix + urlPath }
         });
     }
 

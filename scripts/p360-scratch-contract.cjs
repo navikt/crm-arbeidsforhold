@@ -22,6 +22,8 @@ const SCRATCH_BUNDLE = [
     ['scripts/scratch/p360/classes/P360_ScratchRpcClient.cls-meta.xml', 'classes'],
     ['scripts/scratch/p360/tests/P360_ScratchRpcClientTest.cls', 'classes'],
     ['scripts/scratch/p360/tests/P360_ScratchRpcClientTest.cls-meta.xml', 'classes'],
+    ['scripts/scratch/p360/tests/AAREG_CustomerLetterCopyPortalTest.cls', 'classes'],
+    ['scripts/scratch/p360/tests/AAREG_CustomerLetterCopyPortalTest.cls-meta.xml', 'classes'],
     ['scripts/scratch/p360/objects/P360ScratchCapture__c.object', 'objects'],
     ['scripts/scratch/p360/objects/P360ScratchSetting__c.object', 'objects'],
     ['scripts/scratch/p360/permissionsets/P360_Scratch_Capture_Access.permissionset', 'permissionsets'],
@@ -360,7 +362,8 @@ function createContract({ runSf, log, workDirectory, expectedOrgId }) {
             target = verified.target;
             runOnTarget = verified.runSf;
             if (mode === 'verify') deployScratchBundle();
-            if (mode === 'verify' || mode === 'test') runTests(['P360_ScratchRpcClientTest']);
+            if (mode === 'verify' || mode === 'test')
+                runTests(['P360_ScratchRpcClientTest', 'AAREG_CustomerLetterCopyPortalTest']);
             if (mode === 'regression') {
                 runTests([
                     'P360_ScratchRpcClientTest',
