@@ -334,16 +334,32 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" deploy \
-                    --result-file "$result_file" \
-                    --progress-file "$RUNNER_TEMP/reuse-progress.json" \
-                    --poll-seconds 30 -- \
-                    --source-dir force-app \
-                    --target-org ci-reuse \
-                    --dry-run \
-                    "${test_arguments[@]}" \
-                    --coverage-formatters json \
-                    --results-dir "$RUNNER_TEMP/reuse-results" || status=$?
+                  if [[ -f "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" ]]; then
+                    node "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" deploy \
+                      --result-file "$result_file" \
+                      --progress-file "$RUNNER_TEMP/reuse-progress.json" \
+                      --poll-seconds 30 -- \
+                      --source-dir force-app \
+                      --target-org ci-reuse \
+                      --dry-run \
+                      "${test_arguments[@]}" \
+                      --coverage-formatters json \
+                      --results-dir "$RUNNER_TEMP/reuse-results" || status=$?
+                  else
+                    echo "::notice title=Validation compatibility::Progress helper is not present in trusted main yet; using the existing blocking validation path for this bootstrap PR."
+                    sf project deploy start \
+                      --source-dir force-app \
+                      --target-org ci-reuse \
+                      --dry-run \
+                      "${test_arguments[@]}" \
+                      --coverage-formatters json \
+                      --results-dir "$RUNNER_TEMP/reuse-results" \
+                      --wait 60 \
+                      --json > "$result_file" || status=$?
+                    if ((status != 0)) && [[ -s "$result_file" ]]; then
+                      node "$TRUSTED_ROOT/scripts/ci-scratch-plan.cjs" diagnostics deployment "$result_file" || true
+                    fi
+                  fi
                   echo "::$command_token::"
                   if ((status != 0)); then
                     exit "$status"
@@ -357,18 +373,23 @@ jobs:
               run: |
                   set -euo pipefail
                   mkdir -p "$RUNNER_TEMP/pr-evidence"
-                  node "$TRUSTED_ROOT/scripts/ci-validation-report.cjs" \
-                    --kind deploy \
-                    --route reuse \
-                    --result "$RUNNER_TEMP/reuse-deploy.json" \
-                    --progress "$RUNNER_TEMP/reuse-progress.json" \
-                    --tests "$RUNNER_TEMP/apex-test-classes.json" \
-                    --project sfdx-project.json \
-                    --plan "$RUNNER_TEMP/package-plan.json" \
-                    --source force-app \
-                    --changed "$RUNNER_TEMP/changed-apex.txt" \
-                    --output "$RUNNER_TEMP/pr-evidence" \
-                    --summary "$GITHUB_STEP_SUMMARY"
+                  if [[ -f "$TRUSTED_ROOT/scripts/ci-validation-report.cjs" ]]; then
+                    node "$TRUSTED_ROOT/scripts/ci-validation-report.cjs" \
+                      --kind deploy \
+                      --route reuse \
+                      --result "$RUNNER_TEMP/reuse-deploy.json" \
+                      --progress "$RUNNER_TEMP/reuse-progress.json" \
+                      --tests "$RUNNER_TEMP/apex-test-classes.json" \
+                      --project sfdx-project.json \
+                      --plan "$RUNNER_TEMP/package-plan.json" \
+                      --source force-app \
+                      --changed "$RUNNER_TEMP/changed-apex.txt" \
+                      --output "$RUNNER_TEMP/pr-evidence" \
+                      --summary "$GITHUB_STEP_SUMMARY"
+                  else
+                    echo "## Salesforce validation" >> "$GITHUB_STEP_SUMMARY"
+                    echo "The detailed report activates after this trusted-script bootstrap PR is merged; validation still ran with the complete repository tests and coverage gate." >> "$GITHUB_STEP_SUMMARY"
+                  fi
 
             - name: Save minimal PR test and package evidence
               if: always() && inputs.pull_number != '' && steps.route.outputs.route == 'reuse' && steps.validate-reusable.outcome == 'success'
@@ -534,13 +555,21 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" deploy \
-                    --result-file "$RUNNER_TEMP/fresh-deploy.json" \
-                    --progress-file "$RUNNER_TEMP/fresh-deploy-progress.json" \
-                    --poll-seconds 30 -- \
-                    --source-dir force-app \
-                    --target-org ci-fresh \
-                    --results-dir "$RUNNER_TEMP/fresh-deploy-results" || status=$?
+                  if [[ -f "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" ]]; then
+                    node "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" deploy \
+                      --result-file "$RUNNER_TEMP/fresh-deploy.json" \
+                      --progress-file "$RUNNER_TEMP/fresh-deploy-progress.json" \
+                      --poll-seconds 30 -- \
+                      --source-dir force-app \
+                      --target-org ci-fresh \
+                      --results-dir "$RUNNER_TEMP/fresh-deploy-results" || status=$?
+                  else
+                    echo "::notice title=Validation compatibility::Progress helper is not present in trusted main yet; using the existing blocking deployment path for this bootstrap PR."
+                    sf project deploy start \
+                      --source-dir force-app \
+                      --target-org ci-fresh \
+                      --wait 60 || status=$?
+                  fi
                   echo "::$command_token::"
                   exit "$status"
 
@@ -562,15 +591,30 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" apex \
-                    --result-file "$RUNNER_TEMP/fresh-apex-response.json" \
-                    --progress-file "$RUNNER_TEMP/fresh-apex-progress.json" \
-                    --poll-seconds 15 -- \
-                    --target-org ci-fresh \
-                    "${test_arguments[@]}" \
-                    --code-coverage \
-                    --result-format json \
-                    --output-dir "$RUNNER_TEMP/fresh-apex-results" || status=$?
+                  if [[ -f "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" ]]; then
+                    node "$TRUSTED_ROOT/scripts/ci-salesforce-progress.cjs" apex \
+                      --result-file "$RUNNER_TEMP/fresh-apex-response.json" \
+                      --progress-file "$RUNNER_TEMP/fresh-apex-progress.json" \
+                      --poll-seconds 15 -- \
+                      --target-org ci-fresh \
+                      "${test_arguments[@]}" \
+                      --code-coverage \
+                      --result-format json \
+                      --output-dir "$RUNNER_TEMP/fresh-apex-results" || status=$?
+                  else
+                    echo "::notice title=Validation compatibility::Progress helper is not present in trusted main yet; using the existing blocking Apex path for this bootstrap PR."
+                    sf apex run test \
+                      --target-org ci-fresh \
+                      "${test_arguments[@]}" \
+                      --code-coverage \
+                      --result-format json \
+                      --output-dir "$RUNNER_TEMP/fresh-apex-results" \
+                      --wait 30 \
+                      --json > "$RUNNER_TEMP/fresh-apex-response.json" || status=$?
+                    if ((status != 0)) && [[ -s "$RUNNER_TEMP/fresh-apex-response.json" ]]; then
+                      node "$TRUSTED_ROOT/scripts/ci-pr-evidence.cjs" failure "$RUNNER_TEMP/fresh-apex-response.json" >&2 || true
+                    fi
+                  fi
                   echo "::$command_token::"
                   exit "$status"
 
@@ -592,18 +636,23 @@ jobs:
               run: |
                   set -euo pipefail
                   mkdir -p "$RUNNER_TEMP/pr-evidence"
-                  node "$TRUSTED_ROOT/scripts/ci-validation-report.cjs" \
-                    --kind apex \
-                    --route fresh \
-                    --result "$RUNNER_TEMP/fresh-apex-response.json" \
-                    --progress "$RUNNER_TEMP/fresh-apex-progress.json" \
-                    --tests "$RUNNER_TEMP/apex-test-classes.json" \
-                    --project sfdx-project.json \
-                    --plan "$RUNNER_TEMP/package-plan.json" \
-                    --source force-app \
-                    --changed "$RUNNER_TEMP/changed-apex.txt" \
-                    --output "$RUNNER_TEMP/pr-evidence" \
-                    --summary "$GITHUB_STEP_SUMMARY"
+                  if [[ -f "$TRUSTED_ROOT/scripts/ci-validation-report.cjs" ]]; then
+                    node "$TRUSTED_ROOT/scripts/ci-validation-report.cjs" \
+                      --kind apex \
+                      --route fresh \
+                      --result "$RUNNER_TEMP/fresh-apex-response.json" \
+                      --progress "$RUNNER_TEMP/fresh-apex-progress.json" \
+                      --tests "$RUNNER_TEMP/apex-test-classes.json" \
+                      --project sfdx-project.json \
+                      --plan "$RUNNER_TEMP/package-plan.json" \
+                      --source force-app \
+                      --changed "$RUNNER_TEMP/changed-apex.txt" \
+                      --output "$RUNNER_TEMP/pr-evidence" \
+                      --summary "$GITHUB_STEP_SUMMARY"
+                  else
+                    echo "## Salesforce validation" >> "$GITHUB_STEP_SUMMARY"
+                    echo "The detailed report activates after this trusted-script bootstrap PR is merged; validation still ran with the complete repository tests and coverage gate." >> "$GITHUB_STEP_SUMMARY"
+                  fi
 
             - name: Save minimal PR test and package evidence
               if: always() && inputs.pull_number != '' && steps.create-fresh.outputs.created == 'true' && steps.test-fresh.outcome == 'success' && steps.validate-coverage.outcome == 'success'

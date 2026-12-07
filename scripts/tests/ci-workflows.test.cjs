@@ -860,15 +860,15 @@ test('validation streams Salesforce progress and always creates sanitized report
     const fresh = jobSection(source, 'fresh');
     assert.match(
         stepScript(reuse, 'Validate reusable org with tests and coverage'),
-        /ci-salesforce-progress\.cjs" deploy[\s\S]*--poll-seconds 30/
+        /if \[\[ -f "\$TRUSTED_ROOT\/scripts\/ci-salesforce-progress\.cjs" \]\]; then[\s\S]*ci-salesforce-progress\.cjs" deploy[\s\S]*--poll-seconds 30[\s\S]*sf project deploy start/
     );
     assert.match(
         stepScript(fresh, 'Deploy source to fresh org'),
-        /ci-salesforce-progress\.cjs" deploy[\s\S]*--poll-seconds 30/
+        /if \[\[ -f "\$TRUSTED_ROOT\/scripts\/ci-salesforce-progress\.cjs" \]\]; then[\s\S]*ci-salesforce-progress\.cjs" deploy[\s\S]*--poll-seconds 30[\s\S]*sf project deploy start/
     );
     assert.match(
         stepScript(fresh, 'Run repository Apex tests in fresh org'),
-        /ci-salesforce-progress\.cjs" apex[\s\S]*--poll-seconds 15/
+        /if \[\[ -f "\$TRUSTED_ROOT\/scripts\/ci-salesforce-progress\.cjs" \]\]; then[\s\S]*ci-salesforce-progress\.cjs" apex[\s\S]*--poll-seconds 15[\s\S]*sf apex run test/
     );
     for (const job of ['reuse', 'fresh']) {
         const section = jobSection(source, job);
@@ -877,9 +877,64 @@ test('validation streams Salesforce progress and always creates sanitized report
         assert.match(section, /--summary "\$GITHUB_STEP_SUMMARY"/);
         assert.match(section, /runner\.temp \}\}\/pr-evidence/);
     }
-    assert.doesNotMatch(stepScript(reuse, 'Validate reusable org with tests and coverage'), /sf project deploy start/);
-    assert.doesNotMatch(stepScript(fresh, 'Run repository Apex tests in fresh org'), /sf apex run test/);
 });
+
+test(
+    'trusted-main bootstrap validates normally when the progress helper does not exist yet',
+    { skip: process.platform === 'win32' ? 'The workflow runs on Ubuntu with Bash.' : false },
+    (context) => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-bootstrap-validation-'));
+        context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+        const trusted = path.join(directory, 'trusted');
+        const scripts = path.join(trusted, 'scripts');
+        const classes = path.join(directory, 'force-app', 'classes');
+        fs.mkdirSync(scripts, { recursive: true });
+        fs.mkdirSync(classes, { recursive: true });
+        fs.copyFileSync(path.resolve(__dirname, '../ci-scratch-plan.cjs'), path.join(scripts, 'ci-scratch-plan.cjs'));
+        fs.writeFileSync(path.join(classes, 'Service.cls'), 'public class Service {}');
+        fs.writeFileSync(path.join(classes, 'RepoTest.cls'), '@IsTest class RepoTest {}');
+        const trace = path.join(directory, 'sf-args.txt');
+        fs.writeFileSync(
+            path.join(directory, 'sf'),
+            '#!/bin/sh\nprintf "%s\\n" "$@" > "$TEST_TRACE"\nprintf "%s" "$TEST_RESPONSE"\n',
+            { mode: 0o755 }
+        );
+        const script = stepScript(
+            jobSection(reusableWorkflow(), 'reuse'),
+            'Validate reusable org with tests and coverage'
+        );
+        const result = spawnSync('/bin/bash', ['-c', script], {
+            cwd: directory,
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                PATH: directory + path.delimiter + process.env.PATH,
+                RUNNER_TEMP: directory,
+                TRUSTED_ROOT: trusted,
+                TEST_TRACE: trace,
+                TEST_RESPONSE: JSON.stringify({
+                    status: 0,
+                    result: {
+                        details: {
+                            runTestResult: {
+                                numTestsRun: '1',
+                                numFailures: '0',
+                                codeCoverage: [{ name: 'Service', numLocations: 100, numLocationsNotCovered: 10 }]
+                            }
+                        }
+                    }
+                })
+            }
+        });
+
+        assert.equal(result.status, 0, result.stderr);
+        const args = fs.readFileSync(trace, 'utf8').trim().split('\n');
+        assert.equal(args[args.indexOf('--wait') + 1], '60');
+        assert.ok(args.includes('--dry-run'));
+        assert.ok(args.includes('RepoTest'));
+        assert.match(result.stdout, /Validation compatibility/);
+    }
+);
 
 test(
     'reuse validation failures remain failures and cannot trigger the new-org route',
