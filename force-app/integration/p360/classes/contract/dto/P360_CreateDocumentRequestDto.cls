@@ -50,4 +50,10 @@ public class P360_CreateDocumentRequestDto {
 
     /** Files to create or attach to the document. */
     public List<P360_FileParameterDto> files;
+
+    /** Registered document contacts, identified by reference number, external ID or recno. */
+    public List<P360_ContactParameterDto> contacts;
+
+    /** Document contacts not registered in P360, such as the external sender or recipient. */
+    public List<P360_UnregisteredContactParameterDto> unregisteredContacts;
 }

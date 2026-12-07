@@ -1,0 +1,111 @@
+# P360 credentials og callout
+
+Dette dokumentet viser korleis NKS og Avvik kallar Public 360 i dag, kva
+Aa-registeret treng, og korleis eit kall går frå arkivjobb til P360.
+
+Kartlegginga er gjord med lesetilgang i SIT2 og med lesekommandoar som eit
+menneske køyrde i produksjon. Ingen hemmelege verdiar er henta eller
+dokumenterte.
+
+## Dagens oppsett
+
+| Miljø | Named Credential           | Endepunkt                      | External Credential    | Principal           | Principal-tilgang                                                 |
+| ----- | -------------------------- | ------------------------------ | ---------------------- | ------------------- | ----------------------------------------------------------------- |
+| SIT2  | `NKSP360IntegrationTest`   | `nav-test.public360online.com` | `P360NKSIntegration`   | `NKS`               | permission set `Test_P360Integration`                             |
+| SIT2  | _manglar_                  | –                              | –                      | –                   | Avvik-koden peikar på `P360AvvikIntegrationProd`, som ikkje finst |
+| PROD  | `P360NKSIntegrationProd`   | `nav.public360online.com`      | `P360NKSIntegration`   | `P360 NKS System`   | `Kontaktsenter` og to profileigde permission set                  |
+| PROD  | `P360AvvikIntegrationProd` | `nav.public360online.com`      | `P360AvvikIntegration` | `P360 Avvik System` | `Avvik_*` og to profileigde permission set                        |
+
+Felles for alle:
+
+- Endepunktsti: `/Biz/v2/api/call/SI.Data.RPC/SI.Data.RPC`.
+- External Credential brukar OAuth 2.0 Client Credentials med klientnøkkel i
+  `Authorization`-headeren (`ClientCredentialsClientSecretBasic`).
+- Named Credential sender i tillegg headerane `authkey` og `clientid` som P360
+  krev.
+- NKS vel Named Credential gjennom `NKS_NewsArchiveSettings__c.CalloutName__c`.
+  Avvik har namnet hardkoda i Apex.
+- Aa-registeret har ingen P360-credentials i SIT2 eller produksjon.
+
+## Aa-registeret sitt oppsett
+
+Aa-registeret får eigne credentials og deler ikkje principal med NKS eller
+Avvik. Då kan tilgang, nøklar og revisjon styrast åtskilt.
+
+| Del                        | SIT2 og andre testmiljø                                                        | Produksjon                                                                |
+| -------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| External Credential        | `P360AaregIntegration`                                                         | `P360AaregIntegration`                                                    |
+| Named principal            | `P360 AAREG System`                                                            | `P360 AAREG System`                                                       |
+| Named Credential           | `P360AaregIntegrationTest`                                                     | `P360AaregIntegrationProd`                                                |
+| URL                        | `https://nav-test.public360online.com/Biz/v2/api/call/SI.Data.RPC/SI.Data.RPC` | `https://nav.public360online.com/Biz/v2/api/call/SI.Data.RPC/SI.Data.RPC` |
+| Principal-tilgang          | `P360_RPC_Callout_Access`                                                      | `P360_RPC_Callout_Access`                                                 |
+| `Named_Credential_Name__c` | `P360AaregIntegrationTest`                                                     | `P360AaregIntegrationProd`                                                |
+| `Use_Mock_Transport__c`    | `false`                                                                        | `false`                                                                   |
+| `Rpc_Client_Class__c`      | tom                                                                            | tom                                                                       |
+| `Send_Flat_Body__c`        | avgjerast i SIT2-røyktest                                                      | same verdi som verifisert i SIT2                                          |
+
+Credentials blir oppretta manuelt og ligg ikkje i pakka. Ulike Named
+Credential-namn i test og produksjon gjer at ein sandbox som er kopiert frå
+produksjon, ikkje kan kalle produksjonsarkivet utan at nokon aktivt endrar
+innstillinga.
+
+## Slik går eit kall
+
+```mermaid
+sequenceDiagram
+    participant Job as P360_ArchiveJobWorker
+    participant Adapter as P360_ArchiveAdapter
+    participant Client as P360_RpcClient
+    participant NC as Named Credential<br/>P360AaregIntegration{Test|Prod}
+    participant EC as External Credential<br/>P360AaregIntegration
+    participant Entra as Entra ID
+    participant P360 as Public 360 SIF RPC
+
+    Job->>Adapter: archive(request)
+    Adapter->>Client: send(CaseService, CreateCase, {"parameter":{...}})
+    Client->>Client: les Named_Credential_Name__c og Send_Flat_Body__c
+    Client->>NC: POST callout:P360AaregIntegrationTest/CaseService/CreateCase
+    NC->>EC: hent token for principal P360 AAREG System
+    EC->>Entra: client credentials (Basic)
+    Entra-->>EC: access token
+    NC->>P360: POST .../SI.Data.RPC/SI.Data.RPC/CaseService/CreateCase<br/>Authorization, authkey, clientid
+    P360-->>Client: 200 {"Successful":true,"CaseNumber":"26/00042"}
+    Client-->>Adapter: P360_RpcResponse
+    Adapter-->>Job: success, saksnummer
+```
+
+`P360_RpcClient` set aldri `Authorization`, `authkey` eller `clientid`.
+Desse kjem frå Named Credential og External Credential.
+
+## Feilhandtering
+
+| Situasjon                         | Unntak                         | Jobbstatus                                  |
+| --------------------------------- | ------------------------------ | ------------------------------------------- |
+| Named Credential ikkje sett       | `P360_ConfigException`         | `Manual Review`                             |
+| Manglande principal-tilgang       | `P360_ConfigException`         | `Manual Review`                             |
+| HTTP 401/403                      | `P360_AuthenticationException` | `Manual Review`                             |
+| HTTP 408, 429, 5xx                | `P360_RetryableException`      | `Failed` med ny forsøkstid                  |
+| Tilkoplingsfeil                   | `P360_RetryableException`      | `Failed` med ny forsøkstid                  |
+| Read timeout                      | `P360_TimeoutException`        | `Manual Review`. Sjekk P360 før nytt forsøk |
+| `Successful=false` eller anna 4xx | `P360_ContractException`       | `Manual Review`                             |
+
+Retry blir gjort opptil fem gonger med 1, 5, 15, 60 og 360 minutt mellom
+forsøka.
+
+## Body-format
+
+SIF-dokumentasjonen og serialiseringa vår brukar `{"parameter":{...}}`. NKS
+og Avvik sender innhaldet utan konvolutt. `Send_Flat_Body__c` vel format utan
+kodeendring. Det første `ping` og `findCase` i SIT2 avgjer kva tenanten
+godtek. Sjå [SIT2-runbooken](../../operations/p360-sit2-oppsett-runbook.md).
+
+## Opne avklaringar
+
+- P360-teamet: `authkey` og `clientid` for Aa-registeret, stadfesting av
+  `DefaultValueSet` `Aa-registerSalesForce` og body-format.
+- Entra: appregistrering, klienthemmelegheit og scope for P360.
+- Team Platforce: godkjenning av produksjonsoppsettet.
+
+Sporast i [SIT2-oppsett](https://github.com/navikt/crm-arbeidsforhold/issues/1324),
+[produksjonsoppsett](https://github.com/navikt/crm-arbeidsforhold/issues/1325)
+og [RPC-avklaring](https://github.com/navikt/crm-arbeidsforhold/issues/1017).

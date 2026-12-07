@@ -8,7 +8,7 @@
     </values>
     <values>
         <field>Display_Label__c</field>
-        <value xsi:type="xsd:string">Sak</value>
+        <value xsi:type="xsd:string">Saksdokument</value>
     </values>
     <values>
         <field>Language_Code__c</field>
@@ -16,7 +16,7 @@
     </values>
     <values>
         <field>P360_Code__c</field>
-        <value xsi:type="xsd:string">Sak</value>
+        <value xsi:type="xsd:string">Saksdokument</value>
     </values>
     <values>
         <field>P360_Recno__c</field>
@@ -36,6 +36,6 @@
     </values>
     <values>
         <field>Transport_Value__c</field>
-        <value xsi:type="xsd:string">Sak</value>
+        <value xsi:type="xsd:string">Saksdokument</value>
     </values>
 </CustomMetadata>

@@ -24,9 +24,13 @@ External Credentials skal ikkje:
 
 ## Typiske metadata
 
-```text
-P360_Entra.externalCredential-meta.xml
-```
+Ingen. External Credential `P360AaregIntegration` (OAuth 2.0 Client Credentials,
+named principal `P360 AAREG System`) blir oppretta manuelt per miljø. Principalen
+held òg `authkey` og `clientid` som krypterte Authentication Parameters.
+
+Sjå [P360 credentials og callout](../../../../docs/integrations/p360/credentials-og-callout.md),
+[SIT2-runbook](../../../../docs/operations/p360-sit2-oppsett-runbook.md) og
+[produksjonsrunbook](../../../../docs/operations/p360-prod-oppsett-runbook.md).
 
 ## Drift
 

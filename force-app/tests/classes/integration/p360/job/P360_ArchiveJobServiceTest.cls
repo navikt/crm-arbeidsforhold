@@ -247,8 +247,9 @@ private class P360_ArchiveJobServiceTest {
             insert accessRequest;
             Application__c application = new Application__c();
             insert application;
+            Id firstSnapshotId = createSnapshot(application.Id);
 
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id);
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, firstSnapshotId);
             P360_Archive_Job__c firstJob = [
                 SELECT Id, Idempotency_Key__c
                 FROM P360_Archive_Job__c
@@ -256,12 +257,17 @@ private class P360_ArchiveJobServiceTest {
             ];
             update new P360_Archive_Job__c(Id = firstJob.Id, Status__c = 'Succeeded');
 
+            Id secondSnapshotId = createSnapshot(application.Id);
             System.Test.startTest();
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id);
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
+                accessRequest.Id,
+                application.Id,
+                secondSnapshotId
+            );
             System.Test.stopTest();
 
             List<P360_Archive_Job__c> jobs = [
-                SELECT Idempotency_Key__c, Correlation_Id__c, Status__c
+                SELECT Idempotency_Key__c, Correlation_Id__c, Status__c, Submission_Snapshot_Id__c
                 FROM P360_Archive_Job__c
                 WHERE Application__c = :application.Id AND Id != :firstJob.Id
             ];
@@ -275,6 +281,7 @@ private class P360_ArchiveJobServiceTest {
                 P360_IdempotencyKey.forApplicationDocumentSubmission(application.Id, 2),
                 jobs[0].Idempotency_Key__c
             );
+            System.Assert.areEqual(String.valueOf(secondSnapshotId), jobs[0].Submission_Snapshot_Id__c);
             System.Assert.areNotEqual(firstJob.Idempotency_Key__c, jobs[0].Idempotency_Key__c);
         }
     }
@@ -294,18 +301,64 @@ private class P360_ArchiveJobServiceTest {
             insert accessRequest;
             Application__c application = new Application__c();
             insert application;
+            Id snapshotId = createSnapshot(application.Id);
 
             System.Test.startTest();
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id);
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, snapshotId);
             P360_Archive_Job__c firstJob = [SELECT Id FROM P360_Archive_Job__c WHERE Application__c = :application.Id];
             update new P360_Archive_Job__c(Id = firstJob.Id, Status__c = 'Failed');
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id);
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, snapshotId);
             System.Test.stopTest();
 
             System.Assert.areEqual(
                 1,
                 [SELECT COUNT() FROM P360_Archive_Job__c WHERE Application__c = :application.Id],
                 'An open archive job must be reused instead of duplicated.'
+            );
+            System.Assert.areEqual(
+                String.valueOf(snapshotId),
+                [SELECT Submission_Snapshot_Id__c FROM P360_Archive_Job__c WHERE Id = :firstJob.Id]
+                .Submission_Snapshot_Id__c
+            );
+        }
+    }
+
+    /**
+     * Verifies that a new application snapshot queues a separate archive even while an earlier snapshot is open.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void shouldQueueNewApplicationSnapshotWhileEarlierArchiveIsOpen() {
+        User processingUser = createProcessingUser();
+
+        System.runAs(processingUser) {
+            P360_TestDataFactory.setArchiveProcessingEnabled(true);
+            Access_Request__c accessRequest = new Access_Request__c();
+            insert accessRequest;
+            Application__c application = new Application__c();
+            insert application;
+            Id firstSnapshotId = createSnapshot(application.Id);
+            Id secondSnapshotId = createSnapshot(application.Id);
+
+            System.Test.startTest();
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, firstSnapshotId);
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(
+                accessRequest.Id,
+                application.Id,
+                secondSnapshotId
+            );
+            System.Test.stopTest();
+
+            List<P360_Archive_Job__c> jobs = [
+                SELECT Submission_Snapshot_Id__c
+                FROM P360_Archive_Job__c
+                WHERE Application__c = :application.Id
+            ];
+            System.Assert.areEqual(2, jobs.size());
+            System.Assert.areEqual(
+                new Set<String>{ String.valueOf(firstSnapshotId), String.valueOf(secondSnapshotId) },
+                new Set<String>{ jobs[0].Submission_Snapshot_Id__c, jobs[1].Submission_Snapshot_Id__c }
             );
         }
     }
@@ -327,7 +380,7 @@ private class P360_ArchiveJobServiceTest {
             insert application;
 
             System.Test.startTest();
-            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id);
+            P360_ArchiveJobService.requestApplicationArchiveOnSubmit(accessRequest.Id, application.Id, null);
             System.Test.stopTest();
 
             System.Assert.areEqual(0, [SELECT COUNT() FROM P360_Archive_Job__c WHERE Application__c = :application.Id]);
@@ -343,5 +396,14 @@ private class P360_ArchiveJobServiceTest {
             AAREG_TestDataFactory.assignPermissionSet(userRecord.Id, 'P360_Archive_Job_Processing');
         }
         return userRecord;
+    }
+
+    private static Id createSnapshot(Id applicationId) {
+        Application_Submission_Snapshot__c snapshot = new Application_Submission_Snapshot__c(
+            Application__c = applicationId,
+            Content__c = '{}'
+        );
+        insert as system snapshot;
+        return snapshot.Id;
     }
 }
