@@ -8,6 +8,10 @@
  */
 @IsTest
 private class AAREG_LetterLayoutTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void aConfiguredHeadingReplacesTheDefaultOnlyForChangeApplications() {
         AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
@@ -36,15 +40,92 @@ private class AAREG_LetterLayoutTest {
             element('HideEmail', 'APPLICATION', 'application.contact.email', 'Override')
                 .hidden()
                 .withChannel(AAREG_LetterLayout.CHANNEL_CUSTOMER)
+                .record,
+            element('HideApiAccess', 'APPLICATION', 'application.purposes.accessTypes.api', 'Override').hidden().record,
+            element('HideOnlineAccess', 'APPLICATION', 'application.purposes.accessTypes.online', 'Override')
+                .hidden()
+                .record,
+            element('HideExtractionAccess', 'APPLICATION', 'application.purposes.accessTypes.extraction', 'Override')
+                .hidden()
+                .record,
+            element('HideSecurityNotification', 'APPLICATION', 'contacts.notifications.security', 'Override')
+                .hidden()
+                .record,
+            element('HideDecisionApiAccess', 'DECISION', 'decision.details.accessTypes.api', 'Override')
+                .hidden()
+                .record,
+            element('HideDecisionOnlineAccess', 'DECISION', 'decision.details.accessTypes.online', 'Override')
+                .hidden()
                 .record
         };
 
         String archived = renderApplication(AAREG_LetterLayout.CHANNEL_P360, false);
         String customerCopy = renderApplication(AAREG_LetterLayout.CHANNEL_CUSTOMER, false);
+        String applicationWithHiddenLabels = AAREG_ApplicationArchiveDocument.render(
+                new AAREG_LetterLayout(AAREG_LetterDocuments.Kind.APPLICATION, AAREG_LetterLayout.CHANNEL_P360),
+                application(false),
+                new List<ApplicationBasisCode__c>{
+                    new ApplicationBasisCode__c(
+                        API_Access__c = true,
+                        Online_Access__c = true,
+                        Extraction_Access__c = true
+                    )
+                },
+                new List<RelatedContact__c>{
+                    new RelatedContact__c(
+                        Name = 'Ola Testkontakt',
+                        AgreementNotifications__c = true,
+                        SecurityNotifications__c = true
+                    )
+                }
+            )
+            .render();
+        String decisionWithHiddenLabels = renderDecision(
+            'Innvilget',
+            new List<Application_Decision_Details__c>{
+                new Application_Decision_Details__c(
+                    Approved__c = true,
+                    API_Access__c = true,
+                    Online_Access__c = true,
+                    Extraction_Access__c = true
+                )
+            }
+        );
 
         System.Assert.isTrue(archived.contains('<td>kari@example.invalid</td>'));
         System.Assert.isFalse(customerCopy.contains('kari@example.invalid'), 'The customer copy hides the e-mail.');
         System.Assert.isTrue(customerCopy.contains('<td>Kari Testperson</td>'), 'Other facts are still shown.');
+        System.Assert.isFalse(applicationWithHiddenLabels.contains('API, Oppslag'));
+        System.Assert.isTrue(applicationWithHiddenLabels.contains('Avtale'));
+        System.Assert.isFalse(applicationWithHiddenLabels.contains('Sikkerhet'));
+        System.Assert.isFalse(decisionWithHiddenLabels.contains('API-tilgang'));
+    }
+
+    /**
+     * Keeps the minimal legacy application title contract when only its documented fields were queried.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void applicationFileTitleSupportsMinimalQuery() {
+        Account account = AAREG_TestDataFactory.getAccountCounty();
+        insert as system account;
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        Application__c application = AAREG_TestDataFactory.getApplicationCounty(account);
+        application.Access_Request__c = accessRequest.Id;
+        insert as system application;
+        Application__c minimallyQueriedApplication = [
+            SELECT Name, AA_changesInApplication__c
+            FROM Application__c
+            WHERE Id = :application.Id
+            WITH SYSTEM_MODE
+        ];
+
+        System.Assert.areEqual(
+            'Søknad ' + minimallyQueriedApplication.Name,
+            AAREG_ApplicationArchiveDocument.fileTitle(minimallyQueriedApplication)
+        );
     }
 
     @IsTest
@@ -270,6 +351,18 @@ private class AAREG_LetterLayoutTest {
             element('TerminationTitle', 'AGREEMENT_TERMINATION', 'termination.fileTitle', 'Override')
                 .withText('Avslutning for {applicant.name}: {agreement.name}')
                 .withVariants(AAREG_LetterLayout.VARIANT_TERMINATED)
+                .record,
+            element('OriginalAgreementStatus', 'AGREEMENT', 'agreement.status.active', 'Override')
+                .withText('Aktiv for {applicant.name}: {agreement.name}')
+                .withVariants('ACTIVE;ORIGINAL')
+                .record,
+            element('RevisedAgreementStatus', 'AGREEMENT', 'agreement.status.active', 'Override')
+                .withText('Revidert for {applicant.name}: {agreement.name}')
+                .withVariants('ACTIVE;REVISED')
+                .record,
+            element('TerminatedAgreementStatus', 'AGREEMENT_TERMINATION', 'agreement.status.deactivated', 'Override')
+                .withText('Avsluttet for {applicant.name}: {agreement.name}')
+                .withVariants('DEACTIVATED;TERMINATED')
                 .record
         };
         Access_Request__c accessRequest = new Access_Request__c();
@@ -283,8 +376,7 @@ private class AAREG_LetterLayoutTest {
         insert as system application;
         Application_Decision__c decision = new Application_Decision__c(
             Application__c = application.Id,
-            Decision_date__c = Date.newInstance(2026, 2, 10),
-            Status__c = 'Avslått'
+            Decision_date__c = Date.newInstance(2026, 2, 10)
         );
         insert as system decision;
         Agreement__c agreement = new Agreement__c(
@@ -314,6 +406,28 @@ private class AAREG_LetterLayoutTest {
         System.Assert.areEqual('Avslag for Testkommune: ' + decision.Name, decisionLetter.title);
         System.Assert.areEqual('Avtale for Testkommune: ' + agreement.Name, agreementLetter.title);
         System.Assert.areEqual('Avslutning for Testkommune: ' + agreement.Name, terminationLetter.title);
+        System.Assert.isTrue(agreementLetter.document.render().contains('Aktiv for Testkommune: ' + agreement.Name));
+
+        agreement.lastRevisionDate__c = Date.newInstance(2026, 3, 10);
+        String revisedAgreement = AAREG_AgreementArchiveDocument.render(
+                new AAREG_LetterLayout(AAREG_LetterDocuments.Kind.AGREEMENT, AAREG_LetterLayout.CHANNEL_P360),
+                agreement,
+                new List<Application_Decision_Details__c>(),
+                new List<RelatedContact__c>()
+            )
+            .render();
+        agreement.Status__c = 'Deactivated';
+        String terminatedAgreement = AAREG_AgreementArchiveDocument.renderTermination(
+                new AAREG_LetterLayout(
+                    AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
+                    AAREG_LetterLayout.CHANNEL_P360
+                ),
+                agreement,
+                Date.newInstance(2026, 3, 11)
+            )
+            .render();
+        System.Assert.isTrue(revisedAgreement.contains('Revidert for Testkommune: ' + agreement.Name));
+        System.Assert.isTrue(terminatedAgreement.contains('Avsluttet for Testkommune: ' + agreement.Name));
     }
 
     private static String renderApplication(String channel, Boolean isChange) {
@@ -327,6 +441,10 @@ private class AAREG_LetterLayoutTest {
     }
 
     private static String renderDecision(String status) {
+        return renderDecision(status, new List<Application_Decision_Details__c>());
+    }
+
+    private static String renderDecision(String status, List<Application_Decision_Details__c> details) {
         Application_Decision__c decision = (Application_Decision__c) JSON.deserialize(
             JSON.serialize(
                 new Map<String, Object>{
@@ -341,7 +459,7 @@ private class AAREG_LetterLayoutTest {
                 new AAREG_LetterLayout(AAREG_LetterDocuments.Kind.DECISION, AAREG_LetterLayout.CHANNEL_P360),
                 application(false),
                 decision,
-                new List<Application_Decision_Details__c>()
+                details
             )
             .render();
     }

@@ -7,6 +7,10 @@
  */
 @IsTest
 private class AAREG_AgreementArchiveDocumentTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void agreementDescribesPartiesAccessPurposesAndContacts() {
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
@@ -145,6 +149,59 @@ private class AAREG_AgreementArchiveDocumentTest {
             System.Assert.isTrue(html.contains('<th scope="row">Virksomhet</th><td>Søkarkommune</td>'));
             System.Assert.isTrue(html.contains('<th scope="row">Organisasjonsnummer</th><td>777777777</td>'));
         }
+    }
+
+    /**
+     * Does not replace hidden granted access labels with a no-access message.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void hiddenGrantedAccessDoesNotShowNoAccessMessage() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideApiAccess',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'agreement.access.api',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideOnlineAccess',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'agreement.access.online',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            )
+        };
+        String grantedAccess = AAREG_AgreementArchiveDocument.render(
+                agreement(),
+                new List<Application_Decision_Details__c>(),
+                new List<RelatedContact__c>()
+            )
+            .render();
+        System.Assert.isFalse(grantedAccess.contains('Ingen tilganger er aktive.'));
+
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideNoAccess',
+                Letter_Kind__c = 'AGREEMENT',
+                Element_Key__c = 'agreement.access.none',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            )
+        };
+        Agreement__c noAccess = agreement();
+        noAccess.APIAccess__c = false;
+        noAccess.OnlineAccess__c = false;
+        noAccess.ExtractionAccess__c = false;
+        String hiddenNoAccess = AAREG_AgreementArchiveDocument.render(
+                noAccess,
+                new List<Application_Decision_Details__c>(),
+                new List<RelatedContact__c>()
+            )
+            .render();
+        System.Assert.isFalse(hiddenNoAccess.contains('Ingen tilganger er aktive.'));
     }
 
     private static Agreement__c agreement() {

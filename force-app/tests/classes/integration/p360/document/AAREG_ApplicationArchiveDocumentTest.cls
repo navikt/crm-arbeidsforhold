@@ -7,6 +7,10 @@
  */
 @IsTest
 private class AAREG_ApplicationArchiveDocumentTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void newApplicationDocumentDescribesApplicantPurposesAndContacts() {
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();

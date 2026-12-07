@@ -7,6 +7,10 @@
  */
 @IsTest
 private class AAREG_DecisionArchiveDocumentTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void grantedDecisionDescribesPurposesTermsComplaintAndSignature() {
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();

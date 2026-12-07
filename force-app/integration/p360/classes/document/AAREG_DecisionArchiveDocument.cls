@@ -245,13 +245,13 @@ public with sharing class AAREG_DecisionArchiveDocument {
 
     private static String accessTypes(AAREG_LetterLayout layout, Application_Decision_Details__c detail) {
         List<String> types = new List<String>();
-        if (detail.API_Access__c == true) {
+        if (detail.API_Access__c == true && layout.shows('decision.details.accessTypes.api')) {
             types.add(layout.text('decision.details.accessTypes.api', 'API-tilgang'));
         }
-        if (detail.Online_Access__c == true) {
+        if (detail.Online_Access__c == true && layout.shows('decision.details.accessTypes.online')) {
             types.add(layout.text('decision.details.accessTypes.online', 'Web-oppslag'));
         }
-        if (detail.Extraction_Access__c == true) {
+        if (detail.Extraction_Access__c == true && layout.shows('decision.details.accessTypes.extraction')) {
             types.add(layout.text('decision.details.accessTypes.extraction', 'Uttrekk'));
         }
         return String.join(types, ', ');

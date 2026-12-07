@@ -102,9 +102,8 @@ public with sharing class AAREG_AgreementArchiveDocument {
      * @since 2026-12
      */
     public static P360_HtmlDocument renderTermination(AAREG_LetterLayout layout, Agreement__c agreement, Date endDate) {
-        prepare(layout, agreement, endDate)
-            .variant(AAREG_LetterLayout.VARIANT_TERMINATED)
-            .value('agreement.endDate', endDate);
+        layout.variant(AAREG_LetterLayout.VARIANT_TERMINATED).value('agreement.endDate', endDate);
+        prepare(layout, agreement, endDate);
         P360_HtmlDocument document = layout.newDocument('termination.title', TERMINATION_TITLE)
             .letterhead(layout.letterhead(letterhead(agreement, endDate)));
         layout.renderSections(document, TERMINATION_SECTIONS, new Sections(layout, agreement, null, null, endDate));
@@ -147,8 +146,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
     ) {
         Date created = agreement.CreatedDate == null ? null : agreement.CreatedDate.date();
         Date letterDate = agreement.lastRevisionDate__c != null ? agreement.lastRevisionDate__c : created;
-        prepare(layout, agreement, letterDate)
-            .variant(
+        layout.variant(
                 agreement.lastRevisionDate__c == null
                     ? AAREG_LetterLayout.VARIANT_ORIGINAL
                     : AAREG_LetterLayout.VARIANT_REVISED
@@ -157,6 +155,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
             .value('agreement.lastRevisionDate', agreement.lastRevisionDate__c)
             .value('dataProcessor.name', agreement.DataProcessorName__c)
             .value('dataProcessor.organisationNumber', agreement.DataProcessorOrganizationNumber__c);
+        prepare(layout, agreement, letterDate);
         P360_HtmlDocument document = layout.newDocument('agreement.title', TITLE)
             .letterhead(layout.letterhead(letterhead(agreement, letterDate)));
         layout.renderSections(document, SECTIONS, new Sections(layout, agreement, purposes, contacts, null));
@@ -282,12 +281,12 @@ public with sharing class AAREG_AgreementArchiveDocument {
     private static AAREG_LetterLayout prepare(AAREG_LetterLayout layout, Agreement__c agreement, Date letterDate) {
         return layout.variant(statusVariant(agreement.Status__c))
             .value('agreement.name', agreement.Name)
-            .value('agreement.status', statusLabel(layout, agreement.Status__c))
             .value('application.name', agreement.Application__r?.Name)
             .value('applicant.name', partyName(agreement))
             .value('applicant.organisationNumber', partyOrganisationNumber(agreement))
             .value('caseNumber', agreement.Access_Request__r?.P360_Case_Number__c)
-            .value('letter.date', letterDate);
+            .value('letter.date', letterDate)
+            .value('agreement.status', statusLabel(layout, agreement.Status__c));
     }
 
     private static void addPurposes(
@@ -408,6 +407,10 @@ public with sharing class AAREG_AgreementArchiveDocument {
 
     private static List<String> accessTypes(AAREG_LetterLayout layout, Agreement__c agreement) {
         List<String> types = new List<String>();
+        Boolean hasGrantedAccess =
+            agreement.APIAccess__c == true ||
+            agreement.OnlineAccess__c == true ||
+            agreement.ExtractionAccess__c == true;
         if (agreement.APIAccess__c == true && layout.shows('agreement.access.api')) {
             types.add(layout.text('agreement.access.api', 'Integrert oppslag (API)'));
         }
@@ -417,7 +420,7 @@ public with sharing class AAREG_AgreementArchiveDocument {
         if (agreement.ExtractionAccess__c == true && layout.shows('agreement.access.extraction')) {
             types.add(layout.text('agreement.access.extraction', 'Uttrekk'));
         }
-        if (types.isEmpty()) {
+        if (!hasGrantedAccess && layout.shows('agreement.access.none')) {
             types.add(layout.text('agreement.access.none', 'Ingen tilganger er aktive.'));
         }
         return types;

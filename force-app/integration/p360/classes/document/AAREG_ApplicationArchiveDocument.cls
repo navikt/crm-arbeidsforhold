@@ -35,7 +35,7 @@ public with sharing class AAREG_ApplicationArchiveDocument {
      * @return File title such as `Søknad S-000123` or `Endringssøknad S-000123`.
      */
     public static String fileTitle(Application__c application) {
-        return fileTitle(defaultLayout(), application);
+        return (isChange(application) ? 'Endringssøknad ' : 'Søknad ') + application.Name;
     }
 
     /**
@@ -413,13 +413,13 @@ public with sharing class AAREG_ApplicationArchiveDocument {
 
     private static String accessTypes(AAREG_LetterLayout layout, ApplicationBasisCode__c basis) {
         List<String> types = new List<String>();
-        if (basis.API_Access__c == true) {
+        if (basis.API_Access__c == true && layout.shows('application.purposes.accessTypes.api')) {
             types.add(layout.text('application.purposes.accessTypes.api', 'API'));
         }
-        if (basis.Online_Access__c == true) {
+        if (basis.Online_Access__c == true && layout.shows('application.purposes.accessTypes.online')) {
             types.add(layout.text('application.purposes.accessTypes.online', 'Oppslag'));
         }
-        if (basis.Extraction_Access__c == true) {
+        if (basis.Extraction_Access__c == true && layout.shows('application.purposes.accessTypes.extraction')) {
             types.add(layout.text('application.purposes.accessTypes.extraction', 'Uttrekk'));
         }
         return String.join(types, ', ');
@@ -427,16 +427,16 @@ public with sharing class AAREG_ApplicationArchiveDocument {
 
     private static String notifications(AAREG_LetterLayout layout, RelatedContact__c contact) {
         List<String> chosen = new List<String>();
-        if (contact.AgreementNotifications__c == true) {
+        if (contact.AgreementNotifications__c == true && layout.shows('contacts.notifications.agreement')) {
             chosen.add(layout.text('contacts.notifications.agreement', 'Avtale'));
         }
-        if (contact.ChangeNotifications__c == true) {
+        if (contact.ChangeNotifications__c == true && layout.shows('contacts.notifications.change')) {
             chosen.add(layout.text('contacts.notifications.change', 'Endring'));
         }
-        if (contact.ErrorMessageNotifications__c == true) {
+        if (contact.ErrorMessageNotifications__c == true && layout.shows('contacts.notifications.errorMessage')) {
             chosen.add(layout.text('contacts.notifications.errorMessage', 'Feilmelding'));
         }
-        if (contact.SecurityNotifications__c == true) {
+        if (contact.SecurityNotifications__c == true && layout.shows('contacts.notifications.security')) {
             chosen.add(layout.text('contacts.notifications.security', 'Sikkerhet'));
         }
         return String.join(chosen, ', ');
