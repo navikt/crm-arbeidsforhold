@@ -46,6 +46,8 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
             return buildRequest(job);
         } catch (P360_IntegrationException integrationError) {
             throw integrationError;
+        } catch (AAREG_LetterLayout.ConfigurationException configurationError) {
+            throw new P360_ContractException('Letter configuration is invalid: ' + configurationError.getMessage());
         } catch (Exception unexpectedError) {
             throw new P360_ContractException(
                 'Decision archive request could not be built: ' + unexpectedError.getTypeName()

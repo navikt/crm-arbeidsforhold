@@ -106,6 +106,47 @@ private class AAREG_SubmissionSnapshotServiceTest {
     }
 
     /**
+     * Reads snapshots created before case and archive titles were stored separately.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void legacySnapshotDerivesTitlesAndCustomerCopyTitle() {
+        Application__c application = createApplication();
+        String applicationName = [
+            SELECT Name
+            FROM Application__c
+            WHERE Id = :application.Id
+            WITH SYSTEM_MODE
+        ]
+        .Name;
+        String letterTitle = 'Endringssøknad ' + applicationName;
+        Application_Submission_Snapshot__c legacy = new Application_Submission_Snapshot__c(
+            Application__c = application.Id,
+            Content__c = JSON.serialize(
+                new Map<String, Object>{
+                    'archiveHtml' => '<html>archive</html>',
+                    'customerHtml' => '<html>customer</html>',
+                    'documentDate' => Date.newInstance(2026, 12, 4),
+                    'letterTitle' => letterTitle,
+                    'attachmentVersionIds' => new List<Id>()
+                }
+            )
+        );
+        insert as system legacy;
+
+        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            legacy.Id
+        );
+
+        System.Assert.isTrue(snapshot.changeApplication);
+        System.Assert.areEqual('Søknad om tilgang til Aa-registeret ' + applicationName, snapshot.caseTitle);
+        System.Assert.areEqual('Endringssøknad om tilgang til Aa-registeret ' + applicationName, snapshot.archiveTitle);
+        System.Assert.areEqual(letterTitle, snapshot.customerLetterTitle);
+    }
+
+    /**
      * Rejects a snapshot that does not record which attachment versions were submitted.
      *
      * @since 2026-12
@@ -191,6 +232,105 @@ private class AAREG_SubmissionSnapshotServiceTest {
     }
 
     /**
+     * Blocks submission on invalid letter configuration when only customer copies are enabled.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void invalidLetterConfigurationBlocksCustomerOnlySubmission() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'InvalidApplicationTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitl',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Søknad'
+            )
+        };
+        Application__c application = createApplication();
+
+        try {
+            AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
+            System.Assert.fail('Invalid letter configuration must block the submission.');
+        } catch (P360_ContractException error) {
+            System.Assert.isTrue(error.getMessage().contains('application.fileTitl'));
+        }
+        System.Assert.areEqual(0, [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE]);
+    }
+
+    /**
+     * Blocks a first submission when its configured file title depends on a case number not yet assigned by P360.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void blankResolvedTitleBlocksFirstSubmission() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'ApplicationTitleNeedsCaseNumber',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = '{caseNumber}'
+            )
+        };
+        Application__c application = createApplication();
+
+        try {
+            AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
+            System.Assert.fail('A blank file title must block the first submission.');
+        } catch (P360_ContractException error) {
+            System.Assert.isTrue(error.getMessage().contains('Letter configuration is invalid'));
+        }
+
+        System.Assert.areEqual(0, [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE]);
+    }
+
+    /**
+     * Blocks a first submission when its configured P360 case or archive title resolves blank.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void blankResolvedCaseOrArchiveTitleBlocksFirstSubmission() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(false);
+        Application__c application = createApplication();
+
+        for (String titleKey : new List<String>{ 'application.caseTitle', 'application.archiveTitle' }) {
+            AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+                new AAREG_Letter_Element__mdt(
+                    DeveloperName = 'ApplicationTitleNeedsCaseNumber',
+                    Letter_Kind__c = 'APPLICATION',
+                    Element_Key__c = titleKey,
+                    Action__c = 'Override',
+                    Is_Active__c = true,
+                    Text__c = '{caseNumber}'
+                )
+            };
+
+            try {
+                AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
+                System.Assert.fail('A blank ' + titleKey + ' must block the first submission.');
+            } catch (P360_ContractException error) {
+                System.Assert.isTrue(error.getMessage().contains('Letter configuration is invalid'));
+            }
+
+            System.Assert.areEqual(
+                0,
+                [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE],
+                'A snapshot must not be stored for blank ' + titleKey + '.'
+            );
+        }
+    }
+
+    /**
      * Reports an earlier submission snapshot as superseded once the application is submitted again.
      *
      * @since 2026-12
@@ -204,6 +344,82 @@ private class AAREG_SubmissionSnapshotServiceTest {
 
         System.Assert.isTrue(AAREG_SubmissionSnapshotService.isSuperseded(application.Id, firstSnapshotId));
         System.Assert.isFalse(AAREG_SubmissionSnapshotService.isSuperseded(application.Id, secondSnapshotId));
+    }
+
+    /**
+     * Freezes the resubmission layout before the submission's archive job exists, and the customer channel in the
+     * customer copy only.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void resubmissionSnapshotUsesResubmissionAndCustomerLayouts() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'ResubmittedTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Oppdatert søknad',
+                Variants__c = AAREG_LetterLayout.VARIANT_RESUBMISSION
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'CustomerIntro',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'CustomerIntro',
+                Action__c = 'Paragraph',
+                Is_Active__c = true,
+                Text__c = 'Kopi til søker',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Sort_Order__c = 1
+            )
+        };
+        Application__c application = createApplication();
+
+        AAREG_SubmissionSnapshotService.Snapshot first = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            AAREG_SubmissionSnapshotService.create(application.Id)
+        );
+        AAREG_SubmissionSnapshotService.Snapshot resubmission = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            AAREG_SubmissionSnapshotService.create(application.Id)
+        );
+
+        System.Assert.areNotEqual('Oppdatert søknad', first.letterTitle, 'The first submission is not resubmitted.');
+        System.Assert.areEqual('Oppdatert søknad', resubmission.letterTitle);
+        System.Assert.isFalse(String.isBlank(resubmission.caseTitle));
+        System.Assert.isFalse(String.isBlank(resubmission.archiveTitle));
+        System.Assert.isTrue(resubmission.customerHtml.contains('Kopi til søker'));
+        System.Assert.isFalse(resubmission.archiveHtml.contains('Kopi til søker'), 'The archive has no copy text.');
+    }
+
+    /**
+     * Rejects a submission snapshot when the letter configuration is invalid, naming the configuration error.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void invalidLetterConfigurationProducesContractException() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'UnknownToken',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Søknad {contact.socialSecurityNumber}'
+            )
+        };
+        Application__c application = createApplication();
+
+        try {
+            AAREG_SubmissionSnapshotService.create(application.Id);
+            System.Assert.fail('An invalid letter configuration must not produce a snapshot.');
+        } catch (P360_ContractException error) {
+            System.Assert.isTrue(error.getMessage().contains('contact.socialSecurityNumber'));
+        }
+        System.Assert.areEqual(0, [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE]);
     }
 
     /**

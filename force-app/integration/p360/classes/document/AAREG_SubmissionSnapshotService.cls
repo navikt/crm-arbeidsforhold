@@ -30,9 +30,15 @@ public with sharing class AAREG_SubmissionSnapshotService {
         public String customerHtml;
         /** Whether the application was a change application at submission. */
         public Boolean changeApplication;
+        /** Title of the P360 case created for the first application, from the letter layout at submission. */
+        public String caseTitle;
+        /** Title of the P360 document, from the letter layout at submission. */
+        public String archiveTitle;
+        /** File title rendered with the customer channel at submission. */
+        public String customerLetterTitle;
         /** Letter date at submission. */
         public Date documentDate;
-        /** Letter file title at submission. */
+        /** P360 letter file title at submission. */
         public String letterTitle;
         /** ContentVersion ids of the attachments that were current at submission, oldest first. */
         public List<Id> attachmentVersionIds;
@@ -42,12 +48,14 @@ public with sharing class AAREG_SubmissionSnapshotService {
      * Creates a snapshot when P360 archiving or customer letter copies are enabled.
      *
      * While archiving is enabled a failure is thrown, so the submission is never accepted without its archive source.
-     * While only customer copies are enabled a failure is rolled back and logged without detail, and `null` is
-     * returned so the submission still succeeds and the copy job falls back to the current letter.
+     * While only customer copies are enabled, a snapshot failure is rolled back and logged without detail, and `null`
+     * is returned so the submission still succeeds and the copy job falls back to the current letter. Invalid letter
+     * configuration always blocks submission.
      *
      * @param applicationId Submitted Application__c id.
      * @return The snapshot id, or `null` when both consumers are disabled or a copy-only snapshot failed.
-     * @throws P360_ContractException When archiving is enabled and the snapshot cannot be created.
+     * @throws P360_ContractException When archiving is enabled and the snapshot cannot be created, or letter
+     *         configuration is invalid.
      */
     public static Id createForSubmission(Id applicationId) {
         Boolean archiveEnabled = P360_ArchiveProcessingGate.isEnabled();
@@ -62,6 +70,9 @@ public with sharing class AAREG_SubmissionSnapshotService {
             return create(applicationId);
         } catch (Exception error) {
             Database.rollback(beforeSnapshot);
+            if (isLetterConfigurationFailure(error)) {
+                throw error;
+            }
             logCopyOnlyFailure(applicationId, error);
             return null;
         } finally {
@@ -74,8 +85,8 @@ public with sharing class AAREG_SubmissionSnapshotService {
      *
      * @param applicationId Submitted Application__c id.
      * @return The snapshot id.
-     * @throws P360_ContractException When the application cannot be read, its letter cannot be built, or the snapshot
-     *         is too large.
+     * @throws P360_ContractException When the application cannot be read, its letter cannot be built or is configured
+     *         invalidly, or the snapshot is too large.
      */
     public static Id create(Id applicationId) {
         if (simulatedCreateFailure != null) {
@@ -84,20 +95,29 @@ public with sharing class AAREG_SubmissionSnapshotService {
         if (applicationId == null || !AAREG_LetterPdfController.canRead(applicationId)) {
             throw new P360_ContractException('Application submission snapshot source is unavailable.');
         }
-        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(
-            AAREG_LetterDocuments.Kind.APPLICATION,
-            applicationId
+        String submissionVariant = new SnapshotReader().hasEarlierSubmission(applicationId)
+            ? AAREG_LetterLayout.VARIANT_RESUBMISSION
+            : AAREG_LetterLayout.VARIANT_FIRST_SUBMISSION;
+        AAREG_LetterDocuments.Letter letter = buildLetter(
+            applicationId,
+            AAREG_LetterLayout.CHANNEL_P360,
+            submissionVariant
         );
-        if (letter == null) {
-            throw new P360_ContractException('Application submission snapshot source is unavailable.');
-        }
+        AAREG_LetterDocuments.Letter customerLetter = buildLetter(
+            applicationId,
+            AAREG_LetterLayout.CHANNEL_CUSTOMER,
+            submissionVariant
+        );
 
         Snapshot snapshot = new Snapshot();
         snapshot.archiveHtml = letter.document.render();
-        snapshot.customerHtml = letter.document.renderCustomerCopy(
+        snapshot.customerHtml = customerLetter.document.renderCustomerCopy(
             PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl()
         );
         snapshot.changeApplication = letter.application.AA_changesInApplication__c == true;
+        snapshot.caseTitle = letter.caseTitle;
+        snapshot.archiveTitle = letter.archiveTitle;
+        snapshot.customerLetterTitle = customerLetter.title;
         snapshot.documentDate = letter.documentDate;
         snapshot.letterTitle = letter.title;
         snapshot.attachmentVersionIds = new AAREG_LetterSourceReader().currentAttachmentVersionIds(applicationId);
@@ -141,6 +161,36 @@ public with sharing class AAREG_SubmissionSnapshotService {
         return new SnapshotReader().isSuperseded(applicationId, snapshotId);
     }
 
+    private static AAREG_LetterDocuments.Letter buildLetter(Id applicationId, String channel, String variant) {
+        AAREG_LetterDocuments.Options options = new AAREG_LetterDocuments.Options(channel);
+        options.variants.add(variant);
+        AAREG_LetterDocuments.Letter letter;
+        try {
+            letter = AAREG_LetterDocuments.build(AAREG_LetterDocuments.Kind.APPLICATION, applicationId, options);
+        } catch (AAREG_LetterLayout.ConfigurationException configurationError) {
+            throw new P360_ContractException('Letter configuration is invalid: ' + configurationError.getMessage());
+        }
+        if (letter == null) {
+            throw new P360_ContractException('Application submission snapshot source is unavailable.');
+        }
+        if (channel == AAREG_LetterLayout.CHANNEL_P360 && String.isBlank(letter.title)) {
+            throw new P360_ContractException(
+                'Letter configuration is invalid: application.fileTitle resolves to a blank value.'
+            );
+        }
+        if (channel == AAREG_LetterLayout.CHANNEL_P360 && String.isBlank(letter.caseTitle)) {
+            throw new P360_ContractException(
+                'Letter configuration is invalid: application.caseTitle resolves to a blank value.'
+            );
+        }
+        if (channel == AAREG_LetterLayout.CHANNEL_P360 && String.isBlank(letter.archiveTitle)) {
+            throw new P360_ContractException(
+                'Letter configuration is invalid: application.archiveTitle resolves to a blank value.'
+            );
+        }
+        return letter;
+    }
+
     private static void logCopyOnlyFailure(Id applicationId, Exception error) {
         String message = 'Application submission snapshot failed for ' + applicationId + ': ' + error.getTypeName();
         try {
@@ -150,6 +200,51 @@ public with sharing class AAREG_SubmissionSnapshotService {
         } catch (Exception loggingError) {
             System.debug(LoggingLevel.ERROR, message);
         }
+    }
+
+    private static Boolean isLetterConfigurationFailure(Exception error) {
+        String message = error.getMessage();
+        return error instanceof P360_ContractException &&
+            message != null &&
+            message.startsWith('Letter configuration is invalid:');
+    }
+
+    private static Boolean restoreLegacyTitles(Snapshot snapshot) {
+        if (String.isBlank(snapshot.customerLetterTitle)) {
+            snapshot.customerLetterTitle = snapshot.letterTitle;
+        }
+        if (String.isNotBlank(snapshot.caseTitle) && String.isNotBlank(snapshot.archiveTitle)) {
+            return true;
+        }
+        if (String.isBlank(snapshot.letterTitle)) {
+            return false;
+        }
+
+        Boolean changeApplication = snapshot.changeApplication;
+        if (changeApplication == null) {
+            if (snapshot.letterTitle.startsWith('Endringssøknad ')) {
+                changeApplication = true;
+            } else if (snapshot.letterTitle.startsWith('Søknad ')) {
+                changeApplication = false;
+            } else {
+                return false;
+            }
+        }
+        String fileTitlePrefix = changeApplication ? 'Endringssøknad ' : 'Søknad ';
+        if (!snapshot.letterTitle.startsWith(fileTitlePrefix)) {
+            return false;
+        }
+        String applicationName = snapshot.letterTitle.substring(fileTitlePrefix.length());
+        if (String.isBlank(applicationName)) {
+            return false;
+        }
+        snapshot.changeApplication = changeApplication;
+        snapshot.caseTitle = 'Søknad om tilgang til Aa-registeret ' + applicationName;
+        snapshot.archiveTitle =
+            (changeApplication ? 'Endringssøknad' : 'Søknad') +
+            ' om tilgang til Aa-registeret ' +
+            applicationName;
+        return true;
     }
 
     /**
@@ -183,9 +278,11 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 String.isBlank(snapshot.customerHtml) ||
                 String.isBlank(snapshot.letterTitle) ||
                 snapshot.documentDate == null ||
-                snapshot.changeApplication == null ||
                 snapshot.attachmentVersionIds == null
             ) {
+                throw new P360_ContractException('Application submission snapshot is invalid.');
+            }
+            if (!restoreLegacyTitles(snapshot)) {
                 throw new P360_ContractException('Application submission snapshot is invalid.');
             }
             return snapshot;
@@ -212,6 +309,16 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 LIMIT 1
             ];
             return !latest.isEmpty() && latest[0].Id != snapshotId;
+        }
+
+        Boolean hasEarlierSubmission(Id applicationId) {
+            Integer earlierSnapshots = [
+                SELECT COUNT()
+                FROM Application_Submission_Snapshot__c
+                WHERE Application__c = :applicationId
+                WITH SYSTEM_MODE
+            ];
+            return earlierSnapshots > 0 || new AAREG_LetterSourceReader().applicationSubmissionCount(applicationId) > 0;
         }
     }
 }

@@ -62,7 +62,11 @@ public with sharing class AAREG_CustomerLetterCopyService {
         ) {
             return null;
         }
-        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
+        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(
+            letterKind,
+            recordId,
+            new AAREG_LetterDocuments.Options(AAREG_LetterLayout.CHANNEL_CUSTOMER)
+        );
         if (
             letter == null ||
             (letterKind == AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION &&
@@ -106,7 +110,7 @@ public with sharing class AAREG_CustomerLetterCopyService {
         RenderedCopy rendered = new RenderedCopy();
         rendered.letterKind = AAREG_LetterDocuments.Kind.APPLICATION;
         rendered.recordId = applicationId;
-        rendered.title = snapshot.letterTitle;
+        rendered.title = snapshot.customerLetterTitle;
         rendered.linkTargetIds = new Set<Id>{ applicationId, applications[0].Access_Request__c };
         rendered.linkTargetIds.remove(null);
         rendered.pdf = AAREG_LetterPdfController.renderPdf(

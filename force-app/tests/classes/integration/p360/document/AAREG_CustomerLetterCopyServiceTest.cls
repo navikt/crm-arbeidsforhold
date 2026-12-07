@@ -11,6 +11,10 @@ private class AAREG_CustomerLetterCopyServiceTest {
     private static final String APPLICATION_KIND = AAREG_LetterDocuments.Kind.APPLICATION.name();
     private static final String TERMINATION_KIND = AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION.name();
 
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void applicationCopyIsSharedWithTheCustomerOnTheApplicationAndAccessRequest() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
@@ -184,6 +188,50 @@ private class AAREG_CustomerLetterCopyServiceTest {
             [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
             'Only the copy of the latest submission is stored.'
         );
+    }
+
+    /**
+     * Uses the customer-channel title when storing a copy from a submission snapshot.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void snapshotCustomerCopyUsesCustomerChannelTitle() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'ArchiveFileTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_P360,
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Arkiv {application.name}'
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'CustomerFileTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Kundekopi {application.name}'
+            )
+        };
+        Application__c application = givenApplication();
+        Id snapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+
+        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            snapshotId
+        );
+        Id copyId = AAREG_CustomerLetterCopyService.store(
+            AAREG_CustomerLetterCopyService.renderApplicationSubmissionSnapshot(application.Id, snapshotId)
+        );
+
+        System.Assert.areEqual('Arkiv ' + application.Name, snapshot.letterTitle);
+        System.Assert.areEqual('Kundekopi ' + application.Name, snapshot.customerLetterTitle);
+        System.Assert.areEqual('Kundekopi ' + application.Name, copy(copyId).Title);
     }
 
     /**

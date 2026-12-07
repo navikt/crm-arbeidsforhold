@@ -80,3 +80,9 @@ Testane set brytarane med `P360_TestDataFactory.setArchiveProcessingEnabled` og
 - `AAREG_CustomerLetterCopyServiceTest.whileCustomerCopiesAreOffNoCopyIsQueuedAndNoDownloadIsOffered`
 - `AAREG_LetterPdfControllerTest.whileCustomerCopiesAreOffThePageShowsOnlyANeutralMessage`
 - `AAREG_ApplicationDecisionPDFFileSerTest.whileCustomerLettersAreOffTheDecisionFileKeepsThePreviousLetter`
+
+## Brevinnhald
+
+Felt og tekstar i søknads-, vedtaks- og avtalebreva kan styrast med Custom Metadata utan kodeendring.
+Utan konfigurasjon blir breva like som før. Sjå [Brevkonfigurasjon](brevkonfigurasjon.md) for felt, variantar og
+endringsprosedyre. Ein ugyldig brevkonfigurasjon sender aldri noko til P360; arkivjobben går til `Manual Review`.

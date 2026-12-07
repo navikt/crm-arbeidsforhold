@@ -7,6 +7,10 @@
  */
 @IsTest
 private class P360_ArchiveJobWorkerTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     /**
      * Verifies that the processing user can persist the timestamp required by the worker.
      *
@@ -618,6 +622,45 @@ private class P360_ArchiveJobWorkerTest {
             System.Assert.areEqual('P360_ContractException', job.Last_Error_Code__c);
             System.Assert.areEqual('Application files exceed the inline P360 upload limit.', job.Last_Error_Message__c);
         }
+    }
+
+    /**
+     * Verifies that an invalid letter configuration stops a letter built by the worker for manual review, without a
+     * call to P360.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void invalidLetterConfigurationMovesJobToManualReview() {
+        User processingUser = createProcessingUser();
+        Access_Request__c accessRequest = capturingAccessRequest(processingUser);
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = '26/00042');
+        Application_Decision__c decision = insertDecision(accessRequest.Id);
+        AAREG_Letter_Element__mdt unknownToken = new AAREG_Letter_Element__mdt(
+            DeveloperName = 'UnknownToken',
+            Letter_Kind__c = 'DECISION',
+            Element_Key__c = 'decision.fileTitle',
+            Action__c = 'Override',
+            Text__c = 'Vedtak {contact.socialSecurityNumber}',
+            Is_Active__c = true
+        );
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{ unknownToken };
+        Id jobId = queueDecisionJob(accessRequest.Id, decision.Id);
+
+        System.Test.startTest();
+        archiveClaimedJob(processingUser, jobId);
+        System.Test.stopTest();
+
+        P360_Archive_Job__c job = [
+            SELECT Status__c, Last_Error_Code__c, Last_Error_Message__c
+            FROM P360_Archive_Job__c
+            WHERE Id = :jobId
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Manual Review', job.Status__c, 'A configuration error is not fixed by retrying.');
+        System.Assert.areEqual('P360_ContractException', job.Last_Error_Code__c);
+        System.Assert.isTrue(job.Last_Error_Message__c.contains('contact.socialSecurityNumber'));
+        System.Assert.isTrue(P360_CapturingRpcClient.requests.isEmpty(), 'Nothing may be sent to P360.');
     }
 
     /**

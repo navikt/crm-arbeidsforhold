@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Konfigurasjon av brev (søknad, vedtak, avtale og avslutning av avtale) for P360-arkivet og kundekopien. Utan postar blir standardoppsettet i Apex brukt. Kvar post kan endre tekst, skjule eller flytte eit element, eller leggje til ei overskrift, eit avsnitt eller eit faktum, avgrensa til brevtype, kanal og variant. Sjå docs/integrations/p360/brevkonfigurasjon.md.</description>
+    <label>AAREG Letter Element</label>
+    <pluralLabel>AAREG Letter Elements</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -355,4 +355,21 @@ public without sharing class AAREG_LetterSourceReader {
         ];
         return accessRequests.isEmpty() ? null : accessRequests[0].P360_Case_Number__c;
     }
+
+    /**
+     * Counts the P360 archive jobs for submissions of an application. Every submission, including re-submission
+     * after a request for more information, gets its own `ApplicationDocument` job.
+     *
+     * @param applicationId Application__c id.
+     * @return Number of submissions archived or queued for archiving; `0` when P360 archiving has not been used.
+     * @since 2026-12
+     */
+    public Integer applicationSubmissionCount(Id applicationId) {
+        return [
+            SELECT COUNT()
+            FROM P360_Archive_Job__c
+            WHERE Application__c = :applicationId AND Archive_Event_Type__c = 'ApplicationDocument'
+            WITH SYSTEM_MODE
+        ];
+    }
 }

@@ -8,6 +8,10 @@
  */
 @IsTest
 public class AAREG_ApplicationDecisionPDFFileSerTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     /**
      * Setter opp felles testdata før hver test:
      *              - En Account av typen County
@@ -262,6 +266,64 @@ public class AAREG_ApplicationDecisionPDFFileSerTest {
         ];
         System.Assert.areEqual('Vedtak til søknad om tilgang', file.Title);
         System.Assert.areEqual(AAREG_LetterDocuments.Kind.DECISION.name(), file.LetterKind__c);
+    }
+
+    /**
+     * Persists the customer-channel decision title override in the generated PDF file metadata.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void customerDecisionPdfUsesConfiguredFileTitle() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application_Decision__c testDecision = [SELECT Id, Application__c, Name FROM Application_Decision__c LIMIT 1];
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'CustomerDecisionFileTitle',
+                Letter_Kind__c = 'DECISION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Element_Key__c = 'decision.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Kundevedtak {decision.name}'
+            )
+        };
+        AAREG_ApplicationDecisionPDFFileService.FlowInput input = new AAREG_ApplicationDecisionPDFFileService.FlowInput();
+        input.decisionRecordId = testDecision.Id;
+        input.applicationRecordId = testDecision.Application__c;
+        input.decisionFileTitle = 'Vedtak til søknad om tilgang';
+
+        System.Test.startTest();
+        List<AAREG_ApplicationDecisionPDFFileService.FlowOutput> result = AAREG_ApplicationDecisionPDFFileService.createFile(
+            new List<AAREG_ApplicationDecisionPDFFileService.FlowInput>{ input }
+        );
+
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+        input.decisionFileTitle = 'Flow fallback title';
+        List<AAREG_ApplicationDecisionPDFFileService.FlowOutput> fallbackResult = AAREG_ApplicationDecisionPDFFileService.createFile(
+            new List<AAREG_ApplicationDecisionPDFFileService.FlowInput>{ input }
+        );
+        System.Test.stopTest();
+
+        ContentVersion file = [
+            SELECT Title, PathOnClient
+            FROM ContentVersion
+            WHERE ContentDocumentId = :result[0].contentDocumentId AND IsLatest = TRUE
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.areEqual('Kundevedtak ' + testDecision.Name, file.Title);
+        System.Assert.areEqual(file.Title + '.pdf', file.PathOnClient);
+
+        file = [
+            SELECT Title, PathOnClient
+            FROM ContentVersion
+            WHERE ContentDocumentId = :fallbackResult[0].contentDocumentId AND IsLatest = TRUE
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.areEqual('Flow fallback title', file.Title);
+        System.Assert.areEqual('Flow fallback title.pdf', file.PathOnClient);
     }
 
     /**
