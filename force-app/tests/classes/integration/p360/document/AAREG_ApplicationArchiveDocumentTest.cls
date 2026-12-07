@@ -126,8 +126,8 @@ private class AAREG_ApplicationArchiveDocumentTest {
                 System.Assert.isTrue(
                     html.contains('<title>Søknad om tilgang til arbeidsgiver- og arbeidstakerregisteret</title>')
                 );
-                System.Assert.isFalse(html.contains('Innsender'));
-                System.Assert.isFalse(html.contains('Varslingskontakt'));
+                System.Assert.isFalse(html.contains('<td>Innsender</td>'));
+                System.Assert.isFalse(html.contains('<td>Varslingskontakt</td>'));
                 System.Assert.isTrue(html.contains('Ola Testkontakt'));
                 System.Assert.isTrue(html.contains('Nina Varslingskontakt'));
             }
