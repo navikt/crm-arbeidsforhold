@@ -110,7 +110,7 @@ public with sharing class AAREG_CustomerLetterCopyService {
         RenderedCopy rendered = new RenderedCopy();
         rendered.letterKind = AAREG_LetterDocuments.Kind.APPLICATION;
         rendered.recordId = applicationId;
-        rendered.title = snapshot.letterTitle;
+        rendered.title = snapshot.customerLetterTitle;
         rendered.linkTargetIds = new Set<Id>{ applicationId, applications[0].Access_Request__c };
         rendered.linkTargetIds.remove(null);
         rendered.pdf = AAREG_LetterPdfController.renderPdf(

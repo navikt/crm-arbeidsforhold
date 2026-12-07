@@ -91,6 +91,52 @@ private class AAREG_LetterLayoutTest {
         System.Assert.isTrue(errors[0].contains('Unknown') && errors[0].contains('contact.socialSecurityNumber'));
     }
 
+    /**
+     * Rejects a configured element key that no renderer uses.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void anUnknownConfiguredElementKeyStopsRendering() {
+        AAREG_Letter_Element__mdt unknownKey = element(
+                'UnknownDecisionKey',
+                'DECISION',
+                'decision.complant',
+                'Override'
+            )
+            .record;
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{ unknownKey };
+
+        try {
+            renderDecision('Avslått');
+            System.Assert.fail('A configured override with an unknown key must not be ignored.');
+        } catch (AAREG_LetterLayout.ConfigurationException error) {
+            System.Assert.isTrue(error.getMessage().contains('UnknownDecisionKey'));
+            System.Assert.isTrue(error.getMessage().contains('decision.complant'));
+        }
+    }
+
+    /**
+     * Validates configured text after the first 255 characters.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void validationInspectsTextBeyond255Characters() {
+        String textPrefix = '';
+        for (Integer index = 0; index < 256; index++) {
+            textPrefix += 'x';
+        }
+        AAREG_Letter_Element__mdt longText = element('LongTextUnknownToken', 'APPLICATION', null, 'Paragraph')
+            .withText(textPrefix + '{contact.socialSecurityNumber}')
+            .record;
+
+        List<String> errors = AAREG_LetterLayout.validate(new List<AAREG_Letter_Element__mdt>{ longText });
+
+        System.Assert.areEqual(1, errors.size());
+        System.Assert.isTrue(errors[0].contains('contact.socialSecurityNumber'));
+    }
+
     @IsTest
     static void aRejectedDecisionUsesTheTextConfiguredForRejections() {
         AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
@@ -200,9 +246,74 @@ private class AAREG_LetterLayoutTest {
     static void everyActiveLetterElementIsValid() {
         System.Assert.areEqual(
             new List<String>(),
-            AAREG_LetterLayout.validate(AAREG_Letter_Element__mdt.getAll().values()),
+            AAREG_LetterLayout.validateActiveConfiguration(),
             'Every deployed letter element must use a known kind, channel, action and field token.'
         );
+    }
+
+    /**
+     * Resolves decision and agreement titles after their variants and token values are prepared.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void configuredTitlesUsePreparedVariantsAndTokens() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            element('RejectedDecisionTitle', 'DECISION', 'decision.fileTitle', 'Override')
+                .withText('Avslag for {applicant.name}: {decision.name}')
+                .withVariants(AAREG_LetterLayout.VARIANT_REJECTED)
+                .record,
+            element('ActiveAgreementTitle', 'AGREEMENT', 'agreement.fileTitle', 'Override')
+                .withText('Avtale for {applicant.name}: {agreement.name}')
+                .withVariants(AAREG_LetterLayout.VARIANT_ACTIVE)
+                .record,
+            element('TerminationTitle', 'AGREEMENT_TERMINATION', 'termination.fileTitle', 'Override')
+                .withText('Avslutning for {applicant.name}: {agreement.name}')
+                .withVariants(AAREG_LetterLayout.VARIANT_TERMINATED)
+                .record
+        };
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            ApplicationSubmittedDate__c = Date.newInstance(2026, 1, 5),
+            AccountName__c = 'Testkommune',
+            OrganizationNumber__c = '999999999'
+        );
+        insert as system application;
+        Application_Decision__c decision = new Application_Decision__c(
+            Application__c = application.Id,
+            Decision_date__c = Date.newInstance(2026, 2, 10),
+            Status__c = 'Avslått'
+        );
+        insert as system decision;
+        Agreement__c agreement = new Agreement__c(
+            Application__c = application.Id,
+            Access_Request__c = accessRequest.Id,
+            Status__c = 'Active'
+        );
+        insert as system agreement;
+        decision = [SELECT Id, Name FROM Application_Decision__c WHERE Id = :decision.Id WITH SYSTEM_MODE];
+        agreement = [SELECT Id, Name FROM Agreement__c WHERE Id = :agreement.Id WITH SYSTEM_MODE];
+
+        System.Test.startTest();
+        AAREG_LetterDocuments.Letter decisionLetter = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.DECISION,
+            decision.Id
+        );
+        AAREG_LetterDocuments.Letter agreementLetter = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.AGREEMENT,
+            agreement.Id
+        );
+        AAREG_LetterDocuments.Letter terminationLetter = AAREG_LetterDocuments.build(
+            AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION,
+            agreement.Id
+        );
+        System.Test.stopTest();
+
+        System.Assert.areEqual('Avslag for Testkommune: ' + decision.Name, decisionLetter.title);
+        System.Assert.areEqual('Avtale for Testkommune: ' + agreement.Name, agreementLetter.title);
+        System.Assert.areEqual('Avslutning for Testkommune: ' + agreement.Name, terminationLetter.title);
     }
 
     private static String renderApplication(String channel, Boolean isChange) {

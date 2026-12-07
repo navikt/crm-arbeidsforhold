@@ -111,8 +111,7 @@ public with sharing class AAREG_LetterDocuments {
      * @param recordId Record id, as for {@link #build(Kind, Id)}.
      * @param options Channel and extra variants; `null` means the P360 channel.
      * @return The letter, or `null` as for {@link #build(Kind, Id)}.
-     * @throws AAREG_LetterLayout.ConfigurationException When the channel is unknown or the configuration uses an
-     *         unknown field token.
+     * @throws AAREG_LetterLayout.ConfigurationException When the channel, variant or active configuration is invalid.
      * @since 2026-12
      */
     public static Letter build(Kind letterKind, Id recordId, Options options) {
@@ -187,8 +186,6 @@ public with sharing class AAREG_LetterDocuments {
         letter.letterKind = Kind.DECISION;
         letter.decision = decisions[0];
         letter.layout = layout;
-        letter.title = AAREG_DecisionArchiveDocument.fileTitle(layout, letter.decision);
-        letter.archiveTitle = letter.title;
         letter.documentDate = letter.decision.Decision_date__c == null
             ? System.today()
             : letter.decision.Decision_date__c;
@@ -198,6 +195,8 @@ public with sharing class AAREG_LetterDocuments {
             letter.decision,
             reader.decisionDetails(decisionId)
         );
+        letter.title = AAREG_DecisionArchiveDocument.fileTitle(layout, letter.decision);
+        letter.archiveTitle = letter.title;
         return letter;
     }
 
@@ -219,23 +218,23 @@ public with sharing class AAREG_LetterDocuments {
             letter.documentDate = letter.agreement.AA_ConfirmedAgreementCancellationDate__c == null
                 ? System.today()
                 : letter.agreement.AA_ConfirmedAgreementCancellationDate__c;
-            letter.title = AAREG_AgreementArchiveDocument.terminationFileTitle(layout, letter.agreement);
             letter.document = AAREG_AgreementArchiveDocument.renderTermination(
                 layout,
                 letter.agreement,
                 letter.documentDate
             );
+            letter.title = AAREG_AgreementArchiveDocument.terminationFileTitle(layout, letter.agreement);
         } else {
             letter.documentDate = letter.agreement.lastRevisionDate__c == null
                 ? letter.agreement.CreatedDate.date()
                 : letter.agreement.lastRevisionDate__c;
-            letter.title = AAREG_AgreementArchiveDocument.fileTitle(layout, letter.agreement);
             letter.document = AAREG_AgreementArchiveDocument.render(
                 layout,
                 letter.agreement,
                 reader.agreementPurposes(agreementId),
                 reader.agreementContacts(agreementId)
             );
+            letter.title = AAREG_AgreementArchiveDocument.fileTitle(layout, letter.agreement);
         }
         letter.archiveTitle = letter.title;
         return letter;

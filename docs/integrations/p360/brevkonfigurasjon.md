@@ -10,13 +10,13 @@ Sjå også [Felles brevmal og dokumentkjelde](brevmal-og-dokumentkjelde.md) og [
 - Kvar post i Custom Metadata Type `AAREG_Letter_Element__mdt` endrar eitt element. Ein post kan byte tekst eller etikett, skjule eller tvinge fram eit element, flytte ein seksjon eller leggje til nytt innhald.
 - Ein post kan avgrensast til éin brevtype, éin kanal og bestemte variantar.
 - Tekstar kan bruke felttokens, til dømes `{application.name}`.
-- Ugyldig konfigurasjon blir stoppa: testen `AAREG_LetterLayoutTest.everyActiveLetterElementIsValid` feilar ved deploy, og breva kastar `AAREG_LetterLayout.ConfigurationException` i staden for å lage eit feil dokument.
+- Ugyldig aktiv konfigurasjon blir stoppa før brevet kan brukast. Testen `AAREG_LetterLayoutTest.everyActiveLetterElementIsValid` validerer alle aktive postar, og `AAREG_LetterLayout.validateActiveConfiguration()` les heile `Text__c`-feltet med SOQL.
 
 ## Arkitektur og avveging
 
 | Del                                                                                                   | Rolle                                                                                                            |
 | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `AAREG_LetterLayout`                                                                                  | Motoren. Les aktive postar, vel rett post for kvart element og fyller inn tokens.                                |
+| `AAREG_LetterLayout`                                                                                  | Motoren. Les aktive postar med full feltverdi, validerer dei og fyller inn tokens.                               |
 | `AAREG_ApplicationArchiveDocument`, `AAREG_DecisionArchiveDocument`, `AAREG_AgreementArchiveDocument` | Definerer standardseksjonane, standardtekstane og verdiane til tokens.                                           |
 | `AAREG_LetterDocuments.build(kind, id, options)`                                                      | Byggjer brevet for ein kanal (`P360` eller `CUSTOMER`) og legg til variantar.                                    |
 | `AAREG_LetterPdfController`, `AAREG_CustomerLetterCopyService`                                        | Brukar kanalen `CUSTOMER`.                                                                                       |
@@ -166,16 +166,16 @@ Rikteksten i vilkår, klage, informasjon og webtilgang kjem frå vedtaksposten o
 3. Opne brevet med `AAREG_LetterPDF` (kundekanal) eller lag eit arkivdokument i scratch-org, og kontroller resultatet.
 4. Send endringa gjennom pull request. Konfigurasjonen følgjer pakka til SIT2 og produksjon.
 
-Validering frå Apex, til dømes i Execute Anonymous i scratch-org:
+Validering frå Apex, til dømes i Execute Anonymous i scratch-org. Metoden brukar SOQL, slik at teksten ikkje blir avkorta til 255 teikn:
 
 ```apex
-System.debug(AAREG_LetterLayout.validate(AAREG_Letter_Element__mdt.getAll().values()));
+System.debug(AAREG_LetterLayout.validateActiveConfiguration());
 ```
 
 Ei tom liste betyr at alle aktive postar er gyldige.
 
 ## Feilsituasjonar
 
-- **Ukjent nøkkel, token, variant eller kanal:** Valideringa rapporterer feilen. Når brevet blir laga, kastar motoren `ConfigurationException`. For søknadsbrev skjer dette når innsendingssnapshotet blir laga. Er P360-arkivering på, stoppar innsendinga med feilen. Er berre kundekopiar på, blir feilen logga, og kopien blir laga frå gjeldande data. For andre brev, og for migreringsjobbar utan snapshot, går arkivjobben går då til `Manual Review` utan nytt forsøk, sidan eit nytt forsøk ikkje rettar konfigurasjonen. `Last_Error_Code__c` blir `P360_ContractException`, og `Last_Error_Message__c` startar med `Letter configuration is invalid:` og namngir brevtypen og den ukjende nøkkelen eller tokenet. Ingenting blir sendt til P360. Rett eller deaktiver posten (`Is_Active__c=false`) før jobben blir handsama på nytt.
+- **Ukjend nøkkel, token, variant eller kanal:** Valideringa rapporterer feilen. Når brevet blir laga, kastar motoren `ConfigurationException`, også når ein ugyldig nøkkel elles ville blitt ignorert av standardrenderaren. For søknadsbrev blir konfigurasjonen validert når innsendingssnapshotet blir laga, og ugyldig konfigurasjon stoppar innsendinga uavhengig av om P360-arkivering eller berre kundekopiar er på. Det blir ikkje laga ein kundekopi frå gjeldande data ved ugyldig konfigurasjon. Andre snapshotfeil med berre kundekopiar kan framleis loggast og falle tilbake til gjeldande data. For andre brev, og for migreringsjobbar utan snapshot, går arkivjobben til `Manual Review` utan nytt forsøk, sidan eit nytt forsøk ikkje rettar konfigurasjonen. `Last_Error_Code__c` blir `P360_ContractException`, og `Last_Error_Message__c` startar med `Letter configuration is invalid:` og namngir brevtypen og den ugyldige nøkkelen eller tokenet. Ingenting blir sendt til P360. Rett eller deaktiver posten (`Is_Active__c=false`) før jobben blir handsama på nytt.
 - **Ein manglande verdi i ein token** gir tom tekst, ikkje ein feil.
 - **Ein ny seksjon i kode** krev at nøkkelen også blir lagd inn i katalogen i `AAREG_LetterLayout`. Elles feilar brevet i test.

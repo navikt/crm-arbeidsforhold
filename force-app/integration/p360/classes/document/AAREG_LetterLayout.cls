@@ -8,8 +8,9 @@
  *
  * Texts are plain text and are escaped by {@link P360_HtmlDocument}. Field values are inserted with `{token}`
  * placeholders; only the tokens in {@link #TOKENS} can be used, so configuration cannot reach other record fields.
- * Unknown tokens, element keys, kinds, channels, actions and variants are reported by {@link #validate(List)} and
- * an unknown token stops rendering with {@link ConfigurationException}, so a misconfigured letter is never sent.
+ * Unknown tokens, element keys, kinds, channels, actions and variants are reported by the validation methods.
+ * Invalid active configuration stops rendering with {@link ConfigurationException}, so a misconfigured letter is
+ * never sent.
  *
  * When several `Override` records match an element, the most specific wins: letter kind, channel and each required
  * variant count one point. Ties are resolved by the lowest `DeveloperName`.
@@ -292,8 +293,9 @@ public with sharing class AAREG_LetterLayout {
     /** Test override of the configuration records; `null` reads `AAREG_Letter_Element__mdt`. */
     @TestVisible
     private static List<AAREG_Letter_Element__mdt> configuredElements;
+    private static List<AAREG_Letter_Element__mdt> metadataElements;
 
-    /** Thrown when a letter uses configuration that is not allowed, such as an unknown field token. */
+    /** Thrown when a letter uses an unknown variant or invalid active configuration. */
     public class ConfigurationException extends Exception {
     }
 
@@ -344,10 +346,15 @@ public with sharing class AAREG_LetterLayout {
      *
      * @param variant Variant name.
      * @return This layout.
+     * @throws ConfigurationException When the variant is unknown.
      */
     public AAREG_LetterLayout variant(String variant) {
         if (String.isNotBlank(variant)) {
-            activeVariants.add(variant.trim().toUpperCase());
+            String normalized = variant.trim().toUpperCase();
+            if (!VARIANTS.contains(normalized)) {
+                throw new ConfigurationException('Unknown letter variant: ' + variant);
+            }
+            activeVariants.add(normalized);
         }
         return this;
     }
@@ -567,8 +574,10 @@ public with sharing class AAREG_LetterLayout {
      * @param document Document to append to.
      * @param sectionKeys Default section keys in default order.
      * @param renderer Renderer of the default sections.
+     * @throws ConfigurationException When an active configuration record is invalid.
      */
     public void renderSections(P360_HtmlDocument document, List<String> sectionKeys, SectionRenderer renderer) {
+        validateConfiguration();
         List<Placement> placements = new List<Placement>();
         for (Integer index = 0; index < sectionKeys.size(); index++) {
             String key = sectionKeys[index];
@@ -691,6 +700,23 @@ public with sharing class AAREG_LetterLayout {
         return errors;
     }
 
+    /**
+     * Validates every active letter element in the org using complete Custom Metadata field values.
+     *
+     * @return Problems, empty when every active record is valid.
+     * @example {@code System.debug(AAREG_LetterLayout.validateActiveConfiguration());}
+     */
+    public static List<String> validateActiveConfiguration() {
+        return validate(queryActiveElements());
+    }
+
+    private void validateConfiguration() {
+        List<String> errors = validate(elements);
+        if (!errors.isEmpty()) {
+            throw new ConfigurationException('Invalid letter configuration: ' + String.join(errors, '; '));
+        }
+    }
+
     private void addElement(P360_HtmlDocument document, AAREG_Letter_Element__mdt element) {
         String content = resolve(element.Text__c == null ? '' : element.Text__c);
         switch on element.Action__c {
@@ -783,7 +809,7 @@ public with sharing class AAREG_LetterLayout {
     private static List<AAREG_Letter_Element__mdt> activeElements() {
         List<AAREG_Letter_Element__mdt> source = configuredElements != null
             ? configuredElements
-            : AAREG_Letter_Element__mdt.getAll().values();
+            : queryActiveElements();
         List<AAREG_Letter_Element__mdt> active = new List<AAREG_Letter_Element__mdt>();
         for (AAREG_Letter_Element__mdt element : source) {
             if (element.Is_Active__c == true) {
@@ -791,6 +817,29 @@ public with sharing class AAREG_LetterLayout {
             }
         }
         return active;
+    }
+
+    private static List<AAREG_Letter_Element__mdt> queryActiveElements() {
+        if (metadataElements == null) {
+            metadataElements = [
+                SELECT
+                    DeveloperName,
+                    Letter_Kind__c,
+                    Channel__c,
+                    Element_Key__c,
+                    Action__c,
+                    Is_Active__c,
+                    Text__c,
+                    Visibility__c,
+                    Variants__c,
+                    Excluded_Variants__c,
+                    Sort_Order__c,
+                    Field_Token__c
+                FROM AAREG_Letter_Element__mdt
+                WHERE Is_Active__c = TRUE
+            ];
+        }
+        return metadataElements;
     }
 
     private static Boolean matches(String configured, String actual) {

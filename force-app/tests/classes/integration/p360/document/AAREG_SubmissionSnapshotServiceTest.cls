@@ -106,6 +106,47 @@ private class AAREG_SubmissionSnapshotServiceTest {
     }
 
     /**
+     * Reads snapshots created before case and archive titles were stored separately.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void legacySnapshotDerivesTitlesAndCustomerCopyTitle() {
+        Application__c application = createApplication();
+        String applicationName = [
+            SELECT Name
+            FROM Application__c
+            WHERE Id = :application.Id
+            WITH SYSTEM_MODE
+        ]
+        .Name;
+        String letterTitle = 'Endringssøknad ' + applicationName;
+        Application_Submission_Snapshot__c legacy = new Application_Submission_Snapshot__c(
+            Application__c = application.Id,
+            Content__c = JSON.serialize(
+                new Map<String, Object>{
+                    'archiveHtml' => '<html>archive</html>',
+                    'customerHtml' => '<html>customer</html>',
+                    'documentDate' => Date.newInstance(2026, 12, 4),
+                    'letterTitle' => letterTitle,
+                    'attachmentVersionIds' => new List<Id>()
+                }
+            )
+        );
+        insert as system legacy;
+
+        AAREG_SubmissionSnapshotService.Snapshot snapshot = AAREG_SubmissionSnapshotService.read(
+            application.Id,
+            legacy.Id
+        );
+
+        System.Assert.isTrue(snapshot.changeApplication);
+        System.Assert.areEqual('Søknad om tilgang til Aa-registeret ' + applicationName, snapshot.caseTitle);
+        System.Assert.areEqual('Endringssøknad om tilgang til Aa-registeret ' + applicationName, snapshot.archiveTitle);
+        System.Assert.areEqual(letterTitle, snapshot.customerLetterTitle);
+    }
+
+    /**
      * Rejects a snapshot that does not record which attachment versions were submitted.
      *
      * @since 2026-12
@@ -188,6 +229,36 @@ private class AAREG_SubmissionSnapshotServiceTest {
         } catch (DmlException error) {
             System.Assert.areEqual('Simulated snapshot failure', error.getMessage());
         }
+    }
+
+    /**
+     * Blocks submission on invalid letter configuration when only customer copies are enabled.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void invalidLetterConfigurationBlocksCustomerOnlySubmission() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'InvalidApplicationTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.fileTitl',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Søknad'
+            )
+        };
+        Application__c application = createApplication();
+
+        try {
+            AAREG_SubmissionSnapshotService.createForSubmission(application.Id);
+            System.Assert.fail('Invalid letter configuration must block the submission.');
+        } catch (P360_ContractException error) {
+            System.Assert.isTrue(error.getMessage().contains('application.fileTitl'));
+        }
+        System.Assert.areEqual(0, [SELECT COUNT() FROM Application_Submission_Snapshot__c WITH SYSTEM_MODE]);
     }
 
     /**

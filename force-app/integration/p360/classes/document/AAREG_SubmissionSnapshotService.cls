@@ -28,13 +28,17 @@ public with sharing class AAREG_SubmissionSnapshotService {
         public String archiveHtml;
         /** HTML rendered as the customer PDF, excluding archive-only notes. */
         public String customerHtml;
+        /** Whether the application was a change application at submission. */
+        public Boolean changeApplication;
         /** Title of the P360 case created for the first application, from the letter layout at submission. */
         public String caseTitle;
         /** Title of the P360 document, from the letter layout at submission. */
         public String archiveTitle;
+        /** File title rendered with the customer channel at submission. */
+        public String customerLetterTitle;
         /** Letter date at submission. */
         public Date documentDate;
-        /** Letter file title at submission. */
+        /** P360 letter file title at submission. */
         public String letterTitle;
         /** ContentVersion ids of the attachments that were current at submission, oldest first. */
         public List<Id> attachmentVersionIds;
@@ -44,12 +48,14 @@ public with sharing class AAREG_SubmissionSnapshotService {
      * Creates a snapshot when P360 archiving or customer letter copies are enabled.
      *
      * While archiving is enabled a failure is thrown, so the submission is never accepted without its archive source.
-     * While only customer copies are enabled a failure is rolled back and logged without detail, and `null` is
-     * returned so the submission still succeeds and the copy job falls back to the current letter.
+     * While only customer copies are enabled, a snapshot failure is rolled back and logged without detail, and `null`
+     * is returned so the submission still succeeds and the copy job falls back to the current letter. Invalid letter
+     * configuration always blocks submission.
      *
      * @param applicationId Submitted Application__c id.
      * @return The snapshot id, or `null` when both consumers are disabled or a copy-only snapshot failed.
-     * @throws P360_ContractException When archiving is enabled and the snapshot cannot be created.
+     * @throws P360_ContractException When archiving is enabled and the snapshot cannot be created, or letter
+     *         configuration is invalid.
      */
     public static Id createForSubmission(Id applicationId) {
         Boolean archiveEnabled = P360_ArchiveProcessingGate.isEnabled();
@@ -64,6 +70,9 @@ public with sharing class AAREG_SubmissionSnapshotService {
             return create(applicationId);
         } catch (Exception error) {
             Database.rollback(beforeSnapshot);
+            if (isLetterConfigurationFailure(error)) {
+                throw error;
+            }
             logCopyOnlyFailure(applicationId, error);
             return null;
         } finally {
@@ -105,8 +114,10 @@ public with sharing class AAREG_SubmissionSnapshotService {
         snapshot.customerHtml = customerLetter.document.renderCustomerCopy(
             PageReference.forResource(P360_HtmlDocument.LOGO_RESOURCE).getUrl()
         );
+        snapshot.changeApplication = letter.application.AA_changesInApplication__c == true;
         snapshot.caseTitle = letter.caseTitle;
         snapshot.archiveTitle = letter.archiveTitle;
+        snapshot.customerLetterTitle = customerLetter.title;
         snapshot.documentDate = letter.documentDate;
         snapshot.letterTitle = letter.title;
         snapshot.attachmentVersionIds = new AAREG_LetterSourceReader().currentAttachmentVersionIds(applicationId);
@@ -176,6 +187,51 @@ public with sharing class AAREG_SubmissionSnapshotService {
         }
     }
 
+    private static Boolean isLetterConfigurationFailure(Exception error) {
+        String message = error.getMessage();
+        return error instanceof P360_ContractException &&
+            message != null &&
+            message.startsWith('Letter configuration is invalid:');
+    }
+
+    private static Boolean restoreLegacyTitles(Snapshot snapshot) {
+        if (String.isBlank(snapshot.customerLetterTitle)) {
+            snapshot.customerLetterTitle = snapshot.letterTitle;
+        }
+        if (String.isNotBlank(snapshot.caseTitle) && String.isNotBlank(snapshot.archiveTitle)) {
+            return true;
+        }
+        if (String.isBlank(snapshot.letterTitle)) {
+            return false;
+        }
+
+        Boolean changeApplication = snapshot.changeApplication;
+        if (changeApplication == null) {
+            if (snapshot.letterTitle.startsWith('Endringssøknad ')) {
+                changeApplication = true;
+            } else if (snapshot.letterTitle.startsWith('Søknad ')) {
+                changeApplication = false;
+            } else {
+                return false;
+            }
+        }
+        String fileTitlePrefix = changeApplication ? 'Endringssøknad ' : 'Søknad ';
+        if (!snapshot.letterTitle.startsWith(fileTitlePrefix)) {
+            return false;
+        }
+        String applicationName = snapshot.letterTitle.substring(fileTitlePrefix.length());
+        if (String.isBlank(applicationName)) {
+            return false;
+        }
+        snapshot.changeApplication = changeApplication;
+        snapshot.caseTitle = 'Søknad om tilgang til Aa-registeret ' + applicationName;
+        snapshot.archiveTitle =
+            (changeApplication ? 'Endringssøknad' : 'Søknad') +
+            ' om tilgang til Aa-registeret ' +
+            applicationName;
+        return true;
+    }
+
     /**
      * Reads snapshots despite the archive worker having no record access to the private application.
      */
@@ -207,10 +263,11 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 String.isBlank(snapshot.customerHtml) ||
                 String.isBlank(snapshot.letterTitle) ||
                 snapshot.documentDate == null ||
-                String.isBlank(snapshot.caseTitle) ||
-                String.isBlank(snapshot.archiveTitle) ||
                 snapshot.attachmentVersionIds == null
             ) {
+                throw new P360_ContractException('Application submission snapshot is invalid.');
+            }
+            if (!restoreLegacyTitles(snapshot)) {
                 throw new P360_ContractException('Application submission snapshot is invalid.');
             }
             return snapshot;
