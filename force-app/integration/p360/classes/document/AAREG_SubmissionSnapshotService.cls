@@ -173,6 +173,11 @@ public with sharing class AAREG_SubmissionSnapshotService {
         if (letter == null) {
             throw new P360_ContractException('Application submission snapshot source is unavailable.');
         }
+        if (channel == AAREG_LetterLayout.CHANNEL_P360 && String.isBlank(letter.title)) {
+            throw new P360_ContractException(
+                'Letter configuration is invalid: application.fileTitle resolves to a blank value.'
+            );
+        }
         return letter;
     }
 

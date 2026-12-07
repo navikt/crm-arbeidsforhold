@@ -17,6 +17,10 @@ private class P360_ArchiveEndToEndTest {
     private static final String FAKE_NATIONAL_ID = '01017012345';
     private static final String CASEWORKER_NAV_IDENT = 'X999001';
 
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     /**
      * When P360 answers normally, the application gets a P360 case, the document is filed in it,
      * and the case number is written back to the access request.
