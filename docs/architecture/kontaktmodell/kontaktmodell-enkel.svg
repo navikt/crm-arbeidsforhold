@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-labelledby="title description">
+    <title id="title">Ny kontaktmodell: privatperson og organisasjoner</title>
+    <desc id="description">Én domenekontakt per portalbruker. Privat bruk har et eget kontaktpunkt uten organisasjon. For hver representert virksomhet finnes en AccountContactRelation og et eget virksomhetskontaktpunkt. Begge peker på virksomhetens Account, mens kontaktpunktene også peker på den samme domenekontakten. Contact.AccountId peker på en separat teknisk primærkonto, ikke den representerte virksomheten. Adresser lagres i kontaktpunktobjektet, ikke på ACR. Ingen fallback mellom privat og virksomhetsadresse.</desc>
+    <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+        </marker>
+        <style>
+            text { font-family: Arial, sans-serif; fill: #172b4d; }
+            .title { font-size: 28px; font-weight: 700; }
+            .subtitle { font-size: 17px; fill: #475569; }
+            .heading { font-size: 21px; font-weight: 700; }
+            .body { font-size: 17px; }
+            .api { font-family: Consolas, monospace; font-size: 14px; fill: #334155; }
+            .note { font-size: 16px; fill: #475569; }
+            .box { fill: #fff; stroke: #64748b; stroke-width: 1.5; }
+            .link { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#arrow); }
+        </style>
+    </defs>
+
+    <rect width="1200" height="900" fill="#fff"/>
+    <text x="45" y="45" class="title">Én kontakt – separate adresser for privat bruk og virksomheter</text>
+    <text x="45" y="73" class="subtitle">Forenklet datamodell for Aa-registeret. Samme person kan representere flere organisasjoner.</text>
+
+    <rect x="420" y="105" width="360" height="65" rx="10" class="box"/>
+    <text x="600" y="132" text-anchor="middle" class="heading">Pålogget portalbruker</text>
+    <text x="600" y="155" text-anchor="middle" class="api">User</text>
+    <path d="M 600 170 V 205" class="link"/>
+    <text x="615" y="194" class="note">1 kontakt per bruker</text>
+
+    <rect x="390" y="205" width="420" height="105" rx="10" fill="#e8f0ff" stroke="#315b96" stroke-width="2"/>
+    <text x="600" y="237" text-anchor="middle" class="heading">Felles domenekontakt</text>
+    <text x="600" y="262" text-anchor="middle" class="api">Contact</text>
+    <text x="600" y="288" text-anchor="middle" class="api">AAREG_Identity_Key__c = User.Id</text>
+
+    <rect x="45" y="210" width="290" height="95" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="5 4"/>
+    <text x="65" y="237" class="body">Teknisk primærkonto (Account)</text>
+    <text x="65" y="262" class="api">Contact.AccountId</text>
+    <text x="65" y="286" class="note">Ikke representert virksomhet</text>
+    <path d="M 390 260 H 335" class="link" stroke-dasharray="5 4"/>
+
+    <rect x="45" y="370" width="450" height="340" rx="14" fill="#eef8f3" stroke="#87b6a0"/>
+    <text x="75" y="404" class="heading">Privatperson – på egne vegne</text>
+    <path d="M 465 310 V 340 H 270 V 445" class="link"/>
+
+    <rect x="75" y="445" width="390" height="180" rx="10" class="box"/>
+    <text x="95" y="476" class="heading">Privat kontaktpunkt</text>
+    <text x="95" y="500" class="api">AAREG_Contact_Point__c</text>
+    <text x="95" y="529" class="api">Contact__c = domenekontakten</text>
+    <text x="95" y="554" class="api">Context__c = Private</text>
+    <text x="95" y="579" class="api">Organization__c = tom</text>
+    <text x="95" y="604" class="api">Email__c / Phone__c</text>
+    <text x="75" y="660" class="body">Maks ett privat kontaktpunkt per kontakt.</text>
+    <text x="75" y="686" class="note">Ingen organisasjon eller ACR kreves.</text>
+
+    <rect x="520" y="370" width="635" height="340" rx="14" fill="#eef4ff" stroke="#91acd2"/>
+    <text x="550" y="404" class="heading">Organisasjon – for en virksomhet</text>
+    <path d="M 735 310 V 340 H 765 V 445" class="link"/>
+    <path d="M 735 340 H 1055 V 445" class="link"/>
+
+    <rect x="550" y="445" width="245" height="140" rx="10" class="box"/>
+    <text x="570" y="476" class="heading" style="font-size:18px">Organisasjonsrelasjon</text>
+    <text x="570" y="501" class="api">AccountContactRelation</text>
+    <text x="570" y="526" class="api">ContactId = domenekontakten</text>
+    <text x="570" y="551" class="api">AccountId = virksomheten</text>
+    <text x="570" y="575" class="note">ACR gir ikke autorisasjon.</text>
+
+    <rect x="825" y="445" width="300" height="170" rx="10" class="box"/>
+    <text x="845" y="476" class="heading">Virksomhetskontaktpunkt</text>
+    <text x="845" y="500" class="api">AAREG_Contact_Point__c</text>
+    <text x="845" y="526" class="api">Contact__c = domenekontakten</text>
+    <text x="845" y="551" class="api">Context__c = Organization</text>
+    <text x="845" y="576" class="api">Organization__c = virksomheten</text>
+    <text x="845" y="601" class="api">Email__c / Phone__c</text>
+
+    <path d="M 672 585 V 670 H 690" class="link"/>
+    <path d="M 975 615 V 640" class="link"/>
+    <rect x="690" y="640" width="290" height="60" rx="10" class="box"/>
+    <text x="835" y="665" text-anchor="middle" class="heading">Representert virksomhet</text>
+    <text x="835" y="688" text-anchor="middle" class="api">Account</text>
+
+    <text x="45" y="755" class="body">Per kontakt + virksomhet: én forvaltet ACR og ett separat virksomhetskontaktpunkt.</text>
+    <text x="45" y="784" class="body">Privatadresse og virksomhetsadresser blandes aldri. Adressene lagres ikke på ACR.</text>
+    <text x="45" y="813" class="note">Kontaktpunkter har Private deling. Det opprettes ikke en ny kontakt for hver organisasjon.</text>
+    <text x="45" y="842" class="note">User.ContactId og Person Account endres ikke. Søknadsdeltakelse og meldingsmodell er utelatt her.</text>
+    <text x="45" y="871" class="note">Skjermede brukere omfattes ikke av den nye modellen og følger gammel flyt.</text>
+</svg>
