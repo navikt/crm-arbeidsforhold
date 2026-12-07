@@ -3,7 +3,8 @@
  * download permission fetch a single file without storing it in Salesforce.
  *
  * A load makes at most two SIF calls: `CaseService/GetCases` by stored case number, or by external reference
- * (Access Request `Name`) when no case number is stored, followed by `DocumentService/GetDocuments` for the case.
+ * (`ACCESS_REQUEST:<Access Request Id>`) when no case number is stored, followed by `DocumentService/GetDocuments`
+ * for the validated case.
  * When P360 cannot answer, the view falls back to the P360 references stored in Salesforce and states why.
  *
  * Access: the custom permission `AAREG_P360_Case_View` and read access to the Access Request record (checked in
@@ -29,7 +30,9 @@ public with sharing class P360_CaseViewService {
     private static final String DOWNLOAD_ACTION = 'P360_FILE_DOWNLOAD';
     private static final String FALLBACK_SUFFIX = ' Viser lagra data frå Salesforce.';
     private static final String OUTSIDE_SALESFORCE = 'Oppretta utanfor Salesforce';
+    private static final String CASE_EXTERNAL_ID_PREFIX = 'ACCESS_REQUEST:';
     private static final Integer MAX_JOBS = 50;
+    private static final Pattern CASE_NUMBER = Pattern.compile('^[0-9]{2}/[0-9]{1,7}$');
     private static final Pattern DOCUMENT_NUMBER = Pattern.compile('^[0-9]{2}/[0-9]{1,7}-[0-9]{1,6}$');
     private static final Pattern RECNO = Pattern.compile('^[0-9]{1,12}$');
     private static final Map<String, String> CONTENT_TYPES = new Map<String, String>{
@@ -49,10 +52,10 @@ public with sharing class P360_CaseViewService {
     private final P360_IRpcClient client;
 
     /**
-     * Creates a service that calls P360 through the real HTTP transport and its Named Credential.
+     * Creates a service that uses the RPC client selected by {@link P360_AdapterFactory}.
      */
     public P360_CaseViewService() {
-        this(new P360_RpcClient());
+        this.client = null;
     }
 
     @TestVisible
@@ -110,9 +113,19 @@ public with sharing class P360_CaseViewService {
      * @throws CaseViewException When P360 cannot return the file.
      */
     public FileContent downloadFile(Id accessRequestId, String documentNumber, String fileRecno) {
-        requirePermission(CASE_VIEW_PERMISSION);
-        StoredCase stored = loadStoredCase(accessRequestId);
-        Audit audit = new Audit(accessRequestId, documentNumber, fileRecno);
+        Audit audit = new Audit(accessRequestId, documentNumber);
+        try {
+            requirePermission(CASE_VIEW_PERMISSION);
+        } catch (CaseViewAccessException denied) {
+            throw audit.deny('NO_CASE_VIEW_PERMISSION', denied.getMessage());
+        }
+
+        StoredCase stored;
+        try {
+            stored = loadStoredCase(accessRequestId);
+        } catch (CaseViewAccessException denied) {
+            throw audit.deny('ACCESS_REQUEST_NOT_VISIBLE', denied.getMessage());
+        }
 
         if (!FeatureManagement.checkPermission(FILE_DOWNLOAD_PERMISSION)) {
             throw audit.deny('NO_FILE_DOWNLOAD_PERMISSION', 'Du har ikkje løyve til å laste ned filer frå P360.');
@@ -125,7 +138,27 @@ public with sharing class P360_CaseViewService {
         ) {
             throw audit.deny('INVALID_INPUT', 'Ugyldig dokument eller fil.');
         }
-        if (String.isBlank(stored.caseNumber) || !documentNumber.startsWith(stored.caseNumber + '-')) {
+        P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
+        if (settings != null && settings.Use_Mock_Transport__c == true) {
+            throw audit.deny('MOCK_TRANSPORT_ENABLED', 'P360-transporten er slått av i dette miljøet.');
+        }
+
+        String caseNumber = stored.caseNumber;
+        if (String.isBlank(caseNumber)) {
+            try {
+                Map<String, Object> p360Case = findCase(stored);
+                caseNumber = p360Case == null ? null : text(p360Case.get('CaseNumber'));
+            } catch (LookupFailureException failure) {
+                throw audit.fail('P360_LOOKUP_FAILED', 'Kunne ikkje finne saka i P360.');
+            } catch (P360_IntegrationException error) {
+                logFailure(accessRequestId, error.getTypeName(), null);
+                throw audit.fail(error.getTypeName(), 'Kunne ikkje finne saka i P360.');
+            }
+        }
+        if (String.isBlank(caseNumber) || !CASE_NUMBER.matcher(caseNumber).matches()) {
+            throw audit.deny('CASE_NOT_FOUND', 'Dokumentet høyrer ikkje til saka.');
+        }
+        if (!documentNumber.startsWith(caseNumber + '-')) {
             throw audit.deny('DOCUMENT_NOT_IN_CASE', 'Dokumentet høyrer ikkje til saka.');
         }
 
@@ -138,14 +171,27 @@ public with sharing class P360_CaseViewService {
                     new Map<String, Object>{ 'DocumentNumber' => documentNumber, 'IncludeFileData' => true }
                 )
             );
-            document = documents.isEmpty() ? null : (Map<String, Object>) documents[0];
+            document = null;
+            for (Object item : documents) {
+                Map<String, Object> candidate = (Map<String, Object>) item;
+                if (text(candidate.get('DocumentNumber')) == documentNumber) {
+                    if (document != null) {
+                        throw new LookupFailureException('P360 svarte med eit ukjent format.');
+                    }
+                    document = candidate;
+                }
+            }
         } catch (LookupFailureException failure) {
             throw audit.fail('P360_LOOKUP_FAILED', 'Kunne ikkje hente fila frå P360. ' + failure.getMessage());
         } catch (P360_IntegrationException error) {
             logFailure(accessRequestId, error.getTypeName(), null);
             throw audit.fail(error.getTypeName(), 'Kunne ikkje hente fila frå P360.');
         }
-        if (document == null || text(document.get('CaseNumber')) != stored.caseNumber) {
+        if (
+            document == null ||
+            text(document.get('DocumentNumber')) != documentNumber ||
+            text(document.get('CaseNumber')) != caseNumber
+        ) {
             throw audit.deny('DOCUMENT_NOT_IN_CASE', 'Dokumentet høyrer ikkje til saka.');
         }
         Map<String, Object> file = findFile(document, fileRecno);
@@ -159,7 +205,7 @@ public with sharing class P360_CaseViewService {
         content.fileName = fileName(title, format);
         content.contentType = contentType(format);
         content.base64Data = text(file.get('Base64Data'));
-        audit.succeed(title);
+        audit.succeed(text(file.get('Recno')));
         return content;
     }
 
@@ -170,17 +216,26 @@ public with sharing class P360_CaseViewService {
     }
 
     private static StoredCase loadStoredCase(Id accessRequestId) {
-        List<Access_Request__c> visible = [
-            SELECT Id
-            FROM Access_Request__c
-            WHERE Id = :accessRequestId
-            WITH USER_MODE
-            LIMIT 1
-        ];
+        if (accessRequestId == null || accessRequestId.getSObjectType() != Access_Request__c.SObjectType) {
+            throw new CaseViewAccessException('Du har ikkje tilgang til P360-saka.');
+        }
+        List<Access_Request__c> visible;
+        try {
+            visible = [
+                SELECT Id
+                FROM Access_Request__c
+                WHERE Id = :accessRequestId
+                WITH USER_MODE
+                LIMIT 1
+            ];
+        } catch (QueryException accessFailure) {
+            throw new CaseViewAccessException('Du har ikkje tilgang til P360-saka.');
+        }
         if (visible.isEmpty()) {
             throw new CaseViewAccessException('Du har ikkje tilgang til P360-saka.');
         }
         StoredCase stored = new StoredCase();
+        stored.accessRequestId = accessRequestId;
         Access_Request__c accessRequest = [
             SELECT Id, Name, P360_Case_Number__c, LastModifiedDate
             FROM Access_Request__c
@@ -245,28 +300,65 @@ public with sharing class P360_CaseViewService {
             ? new Map<String, Object>{ 'CaseNumber' => stored.caseNumber }
             : new Map<String, Object>{
                   'ExternalId' => new Map<String, Object>{
-                      'Id' => stored.accessRequestName,
+                      'Id' => externalCaseId(stored.accessRequestId),
                       'Type' => AAREG_ApplicationArchiveRequestBuilder.externalSystem()
                   }
               };
         parameter.put('IncludeDocuments', false);
         Map<String, Object> result = call('CaseService', 'GetCases', parameter);
-        List<Object> cases = result.get('Cases') instanceof List<Object>
-            ? (List<Object>) result.get('Cases')
-            : new List<Object>();
-        return cases.isEmpty() ? null : (Map<String, Object>) cases[0];
+        Object rawCases = result.get('Cases');
+        if (!(rawCases instanceof List<Object>)) {
+            throw new LookupFailureException('P360 svarte med eit ukjent format.');
+        }
+        List<Object> cases = (List<Object>) rawCases;
+        if (cases.isEmpty()) {
+            return null;
+        }
+        if (cases.size() != 1 || !(cases[0] instanceof Map<String, Object>)) {
+            throw new LookupFailureException('P360 svarte med eit ukjent format.');
+        }
+        Map<String, Object> p360Case = (Map<String, Object>) cases[0];
+        String caseNumber = text(p360Case.get('CaseNumber'));
+        if (String.isBlank(caseNumber) || !CASE_NUMBER.matcher(caseNumber).matches()) {
+            throw new LookupFailureException('P360 svarte med eit ukjent format.');
+        }
+        if (String.isNotBlank(stored.caseNumber)) {
+            if (caseNumber != stored.caseNumber) {
+                throw new LookupFailureException('P360 svarte med eit ukjent format.');
+            }
+        } else {
+            Map<String, Object> externalId = child(p360Case, 'ExternalId');
+            if (
+                text(externalId.get('Id')) != externalCaseId(stored.accessRequestId) ||
+                text(externalId.get('Type')) != AAREG_ApplicationArchiveRequestBuilder.externalSystem()
+            ) {
+                throw new LookupFailureException('P360 svarte med eit ukjent format.');
+            }
+        }
+        return p360Case;
     }
 
     private List<Object> findDocuments(String caseNumber) {
+        if (String.isBlank(caseNumber) || !CASE_NUMBER.matcher(caseNumber).matches()) {
+            throw new LookupFailureException('P360 svarte med eit ukjent format.');
+        }
         return documentsOf(
             call('DocumentService', 'GetDocuments', new Map<String, Object>{ 'CaseNumber' => caseNumber })
         );
     }
 
     private static List<Object> documentsOf(Map<String, Object> result) {
-        return result.get('Documents') instanceof List<Object>
-            ? (List<Object>) result.get('Documents')
-            : new List<Object>();
+        Object rawDocuments = result.get('Documents');
+        if (!(rawDocuments instanceof List<Object>)) {
+            throw new LookupFailureException('P360 svarte med eit ukjent format.');
+        }
+        List<Object> documents = (List<Object>) rawDocuments;
+        for (Object document : documents) {
+            if (!(document instanceof Map<String, Object>)) {
+                throw new LookupFailureException('P360 svarte med eit ukjent format.');
+            }
+        }
+        return documents;
     }
 
     private Map<String, Object> call(String serviceName, String operationName, Map<String, Object> parameter) {
@@ -275,7 +367,8 @@ public with sharing class P360_CaseViewService {
         request.operationName = operationName;
         request.body = JSON.serialize(new Map<String, Object>{ 'parameter' => parameter });
         request.headers = new Map<String, String>();
-        P360_RpcResponse response = client.send(request);
+        P360_IRpcClient rpcClient = client == null ? new P360_AdapterFactory().createRpcClient() : client;
+        P360_RpcResponse response = rpcClient.send(request);
         if (response.statusCode < 200 || response.statusCode > 299) {
             logFailure(null, operationName, response.statusCode);
             throw new LookupFailureException('P360 svarte med feil (HTTP ' + response.statusCode + ').');
@@ -444,6 +537,10 @@ public with sharing class P360_CaseViewService {
 
     private static String text(Object value) {
         return value == null ? null : String.valueOf(value);
+    }
+
+    private static String externalCaseId(Id accessRequestId) {
+        return CASE_EXTERNAL_ID_PREFIX + accessRequestId;
     }
 
     private static Datetime dateTimeOf(Object value) {
@@ -626,6 +723,7 @@ public with sharing class P360_CaseViewService {
     }
 
     private class StoredCase {
+        Id accessRequestId;
         String accessRequestName;
         String caseNumber;
         Datetime storedAt;
@@ -657,35 +755,39 @@ public with sharing class P360_CaseViewService {
     private class Audit {
         private final Id accessRequestId;
         private final String documentNumber;
-        private final String fileRecno;
+        private String fileRecno;
 
-        Audit(Id accessRequestId, String documentNumber, String fileRecno) {
-            this.accessRequestId = accessRequestId;
-            this.documentNumber = documentNumber;
-            this.fileRecno = fileRecno;
+        Audit(Id accessRequestId, String documentNumber) {
+            this.accessRequestId = accessRequestId != null &&
+                accessRequestId.getSObjectType() == Access_Request__c.SObjectType
+                ? accessRequestId
+                : null;
+            this.documentNumber = documentNumber != null && DOCUMENT_NUMBER.matcher(documentNumber).matches()
+                ? documentNumber
+                : null;
         }
 
         CaseViewAccessException deny(String reason, String message) {
-            write('Denied', reason, null);
+            write('Denied', reason);
             return new CaseViewAccessException(message);
         }
 
         CaseViewException fail(String reason, String message) {
-            write('Failed', reason, null);
+            write('Failed', reason);
             return new CaseViewException(message);
         }
 
-        void succeed(String fileTitle) {
-            write('Succeeded', null, fileTitle);
+        void succeed(String validatedFileRecno) {
+            fileRecno = validatedFileRecno;
+            write('Succeeded', null);
         }
 
-        private void write(String outcome, String reason, String fileTitle) {
-            String detail = (String.isBlank(fileTitle) ? '' : fileTitle + ' ') + '(' + fileRecno + ')';
+        private void write(String outcome, String reason) {
             AAREG_Admin_Action__c action = new AAREG_Admin_Action__c(
                 Action__c = DOWNLOAD_ACTION,
-                Target_Record_Id__c = accessRequestId,
+                Target_Record_Id__c = accessRequestId == null ? null : String.valueOf(accessRequestId),
                 Reference__c = documentNumber == null ? null : documentNumber.left(255),
-                Detail__c = detail.left(255),
+                Detail__c = fileRecno,
                 Outcome__c = outcome,
                 Reason__c = reason == null ? null : reason.left(255)
             );

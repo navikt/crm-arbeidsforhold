@@ -8,37 +8,66 @@ function errorMessage(error) {
     return error?.body?.message || 'Kunne ikkje vise P360-saka. Prøv igjen seinare.';
 }
 
-function base64ToBlob(base64Data, contentType) {
+function base64ToBlob(base64Data) {
     const bytes = atob(base64Data);
     const buffer = new Uint8Array(bytes.length);
     for (let index = 0; index < bytes.length; index++) {
         buffer[index] = bytes.charCodeAt(index);
     }
-    return new Blob([buffer], { type: contentType });
+    return new Blob([buffer], { type: 'application/octet-stream' });
 }
 
 export default class AaregP360CaseView extends LightningElement {
-    @api recordId;
+    _recordId;
     view;
     error;
     downloadError;
     loading = true;
     downloading;
+    loadSequence = 0;
+
+    @api
+    get recordId() {
+        return this._recordId;
+    }
+
+    set recordId(value) {
+        if (value !== this._recordId) {
+            this._recordId = value;
+            if (this.isConnected) {
+                this.load();
+            }
+        }
+    }
 
     connectedCallback() {
         this.load();
     }
 
     async load() {
+        const sequence = ++this.loadSequence;
+        const recordId = this.recordId;
         this.loading = true;
         this.error = undefined;
-        try {
-            this.view = await getCaseView({ recordId: this.recordId });
-        } catch (error) {
-            this.view = undefined;
-            this.error = errorMessage(error);
-        } finally {
+        this.downloadError = undefined;
+        this.view = undefined;
+        if (!recordId) {
             this.loading = false;
+            return;
+        }
+        try {
+            const view = await getCaseView({ recordId });
+            if (sequence === this.loadSequence && recordId === this.recordId) {
+                this.view = view;
+            }
+        } catch (error) {
+            if (sequence === this.loadSequence && recordId === this.recordId) {
+                this.error = errorMessage(error);
+            }
+        } finally {
+            if (sequence === this.loadSequence && recordId === this.recordId) {
+                this.loading = false;
+            }
         }
     }
 
@@ -56,7 +85,7 @@ export default class AaregP360CaseView extends LightningElement {
                 this.downloadError = file.errorMessage;
                 return;
             }
-            const url = URL.createObjectURL(base64ToBlob(file.base64Data, file.contentType));
+            const url = URL.createObjectURL(base64ToBlob(file.base64Data));
             const link = document.createElement('a');
             link.href = url;
             link.download = file.fileName;

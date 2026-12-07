@@ -61,7 +61,7 @@ private class P360_CaseViewServiceTest {
         System.Assert.areEqual('Tilgang til Aa-registeret', view.title);
         System.Assert.areEqual('Under behandling', view.status);
         System.Assert.areEqual('Saksbehandlar Test', view.responsiblePersonName);
-        System.Assert.areEqual('AAREG-0001', view.externalReference);
+        System.Assert.areEqual(externalCaseId(), view.externalReference);
         System.Assert.areEqual('https://p360.example.com/locator/case/200001', view.url);
         System.Assert.areEqual(3, view.documents.size());
 
@@ -107,7 +107,7 @@ private class P360_CaseViewServiceTest {
         }
 
         Map<String, Object> externalId = (Map<String, Object>) p360.parameter(0).get('ExternalId');
-        System.Assert.areEqual(accessRequest.Name, externalId.get('Id'));
+        System.Assert.areEqual(externalCaseId(), externalId.get('Id'));
         System.Assert.areEqual(AAREG_ApplicationArchiveRequestBuilder.externalSystem(), externalId.get('Type'));
         System.Assert.areEqual(CASE_NUMBER, p360.parameter(1).get('CaseNumber'));
     }
@@ -132,6 +132,201 @@ private class P360_CaseViewServiceTest {
         System.Assert.areEqual('P360 fann ikkje saka. Viser lagra data frå Salesforce.', view.fallbackReason);
         assertStoredData(view);
         System.Assert.areEqual(new List<String>{ 'CaseService/GetCases' }, p360.operations());
+    }
+
+    /**
+     * Verifies that a malformed case response falls back without requesting documents.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void malformedCaseResponseFallsBackWithoutDocumentLookup() {
+        P360_FakeSifServer p360 = P360_FakeSifServer.start()
+            .answer('CaseService/GetCases', 200, '{"Successful":true,"Cases":{}}');
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('SALESFORCE', view.source);
+        System.Assert.areEqual(
+            'P360 svarte med eit ukjent format. Viser lagra data frå Salesforce.',
+            view.fallbackReason
+        );
+        System.Assert.areEqual(new List<String>{ 'CaseService/GetCases' }, p360.operations());
+    }
+
+    /**
+     * Verifies that a case response without a valid matching case number falls back before requesting documents.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void caseWithoutMatchingNumberFallsBackWithoutDocumentLookup() {
+        String response = JSON.serialize(
+            new Map<String, Object>{
+                'Successful' => true,
+                'Cases' => new List<Object>{
+                    new Map<String, Object>{ 'CaseNumber' => '26/09999', 'Title' => 'Different case' }
+                }
+            }
+        );
+        P360_FakeSifServer p360 = P360_FakeSifServer.start().answer('CaseService/GetCases', 200, response);
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('SALESFORCE', view.source);
+        System.Assert.areEqual(
+            'P360 svarte med eit ukjent format. Viser lagra data frå Salesforce.',
+            view.fallbackReason
+        );
+        System.Assert.areEqual(new List<String>{ 'CaseService/GetCases' }, p360.operations());
+    }
+
+    /**
+     * Verifies that a case response without a case number never triggers an unscoped document lookup.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void caseWithoutNumberFallsBackWithoutDocumentLookup() {
+        String response = JSON.serialize(
+            new Map<String, Object>{
+                'Successful' => true,
+                'Cases' => new List<Object>{
+                    new Map<String, Object>{
+                        'Title' => 'Case without a number',
+                        'ExternalId' => new Map<String, Object>{
+                            'Id' => externalCaseId(),
+                            'Type' => AAREG_ApplicationArchiveRequestBuilder.externalSystem()
+                        }
+                    }
+                }
+            }
+        );
+        P360_FakeSifServer p360 = P360_FakeSifServer.start().answer('CaseService/GetCases', 200, response);
+        Access_Request__c accessRequest = [SELECT Id FROM Access_Request__c LIMIT 1];
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = null);
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('SALESFORCE', view.source);
+        System.Assert.areEqual(
+            'P360 svarte med eit ukjent format. Viser lagra data frå Salesforce.',
+            view.fallbackReason
+        );
+        System.Assert.areEqual(new List<String>{ 'CaseService/GetCases' }, p360.operations());
+    }
+
+    /**
+     * Verifies that a malformed document collection falls back instead of showing an empty live case.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void malformedDocumentCollectionFallsBackToStoredData() {
+        P360_FakeSifServer p360 = answeringWithCaseAndDocuments()
+            .answer('DocumentService/GetDocuments', 200, '{"Successful":true,"Documents":{}}');
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('SALESFORCE', view.source);
+        System.Assert.areEqual(
+            'P360 svarte med eit ukjent format. Viser lagra data frå Salesforce.',
+            view.fallbackReason
+        );
+        assertStoredData(view);
+        System.Assert.areEqual(
+            new List<String>{ 'CaseService/GetCases', 'DocumentService/GetDocuments' },
+            p360.operations()
+        );
+    }
+
+    /**
+     * Verifies that a valid empty document list is distinct from a malformed response.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void emptyDocumentCollectionShowsLiveCase() {
+        P360_FakeSifServer p360 = answeringWithCaseAndDocuments()
+            .answer('DocumentService/GetDocuments', 200, '{"Successful":true,"Documents":[]}');
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('P360', view.source);
+        System.Assert.areEqual(0, view.documents.size());
+        System.Assert.isNull(view.fallbackReason);
+        System.Assert.areEqual(
+            new List<String>{ 'CaseService/GetCases', 'DocumentService/GetDocuments' },
+            p360.operations()
+        );
+    }
+
+    /**
+     * Verifies that the configured RPC client is used by the case view.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void configuredRpcClientIsUsedByCaseView() {
+        P360_Integration_Setting__c settings = [
+            SELECT Id
+            FROM P360_Integration_Setting__c
+            WHERE SetupOwnerId = :UserInfo.getOrganizationId()
+            LIMIT 1
+        ];
+        update as system new P360_Integration_Setting__c(
+            Id = settings.Id,
+            Rpc_Client_Class__c = 'P360_CapturingRpcClient',
+            Use_Mock_Transport__c = false
+        );
+        P360_CapturingRpcClient.requests = new List<P360_RpcRequest>();
+        P360_CapturingRpcClient.queuedResponses = new List<P360_RpcResponse>{
+            P360_CapturingRpcClient.response(200, '{"Successful":true,"Cases":[]}')
+        };
+        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+
+        P360_CaseViewService.CaseView view;
+        System.runAs(viewer) {
+            System.Test.startTest();
+            view = new P360_CaseViewService().getCaseView(accessRequestId());
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('SALESFORCE', view.source);
+        System.Assert.areEqual(1, P360_CapturingRpcClient.requests.size());
+        System.Assert.areEqual('CaseService', P360_CapturingRpcClient.requests[0].serviceName);
+        System.Assert.areEqual('GetCases', P360_CapturingRpcClient.requests[0].operationName);
+        System.Assert.areEqual(CASE_NUMBER, P360_CapturingRpcClient.parameter(0).get('CaseNumber'));
     }
 
     /**
@@ -252,9 +447,119 @@ private class P360_CaseViewServiceTest {
         System.Assert.areEqual('P360_FILE_DOWNLOAD', audit.Action__c);
         System.Assert.areEqual(accessRequestId(), audit.Target_Record_Id__c);
         System.Assert.areEqual(CASE_NUMBER + '-1', audit.Reference__c);
-        System.Assert.areEqual('Søknad (310992)', audit.Detail__c);
+        System.Assert.areEqual('310992', audit.Detail__c);
+        System.Assert.isFalse(audit.Detail__c.contains('Søknad'));
         System.Assert.areEqual('Succeeded', audit.Outcome__c);
         System.Assert.areEqual(downloader.Id, audit.CreatedById);
+    }
+
+    /**
+     * Verifies that a download without a stored case number resolves the P360 case by its external identity first.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void downloadWithoutStoredCaseNumberResolvesCaseBeforeFetchingFile() {
+        Access_Request__c accessRequest = [SELECT Id FROM Access_Request__c LIMIT 1];
+        update as system new Access_Request__c(Id = accessRequest.Id, P360_Case_Number__c = null);
+        P360_FakeSifServer p360 = answeringWithFileContent(CASE_NUMBER)
+            .answer('CaseService/GetCases', 200, caseResponse(CASE_NUMBER));
+        User downloader = grantCustomPermissions(
+            new List<String>{ 'AAREG_P360_Case_View', 'AAREG_P360_File_Download' }
+        );
+
+        P360_CaseViewService.FileContent file;
+        System.runAs(downloader) {
+            System.Test.startTest();
+            file = new P360_CaseViewService().downloadFile(accessRequest.Id, CASE_NUMBER + '-1', '310992');
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual('Søknad.pdf', file.fileName);
+        System.Assert.areEqual(
+            new List<String>{ 'CaseService/GetCases', 'DocumentService/GetDocuments' },
+            p360.operations()
+        );
+        Map<String, Object> externalId = (Map<String, Object>) p360.parameter(0).get('ExternalId');
+        System.Assert.areEqual(externalCaseId(), externalId.get('Id'));
+        System.Assert.areEqual(CASE_NUMBER + '-1', p360.parameter(1).get('DocumentNumber'));
+        System.Assert.areEqual('Succeeded', [SELECT Outcome__c FROM AAREG_Admin_Action__c WITH SYSTEM_MODE].Outcome__c);
+    }
+
+    /**
+     * Verifies that mock transport configuration prevents direct downloads and audits the refusal.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void mockTransportPreventsAndAuditsDownload() {
+        P360_Integration_Setting__c settings = [
+            SELECT Id
+            FROM P360_Integration_Setting__c
+            WHERE SetupOwnerId = :UserInfo.getOrganizationId()
+            LIMIT 1
+        ];
+        update as system new P360_Integration_Setting__c(Id = settings.Id, Use_Mock_Transport__c = true);
+        P360_FakeSifServer p360 = P360_FakeSifServer.start();
+        User downloader = grantCustomPermissions(
+            new List<String>{ 'AAREG_P360_Case_View', 'AAREG_P360_File_Download' }
+        );
+
+        Boolean rejected = false;
+        System.runAs(downloader) {
+            System.Test.startTest();
+            try {
+                new P360_CaseViewService().downloadFile(accessRequestId(), CASE_NUMBER + '-1', '01017012345');
+            } catch (P360_CaseViewService.CaseViewAccessException error) {
+                rejected = true;
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.isTrue(rejected);
+        System.Assert.isTrue(p360.operations().isEmpty());
+        AAREG_Admin_Action__c audit = [
+            SELECT Outcome__c, Reason__c
+            FROM AAREG_Admin_Action__c
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Denied', audit.Outcome__c);
+        System.Assert.areEqual('MOCK_TRANSPORT_ENABLED', audit.Reason__c);
+    }
+
+    /**
+     * Verifies that unvalidated download input is not persisted in the audit record.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void invalidDownloadInputIsAuditedWithoutPersistingInput() {
+        P360_FakeSifServer p360 = P360_FakeSifServer.start();
+        User downloader = grantCustomPermissions(
+            new List<String>{ 'AAREG_P360_Case_View', 'AAREG_P360_File_Download' }
+        );
+
+        Boolean rejected = false;
+        System.runAs(downloader) {
+            System.Test.startTest();
+            try {
+                new P360_CaseViewService().downloadFile(accessRequestId(), 'private-text-marker', 'not-a-recno');
+            } catch (P360_CaseViewService.CaseViewAccessException error) {
+                rejected = true;
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.isTrue(rejected);
+        System.Assert.isTrue(p360.operations().isEmpty());
+        AAREG_Admin_Action__c audit = [
+            SELECT Reference__c, Detail__c, Outcome__c
+            FROM AAREG_Admin_Action__c
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Denied', audit.Outcome__c);
+        System.Assert.isNull(audit.Reference__c);
+        System.Assert.isNull(audit.Detail__c);
     }
 
     /**
@@ -279,7 +584,13 @@ private class P360_CaseViewServiceTest {
 
         System.Assert.isTrue(rejected);
         System.Assert.isTrue(p360.operations().isEmpty());
-        System.Assert.areEqual('Denied', [SELECT Outcome__c FROM AAREG_Admin_Action__c WITH SYSTEM_MODE].Outcome__c);
+        AAREG_Admin_Action__c audit = [
+            SELECT Outcome__c, Detail__c
+            FROM AAREG_Admin_Action__c
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual('Denied', audit.Outcome__c);
+        System.Assert.isNull(audit.Detail__c);
     }
 
     /**
@@ -344,26 +655,6 @@ private class P360_CaseViewServiceTest {
     }
 
     private static P360_FakeSifServer answeringWithCaseAndDocuments() {
-        Map<String, Object> caseResult = new Map<String, Object>{
-            'Successful' => true,
-            'TotalCount' => 1,
-            'Cases' => new List<Object>{
-                new Map<String, Object>{
-                    'Recno' => 200001,
-                    'CaseNumber' => CASE_NUMBER,
-                    'Title' => 'Tilgang til Aa-registeret',
-                    'Status' => 'Under behandling',
-                    'ResponsiblePersonName' => 'Saksbehandlar Test',
-                    'ExternalId' => new Map<String, Object>{
-                        'Id' => 'AAREG-0001',
-                        'Type' => 'Salesforce Aa-registeret'
-                    },
-                    'CreatedDate' => '2026-12-01T10:00:00',
-                    'LastChangedDate' => '2026-12-03 21:19:29',
-                    'URL' => '/locator/case/200001'
-                }
-            }
-        };
         Map<String, Object> documentResult = new Map<String, Object>{
             'Successful' => true,
             'Documents' => new List<Object>{
@@ -373,8 +664,36 @@ private class P360_CaseViewServiceTest {
             }
         };
         return P360_FakeSifServer.start()
-            .answer('CaseService/GetCases', 200, JSON.serialize(caseResult))
+            .answer('CaseService/GetCases', 200, caseResponse(CASE_NUMBER))
             .answer('DocumentService/GetDocuments', 200, JSON.serialize(documentResult));
+    }
+
+    private static String caseResponse(String caseNumber) {
+        Map<String, Object> caseResult = new Map<String, Object>{
+            'Successful' => true,
+            'TotalCount' => 1,
+            'Cases' => new List<Object>{
+                new Map<String, Object>{
+                    'Recno' => 200001,
+                    'CaseNumber' => caseNumber,
+                    'Title' => 'Tilgang til Aa-registeret',
+                    'Status' => 'Under behandling',
+                    'ResponsiblePersonName' => 'Saksbehandlar Test',
+                    'ExternalId' => new Map<String, Object>{
+                        'Id' => externalCaseId(),
+                        'Type' => AAREG_ApplicationArchiveRequestBuilder.externalSystem()
+                    },
+                    'CreatedDate' => '2026-12-01T10:00:00',
+                    'LastChangedDate' => '2026-12-03 21:19:29',
+                    'URL' => '/locator/case/200001'
+                }
+            }
+        };
+        return JSON.serialize(caseResult);
+    }
+
+    private static String externalCaseId() {
+        return 'ACCESS_REQUEST:' + accessRequestId();
     }
 
     private static Map<String, Object> document(String documentNumber, String title, String typeCode, String typeName) {

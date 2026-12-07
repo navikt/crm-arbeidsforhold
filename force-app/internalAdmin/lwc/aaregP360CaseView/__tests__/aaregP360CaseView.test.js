@@ -72,6 +72,43 @@ describe('c-aareg-p360-case-view', () => {
         expect(element.shadowRoot.querySelector('[data-id="fallback"]')).toBeNull();
     });
 
+    it('reloads and clears the old case when the record ID changes', async () => {
+        getCaseView.mockResolvedValueOnce(LIVE_VIEW).mockResolvedValueOnce({
+            ...LIVE_VIEW,
+            caseNumber: '26/09999'
+        });
+        const element = mount();
+        await flush();
+
+        element.recordId = 'a0eXX0000000002';
+        await flush();
+
+        expect(getCaseView).toHaveBeenNthCalledWith(1, { recordId: 'a0eXX0000000001' });
+        expect(getCaseView).toHaveBeenNthCalledWith(2, { recordId: 'a0eXX0000000002' });
+        expect(element.shadowRoot.querySelector('[data-id="case"]').textContent).toContain('26/09999');
+    });
+
+    it('ignores a load response for the previous record after switching records', async () => {
+        let resolveFirstLoad;
+        getCaseView.mockImplementation(({ recordId }) => {
+            if (recordId === 'a0eXX0000000001') {
+                return new Promise((resolve) => {
+                    resolveFirstLoad = resolve;
+                });
+            }
+            return Promise.resolve({ ...LIVE_VIEW, caseNumber: '26/09999' });
+        });
+        const element = mount();
+        await flush();
+
+        element.recordId = 'a0eXX0000000002';
+        await flush();
+        resolveFirstLoad(LIVE_VIEW);
+        await flush();
+
+        expect(element.shadowRoot.querySelector('[data-id="case"]').textContent).toContain('26/09999');
+    });
+
     it('shows stored data with the reason when P360 does not answer', async () => {
         getCaseView.mockResolvedValue({
             source: 'SALESFORCE',
@@ -129,6 +166,7 @@ describe('c-aareg-p360-case-view', () => {
             fileRecno: '310992'
         });
         expect(URL.createObjectURL).toHaveBeenCalled();
+        expect(URL.createObjectURL.mock.calls[0][0].type).toBe('application/octet-stream');
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:p360');
         expect(anchorClick).toHaveBeenCalled();
         anchorClick.mockRestore();
