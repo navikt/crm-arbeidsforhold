@@ -71,6 +71,7 @@ nav:
                 - Overordna rammeverk: integrations/p360/overordnet-rammeverk.md
                 - Steg for steg: integrations/p360/steg-for-steg-gjennomgang.md
                 - Frå innsending til arkivjobb: integrations/p360/kodegjennomgang.md
+                - Snapshot, kundekopi og arkivflyt: integrations/p360/innsending-snapshot-og-arkivflyt.md
                 - Inngangar og sideeffektar: integrations/p360/kartlegging-av-dagens-flytar.md
                 - Verifikasjonsplan: integrations/p360/inngangar-og-verifikasjonsplan.md
                 - Lagdelt struktur og namnestandard: integrations/p360/lagdelt-struktur-og-namnestandard.md

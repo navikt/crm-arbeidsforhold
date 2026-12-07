@@ -1,0 +1,185 @@
+# Innsendingssnapshot, kundekopi og P360-arkivering
+
+Dette dokumentet viser korleis ei innsending blir frosen, kopiert til kunden og
+arkivert i P360 etter commit `5e91c9f` på PR #1326. Til slutt følgjer eit
+**forslag** til korleis same mønster kan dekkje alle breva. Forslaget er ikkje
+implementert.
+
+Alt arkivarbeid er stengt i produksjon så lenge `P360_Archive_Processing` og
+kundekopibrytaren er av.
+
+## Datamodell (ERD)
+
+```mermaid
+erDiagram
+    Access_Request__c ||--o{ Application__c : "Lookup"
+    Access_Request__c {
+        Text P360_Case_Number__c "P360-saksnummer"
+    }
+    Application__c ||--o{ Application_Submission_Snapshot__c : "Master-detail"
+    Application__c ||--o{ Application_Decision__c : "Master-detail"
+    Application__c ||--o{ Agreement__c : "Lookup"
+    Application__c ||--o{ ContentDocumentLink : "vedlegg og kundekopi"
+    ContentDocumentLink }o--|| ContentDocument : ""
+    ContentDocument ||--|{ ContentVersion : "versjonar"
+    Application_Submission_Snapshot__c {
+        AutoNumber Name "ASS-000000"
+        LongTextArea Content__c "brev-JSON og attachmentVersionIds"
+    }
+    P360_Archive_Job__c }o--|| Access_Request__c : "Lookup"
+    P360_Archive_Job__c }o--o| Application__c : "Lookup"
+    P360_Archive_Job__c }o--o| Application_Decision__c : "Lookup"
+    P360_Archive_Job__c }o--o| Agreement__c : "Lookup"
+    P360_Archive_Job__c {
+        Picklist Archive_Event_Type__c "ApplicationDocument, DecisionDocument, ..."
+        Picklist Status__c "Pending, In Progress, Succeeded, Failed, Manual Review"
+        Text Idempotency_Key__c "unik per innsending"
+        Text Submission_Snapshot_Id__c "Id som tekst, ingen relasjon"
+    }
+```
+
+Snapshotet har ingen eigen delingsmodell, men følgjer søknaden
+(ControlledByParent). Ingen løyvesett gir tilgang til objektet, så verken
+søkjarar eller saksbehandlarar kan lese eller endre det gjennom API eller UI.
+Arkivjobben lagrar ID-en som tekst. Ein lookup ville kravd lesetilgang til
+snapshot-objektet for brukaren som køyrer arkivjobben.
+
+## Flyt ved innsending
+
+```mermaid
+flowchart TD
+    S[Søkjar sender inn i portalen] --> G{Arkiv eller kundekopi på?}
+    G -- Begge av --> N[Ingen snapshot, ingen jobbar] --> OK[Innsending lagra]
+    G -- Arkiv på --> A[Lag snapshot: brev + låste vedleggsversjonar]
+    A -- Feil --> X[Innsending feilar og blir rulla tilbake]
+    A -- OK --> J[Lag P360_Archive_Job__c med Submission_Snapshot_Id__c]
+    G -- Berre kundekopi på --> C[Lag snapshot med savepoint]
+    C -- Feil --> R[Rull tilbake snapshot, logg berre feiltype] --> L[Kopijobb med live render]
+    C -- OK --> K[Kopijobb med snapshotId]
+    J --> K
+    K --> OK
+    L --> OK
+```
+
+Når arkivet er på, må snapshotet finnast. Utan det kan P360 ikkje få nøyaktig
+det som vart sendt inn. Når berre kundekopi er på, er kopien ein service til
+kunden, så ein feil der skal ikkje stoppe innsendinga (funn A).
+
+## Arkivjobben
+
+```mermaid
+sequenceDiagram
+    participant W as P360_ArchiveJobWorker
+    participant B as ApplicationArchiveRequestBuilder
+    participant S as SubmissionSnapshotService
+    participant R as LetterSourceReader
+    participant P as P360 (SIF)
+    W->>W: Hent jobb (user mode, berre jobbfelt)
+    W->>B: build(job)
+    B->>S: read(applicationId, snapshotId)
+    Note over S: System mode, men berre<br/>Id = snapshotId OG Application__c = applicationId
+    S-->>B: brev + attachmentVersionIds
+    B->>R: attachmentVersions(applicationId, versionIds)
+    Note over R: Berre versjonar som framleis<br/>er kopla til søknaden
+    alt Alle versjonar finst
+        B-->>W: arkivforespurnad
+        W->>P: Arkiver dokument og vedlegg
+        P-->>W: OK, jobb Succeeded
+    else Ein versjon manglar
+        B-->>W: P360_ContractException
+        W->>W: Jobb til Manual Review
+    end
+```
+
+Vedlegg som søkjaren lastar opp etter innsendinga, kjem ikkje med, fordi
+snapshotet har låst dei eksakte versjonane (funn D).
+
+## Kundekopi og rekkjefølgje
+
+```mermaid
+sequenceDiagram
+    participant J1 as Kopijobb (snapshot 1, gammal)
+    participant J2 as Kopijobb (snapshot 2, ny)
+    participant A as Application__c
+    participant F as Kundekopi (fil)
+    J2->>A: isSuperseded? (FOR UPDATE)
+    A-->>J2: Nei, nyaste
+    J2->>F: Lagre kopi av snapshot 2
+    J1->>A: isSuperseded? (FOR UPDATE)
+    A-->>J1: Ja, nyare snapshot finst
+    J1-->>J1: Hopp over, ingen feil
+```
+
+Låsen på søknadsraden gjer at sjekken og ei ny innsending ikkje kan skje
+samtidig. Ein eldre jobb kan dermed ikkje overskrive ein nyare kopi (funn C).
+
+## Tilgang
+
+```mermaid
+flowchart LR
+    subgraph Portal
+        U[Søkjar]
+    end
+    subgraph Internt
+        SS[(Application_Submission_Snapshot__c)]
+        JOB[(P360_Archive_Job__c)]
+        PU[Arkivbrukar]
+    end
+    U -- "insert as system ved innsending" --> SS
+    U -. "les/slett: nekta" .-x SS
+    PU -- "les jobb (user mode)" --> JOB
+    PU -. "ingen objekttilgang" .-x SS
+    JOB -- "snapshot-Id som tekst" --> RD[SnapshotReader, system mode, avgrensa til søknaden]
+    RD --> SS
+```
+
+Søkjaren eig ikkje lenger ei fil med persondata som han kan slette eller endre
+(funn B). Systemlesinga er avgrensa til éin søknad, så eit framandt
+snapshot-Id gir ingen data.
+
+## Kjent avgrensing: andre brev les framleis levande data
+
+Copilot-reviewen av `5e91c9f` fann fire problem som har same rotårsak:
+jobbar som køyrer seinare, byggjer brevet på nytt frå dagens data.
+
+| Brev eller jobb         | Kva kan endre seg før jobben køyrer          | Konsekvens                                         |
+| ----------------------- | -------------------------------------------- | -------------------------------------------------- |
+| Avgjerd                 | Søknaden blir sett over til ny saksbehandlar | P360 får annan signatar enn kundens PDF            |
+| Avtale                  | Avtalen blir deaktivert                      | Originalbrevet viser «Deactivated»                 |
+| Oppseiing av avtale     | Oppseiingsdato manglar ved portaloppseiing   | Brevet får jobbdatoen, som kan endre seg ved retry |
+| Ansvarleg saksbehandlar | To jobbar for same sak overlappar            | P360 kan stå att med feil saksbehandlar            |
+
+```mermaid
+flowchart LR
+    subgraph "I dag (utanom innsending)"
+        E1[Hending] --> J1[Jobb i kø] --> L1[Les levande data] --> P1[Render brev] --> A1[P360 / kundekopi]
+    end
+    subgraph "Forslag"
+        E2[Hending] --> F2[Render og frys brevet] --> J2[Jobb i kø med snapshot-Id] --> A2[P360 og kundekopi les same versjon]
+    end
+```
+
+**Forslag (ikkje vedteke):** generaliser snapshotet til eitt internt objekt for
+alle brev, frose i same transaksjon som hendinga. Kundekopi og P360 les då same
+versjon. For ansvarleg saksbehandlar er det ikkje noko brev å fryse, så der må
+jobbane for same sak køyre éin om gongen. Alternativt må jobben lese
+saksbehandlaren på nytt etter kallet og leggje ein ny jobb i kø viss han har
+endra seg.
+
+```mermaid
+erDiagram
+    Access_Request__c ||--o{ Letter_Snapshot__c : "Master-detail (forslag)"
+    Letter_Snapshot__c {
+        Picklist Letter_Kind__c "Submission, Decision, Agreement, Termination"
+        Text Source_Record_Id__c "søknad, avgjerd eller avtale"
+        LongTextArea Content__c "frose brev og vedleggsversjonar"
+        Date Document_Date__c "stabil hendingsdato"
+    }
+    P360_Archive_Job__c {
+        Text Letter_Snapshot_Id__c "forslag"
+    }
+```
+
+Forslaget krev ei eiga avgjerd om master-objekt. `Agreement__c` har lookup til
+både søknad og tilgangsførespurnad, men det er ikkje stadfesta at alle avtalar
+har `Access_Request__c` utfylt. Det bør takast i ein eigen PR og ikkje utvide PR #1326 vidare.
