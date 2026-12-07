@@ -113,6 +113,16 @@ test('each component permission set grants exactly its custom permissions', () =
     }
 });
 
+test('P360 case view permission set grants controller Apex access', () => {
+    const xml = permissionSets.get('AAREG_Admin_P360_Read');
+    const access = blocks(xml, 'classAccesses').find(
+        (block) => tagValues(block, 'apexClass')[0] === 'AAREG_P360CaseViewController'
+    );
+
+    assert.ok(access, 'AAREG_P360CaseViewController access is missing');
+    assert.equal(tagValues(access, 'enabled')[0], 'true');
+});
+
 test('the five admin permission set groups contain exactly the components for their tier', () => {
     for (const tier of ALL_TIERS) {
         const xml = groups.get(tier);

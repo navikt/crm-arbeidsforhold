@@ -19,11 +19,13 @@ function fakeSf({
     aliases = [{ alias: SCRATCH.alias, value: SCRATCH.username }],
     isSandbox = true,
     testsPass = true,
+    deploysPass = true,
     apexResult
 } = {}) {
     const calls = [];
     const options = [];
     const scripts = [];
+    const permissionSetDeployments = [];
     const runSf = (args, invocationOptions) => {
         calls.push(args);
         options.push(invocationOptions);
@@ -34,7 +36,19 @@ function fakeSf({
             return { status: 0, result: { records: [{ Id: SCRATCH.orgId, IsSandbox: isSandbox }] } };
         }
         if (command === 'org assign permset') return { status: 0, result: { successes: [{}], failures: [] } };
-        if (command === 'project deploy start') return { status: 0, result: { success: true } };
+        if (command === 'project deploy start') {
+            const metadataDir = args[args.indexOf('--metadata-dir') + 1];
+            const permissionSet = path.join(metadataDir, 'permissionsets', 'AAREG_Admin_P360_Read.permissionset');
+            if (metadataDir && fs.existsSync(permissionSet)) {
+                permissionSetDeployments.push(fs.readFileSync(permissionSet, 'utf8'));
+            }
+            return deploysPass
+                ? { status: 0, result: { success: true } }
+                : {
+                      status: 1,
+                      result: { success: false, details: { componentFailures: [{ problem: 'missing principal' }] } }
+                  };
+        }
         if (command === 'apex run test') {
             return testsPass
                 ? { status: 0, result: { summary: { outcome: 'Passed' }, tests: [] } }
@@ -47,7 +61,7 @@ function fakeSf({
         }
         throw new Error(`Unexpected sf call: ${args.join(' ')}`);
     };
-    return { calls, options, scripts, runSf };
+    return { calls, options, scripts, permissionSetDeployments, runSf };
 }
 
 function apexOk(result) {
@@ -169,6 +183,44 @@ test('unknown modes are rejected without touching an org', () => {
 
     assert.equal(code, 2);
     assert.equal(sf.calls.length, 0);
+});
+
+test('p360-principal grants the org-specific principal to the admin case-view permission set', () => {
+    const sf = fakeSf();
+
+    const { code, output } = run('p360-principal', sf);
+
+    assert.equal(code, 0, output);
+    const deploys = sf.calls.filter((args) => args.slice(0, 3).join(' ') === 'project deploy start');
+    assert.equal(deploys.length, 2);
+    assert.ok(deploys[0].includes('--dry-run'), 'first deploy must be a preview');
+    assert.ok(!deploys[1].includes('--dry-run'));
+    for (const args of deploys) {
+        assert.ok(args.includes('--metadata-dir'));
+        assert.equal(args[args.indexOf('--target-org') + 1], SCRATCH.username);
+        assert.equal(args[args.indexOf('--test-level') + 1], 'NoTestRun');
+    }
+    assert.equal(sf.permissionSetDeployments.length, 2);
+    for (const metadata of sf.permissionSetDeployments) {
+        assert.match(metadata, /<apexClass>AAREG_P360CaseViewController<\/apexClass>/);
+        assert.match(metadata, /<name>AAREG_P360_Case_View<\/name>/);
+        assert.match(
+            metadata,
+            /<externalCredentialPrincipal>P360AaregIntegration-P360 AAREG System<\/externalCredentialPrincipal>/
+        );
+    }
+    assert.ok(!sf.calls.some((args) => args.slice(0, 2).join(' ') === 'org assign'));
+    assert.ok(!sf.calls.some((args) => args.slice(0, 2).join(' ') === 'apex run'));
+});
+
+test('p360-principal stops after a failed preview when the credential principal is missing', () => {
+    const sf = fakeSf({ deploysPass: false });
+
+    const { code, output } = run('p360-principal', sf);
+
+    assert.equal(code, 1);
+    assert.match(output, /confirm the P360 External Credential principal exists/i);
+    assert.equal(sf.calls.filter((args) => args[0] === 'project').length, 1);
 });
 
 test('seed rejects an unknown scenario before touching an org', () => {

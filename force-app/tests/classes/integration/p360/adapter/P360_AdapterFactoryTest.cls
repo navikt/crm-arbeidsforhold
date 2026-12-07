@@ -99,7 +99,8 @@ private class P360_AdapterFactoryTest {
             Rpc_Client_Class__c = 'P360_CapturingRpcClient'
         );
 
-        P360_IArchiveAdapter archiveAdapter = new P360_AdapterFactory().createArchiveAdapter();
+        P360_AdapterFactory factory = new P360_AdapterFactory();
+        P360_IArchiveAdapter archiveAdapter = factory.createArchiveAdapter();
 
         System.Assert.isInstanceOfType(archiveAdapter, P360_ArchiveAdapter.class);
         System.Assert.isInstanceOfType(
