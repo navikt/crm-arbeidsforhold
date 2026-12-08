@@ -356,12 +356,12 @@ jobs:
                       --results-dir "$RUNNER_TEMP/reuse-results" \
                       --wait 60 \
                       --json > "$result_file" || status=$?
-                    if ((status != 0)) && [[ -s "$result_file" ]]; then
-                      node "$TRUSTED_ROOT/scripts/ci-scratch-plan.cjs" diagnostics deployment "$result_file" || true
-                    fi
                   fi
                   echo "::$command_token::"
                   if ((status != 0)); then
+                    if [[ -s "$result_file" ]]; then
+                      node "$TRUSTED_ROOT/scripts/ci-scratch-plan.cjs" diagnostics deployment "$result_file" || true
+                    fi
                     exit "$status"
                   fi
                   changed=()
