@@ -26,6 +26,8 @@ Questions to answer with evidence:
 
 Exit: a short ADR. If the answer requires `Customize Application` for super users, or an org setting Platforce will not approve, use the **fallback**: editable override records in a custom object `AAREG_Config_Override__c` (key, value, status, version), with CMDT and Apex defaults below them. The letter engine already reads Apex defaults with CMDT overrides; the fallback adds one more layer.
 
+Decision: [ADR-0011](../../docs/adr/0011-redigerbar-konfigurasjon-med-overstyringspostar.md) chooses the fallback, with scratch evidence.
+
 ## AK4 P360 centre
 
 Depends on the switches, the configurable letters and the migration from #1326, #1344 and #1345. Those PRs must be merged first.
