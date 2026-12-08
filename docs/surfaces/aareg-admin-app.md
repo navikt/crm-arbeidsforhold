@@ -151,6 +151,11 @@ vidare sider. Saksreisa for éin søknad er ikkje påverka. Felt-tilgangane i
 `AA_ConfirmedAgreementCancellation__c` kan ikkje styrast med brytaren og blir
 verksame når pakka blir installert.
 
+Komponenten `aaregAdminJourney` ligg på `Access_Request_Record_Page`. Han spør
+først om brytaren er på, og viser ingenting når brytaren er av eller ikkje kan
+lesast. Brukarar ser derfor ikkje noko nytt på postsida før brytaren blir slått
+på.
+
 ### 5.4 Integrasjonsmonitor
 
 | Integrasjon          | Kjelde i Salesforce                                          | Visning                                                |
