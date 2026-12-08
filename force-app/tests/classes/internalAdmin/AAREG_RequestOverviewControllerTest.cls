@@ -1,0 +1,222 @@
+/**
+ * Behaviour tests for the Access Request record page overview.
+ *
+ * @author Kenneth Sørensen
+ * @since 2026-12
+ * @group Arbeidsforhold Admin
+ */
+@IsTest
+private with sharing class AAREG_RequestOverviewControllerTest {
+    private static final String CASE_HANDLER_PERMISSION_SET = 'AAREG_Arbeidsforhold_Saksbehandling';
+
+    private static void setOverviewFlag(Boolean enabled) {
+        List<Feature_Flag__mdt> flags = new List<Feature_Flag__mdt>();
+        if (enabled != null) {
+            flags.add(
+                new Feature_Flag__mdt(
+                    MasterLabel = AAREG_RequestOverviewGate.ACCESS_REQUEST_OVERVIEW,
+                    DeveloperName = AAREG_RequestOverviewGate.ACCESS_REQUEST_OVERVIEW,
+                    Is_Enabled__c = enabled
+                )
+            );
+        }
+        CustomMetadataDAO.customMetadataRecordsMap.put(FeatureToggleBase.METADATA_QUERY, flags);
+        AAREG_RequestOverviewGate.resetFeatureToggle();
+    }
+
+    private static Access_Request__c insertAccessRequest() {
+        Account organisation = AAREG_TestDataFactory.getAccount();
+        insert as system organisation;
+        Access_Request__c accessRequest = new Access_Request__c(Account__c = organisation.Id);
+        insert as system accessRequest;
+        return accessRequest;
+    }
+
+    /**
+     * Verifies that the newest application and its related decision and agreement are summarised.
+     * @since 2026-12
+     */
+    @IsTest
+    static void caseHandlerSeesLatestApplicationDecisionAndAgreement() {
+        setOverviewFlag(true);
+        User caseHandler = P360_TestDataFactory.grantPermissionSetToRunningUser(CASE_HANDLER_PERMISSION_SET);
+        Access_Request__c accessRequest = insertAccessRequest();
+        Application__c olderApplication = new Application__c(Access_Request__c = accessRequest.Id);
+        insert as system olderApplication;
+        System.Test.setCreatedDate(olderApplication.Id, System.now().addDays(-1));
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            Status__c = 'Approved',
+            ApplicationSubmittedDate__c = Date.newInstance(2026, 11, 2),
+            ApplicationDeadlineForReply__c = Date.newInstance(2026, 11, 20),
+            CasehandlerOwner__c = UserInfo.getUserId()
+        );
+        insert as system application;
+        Application_Decision__c decision = new Application_Decision__c(
+            Application__c = application.Id,
+            Decision_date__c = Date.newInstance(2026, 11, 25)
+        );
+        insert as system decision;
+        Agreement__c agreement = new Agreement__c(
+            Application__c = application.Id,
+            Status__c = 'Active',
+            APIAccess__c = true,
+            OnlineAccess__c = true,
+            isRevision__c = true,
+            RevisionStartDate__c = Date.newInstance(2026, 12, 1)
+        );
+        insert as system agreement;
+
+        AAREG_RequestOverview overview;
+        System.runAs(caseHandler) {
+            System.Test.startTest();
+            overview = AAREG_RequestOverviewController.getOverview(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        Account organisation = AAREG_TestDataFactory.getAccount();
+        System.Assert.areEqual(organisation.Name, overview.organizationName, 'Organisation name is shown');
+        System.Assert.areEqual(
+            organisation.INT_OrganizationNumber__c,
+            overview.organizationNumber,
+            'Organisation number is shown'
+        );
+        System.Assert.isNotNull(overview.caseHandlerName, 'Case handler of the latest application is shown');
+        System.Assert.areEqual(application.Id, overview.application.id, 'Latest application is summarised');
+        System.Assert.isNotNull(overview.application.status, 'Application status label is shown');
+        System.Assert.areEqual(
+            Date.newInstance(2026, 11, 2),
+            overview.application.submittedDate,
+            'Submitted date is shown'
+        );
+        System.Assert.areEqual(Date.newInstance(2026, 11, 20), overview.application.deadline, 'Deadline is shown');
+        System.Assert.areEqual(decision.Id, overview.decision.id, 'The decision is summarised');
+        System.Assert.areEqual(
+            Date.newInstance(2026, 11, 25),
+            overview.decision.decisionDate,
+            'Latest decision date is shown'
+        );
+        System.Assert.areEqual(false, overview.decision.releasedToP360, 'Decision not yet released to P360');
+        System.Assert.areEqual(agreement.Id, overview.agreement.id, 'The agreement is summarised');
+        System.Assert.isTrue(overview.agreement.apiAccess, 'API access is shown');
+        System.Assert.isTrue(overview.agreement.onlineAccess, 'Online access is shown');
+        System.Assert.isTrue(overview.agreement.inRevision, 'Revision state is shown');
+        System.Assert.areEqual(
+            Date.newInstance(2026, 12, 1),
+            overview.agreement.revisionStartDate,
+            'Revision start date is shown'
+        );
+    }
+
+    /**
+     * Verifies that missing related records produce empty cards, not a denial.
+     * @since 2026-12
+     */
+    @IsTest
+    static void accessRequestWithoutAgreementReturnsEmptyAgreementCard() {
+        setOverviewFlag(true);
+        User caseHandler = P360_TestDataFactory.grantPermissionSetToRunningUser(CASE_HANDLER_PERMISSION_SET);
+        Access_Request__c accessRequest = insertAccessRequest();
+
+        AAREG_RequestOverview overview;
+        System.runAs(caseHandler) {
+            overview = AAREG_RequestOverviewController.getOverview(accessRequest.Id);
+        }
+
+        System.Assert.isNull(overview.application, 'No application gives an empty application card');
+        System.Assert.isNull(overview.decision, 'No decision gives an empty decision card');
+        System.Assert.isNull(overview.agreement, 'No agreement gives an empty agreement card');
+        System.Assert.isFalse(overview.agreementHidden, 'An empty agreement card is not an access problem');
+    }
+
+    /**
+     * Verifies that direct requests cannot bypass a disabled flag.
+     * @since 2026-12
+     */
+    @IsTest
+    static void overviewIsClosedWhenFlagIsOff() {
+        setOverviewFlag(false);
+        User caseHandler = P360_TestDataFactory.grantPermissionSetToRunningUser(CASE_HANDLER_PERMISSION_SET);
+        Access_Request__c accessRequest = insertAccessRequest();
+
+        Boolean closed = false;
+        System.runAs(caseHandler) {
+            System.Assert.isFalse(
+                AAREG_RequestOverviewController.getAvailability().get('enabled'),
+                'Flag off means off'
+            );
+            try {
+                AAREG_RequestOverviewController.getOverview(accessRequest.Id);
+            } catch (AuraHandledException error) {
+                closed = true;
+            }
+        }
+
+        System.Assert.isTrue(closed, 'The server refuses the overview while the flag is off');
+    }
+
+    /**
+     * Verifies that a missing flag fails closed for a case handler.
+     * @since 2026-12
+     */
+    @IsTest
+    static void missingFlagMeansOff() {
+        setOverviewFlag(null);
+        User caseHandler = P360_TestDataFactory.grantPermissionSetToRunningUser(CASE_HANDLER_PERMISSION_SET);
+
+        System.runAs(caseHandler) {
+            System.Assert.isFalse(
+                AAREG_RequestOverviewController.getAvailability().get('enabled'),
+                'A missing flag fails closed'
+            );
+        }
+    }
+
+    /**
+     * Verifies that a user without the overview permission gets no data even when the flag is on.
+     * @since 2026-12
+     */
+    @IsTest
+    static void userWithoutOverviewPermissionGetsNoOverview() {
+        setOverviewFlag(true);
+        User minimumAccessUser;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        }
+        Access_Request__c accessRequest = insertAccessRequest();
+
+        Boolean refused = false;
+        System.runAs(minimumAccessUser) {
+            System.Assert.isFalse(
+                AAREG_RequestOverviewController.getAvailability().get('enabled'),
+                'The permission is required'
+            );
+            try {
+                AAREG_RequestOverviewController.getOverview(accessRequest.Id);
+            } catch (AuraHandledException error) {
+                refused = true;
+            }
+        }
+
+        System.Assert.isTrue(refused, 'An enabled flag does not bypass the permission');
+    }
+
+    /**
+     * Verifies that the case-handler capability does not accept another object as the request.
+     * @since 2026-12
+     */
+    @IsTest
+    static void unrelatedRecordIdDoesNotRevealOverview() {
+        setOverviewFlag(true);
+        User caseHandler = P360_TestDataFactory.grantPermissionSetToRunningUser(CASE_HANDLER_PERMISSION_SET);
+
+        System.runAs(caseHandler) {
+            try {
+                AAREG_RequestOverviewController.getOverview(caseHandler.Id);
+                System.Assert.fail('Expected an Access Request access error.');
+            } catch (AuraHandledException error) {
+                System.Assert.areEqual(System.Label.AAREG_RequestOverview_NoAccess, error.getMessage());
+            }
+        }
+    }
+}

@@ -341,4 +341,277 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <shortDescription>Related timeline scope is limited</shortDescription>
         <value>Related events are shown for the {0} newest applications, decisions and agreements of each kind. Older ones are not included.</value>
     </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Organisation</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Organisation</shortDescription>
+        <value>Organisation</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_OrganisationNumber</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Organisation number</shortDescription>
+        <value>Organisation number</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_CaseHandler</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Case handler</shortDescription>
+        <value>Case handler</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_P360CaseNumber</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>P360 case number</shortDescription>
+        <value>P360 case number</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Application</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Application summary</shortDescription>
+        <value>Application</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Decision</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Decision summary</shortDescription>
+        <value>Decision</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Agreement</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Agreement summary</shortDescription>
+        <value>Agreement</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_NoApplication</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>No application yet</shortDescription>
+        <value>No application yet.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_NoDecision</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>No decision yet</shortDescription>
+        <value>No decision yet.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_NoAgreement</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>No agreement yet</shortDescription>
+        <value>No agreement yet.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Status</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Status</shortDescription>
+        <value>Status</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Submitted</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Submission date</shortDescription>
+        <value>Submitted</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Deadline</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Reply deadline</shortDescription>
+        <value>Reply deadline</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_LegalBasis</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Legal basis</shortDescription>
+        <value>Legal basis</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Result</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Decision result</shortDescription>
+        <value>Result</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_DecisionDate</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Decision date</shortDescription>
+        <value>Decision date</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Released</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Released for P360 archiving</shortDescription>
+        <value>Released for P360 archiving</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_AccessTypes</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Access types</shortDescription>
+        <value>Access types</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_ApiAccess</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>API access</shortDescription>
+        <value>API</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_ExtractionAccess</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>File extraction access</shortDescription>
+        <value>File extraction</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_OnlineAccess</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Online access</shortDescription>
+        <value>Online lookup</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Revision</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Revision in progress</shortDescription>
+        <value>Revision in progress</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_RevisionStart</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Revision start date</shortDescription>
+        <value>Revision started</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_RevisionEnd</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Last revision end date</shortDescription>
+        <value>Last revision completed</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_RevisionOutcome</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Last revision outcome</shortDescription>
+        <value>Last revision outcome</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Terminated</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Termination date</shortDescription>
+        <value>Terminated</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Yes</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Yes</shortDescription>
+        <value>Yes</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_No</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>No</shortDescription>
+        <value>No</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Unknown</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Missing or unavailable value</shortDescription>
+        <value>Not available</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Hidden</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Hidden by access</shortDescription>
+        <value>You do not have access to this information.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Disabled</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Overview feature unavailable</shortDescription>
+        <value>This part of the record page is not enabled.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_NoAccess</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Access Request unavailable</shortDescription>
+        <value>You cannot access this Access Request.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Loading</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Loading the record page section</shortDescription>
+        <value>Loading</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Unavailable</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Failed to load record page section</shortDescription>
+        <value>Could not load this part of the record page.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_OverviewTab</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Overview tab</shortDescription>
+        <value>Overview</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_HistoryTab</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>History tab</shortDescription>
+        <value>History</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_P360Tab</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>P360 tab</shortDescription>
+        <value>P360</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_RelatedTab</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Related tab</shortDescription>
+        <value>Related</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_RequestOverview_Tabset</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Access Request tab group</shortDescription>
+        <value>Access Request sections</value>
+    </labels>
 </CustomLabels>
