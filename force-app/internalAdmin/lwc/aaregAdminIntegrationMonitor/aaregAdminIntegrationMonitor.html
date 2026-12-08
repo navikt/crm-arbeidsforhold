@@ -18,7 +18,9 @@
                 <div class="slds-text-color_error" role="alert">{monitor.jobsMessage}</div>
             </template>
             <template lwc:if={actionMessage}>
-                <div class={actionMessageClass} role="status" data-id="action-message">{actionMessage.text}</div>
+                <div class={actionMessageClass} role="status" data-id="action-message" tabindex="-1">
+                    {actionMessage.text}
+                </div>
             </template>
             <template lwc:if={canRetryJobs}>
                 <div class="slds-grid slds-grid_vertical-align-center slds-m-bottom_x-small">

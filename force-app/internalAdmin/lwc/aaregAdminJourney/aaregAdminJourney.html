@@ -21,6 +21,7 @@
                 <template lwc:if={actionApplicationId}>
                     <c-aareg-admin-operative-actions
                         application-id={actionApplicationId}
+                        onactioncomplete={handleActionComplete}
                     ></c-aareg-admin-operative-actions>
                 </template>
                 <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">

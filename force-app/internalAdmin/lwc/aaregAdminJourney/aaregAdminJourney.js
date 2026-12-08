@@ -213,6 +213,13 @@ export default class AaregAdminJourney extends LightningElement {
         this.selectedPhase = event.detail.value;
     }
 
+    handleActionComplete() {
+        const applicationId = this.actionApplicationId;
+        if (applicationId) {
+            this.loadJourney(() => getJourney({ applicationId }), true);
+        }
+    }
+
     loadRecord() {
         if (this.objectApiName === 'Access_Request__c') {
             this.loadAccessRequest(this.recordId);
@@ -242,12 +249,18 @@ export default class AaregAdminJourney extends LightningElement {
         this.error = undefined;
     }
 
-    async loadJourney(fetchJourney) {
-        this.clearJourney();
+    async loadJourney(fetchJourney, refresh = false) {
+        if (refresh) {
+            this.requestVersion += 1;
+            this.error = undefined;
+            this.loadingSources = [];
+        } else {
+            this.clearJourney();
+            this.selectedSource = 'ALL';
+            this.selectedPhase = 'ALL';
+        }
         const version = this.requestVersion;
         this.loading = true;
-        this.selectedSource = 'ALL';
-        this.selectedPhase = 'ALL';
         try {
             const journey = await fetchJourney();
             if (version !== this.requestVersion) {
@@ -258,8 +271,6 @@ export default class AaregAdminJourney extends LightningElement {
             this.continuations = journey.continuations ?? [];
         } catch (error) {
             if (version === this.requestVersion) {
-                this.journey = undefined;
-                this.entries = [];
                 this.error = error?.body?.message ?? error?.message ?? 'Ukjend feil';
             }
         } finally {

@@ -95,6 +95,50 @@ describe('c-aareg-admin-operative-actions', () => {
         expect(query(element, '[data-id="operative-actions"]')).toBeNull();
     });
 
+    it('reports an initial fetch failure without exposing any actions', async () => {
+        getApplicationActions.mockRejectedValue(new Error('Actions could not be loaded'));
+        const element = await mount();
+        expect(query(element, '[role="alert"]').textContent).toContain('Actions could not be loaded');
+        expect(query(element, '[data-id="operative-actions"]')).toBeNull();
+    });
+
+    it('keeps the action result and reports a failed reload', async () => {
+        getApplicationActions.mockResolvedValueOnce(actions()).mockRejectedValueOnce(new Error('Reload failed'));
+        releaseDecisions.mockResolvedValue([{ targetId: 'a0D1', outcome: 'Succeeded' }]);
+        const element = await mount();
+        query(element, '[data-action="release"]').click();
+        await flush();
+        await confirm(element);
+        expect(query(element, '[role="alert"]').textContent).toContain('Reload failed');
+        expect(query(element, '[data-id="message"]').textContent).toBe('1 ok, 0 failed, 0 denied.');
+        expect(query(element, '[data-id="operative-actions"]')).toBeNull();
+    });
+
+    it('returns focus to the button that opened a cancelled dialog', async () => {
+        getApplicationActions.mockResolvedValue(actions());
+        const element = await mount();
+        const opener = query(element, '[data-action="end-revision"]');
+        const focus = jest.spyOn(opener, 'focus');
+        opener.click();
+        await flush();
+        query(element, 'c-aareg-admin-action-dialog').dispatchEvent(new CustomEvent('cancel'));
+        await flush();
+        expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('focuses the result if the completed action removes its opener', async () => {
+        const refreshed = actions();
+        refreshed.decisions[0].released = true;
+        getApplicationActions.mockResolvedValueOnce(actions()).mockResolvedValueOnce(refreshed);
+        releaseDecisions.mockResolvedValue([{ targetId: 'a0D1', outcome: 'Succeeded' }]);
+        const element = await mount();
+        query(element, '[data-action="release"]').click();
+        await flush();
+        await confirm(element);
+        expect(query(element, '[data-action="release"]')).toBeNull();
+        expect(element.shadowRoot.activeElement).toBe(query(element, '[data-id="message"]'));
+    });
+
     it('only shows buttons for permitted actions and unreleased decisions', async () => {
         getApplicationActions.mockResolvedValue(
             actions({ ...ENABLED, canChangeCaseHandler: false, canEndRevision: false })

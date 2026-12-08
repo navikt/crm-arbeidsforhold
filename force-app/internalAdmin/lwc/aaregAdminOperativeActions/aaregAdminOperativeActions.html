@@ -1,10 +1,13 @@
 <template>
+    <template lwc:if={message}>
+        <div class={messageClass} role="status" data-id="message" tabindex="-1">{message.text}</div>
+    </template>
+    <template lwc:if={loadError}>
+        <div class="slds-m-bottom_small slds-text-color_error" role="alert">{loadError.text}</div>
+    </template>
     <template lwc:if={visible}>
         <section class="slds-box slds-m-vertical_small" data-id="operative-actions">
             <h2 class="slds-text-heading_small slds-m-bottom_x-small">{labels.title}</h2>
-            <template lwc:if={message}>
-                <div class={messageClass} role="status" data-id="message">{message.text}</div>
-            </template>
 
             <template lwc:if={context.canChangeCaseHandler}>
                 <div class="slds-grid slds-grid_vertical-align-center slds-m-bottom_small">

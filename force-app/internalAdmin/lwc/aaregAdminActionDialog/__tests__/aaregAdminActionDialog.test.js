@@ -79,4 +79,34 @@ describe('c-aareg-admin-action-dialog', () => {
             .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect(handler).toHaveBeenCalledTimes(2);
     });
+
+    it('wraps focus at both boundaries while including slotted controls between them', async () => {
+        const element = mount();
+        await flush();
+        const root = element.shadowRoot;
+        const start = root.querySelector('[data-id="focus-start"]');
+        const end = root.querySelector('[data-id="focus-end"]');
+        const slot = root.querySelector('slot');
+        expect(start.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(slot.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const reasonFocus = jest.spyOn(root.querySelector('[data-id="justification"]'), 'focus');
+        const cancelFocus = jest.spyOn(root.querySelector('[data-id="cancel"]'), 'focus');
+        const confirmFocus = jest.spyOn(confirmButton(element), 'focus');
+        end.focus();
+        expect(reasonFocus).toHaveBeenCalledTimes(1);
+        start.focus();
+        expect(cancelFocus).toHaveBeenCalledTimes(1);
+
+        selectReason(element, 'CASE_HANDLING');
+        await flush();
+        end.focus();
+        start.focus();
+        expect(confirmFocus).toHaveBeenCalledTimes(1);
+
+        element.busy = true;
+        await flush();
+        end.focus();
+        start.focus();
+        expect(root.activeElement).toBe(root.querySelector('[data-id="footer"]'));
+    });
 });

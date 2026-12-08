@@ -242,7 +242,11 @@ public with sharing class AAREG_AdminActionService {
         if (audit.denied) {
             return audit.save()[0];
         }
-        audit.detail(applicationId, caseHandlerId == null ? null : String.valueOf(caseHandlerId));
+        if (caseHandlerId == null) {
+            audit.fail(applicationId, CODE_HANDLER_NOT_ELIGIBLE);
+            return audit.save()[0];
+        }
+        audit.detail(applicationId, String.valueOf(caseHandlerId));
         List<User> handlers = caseHandlers(caseHandlerId);
         Application__c application = loadApplication(applicationId);
         if (handlers.isEmpty()) {
@@ -413,7 +417,7 @@ public with sharing class AAREG_AdminActionService {
      * Collects one result per target and saves the audit records together: one per target, or one aggregated
      * record when the running user lacks the custom permission.
      */
-    private class Audit {
+    private with sharing class Audit {
         final String action;
         final String justification;
         final List<Id> targetIds = new List<Id>();

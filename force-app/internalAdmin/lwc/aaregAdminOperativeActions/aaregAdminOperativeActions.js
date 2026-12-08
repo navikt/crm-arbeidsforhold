@@ -47,7 +47,9 @@ export default class AaregAdminOperativeActions extends LightningElement {
 
     actions;
     message;
+    loadError;
     dialog;
+    opener;
     target;
     caseHandlerOptions = [];
     selectedCaseHandler;
@@ -65,7 +67,9 @@ export default class AaregAdminOperativeActions extends LightningElement {
     set applicationId(value) {
         if (value !== this._applicationId) {
             this._applicationId = value;
+            this.actions = undefined;
             this.message = undefined;
+            this.loadError = undefined;
             if (this.connected) {
                 this.load();
             }
@@ -88,11 +92,12 @@ export default class AaregAdminOperativeActions extends LightningElement {
             const actions = await getApplicationActions({ applicationId: this._applicationId });
             if (version === this.version) {
                 this.actions = actions;
+                this.loadError = undefined;
             }
         } catch (error) {
             if (version === this.version) {
                 this.actions = undefined;
-                this.message = describeError(error);
+                this.loadError = describeError(error);
             }
         }
     }
@@ -166,8 +171,8 @@ export default class AaregAdminOperativeActions extends LightningElement {
         return this.isCaseHandlerDialog && !this.selectedCaseHandler;
     }
 
-    async handleChangeCaseHandler() {
-        this.openDialog(DIALOG_CASE_HANDLER);
+    async handleChangeCaseHandler(event) {
+        this.openDialog(event, DIALOG_CASE_HANDLER);
         this.selectedCaseHandler = undefined;
         try {
             this.caseHandlerOptions = await getCaseHandlers();
@@ -183,16 +188,18 @@ export default class AaregAdminOperativeActions extends LightningElement {
 
     handleRelease(event) {
         this.openDialog(
+            event,
             DIALOG_RELEASE,
-            this.decisions.find((decision) => decision.id === event.target.dataset.id)
+            this.decisions.find((decision) => decision.id === event.currentTarget.dataset.id)
         );
     }
 
     handleEndRevision(event) {
         this.selectedOutcome = 'Continued';
         this.openDialog(
+            event,
             DIALOG_REVISION,
-            this.agreements.find((agreement) => agreement.id === event.target.dataset.id)
+            this.agreements.find((agreement) => agreement.id === event.currentTarget.dataset.id)
         );
     }
 
@@ -200,9 +207,17 @@ export default class AaregAdminOperativeActions extends LightningElement {
         this.selectedOutcome = event.detail.value;
     }
 
-    handleCancel() {
+    async handleCancel() {
+        const opener = this.opener;
+        this.opener = undefined;
         this.dialog = undefined;
         this.target = undefined;
+        await Promise.resolve();
+        if (opener?.isConnected && !opener.disabled) {
+            opener.focus();
+        } else {
+            this.template.querySelector('[data-id="message"]')?.focus();
+        }
     }
 
     async handleConfirm(event) {
@@ -231,14 +246,15 @@ export default class AaregAdminOperativeActions extends LightningElement {
         } catch (error) {
             this.message = describeError(error);
         } finally {
-            this.busy = false;
-            this.handleCancel();
             await this.load();
+            this.busy = false;
+            await this.handleCancel();
         }
     }
 
-    openDialog(dialog, target) {
+    openDialog(event, dialog, target) {
         this.message = undefined;
+        this.opener = event.currentTarget;
         this.target = target;
         this.dialog = dialog;
     }

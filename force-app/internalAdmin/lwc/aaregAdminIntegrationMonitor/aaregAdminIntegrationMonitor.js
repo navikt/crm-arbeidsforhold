@@ -118,8 +118,15 @@ export default class AaregAdminIntegrationMonitor extends LightningElement {
         this.retryDialogOpen = true;
     }
 
-    handleRetryCancel() {
+    async handleRetryCancel() {
         this.retryDialogOpen = false;
+        await Promise.resolve();
+        const opener = this.template.querySelector('[data-id="retry-jobs"]');
+        if (opener && !opener.disabled) {
+            opener.focus();
+        } else {
+            this.template.querySelector('[data-id="action-message"]')?.focus();
+        }
     }
 
     async handleRetryConfirm(event) {
@@ -133,10 +140,10 @@ export default class AaregAdminIntegrationMonitor extends LightningElement {
         } catch (error) {
             this.actionMessage = describeError(error);
         } finally {
-            this.retrying = false;
-            this.retryDialogOpen = false;
-            this.selectedJobIds = [];
             await this.load();
+            this.retrying = false;
+            this.selectedJobIds = [];
+            await this.handleRetryCancel();
         }
     }
 

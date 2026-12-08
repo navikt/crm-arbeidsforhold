@@ -72,6 +72,43 @@ describe('c-aareg-admin-journey', () => {
         expect(element.shadowRoot.querySelector('c-aareg-admin-operative-actions').applicationId).toBe('a0A1');
     });
 
+    it('refreshes the journey after an action while keeping the actions mounted', async () => {
+        let finishRefresh;
+        getJourney.mockResolvedValueOnce(JOURNEY).mockReturnValueOnce(
+            new Promise((resolve) => {
+                finishRefresh = resolve;
+            })
+        );
+        const element = mount();
+        await flush();
+        element.shadowRoot
+            .querySelector('lightning-record-picker')
+            .dispatchEvent(new CustomEvent('change', { detail: { recordId: 'a0A1' } }));
+        await flush();
+        const child = element.shadowRoot.querySelector('c-aareg-admin-operative-actions');
+        child.dispatchEvent(new CustomEvent('actioncomplete'));
+        await flush();
+        expect(getJourney).toHaveBeenCalledTimes(2);
+        expect(getJourney).toHaveBeenLastCalledWith({ applicationId: 'a0A1' });
+        expect(element.shadowRoot.querySelector('c-aareg-admin-operative-actions')).toBe(child);
+
+        finishRefresh({ ...JOURNEY, entries: [{ ...JOURNEY.entries[0], title: 'Ny saksbehandlar' }] });
+        await flush();
+        expect(element.shadowRoot.textContent).toContain('Ny saksbehandlar');
+        expect(element.shadowRoot.querySelector('c-aareg-admin-operative-actions')).toBe(child);
+    });
+
+    it('retains the action result component and shows a journey refresh failure', async () => {
+        getJourney.mockResolvedValueOnce(JOURNEY).mockRejectedValueOnce(new Error('Journey refresh failed'));
+        const element = mount('a0A1');
+        await flush();
+        const child = element.shadowRoot.querySelector('c-aareg-admin-operative-actions');
+        child.dispatchEvent(new CustomEvent('actioncomplete'));
+        await flush();
+        expect(element.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Journey refresh failed');
+        expect(element.shadowRoot.querySelector('c-aareg-admin-operative-actions')).toBe(child);
+    });
+
     it('loads the full journey for an Access Request record page', async () => {
         getAccessRequestJourney.mockResolvedValue({
             ...JOURNEY,

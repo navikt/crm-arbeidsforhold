@@ -300,26 +300,125 @@ private class AAREG_AdminActionServiceTest {
         System.Assert.areEqual(AAREG_AdminActionService.CODE_NOT_ELIGIBLE, singleAudit().Reason__c);
     }
 
+    /** An already queued decision document keeps its original job when the decision is released. */
     @IsTest
-    static void operatorReleasesADecisionForArchiving() {
+    static void operatorReleasesADecisionWithoutReplacingItsExistingJob() {
         setOperativeActionsEnabled(true);
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
         User operator = createAdminUser(true);
         List<AAREG_AdminActionService.ActionResult> results;
-        Application_Decision__c decision;
+        Application_Decision__c decision = insertDecision(operator.Id);
+        Id accessRequestId = [
+            SELECT Application__r.Access_Request__c
+            FROM Application_Decision__c
+            WHERE Id = :decision.Id
+            WITH SYSTEM_MODE
+        ]
+        .Application__r.Access_Request__c;
+        Id originalJobId = P360_ArchiveJobService.getOrCreateDecisionDocumentJob(
+                accessRequestId,
+                decision.Id,
+                'existing-job'
+            )
+            .Id;
 
         System.Test.startTest();
         System.runAs(operator) {
-            decision = insertDecision(operator.Id);
             results = AAREG_AdminActionService.releaseDecisions(new List<Id>{ decision.Id }, JUSTIFICATION);
         }
         System.Test.stopTest();
 
         System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, results[0].outcome);
         System.Assert.isTrue(reloadDecision(decision.Id).Ready_For_P360_Archive__c);
+        List<P360_Archive_Job__c> jobs = [
+            SELECT Id, Correlation_Id__c
+            FROM P360_Archive_Job__c
+            WHERE Application_Decision__c = :decision.Id
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(1, jobs.size());
+        System.Assert.areEqual(originalJobId, jobs[0].Id);
+        System.Assert.areEqual('existing-job', jobs[0].Correlation_Id__c);
         AAREG_Admin_Action__c audit = singleAudit();
         System.Assert.areEqual(AAREG_AdminActionService.ACTION_RELEASE_DECISION, audit.Action__c);
         System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, audit.Outcome__c);
+    }
+
+    /** Releases a full action batch and persists one document job and audit for each decision. */
+    @IsTest
+    static void operatorReleases200DecisionsWithOneDocumentJobAndAuditEach() {
+        setOperativeActionsEnabled(true);
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        User operator = createAdminUser(true);
+        Application__c application = insertApplication(operator.Id);
+        List<Application_Decision__c> decisions = new List<Application_Decision__c>();
+        for (Integer index = 0; index < 200; index++) {
+            decisions.add(
+                new Application_Decision__c(
+                    Application__c = application.Id,
+                    Decision_date__c = Date.today(),
+                    Decision_description__c = 'Approved for archive'
+                )
+            );
+        }
+        insert as system decisions;
+
+        List<Id> decisionIds = new List<Id>();
+        Set<String> auditTargetIds = new Set<String>();
+        for (Application_Decision__c decision : decisions) {
+            decisionIds.add(decision.Id);
+            auditTargetIds.add(String.valueOf(decision.Id));
+        }
+
+        List<AAREG_AdminActionService.ActionResult> results;
+        System.Test.startTest();
+        System.runAs(operator) {
+            results = AAREG_AdminActionService.releaseDecisions(decisionIds, JUSTIFICATION);
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(200, results.size());
+        for (AAREG_AdminActionService.ActionResult result : results) {
+            System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, result.outcome);
+        }
+        System.Assert.areEqual(
+            200,
+            [
+                SELECT COUNT()
+                FROM Application_Decision__c
+                WHERE Id IN :decisionIds AND Ready_For_P360_Archive__c = TRUE
+                WITH SYSTEM_MODE
+            ]
+        );
+        List<P360_Archive_Job__c> jobs = [
+            SELECT Application_Decision__c, Access_Request__c, Archive_Event_Type__c, Status__c
+            FROM P360_Archive_Job__c
+            WHERE Application_Decision__c IN :decisionIds
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(200, jobs.size());
+        Set<Id> queuedDecisionIds = new Set<Id>();
+        for (P360_Archive_Job__c job : jobs) {
+            queuedDecisionIds.add(job.Application_Decision__c);
+            System.Assert.areEqual(application.Access_Request__c, job.Access_Request__c);
+            System.Assert.areEqual('DecisionDocument', job.Archive_Event_Type__c);
+            System.Assert.areEqual('Pending', job.Status__c);
+        }
+        System.Assert.areEqual(new Set<Id>(decisionIds), queuedDecisionIds);
+
+        String releaseAction = AAREG_AdminActionService.ACTION_RELEASE_DECISION;
+        String succeeded = AAREG_AdminActionService.OUTCOME_SUCCEEDED;
+        Set<String> auditedDecisionIds = new Set<String>();
+        for (AAREG_Admin_Action__c audit : [
+            SELECT Target_Record_Id__c
+            FROM AAREG_Admin_Action__c
+            WHERE Target_Record_Id__c IN :auditTargetIds AND Action__c = :releaseAction AND Outcome__c = :succeeded
+            WITH SYSTEM_MODE
+        ]) {
+            auditedDecisionIds.add(audit.Target_Record_Id__c);
+        }
+        System.Assert.areEqual(200, countAudits());
+        System.Assert.areEqual(auditTargetIds, auditedDecisionIds);
     }
 
     @IsTest
@@ -369,6 +468,116 @@ private class AAREG_AdminActionServiceTest {
         AAREG_Admin_Action__c audit = singleAudit();
         System.Assert.areEqual(AAREG_AdminActionService.ACTION_CHANGE_CASE_HANDLER, audit.Action__c);
         System.Assert.areEqual(String.valueOf(caseworker.Id), audit.Detail__c, 'The new case handler is recorded');
+    }
+
+    /** A missing selection cannot clear an existing handler even when eligible handlers are available. */
+    @IsTest
+    static void missingCaseHandlerDoesNotClearAnExistingHandler() {
+        setOperativeActionsEnabled(true);
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        User operator = createAdminUser(true);
+        User caseworker = createCaseworker(true);
+        Application__c application = insertApplication(operator.Id);
+        update as system new Application__c(
+            Id = application.Id,
+            CasehandlerOwner__c = caseworker.Id,
+            applicationOwner__c = 'Existing handler'
+        );
+
+        AAREG_AdminActionService.ActionResult result;
+        System.Test.startTest();
+        System.runAs(operator) {
+            result = AAREG_AdminActionService.changeCaseHandler(application.Id, null, JUSTIFICATION);
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(AAREG_AdminActionService.CODE_HANDLER_NOT_ELIGIBLE, result.code);
+        Application__c stored = [
+            SELECT CasehandlerOwner__c, applicationOwner__c
+            FROM Application__c
+            WHERE Id = :application.Id
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(caseworker.Id, stored.CasehandlerOwner__c);
+        System.Assert.areEqual('Existing handler', stored.applicationOwner__c);
+        AAREG_Admin_Action__c audit = singleAudit();
+        System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_FAILED, audit.Outcome__c);
+        System.Assert.areEqual(result.code, audit.Reason__c);
+    }
+
+    /** The action permission allows the system write only where record sharing grants Edit. */
+    @IsTest
+    static void operatorCanChangeHandlerWithEditSharingButNotReadSharing() {
+        setOperativeActionsEnabled(true);
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        User operator = createAdminUser(true);
+        User caseworker = createCaseworker(true);
+        Id ownerId = UserInfo.getUserId();
+        Application__c readShared = insertApplication(ownerId);
+        Application__c editShared = insertApplication(ownerId);
+        insert as system new List<Application__Share>{
+            new Application__Share(
+                ParentId = readShared.Id,
+                UserOrGroupId = operator.Id,
+                AccessLevel = 'Read',
+                RowCause = Schema.Application__Share.RowCause.Manual
+            ),
+            new Application__Share(
+                ParentId = editShared.Id,
+                UserOrGroupId = operator.Id,
+                AccessLevel = 'Edit',
+                RowCause = Schema.Application__Share.RowCause.Manual
+            )
+        };
+
+        Set<Id> applicationIds = new Set<Id>{ readShared.Id, editShared.Id };
+        AAREG_AdminActionService.ActionResult readResult;
+        AAREG_AdminActionService.ActionResult editResult;
+        System.Test.startTest();
+        System.runAs(operator) {
+            System.Assert.areEqual(
+                2,
+                [SELECT COUNT() FROM Application__c WHERE Id IN :applicationIds WITH USER_MODE],
+                'The operator must be able to read both applications'
+            );
+            readResult = AAREG_AdminActionService.changeCaseHandler(readShared.Id, caseworker.Id, JUSTIFICATION);
+            editResult = AAREG_AdminActionService.changeCaseHandler(editShared.Id, caseworker.Id, JUSTIFICATION);
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_FAILED, readResult.outcome);
+        System.Assert.areEqual(AAREG_AdminActionService.CODE_SAVE_FAILED, readResult.code);
+        System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, editResult.outcome);
+        Map<Id, Application__c> stored = new Map<Id, Application__c>(
+            [
+                SELECT CasehandlerOwner__c, applicationOwner__c
+                FROM Application__c
+                WHERE Id IN :applicationIds
+                WITH SYSTEM_MODE
+            ]
+        );
+        System.Assert.isNull(stored.get(readShared.Id).CasehandlerOwner__c);
+        System.Assert.isNull(stored.get(readShared.Id).applicationOwner__c);
+        System.Assert.areEqual(caseworker.Id, stored.get(editShared.Id).CasehandlerOwner__c);
+
+        Map<String, AAREG_Admin_Action__c> audits = new Map<String, AAREG_Admin_Action__c>();
+        for (AAREG_Admin_Action__c audit : [
+            SELECT Target_Record_Id__c, Action__c, Outcome__c, Reason__c, CreatedById
+            FROM AAREG_Admin_Action__c
+            WITH SYSTEM_MODE
+        ]) {
+            audits.put(audit.Target_Record_Id__c, audit);
+        }
+        System.Assert.areEqual(2, audits.size());
+        AAREG_Admin_Action__c failureAudit = audits.get(String.valueOf(readShared.Id));
+        System.Assert.areEqual(AAREG_AdminActionService.ACTION_CHANGE_CASE_HANDLER, failureAudit.Action__c);
+        System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_FAILED, failureAudit.Outcome__c);
+        System.Assert.areEqual(readResult.code, failureAudit.Reason__c);
+        System.Assert.areEqual(operator.Id, failureAudit.CreatedById);
+        System.Assert.areEqual(
+            AAREG_AdminActionService.OUTCOME_SUCCEEDED,
+            audits.get(String.valueOf(editShared.Id)).Outcome__c
+        );
     }
 
     @IsTest

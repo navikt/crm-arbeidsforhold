@@ -34,8 +34,18 @@ export default class AaregAdminActionDialog extends LightningElement {
     renderedCallback() {
         if (!this.focused) {
             this.focused = true;
-            this.template.querySelector('[data-id="justification"]')?.focus();
+            this.focusFirstControl();
         }
+    }
+
+    focusFirstControl() {
+        this.template.querySelector('[data-id="justification"]')?.focus();
+    }
+
+    focusLastControl() {
+        // The footer is a fallback tab anchor when both buttons are disabled during a request.
+        const last = this.busy ? 'footer' : this.confirmDisabled ? 'cancel' : 'confirm';
+        this.template.querySelector(`[data-id="${last}"]`)?.focus();
     }
 
     get confirmDisabled() {
@@ -48,6 +58,8 @@ export default class AaregAdminActionDialog extends LightningElement {
 
     handleKeyDown(event) {
         if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
             this.handleCancel();
         }
     }
@@ -60,6 +72,7 @@ export default class AaregAdminActionDialog extends LightningElement {
 
     handleConfirm() {
         if (!this.confirmDisabled) {
+            this.focusFirstControl();
             this.dispatchEvent(new CustomEvent('confirm', { detail: { justification: this.justification.trim() } }));
         }
     }

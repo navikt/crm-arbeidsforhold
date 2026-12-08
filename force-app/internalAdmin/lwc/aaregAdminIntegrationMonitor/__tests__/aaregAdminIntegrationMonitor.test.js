@@ -127,6 +127,24 @@ describe('c-aareg-admin-integration-monitor', () => {
             expect(element.shadowRoot.querySelector('[data-id="retry-jobs"]')).toBeNull();
         });
 
+        it('returns focus to the retry button after cancellation', async () => {
+            getMonitor.mockResolvedValue(monitor);
+            getActionContext.mockResolvedValue({ enabled: true, canRetryJobs: true, maxRecords: 200 });
+            const element = mount();
+            await flush();
+            const button = element.shadowRoot.querySelector('[data-id="retry-jobs"]');
+            const focus = jest.spyOn(button, 'focus');
+            element.shadowRoot
+                .querySelector('[data-id="jobs"]')
+                .dispatchEvent(new CustomEvent('rowselection', { detail: { selectedRows: [{ id: 'a02' }] } }));
+            await flush();
+            button.click();
+            await flush();
+            element.shadowRoot.querySelector('c-aareg-admin-action-dialog').dispatchEvent(new CustomEvent('cancel'));
+            await flush();
+            expect(focus).toHaveBeenCalledTimes(1);
+        });
+
         it('retries the selected jobs with a justification and reloads', async () => {
             getMonitor.mockResolvedValue(monitor);
             getActionContext.mockResolvedValue({ enabled: true, canRetryJobs: true, maxRecords: 200 });
@@ -157,6 +175,9 @@ describe('c-aareg-admin-integration-monitor', () => {
                 '1 ok, 0 failed, 0 denied.'
             );
             expect(element.shadowRoot.querySelector('c-aareg-admin-action-dialog')).toBeNull();
+            expect(element.shadowRoot.activeElement).toBe(
+                element.shadowRoot.querySelector('[data-id="action-message"]')
+            );
             expect(getMonitor).toHaveBeenCalledTimes(2);
         });
     });
