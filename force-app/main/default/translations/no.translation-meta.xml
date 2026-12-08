@@ -437,6 +437,22 @@
         <name>AAREG_Refresh_Organizations</name>
     </customLabels>
     <customLabels>
+        <label>Vis fleire: {0}</label>
+        <name>AAREG_AdminJourney_LoadMore</name>
+    </customLabels>
+    <customLabels>
+        <label>Ugyldig framhaldsmarkør for tidslinja.</label>
+        <name>AAREG_AdminJourney_InvalidContinuation</name>
+    </customLabels>
+    <customLabels>
+        <label>Tidslinja for tilgangsførespurnaden er ikkje slått på.</label>
+        <name>AAREG_AdminJourney_AccessRequestDisabled</name>
+    </customLabels>
+    <customLabels>
+        <label>Relaterte hendingar blir viste for dei {0} nyaste søknadene, vedtaka og avtalane av kvar type. Eldre er ikkje med.</label>
+        <name>AAREG_AdminJourney_RelatedScopeLimited</name>
+    </customLabels>
+    <customLabels>
         <label><!-- Error when selecting a cross-object fieldsset is not allowed and attempted. --></label>
         <name>fflib_QueryFactory_crossobject_fieldsets_not_allowed_error</name>
     </customLabels>

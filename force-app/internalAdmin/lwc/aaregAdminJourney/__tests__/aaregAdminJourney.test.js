@@ -1,10 +1,22 @@
 import { createElement } from 'lwc';
 import AaregAdminJourney from 'c/aaregAdminJourney';
 import getJourney from '@salesforce/apex/AAREG_AdminJourneyController.getJourney';
+import getAccessRequestJourney from '@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney';
+import getMoreAccessRequestJourneyEvents from '@salesforce/apex/AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents';
+import loadMoreLabel from '@salesforce/label/c.AAREG_AdminJourney_LoadMore';
 
+jest.mock('@salesforce/label/c.AAREG_AdminJourney_LoadMore', () => ({ default: 'Load more: {0}' }), { virtual: true });
 jest.mock('@salesforce/apex/AAREG_AdminJourneyController.getJourney', () => ({ default: jest.fn() }), {
     virtual: true
 });
+jest.mock('@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock(
+    '@salesforce/apex/AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents',
+    () => ({ default: jest.fn() }),
+    { virtual: true }
+);
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -26,8 +38,11 @@ const JOURNEY = {
     notes: ['SMS blir knytt til henvendingar.']
 };
 
-function mount(recordId) {
+function mount(recordId, objectApiName) {
     const element = createElement('c-aareg-admin-journey', { is: AaregAdminJourney });
+    if (objectApiName) {
+        element.objectApiName = objectApiName;
+    }
     if (recordId) {
         element.recordId = recordId;
     }
@@ -40,7 +55,7 @@ describe('c-aareg-admin-journey', () => {
         while (document.body.firstChild) {
             document.body.removeChild(document.body.firstChild);
         }
-        jest.clearAllMocks();
+        jest.resetAllMocks();
     });
 
     it('loads the journey for the record page application', async () => {
@@ -51,8 +66,246 @@ describe('c-aareg-admin-journey', () => {
         expect(getJourney).toHaveBeenCalledWith({ applicationId: 'a0A1' });
         const items = element.shadowRoot.querySelectorAll('li[data-source]');
         expect(items).toHaveLength(2);
+        expect(element.shadowRoot.textContent).toContain('Alt som har skjedd med éin søknad');
         expect(element.shadowRoot.textContent).toContain('Ikkje registrert: Arkivert i P360');
         expect(element.shadowRoot.textContent).toContain('2 postar er skjulte');
+    });
+
+    it('loads the full journey for an Access Request record page', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            ...JOURNEY,
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001'
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R1' });
+        expect(element.shadowRoot.textContent).toContain('AAREG-0001');
+        expect(element.shadowRoot.textContent).toContain('søknadene under tilgangsførespurnaden');
+    });
+
+    it('reports no duplicate list keys for distinct history rows at the same timestamp', async () => {
+        const historyEntry = {
+            timestamp: '2026-11-01T10:00:00Z',
+            source: 'Application__History',
+            title: 'Endra Status',
+            recordId: 'a0A1'
+        };
+        getJourney.mockResolvedValue({
+            ...JOURNEY,
+            entries: [
+                { ...historyEntry, sourceRecordId: 'a0H1', detail: 'Draft → Submitted' },
+                { ...historyEntry, sourceRecordId: 'a0H2', detail: 'Submitted → In Progress' }
+            ]
+        });
+        const renderError = jest.spyOn(console, 'error');
+        try {
+            const element = mount('a0A1');
+            await flush();
+
+            expect(element.shadowRoot.querySelectorAll('li[data-source="Application__History"]')).toHaveLength(2);
+            expect(renderError.mock.calls.flat().join(' ')).not.toMatch(/duplicat.*key/i);
+        } finally {
+            renderError.mockRestore();
+        }
+    });
+
+    it('loads the next page for a truncated source', async () => {
+        const continuation = {
+            source: 'Task',
+            afterTimestamp: '2026-11-03T10:00:00Z',
+            afterRecordId: '00T1'
+        };
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [{ timestamp: '2026-11-02T10:00:00Z', source: 'Task', title: 'Oppgåve 1', recordId: '00T1' }],
+            continuations: [continuation],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        getMoreAccessRequestJourneyEvents.mockResolvedValue({
+            entries: [{ timestamp: '2026-11-04T10:00:00Z', source: 'Task', title: 'Oppgåve 2', recordId: '00T2' }],
+            continuations: [],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        const nextPage = element.shadowRoot.querySelector('lightning-button[data-source="Task"]');
+        expect(nextPage).not.toBeNull();
+        expect(nextPage.label).toBe(loadMoreLabel.replace('{0}', 'Oppgåve'));
+        nextPage.dispatchEvent(new CustomEvent('click'));
+        await flush();
+
+        expect(getMoreAccessRequestJourneyEvents).toHaveBeenCalledWith({
+            accessRequestId: 'a0R1',
+            source: 'Task',
+            afterTimestamp: continuation.afterTimestamp,
+            afterRecordId: continuation.afterRecordId
+        });
+        expect([...element.shadowRoot.querySelectorAll('li[data-source="Task"]')]).toHaveLength(2);
+        expect(element.shadowRoot.querySelector('lightning-button[data-source="Task"]')).toBeNull();
+    });
+
+    it('filters agreement-linked files under the agreement phase', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [
+                {
+                    timestamp: '2026-11-04T10:00:00Z',
+                    source: 'ContentDocument',
+                    phase: 'AGREEMENT',
+                    title: 'Avtalevedlegg',
+                    recordId: '0691'
+                }
+            ],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        const [phaseFilter] = element.shadowRoot.querySelectorAll('lightning-combobox');
+        phaseFilter.dispatchEvent(new CustomEvent('change', { detail: { value: 'AGREEMENT' } }));
+        await flush();
+
+        const items = element.shadowRoot.querySelectorAll('li[data-source="ContentDocument"]');
+        expect(items).toHaveLength(1);
+        expect(items[0].dataset.phase).toBe('AGREEMENT');
+    });
+
+    it('deduplicates a file found on a later page and keeps its more specific phase', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [
+                {
+                    timestamp: '2026-11-04T10:00:00Z',
+                    source: 'ContentDocument',
+                    phase: 'DRAFT',
+                    recordId: '0691'
+                }
+            ],
+            continuations: [
+                {
+                    source: 'ContentDocumentLink',
+                    afterTimestamp: '2026-11-04T10:00:00Z',
+                    afterRecordId: '06A1'
+                }
+            ],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        getMoreAccessRequestJourneyEvents.mockResolvedValue({
+            entries: [
+                {
+                    timestamp: '2026-11-04T10:00:00Z',
+                    source: 'ContentDocument',
+                    phase: 'AGREEMENT',
+                    recordId: '0691',
+                    sourceRecordId: '06A2'
+                }
+            ],
+            continuations: [],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        element.shadowRoot
+            .querySelector('lightning-button[data-source="ContentDocumentLink"]')
+            .dispatchEvent(new CustomEvent('click'));
+        await flush();
+
+        const files = element.shadowRoot.querySelectorAll('li[data-source="ContentDocument"]');
+        expect(files).toHaveLength(1);
+        expect(files[0].dataset.phase).toBe('AGREEMENT');
+    });
+
+    it.each(['success', 'error'])('ignores an older %s after switching a late record context', async (outcome) => {
+        let finishApplication;
+        getJourney.mockReturnValueOnce(
+            new Promise((resolve, reject) => {
+                finishApplication = () => (outcome === 'success' ? resolve(JOURNEY) : reject(new Error('Old error')));
+            })
+        );
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        const element = mount();
+        element.recordId = 'a0A1';
+        element.objectApiName = 'Application__c';
+        await flush();
+        expect(getJourney).toHaveBeenCalledWith({ applicationId: 'a0A1' });
+
+        element.recordId = 'a0R1';
+        element.objectApiName = 'Access_Request__c';
+        await flush();
+        finishApplication();
+        await flush();
+
+        expect(getJourney).toHaveBeenCalledTimes(1);
+        expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R1' });
+        expect(element.shadowRoot.textContent).toContain('AAREG-0001');
+        expect(element.shadowRoot.textContent).not.toContain('APP-1');
+        expect(element.shadowRoot.textContent).not.toContain('Old error');
+    });
+
+    it('filters timeline entries by phase and source', async () => {
+        getJourney.mockResolvedValue(JOURNEY);
+        const element = mount('a0A1', 'Application__c');
+        await flush();
+
+        const [phaseFilter, sourceFilter] = element.shadowRoot.querySelectorAll('lightning-combobox');
+        phaseFilter.dispatchEvent(new CustomEvent('change', { detail: { value: 'ARCHIVE' } }));
+        await flush();
+        let items = [...element.shadowRoot.querySelectorAll('li[data-phase]')];
+        expect(items.map((item) => item.dataset.phase)).toEqual(['ARCHIVE']);
+
+        sourceFilter.dispatchEvent(new CustomEvent('change', { detail: { value: 'P360_Archive_Job__c' } }));
+        await flush();
+        items = [...element.shadowRoot.querySelectorAll('li[data-phase]')];
+        expect(items.map((item) => item.dataset.source)).toEqual(['P360_Archive_Job__c']);
+    });
+
+    it('shows an empty state for an Access Request without events', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(element.shadowRoot.textContent).toContain('Ingen hendingar passar filtreringa.');
+    });
+
+    it('explains access errors for an Access Request', async () => {
+        getAccessRequestJourney.mockRejectedValue({
+            body: { message: 'Du har ikkje lesetilgang til tilgangsførespurnader.' }
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(element.shadowRoot.textContent).toContain('Du har ikkje lesetilgang til tilgangsførespurnader.');
     });
 
     it('shows date-only steps without a time of day', async () => {

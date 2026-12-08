@@ -1,73 +1,348 @@
 import { LightningElement, api } from 'lwc';
 import getJourney from '@salesforce/apex/AAREG_AdminJourneyController.getJourney';
+import getAccessRequestJourney from '@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney';
+import getMoreAccessRequestJourneyEvents from '@salesforce/apex/AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents';
+import loadMoreLabel from '@salesforce/label/c.AAREG_AdminJourney_LoadMore';
 
 const SOURCE_LABEL = {
+    Access_Request__c: 'Tilgangsførespurnad',
+    Access_Request__History: 'Feltendring',
     Application__c: 'Søknad',
     Application__History: 'Feltendring',
     Application_Decision__c: 'Vedtak',
+    Application_Decision__History: 'Feltendring',
     Agreement__c: 'Avtale',
-    ContentDocument: 'Fil',
+    Agreement__History: 'Feltendring',
+    ContentDocument: 'Vedlegg',
+    ContentDocumentLink: 'Vedlegg',
     P360_Archive_Job__c: 'P360-jobb',
-    Application_Log__c: 'Logg',
+    Application_Log__c: 'Integrasjon',
     EmailMessage: 'E-post',
+    Task: 'Oppgåve',
     Thread__c: 'Dialog'
 };
 
+const PHASE_LABEL = {
+    DRAFT: 'Utkast',
+    SUBMISSION: 'Innsending',
+    CASE_HANDLING: 'Saksbehandling',
+    DECISION: 'Vedtak',
+    AGREEMENT: 'Avtale',
+    ARCHIVE: 'Arkiv',
+    INTEGRATION: 'Integrasjon'
+};
+
+const PHASE_BY_SOURCE = {
+    Access_Request__c: 'DRAFT',
+    Access_Request__History: 'ARCHIVE',
+    Application__c: 'DRAFT',
+    Application__History: 'CASE_HANDLING',
+    Application_Decision__c: 'DECISION',
+    Application_Decision__History: 'DECISION',
+    Agreement__c: 'AGREEMENT',
+    Agreement__History: 'AGREEMENT',
+    ContentDocument: 'DRAFT',
+    ContentDocumentLink: 'DRAFT',
+    P360_Archive_Job__c: 'ARCHIVE',
+    Application_Log__c: 'INTEGRATION',
+    EmailMessage: 'SUBMISSION',
+    Task: 'CASE_HANDLING',
+    Thread__c: 'CASE_HANDLING'
+};
+
+const ALL_OPTION = { label: 'Alle', value: 'ALL' };
+const PHASE_ORDER = ['DRAFT', 'SUBMISSION', 'CASE_HANDLING', 'DECISION', 'AGREEMENT', 'ARCHIVE', 'INTEGRATION'];
+const PHASE_RANK = {
+    DRAFT: 1,
+    SUBMISSION: 2,
+    CASE_HANDLING: 3,
+    DECISION: 4,
+    AGREEMENT: 5,
+    ARCHIVE: 6,
+    INTEGRATION: 7
+};
+
+function getPhase(entry) {
+    if (entry.phase) {
+        return entry.phase;
+    }
+    if (entry.source === 'Application__c') {
+        if (entry.title === 'Sendt inn') {
+            return 'SUBMISSION';
+        }
+        if (entry.title === 'Vedtaksdato') {
+            return 'DECISION';
+        }
+        if (entry.title?.includes('arkivert i P360')) {
+            return 'ARCHIVE';
+        }
+    }
+    return PHASE_BY_SOURCE[entry.source] ?? 'CASE_HANDLING';
+}
+
 export default class AaregAdminJourney extends LightningElement {
-    _recordId;
+    currentRecordId;
+    currentObjectApiName;
+    recordLoadScheduled = false;
+    requestVersion = 0;
     journey;
     entries = [];
+    continuations = [];
+    loadingSources = [];
     error;
     loading = false;
+    selectedSource = 'ALL';
+    selectedPhase = 'ALL';
 
     @api
     get recordId() {
-        return this._recordId;
+        return this.currentRecordId;
     }
 
     set recordId(value) {
-        this._recordId = value;
-        if (value) {
-            this.load(value);
+        if (value !== this.currentRecordId) {
+            this.currentRecordId = value;
+            this.scheduleRecordLoad();
         }
     }
 
+    @api
+    get objectApiName() {
+        return this.currentObjectApiName;
+    }
+
+    set objectApiName(value) {
+        if (value !== this.currentObjectApiName) {
+            this.currentObjectApiName = value;
+            this.scheduleRecordLoad();
+        }
+    }
+
+    connectedCallback() {
+        this.scheduleRecordLoad();
+    }
+
+    disconnectedCallback() {
+        this.clearJourney();
+    }
+
+    scheduleRecordLoad() {
+        this.clearJourney();
+        if (!this.isConnected || this.recordLoadScheduled) {
+            return;
+        }
+        this.recordLoadScheduled = true;
+        Promise.resolve().then(() => {
+            this.recordLoadScheduled = false;
+            if (this.isConnected && this.recordId) {
+                this.loadRecord();
+            }
+        });
+    }
+
     get isAppPage() {
-        return !this._recordId;
+        return !this.recordId;
+    }
+
+    get journeyTitle() {
+        return this.journey?.accessRequestName || this.journey?.applicationName;
+    }
+
+    get journeyDescription() {
+        return this.journey?.accessRequestId
+            ? 'Tilgjengelege hendingar for søknadene under tilgangsførespurnaden, frå utkast til avslutta avtale. Eldste hending står øvst.'
+            : 'Alt som har skjedd med éin søknad, frå oppretting til arkiv, i tidsrekkjefølgje. Eldste hending står øvst.';
+    }
+
+    get hasTimelineEntries() {
+        return this.timelineEntries.length > 0;
+    }
+
+    get continuationButtons() {
+        return this.continuations.map((continuation) => ({
+            ...continuation,
+            label: loadMoreLabel.replace('{0}', SOURCE_LABEL[continuation.source] ?? continuation.source),
+            loading: this.loadingSources.includes(continuation.source)
+        }));
+    }
+
+    get timelineEntries() {
+        return this.entries.filter(
+            (entry) =>
+                (this.selectedSource === 'ALL' || entry.source === this.selectedSource) &&
+                (this.selectedPhase === 'ALL' || entry.phase === this.selectedPhase)
+        );
+    }
+
+    get sourceOptions() {
+        const sourceValues = [...new Set(this.entries.map((entry) => entry.source))];
+        const options = sourceValues
+            .map((source) => ({
+                label: SOURCE_LABEL[source] ?? source,
+                value: source
+            }))
+            .sort((left, right) => left.label.localeCompare(right.label, 'nb'));
+        return [ALL_OPTION, ...options];
+    }
+
+    get phaseOptions() {
+        return [
+            ALL_OPTION,
+            ...PHASE_ORDER.map((phase) => ({
+                label: PHASE_LABEL[phase],
+                value: phase
+            }))
+        ];
     }
 
     handlePick(event) {
         const applicationId = event.detail?.recordId;
         if (applicationId) {
-            this.load(applicationId);
+            this.loadApplication(applicationId);
         } else {
-            this.journey = undefined;
-            this.entries = [];
+            this.clearJourney();
         }
     }
 
-    async load(applicationId) {
-        this.loading = true;
+    handleSourceFilter(event) {
+        this.selectedSource = event.detail.value;
+    }
+
+    handlePhaseFilter(event) {
+        this.selectedPhase = event.detail.value;
+    }
+
+    loadRecord() {
+        if (this.objectApiName === 'Access_Request__c') {
+            this.loadAccessRequest(this.recordId);
+        } else {
+            this.loadApplication(this.recordId);
+        }
+    }
+
+    loadApplication(applicationId) {
+        return this.loadJourney(() => getJourney({ applicationId }));
+    }
+
+    loadAccessRequest(accessRequestId) {
+        return this.loadJourney(() => getAccessRequestJourney({ accessRequestId }));
+    }
+
+    clearJourney() {
+        this.requestVersion += 1;
+        this.journey = undefined;
+        this.entries = [];
+        this.continuations = [];
+        this.loadingSources = [];
+        this.loading = false;
         this.error = undefined;
+    }
+
+    async loadJourney(fetchJourney) {
+        this.clearJourney();
+        const version = this.requestVersion;
+        this.loading = true;
+        this.selectedSource = 'ALL';
+        this.selectedPhase = 'ALL';
         try {
-            const journey = await getJourney({ applicationId });
+            const journey = await fetchJourney();
+            if (version !== this.requestVersion) {
+                return;
+            }
             this.journey = journey;
-            this.entries = (journey.entries ?? []).map((entry, index) => ({
+            this.entries = this.mapEntries(journey.entries ?? []);
+            this.continuations = journey.continuations ?? [];
+        } catch (error) {
+            if (version === this.requestVersion) {
+                this.journey = undefined;
+                this.entries = [];
+                this.error = error?.body?.message ?? error?.message ?? 'Ukjend feil';
+            }
+        } finally {
+            if (version === this.requestVersion) {
+                this.loading = false;
+            }
+        }
+    }
+
+    mapEntries(entries) {
+        return entries.map((entry) => {
+            const phase = getPhase(entry);
+            const eventId =
+                entry.source === 'ContentDocument'
+                    ? entry.recordId
+                    : entry.title === 'Saksbehandlar endra'
+                      ? `${entry.recordId}-${entry.timestamp}`
+                      : (entry.sourceRecordId ?? `${entry.recordId}-${entry.title}-${entry.timestamp}`);
+            return {
                 ...entry,
-                key: `${index}-${entry.recordId}`,
+                key: `${entry.source}-${eventId}`,
+                eventKey: `${entry.source}-${eventId}`,
                 sourceLabel: SOURCE_LABEL[entry.source] ?? entry.source,
+                phase,
+                phaseLabel: PHASE_LABEL[phase] ?? phase,
                 url:
                     entry.source === 'ContentDocument'
                         ? `/lightning/r/ContentDocument/${entry.recordId}/view`
                         : `/lightning/r/${entry.recordId}/view`
-            }));
-        } catch (error) {
-            this.journey = undefined;
-            this.entries = [];
-            this.error = error?.body?.message ?? error?.message ?? 'Ukjend feil';
-        } finally {
-            this.loading = false;
+            };
+        });
+    }
+
+    async loadMore(event) {
+        const source = event.currentTarget.dataset.source;
+        const continuation = this.continuations.find((item) => item.source === source);
+        const accessRequestId = this.journey?.accessRequestId;
+        const version = this.requestVersion;
+        if (!continuation || !accessRequestId || this.loadingSources.includes(source)) {
+            return;
         }
+
+        this.loadingSources = [...this.loadingSources, source];
+        this.error = undefined;
+        try {
+            const page = await getMoreAccessRequestJourneyEvents({
+                accessRequestId,
+                source,
+                afterTimestamp: continuation.afterTimestamp,
+                afterRecordId: continuation.afterRecordId
+            });
+            if (version !== this.requestVersion) {
+                return;
+            }
+            this.mergeEntries(page.entries ?? []);
+            this.continuations = [
+                ...this.continuations.filter((item) => item.source !== source),
+                ...(page.continuations ?? [])
+            ];
+            this.journey = {
+                ...this.journey,
+                continuations: this.continuations,
+                missingSteps: [...new Set([...(this.journey.missingSteps ?? []), ...(page.missingSteps ?? [])])],
+                notes: [...new Set([...(this.journey.notes ?? []), ...(page.notes ?? [])])]
+            };
+        } catch (error) {
+            if (version === this.requestVersion) {
+                this.error = error?.body?.message ?? error?.message ?? 'Ukjend feil';
+            }
+        } finally {
+            if (version === this.requestVersion) {
+                this.loadingSources = this.loadingSources.filter((item) => item !== source);
+            }
+        }
+    }
+
+    mergeEntries(entries) {
+        const merged = new Map(this.entries.map((entry) => [entry.eventKey, entry]));
+        for (const entry of this.mapEntries(entries)) {
+            const existing = merged.get(entry.eventKey);
+            if (!existing || (PHASE_RANK[entry.phase] ?? 0) > (PHASE_RANK[existing.phase] ?? 0)) {
+                merged.set(entry.eventKey, entry);
+            }
+        }
+        this.entries = [...merged.values()].sort(
+            (left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime()
+        );
     }
 
     get hiddenText() {

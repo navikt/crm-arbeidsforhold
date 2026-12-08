@@ -858,9 +858,14 @@ test('validation streams Salesforce progress and always creates sanitized report
     const source = reusableWorkflow();
     const reuse = jobSection(source, 'reuse');
     const fresh = jobSection(source, 'fresh');
+    const reuseValidation = stepScript(reuse, 'Validate reusable org with tests and coverage');
     assert.match(
-        stepScript(reuse, 'Validate reusable org with tests and coverage'),
+        reuseValidation,
         /if \[\[ -f "\$TRUSTED_ROOT\/scripts\/ci-salesforce-progress\.cjs" \]\]; then[\s\S]*ci-salesforce-progress\.cjs" deploy[\s\S]*--poll-seconds 30[\s\S]*sf project deploy start/
+    );
+    assert.match(
+        reuseValidation,
+        /if \(\(status != 0\)\); then\s+if \[\[ -s "\$result_file" \]\]; then\s+node "\$TRUSTED_ROOT\/scripts\/ci-scratch-plan\.cjs" diagnostics deployment "\$result_file" \|\| true\s+fi\s+echo "::\$command_token::"\s+exit "\$status"\s+fi\s+echo "::\$command_token::"/
     );
     assert.match(
         stepScript(fresh, 'Deploy source to fresh org'),
@@ -979,14 +984,14 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
         assert.doesNotMatch(reuse, /continue-on-error/);
         assert.doesNotMatch(script, /fallback|CI_VALIDATION_ROUTE=fresh/);
 
-        for (const { diagnostic } of [
+        for (const { diagnostic, expected } of [
             {
                 diagnostic: { componentFailures: [{ problem: 'Metadata compilation failed' }] },
                 expected: 'Metadata compilation failed'
             },
             {
                 diagnostic: { runTestResult: { failures: [{ message: '::error::Apex test failed' }] } },
-                expected: '::error::Apex test failed'
+                expected: 'Apex test failed'
             },
             {
                 diagnostic: {
@@ -1016,8 +1021,8 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
             const token = result.stdout.match(/::stop-commands::([a-f0-9-]+)/)?.[1];
             assert.ok(token);
             assert.ok(result.stdout.includes(`::${token}::`));
+            assert.ok(result.stdout.includes(expected), result.stdout);
             assert.doesNotMatch(result.stdout, /::error::Apex test failed/);
-            assert.doesNotMatch(result.stdout, /Metadata compilation failed/);
         }
     }
 );
