@@ -115,6 +115,43 @@ describe('c-aareg-admin-journey', () => {
         expect(element.shadowRoot.querySelector('lightning-card')).toBeNull();
     });
 
+    it('keeps the current timeline visible when a previous record flag check resolves late', async () => {
+        let resolvePreviousFlag;
+        let resolveCurrentFlag;
+        isAccessRequestJourneyEnabled
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolvePreviousFlag = resolve;
+                })
+            )
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveCurrentFlag = resolve;
+                })
+            );
+        getAccessRequestJourney.mockImplementation(({ accessRequestId }) =>
+            Promise.resolve({
+                ...JOURNEY,
+                accessRequestId,
+                accessRequestName: accessRequestId === 'a0R1' ? 'AAREG-0001' : 'AAREG-0002'
+            })
+        );
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        element.recordId = 'a0R2';
+        await flush();
+        resolveCurrentFlag(true);
+        await flush();
+        resolvePreviousFlag(false);
+        await flush();
+
+        expect(getAccessRequestJourney).toHaveBeenCalledTimes(1);
+        expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R2' });
+        expect(element.shadowRoot.textContent).toContain('AAREG-0002');
+        expect(element.shadowRoot.querySelector('lightning-card')).not.toBeNull();
+    });
+
     it('reports no duplicate list keys for distinct history rows at the same timestamp', async () => {
         const historyEntry = {
             timestamp: '2026-11-01T10:00:00Z',
