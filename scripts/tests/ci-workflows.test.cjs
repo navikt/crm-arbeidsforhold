@@ -130,6 +130,8 @@ test('Salesforce validation calls the local workflow only for same-repository Sa
     assert.match(compile, /HEAD_REPOSITORY/);
     assert.match(compile, /BASE_REF.*main/);
     assert.match(compile, /HEAD_REPOSITORY.*REPOSITORY/);
+    assert.match(compile, /GITHUB_STEP_SUMMARY/);
+    assert.match(compile, /blocked by the Salesforce validation job/i);
     const runGate = (values) =>
         spawnSync('/bin/bash', ['-c', compile], {
             encoding: 'utf8',
@@ -691,7 +693,66 @@ test(
         const trace = path.join(directory, 'sf-args.txt');
         fs.writeFileSync(
             path.join(directory, 'sf'),
-            '#!/bin/sh\nprintf "%s\\n" "$@" > "$TEST_TRACE"\nprintf "%s" "$TEST_RESPONSE"\n',
+            `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (
+  (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') ||
+  (args[0] === 'apex' && args[1] === 'run')
+) {
+  fs.writeFileSync(process.env.TEST_TRACE, args.join('\\n'));
+}
+const requested = JSON.parse(process.env.TEST_RESPONSE);
+if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
+  process.stdout.write(JSON.stringify({ status: 0, result: { id: '0Af000000000001' } }));
+} else if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'report') {
+  const details = requested.result?.details ?? { runTestResult: {} };
+  details.runTestResult.numTestsRun ??= '2';
+  details.runTestResult.numFailures ??= '0';
+  process.stdout.write(JSON.stringify({
+    status: 0,
+    result: {
+      id: '0Af000000000001',
+      done: true,
+      status: 'Succeeded',
+      success: true,
+      numberComponentsTotal: 1,
+      numberComponentsDeployed: 1,
+      numberComponentErrors: 0,
+      numberTestsTotal: 2,
+      numberTestsCompleted: 2,
+      numberTestErrors: 0,
+      details
+    }
+  }));
+} else if (args[0] === 'apex' && args[1] === 'run') {
+  process.stdout.write(JSON.stringify({ status: 0, result: { testRunId: '707000000000001' } }));
+} else if (args[0] === 'data' && args[1] === 'query') {
+  process.stdout.write(JSON.stringify({
+    status: 0,
+    result: {
+      records: [{
+        Status: 'Completed',
+        ClassesCompleted: 2,
+        ClassesEnqueued: 2,
+        MethodsCompleted: 2,
+        MethodsEnqueued: 2,
+        MethodsFailed: 0
+      }]
+    }
+  }));
+} else if (args.includes('--result-format') && args[args.indexOf('--result-format') + 1] === 'junit') {
+  process.stdout.write('<testsuite tests="2" failures="0"/>');
+} else {
+  process.stdout.write(JSON.stringify({
+    status: 0,
+    result: {
+      summary: { outcome: 'Passed', testsRan: 2, passing: 2, failing: 0, skipped: 0 },
+      tests: []
+    }
+  }));
+}
+`,
             {
                 mode: 0o755
             }
@@ -793,6 +854,88 @@ test(
     }
 );
 
+test('validation streams Salesforce progress and always creates sanitized reports', () => {
+    const source = reusableWorkflow();
+    const reuse = jobSection(source, 'reuse');
+    const fresh = jobSection(source, 'fresh');
+    assert.match(
+        stepScript(reuse, 'Validate reusable org with tests and coverage'),
+        /if \[\[ -f "\$TRUSTED_ROOT\/scripts\/ci-salesforce-progress\.cjs" \]\]; then[\s\S]*ci-salesforce-progress\.cjs" deploy[\s\S]*--poll-seconds 30[\s\S]*sf project deploy start/
+    );
+    assert.match(
+        stepScript(fresh, 'Deploy source to fresh org'),
+        /if \[\[ -f "\$TRUSTED_ROOT\/scripts\/ci-salesforce-progress\.cjs" \]\]; then[\s\S]*ci-salesforce-progress\.cjs" deploy[\s\S]*--poll-seconds 30[\s\S]*sf project deploy start/
+    );
+    assert.match(
+        stepScript(fresh, 'Run repository Apex tests in fresh org'),
+        /if \[\[ -f "\$TRUSTED_ROOT\/scripts\/ci-salesforce-progress\.cjs" \]\]; then[\s\S]*ci-salesforce-progress\.cjs" apex[\s\S]*--poll-seconds 15[\s\S]*sf apex run test/
+    );
+    for (const job of ['reuse', 'fresh']) {
+        const section = jobSection(source, job);
+        assert.match(section, /- name: Create Salesforce validation report\n\s+if: always\(\)/);
+        assert.match(section, /ci-validation-report\.cjs/);
+        assert.match(section, /--summary "\$GITHUB_STEP_SUMMARY"/);
+        assert.match(section, /runner\.temp \}\}\/pr-evidence/);
+    }
+});
+
+test(
+    'trusted-main bootstrap validates normally when the progress helper does not exist yet',
+    { skip: process.platform === 'win32' ? 'The workflow runs on Ubuntu with Bash.' : false },
+    (context) => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-bootstrap-validation-'));
+        context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+        const trusted = path.join(directory, 'trusted');
+        const scripts = path.join(trusted, 'scripts');
+        const classes = path.join(directory, 'force-app', 'classes');
+        fs.mkdirSync(scripts, { recursive: true });
+        fs.mkdirSync(classes, { recursive: true });
+        fs.copyFileSync(path.resolve(__dirname, '../ci-scratch-plan.cjs'), path.join(scripts, 'ci-scratch-plan.cjs'));
+        fs.writeFileSync(path.join(classes, 'Service.cls'), 'public class Service {}');
+        fs.writeFileSync(path.join(classes, 'RepoTest.cls'), '@IsTest class RepoTest {}');
+        const trace = path.join(directory, 'sf-args.txt');
+        fs.writeFileSync(
+            path.join(directory, 'sf'),
+            '#!/bin/sh\nprintf "%s\\n" "$@" > "$TEST_TRACE"\nprintf "%s" "$TEST_RESPONSE"\n',
+            { mode: 0o755 }
+        );
+        const script = stepScript(
+            jobSection(reusableWorkflow(), 'reuse'),
+            'Validate reusable org with tests and coverage'
+        );
+        const result = spawnSync('/bin/bash', ['-c', script], {
+            cwd: directory,
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                PATH: directory + path.delimiter + process.env.PATH,
+                RUNNER_TEMP: directory,
+                TRUSTED_ROOT: trusted,
+                TEST_TRACE: trace,
+                TEST_RESPONSE: JSON.stringify({
+                    status: 0,
+                    result: {
+                        details: {
+                            runTestResult: {
+                                numTestsRun: '1',
+                                numFailures: '0',
+                                codeCoverage: [{ name: 'Service', numLocations: 100, numLocationsNotCovered: 10 }]
+                            }
+                        }
+                    }
+                })
+            }
+        });
+
+        assert.equal(result.status, 0, result.stderr);
+        const args = fs.readFileSync(trace, 'utf8').trim().split('\n');
+        assert.equal(args[args.indexOf('--wait') + 1], '60');
+        assert.ok(args.includes('--dry-run'));
+        assert.ok(args.includes('RepoTest'));
+        assert.match(result.stdout, /Validation compatibility/);
+    }
+);
+
 test(
     'reuse validation failures remain failures and cannot trigger the new-org route',
     { skip: process.platform === 'win32' ? 'The workflow runs on Ubuntu with Bash.' : false },
@@ -802,15 +945,41 @@ test(
         const classes = path.join(directory, 'force-app', 'classes');
         fs.mkdirSync(classes, { recursive: true });
         fs.writeFileSync(path.join(classes, 'RepoTest.cls'), '@IsTest class RepoTest {}');
-        fs.writeFileSync(path.join(directory, 'sf'), '#!/bin/sh\nprintf "%s" "$TEST_RESPONSE"\nexit 19\n', {
-            mode: 0o755
-        });
+        fs.writeFileSync(
+            path.join(directory, 'sf'),
+            `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
+  process.stdout.write(JSON.stringify({ status: 0, result: { id: '0Af000000000001' } }));
+} else {
+  const requested = JSON.parse(process.env.TEST_RESPONSE);
+  process.stdout.write(JSON.stringify({
+    status: 1,
+    result: {
+      id: '0Af000000000001',
+      done: true,
+      status: 'Failed',
+      success: false,
+      numberComponentsTotal: 1,
+      numberComponentsDeployed: 0,
+      numberComponentErrors: 1,
+      numberTestsTotal: 1,
+      numberTestsCompleted: 0,
+      numberTestErrors: 1,
+      details: requested.result.details
+    }
+  }));
+  process.exitCode = 19;
+}
+`,
+            { mode: 0o755 }
+        );
         const reuse = jobSection(reusableWorkflow(), 'reuse');
         const script = stepScript(reuse, 'Validate reusable org with tests and coverage');
         assert.doesNotMatch(reuse, /continue-on-error/);
         assert.doesNotMatch(script, /fallback|CI_VALIDATION_ROUTE=fresh/);
 
-        for (const { diagnostic, expected } of [
+        for (const { diagnostic } of [
             {
                 diagnostic: { componentFailures: [{ problem: 'Metadata compilation failed' }] },
                 expected: 'Metadata compilation failed'
@@ -843,11 +1012,12 @@ test(
                     TEST_RESPONSE: JSON.stringify({ result: { details: diagnostic } })
                 }
             });
-            assert.equal(result.status, 19, result.stderr);
+            assert.equal(result.status, 1, result.stderr);
             const token = result.stdout.match(/::stop-commands::([a-f0-9-]+)/)?.[1];
             assert.ok(token);
-            assert.ok(result.stdout.indexOf(expected) > result.stdout.indexOf(`::stop-commands::${token}`));
-            assert.ok(result.stdout.indexOf(`::${token}::`) > result.stdout.indexOf(expected));
+            assert.ok(result.stdout.includes(`::${token}::`));
+            assert.doesNotMatch(result.stdout, /::error::Apex test failed/);
+            assert.doesNotMatch(result.stdout, /Metadata compilation failed/);
         }
     }
 );
