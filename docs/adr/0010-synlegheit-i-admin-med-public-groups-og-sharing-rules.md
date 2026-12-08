@@ -70,3 +70,14 @@ Vi vurderte to alternativ:
 - **`View All` eller `Modify All` i løyvesetta:** i strid med kravet.
 - **Rollehierarki:** organisasjonen bruker ikkje rollar til dette, og hierarkiet gir tilgang som er vanskeleg å revidere.
 - **Lesetenester i system mode:** visinga ville vore avgjord av kode i staden for sharing, og standard listevisingar og rapportar ville ikkje vist det same.
+
+## Tillegg 2026-12-08: Sharing rules blir leverte utanfor den opplåste pakka
+
+Salesforce støttar ikkje `SharingRules` (`SharingCriteriaRule` og `SharingOwnerRule`) i opplåste pakker (2GP). Pakkebygginga feila derfor med `These entities are not supported: [SharingCriteriaRule]`, sjå [#1370](https://github.com/navikt/crm-arbeidsforhold/issues/1370).
+
+- Reglane ligg i `force-app/unpackagable-with-auto-deploy/sharingRules/`, éi fil per objekt (`Agreement__c`, `Application__c` og `Inquiry__c`). Flyttinga vart gjord i [#1371](https://github.com/navikt/crm-arbeidsforhold/pull/1371) utan endring i innhaldet i reglane.
+- Pakkebyggaren slettar heile `unpackagable-with-auto-deploy` før pakka blir laga.
+- Gruppene `AAREG_Admin_Read` og `AAREG_Admin_Edit` ligg framleis i hovudpakka (`force-app/internalAdmin/groups/`). Dei finst derfor i orgen før reglane blir deploya.
+- `deployPackage.yml` i `navikt/crm-workflows-base` installerer først pakka og deployar deretter `unpackagable-with-auto-deploy` som kjeldekode. Dette gjeld både sandkasseinstallasjon (`package-install.yml`, `helper_deployment1.yml`) og produksjon (`helper_deploy_to_production.yml`, bak godkjenning i miljøet `production`).
+- Jobben `validate-in-sit` i `[PUSH] Create Package` bruker òg `deployPackage.yml` med `unpackagable-with-auto-deploy`. Reglane blir derfor deploya til SIT automatisk etter at pakka er installert. Ein vellukka deploy viser at reglane er gyldige. Han viser ikkje at synlegheita er rett. Synlegheita i SIT2 må verifiserast av eit menneske, og det krev eksplisitt godkjenning av mål og handling.
+- Punkt 6 over gjeld òg reglane i `unpackagable-with-auto-deploy`. Testen `scripts/tests/aareg-admin-access-model.test.cjs` søkjer gjennom heile `force-app`.
