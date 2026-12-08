@@ -891,6 +891,16 @@ public with sharing class AAREG_AdminJourneyController {
             return;
         }
         limitVisibleRecords(journey, 'ContentDocumentLink', scope, binds, links, 'ContentDocumentLink', pageRequest);
+        collectRequestFileEntries(journey, links, phaseById);
+    }
+
+    /** Allows a deterministic page test because Salesforce manages link timestamps. */
+    @TestVisible
+    private static void collectRequestFileEntries(
+        Journey journey,
+        List<ContentDocumentLink> links,
+        Map<Id, String> phaseById
+    ) {
         Map<Id, Entry> entriesByDocumentId = new Map<Id, Entry>();
         for (ContentDocumentLink link : links) {
             String phase = phaseById.get(link.LinkedEntityId);
@@ -911,6 +921,7 @@ public with sharing class AAREG_AdminJourneyController {
             } else if (phaseRank(phase) > phaseRank(existing.phase)) {
                 existing.phase = phase;
                 existing.sourceRecordId = link.Id;
+                existing.timestamp = link.SystemModstamp;
             }
         }
     }
@@ -1065,11 +1076,12 @@ public with sharing class AAREG_AdminJourneyController {
         if (!shouldReadSource(pageRequest, 'SMS__c')) {
             return;
         }
-        String scope = 'Thread__c IN (SELECT Id FROM Thread__c WHERE CRM_Related_Object__c IN :relatedIds)';
-        Map<String, Object> binds = new Map<String, Object>{ 'relatedIds' => relatedIds };
         if (!Schema.SObjectType.SMS__c.isAccessible()) {
-            addHiddenRecords(journey, 'SMS__c', scope, binds, 0);
             journey.notes.add(System.Label.AAREG_AdminJourney_SmsHidden);
+            return;
+        }
+        if (!Schema.SObjectType.Thread__c.isAccessible()) {
+            journey.notes.add(System.Label.AAREG_AdminJourney_SmsUnreadable);
             return;
         }
         List<SMS__c> messages;
@@ -1087,11 +1099,10 @@ public with sharing class AAREG_AdminJourneyController {
                 LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
-            addHiddenRecords(journey, 'SMS__c', scope, binds, 0);
             journey.notes.add(System.Label.AAREG_AdminJourney_SmsUnreadable);
             return;
         }
-        limitVisibleRecords(journey, 'SMS__c', scope, binds, messages, 'SMS__c', pageRequest);
+        trimToSourcePage(journey, messages, 'SMS__c');
         for (SMS__c message : messages) {
             journey.entries.add(
                 new Entry(
@@ -1238,6 +1249,12 @@ public with sharing class AAREG_AdminJourneyController {
         String source,
         PageRequest pageRequest
     ) {
+        if (!trimToSourcePage(journey, records, source) && pageRequest.source == null) {
+            addHiddenRecords(journey, objectName, whereClause, binds, records.size());
+        }
+    }
+
+    private static Boolean trimToSourcePage(Journey journey, List<SObject> records, String source) {
         if (records.size() > MAX_PER_SOURCE) {
             while (records.size() > MAX_PER_SOURCE) {
                 records.remove(records.size() - 1);
@@ -1246,11 +1263,9 @@ public with sharing class AAREG_AdminJourneyController {
             journey.continuations.add(
                 new SourceContinuation(source, sourceTimestamp(lastRecord, source), (Id) lastRecord.get('Id'))
             );
-            return;
+            return true;
         }
-        if (pageRequest.source == null) {
-            addHiddenRecords(journey, objectName, whereClause, binds, records.size());
-        }
+        return false;
     }
 
     private static Datetime sourceTimestamp(SObject record, String source) {

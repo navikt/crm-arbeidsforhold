@@ -238,7 +238,7 @@ describe('c-aareg-admin-journey', () => {
         expect(items[0].dataset.phase).toBe('AGREEMENT');
     });
 
-    it('deduplicates a file found on a later page and keeps its more specific phase', async () => {
+    it('deduplicates a file on a later page using the more specific link phase and time', async () => {
         getAccessRequestJourney.mockResolvedValue({
             accessRequestId: 'a0R1',
             accessRequestName: 'AAREG-0001',
@@ -264,7 +264,7 @@ describe('c-aareg-admin-journey', () => {
         getMoreAccessRequestJourneyEvents.mockResolvedValue({
             entries: [
                 {
-                    timestamp: '2026-11-04T10:00:00Z',
+                    timestamp: '2026-11-05T10:00:00Z',
                     source: 'ContentDocument',
                     phase: 'AGREEMENT',
                     recordId: '0691',
@@ -287,6 +287,7 @@ describe('c-aareg-admin-journey', () => {
         const files = element.shadowRoot.querySelectorAll('li[data-source="ContentDocument"]');
         expect(files).toHaveLength(1);
         expect(files[0].dataset.phase).toBe('AGREEMENT');
+        expect(files[0].querySelector('lightning-formatted-date-time').value).toBe('2026-11-05T10:00:00Z');
     });
 
     it.each(['success', 'error'])('ignores an older %s after switching a late record context', async (outcome) => {
