@@ -164,7 +164,7 @@ public with sharing class AAREG_AdminJourneyController {
         Integer decisions = addDecisions(journey, applicationId);
         addAgreements(journey, applicationId);
         addFiles(journey, applicationId);
-        Boolean archivedByJob = addJobs(journey, applicationId);
+        String latestArchiveStatus = addJobs(journey, applicationId);
         addLogs(journey, applicationId);
         addEmails(journey, applicationId);
         addThreads(journey, applicationId);
@@ -175,11 +175,7 @@ public with sharing class AAREG_AdminJourneyController {
         if (decisions == 0 && application.DecisionDate__c == null) {
             journey.missingSteps.add('Vedtak');
         }
-        if (
-            !archivedByJob &&
-            application.AA_ApplicationArchivedDate__c == null &&
-            application.AA_DecisionArchivedDate__c == null
-        ) {
+        if (!isArchived(latestArchiveStatus, application)) {
             journey.missingSteps.add('Arkivert i P360');
         }
         journey.notes.add('SMS blir knytt til henvendingar, ikkje til søknader, og er derfor ikkje med her.');
@@ -510,8 +506,8 @@ public with sharing class AAREG_AdminJourneyController {
             journey.notes.add('Samsvar mellom søknader og avtalar kunne ikkje kontrollerast.');
             applicationsWithAgreements.addAll(applicationIds);
         }
+        Map<Id, Datetime> latestArchiveDateByApplication = new Map<Id, Datetime>();
         try {
-            Map<Id, Datetime> latestArchiveDateByApplication = new Map<Id, Datetime>();
             for (AggregateResult result : [
                 SELECT Application__c applicationId, MAX(CreatedDate) latestCreatedDate
                 FROM P360_Archive_Job__c
@@ -556,11 +552,10 @@ public with sharing class AAREG_AdminJourneyController {
             if (!applicationsWithDecisions.contains(application.Id) && application.DecisionDate__c == null) {
                 journey.missingSteps.add(application.Name + ': Vedtak');
             }
-            if (
-                !applicationsWithSuccessfulArchives.contains(application.Id) &&
-                application.AA_ApplicationArchivedDate__c == null &&
-                application.AA_DecisionArchivedDate__c == null
-            ) {
+            Boolean archived =
+                applicationsWithSuccessfulArchives.contains(application.Id) ||
+                (!latestArchiveDateByApplication.containsKey(application.Id) && isArchived(null, application));
+            if (!archived) {
                 journey.missingSteps.add(application.Name + ': Arkivert i P360');
             }
             if (
@@ -1166,6 +1161,9 @@ public with sharing class AAREG_AdminJourneyController {
                 (Id) change.get('ParentId')
             );
             entry.sourceRecordId = (Id) change.get('Id');
+            if (historyObject == 'Application__History') {
+                entry.phase = historyPhase(fieldName, change.get('OldValue'), change.get('NewValue'));
+            }
             journey.entries.add(entry);
         }
     }
@@ -1327,6 +1325,7 @@ public with sharing class AAREG_AdminJourneyController {
                     applicationId
                 );
                 entry.sourceRecordId = change.Id;
+                entry.phase = historyPhase(change.Field, change.OldValue, change.NewValue);
                 journey.entries.add(entry);
             }
             if (history.isEmpty()) {
@@ -1337,6 +1336,14 @@ public with sharing class AAREG_AdminJourneyController {
         } catch (QueryException error) {
             journey.notes.add('Feltendringar kunne ikkje lesast: ' + error.getMessage());
         }
+    }
+
+    @TestVisible
+    private static String historyPhase(String fieldName, Object oldValue, Object newValue) {
+        if (fieldName == 'Status__c' && oldValue == 'Additional Information Required' && newValue == 'In Progress') {
+            return 'SUBMISSION';
+        }
+        return null;
     }
 
     private static String displayValue(Object value) {
@@ -1438,7 +1445,14 @@ public with sharing class AAREG_AdminJourneyController {
         }
     }
 
-    private static Boolean addJobs(Journey journey, Id applicationId) {
+    private static Boolean isArchived(String latestArchiveStatus, Application__c application) {
+        if (latestArchiveStatus != null) {
+            return latestArchiveStatus == 'Succeeded';
+        }
+        return application.AA_ApplicationArchivedDate__c != null || application.AA_DecisionArchivedDate__c != null;
+    }
+
+    private static String addJobs(Journey journey, Id applicationId) {
         if (
             !countHiddenWhenUnreadable(
                 journey,
@@ -1448,7 +1462,7 @@ public with sharing class AAREG_AdminJourneyController {
                 applicationId
             )
         ) {
-            return false;
+            return null;
         }
         String latestApplicationDocumentStatus;
         for (P360_Archive_Job__c job : [
@@ -1490,7 +1504,7 @@ public with sharing class AAREG_AdminJourneyController {
                 )
             );
         }
-        return latestApplicationDocumentStatus == 'Succeeded';
+        return latestApplicationDocumentStatus;
     }
 
     private static void addLogs(Journey journey, Id applicationId) {

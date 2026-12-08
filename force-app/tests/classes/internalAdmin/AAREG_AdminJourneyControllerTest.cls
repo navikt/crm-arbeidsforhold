@@ -1117,4 +1117,92 @@ private with sharing class AAREG_AdminJourneyControllerTest {
             'The user must be told that older related records are left out'
         );
     }
+
+    private static Application__c insertArchivedApplicationWithOpenResubmissionJob() {
+        Application__c application = insertApplication(System.today());
+        update as system new Application__c(Id = application.Id, AA_ApplicationArchivedDate__c = System.now());
+        insert as system new P360_Archive_Job__c(
+            Idempotency_Key__c = 'journey-legacy-resubmission',
+            Status__c = 'Pending',
+            Archive_Event_Type__c = 'ApplicationDocument',
+            Application__c = application.Id,
+            Access_Request__c = application.Access_Request__c,
+            Attempt_Count__c = 0,
+            Correlation_Id__c = 'corr-legacy-resubmission'
+        );
+        return [SELECT Id, Name, Access_Request__c FROM Application__c WHERE Id = :application.Id];
+    }
+
+    /**
+     * An older archive date must not hide that the latest submission has not been archived.
+     *
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void openResubmissionArchiveIsNotHiddenByAnOlderArchiveDateInTheAccessRequestJourney() {
+        enableAccessRequestJourney();
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertArchivedApplicationWithOpenResubmissionJob();
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        System.Assert.isTrue(
+            journey.missingSteps.contains(application.Name + ': Arkivert i P360'),
+            'The latest archive job decides whether the application is archived'
+        );
+    }
+
+    /**
+     * The application journey follows the same archive rule as the Access Request journey.
+     *
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void openResubmissionArchiveIsNotHiddenByAnOlderArchiveDateInTheApplicationJourney() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertArchivedApplicationWithOpenResubmissionJob();
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getJourney(application.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.isTrue(
+            journey.missingSteps.contains('Arkivert i P360'),
+            'The latest archive job decides whether the application is archived'
+        );
+    }
+
+    /**
+     * Field history cannot be created in Apex tests, so the phase rule is verified at its own seam.
+     *
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void resubmittingRequestedInformationBelongsToTheSubmissionPhase() {
+        System.Assert.areEqual(
+            'SUBMISSION',
+            AAREG_AdminJourneyController.historyPhase('Status__c', 'Additional Information Required', 'In Progress'),
+            'Sending in requested information is a submission'
+        );
+        System.Assert.isNull(
+            AAREG_AdminJourneyController.historyPhase('Status__c', 'Submitted', 'In Progress'),
+            'Other status changes keep the default phase'
+        );
+        System.Assert.isNull(
+            AAREG_AdminJourneyController.historyPhase(
+                'Casehandler_Status__c',
+                'Additional Information Required',
+                'In Progress'
+            ),
+            'Only the application status marks a resubmission'
+        );
+    }
 }
