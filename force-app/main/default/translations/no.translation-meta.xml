@@ -525,6 +525,22 @@
         <name>AAREG_AdminAction_Cancel</name>
     </customLabels>
     <customLabels>
+        <label>Vel ei førehandsdefinert grunngjeving. Fritekst blir ikkje lagra.</label>
+        <name>AAREG_AdminAction_ReasonHelp</name>
+    </customLabels>
+    <customLabels>
+        <label>Operativ oppfølging</label>
+        <name>AAREG_AdminAction_Reason_OperationalFollowUp</name>
+    </customLabels>
+    <customLabels>
+        <label>Teknisk feilretting</label>
+        <name>AAREG_AdminAction_Reason_TechnicalCorrection</name>
+    </customLabels>
+    <customLabels>
+        <label>Saksbehandlingsbehov</label>
+        <name>AAREG_AdminAction_Reason_CaseHandling</name>
+    </customLabels>
+    <customLabels>
         <label>Prøv valde jobbar på nytt</label>
         <name>AAREG_AdminAction_RetryJobs</name>
     </customLabels>

@@ -8,7 +8,7 @@
  */
 @IsTest
 private class AAREG_AdminActionServiceTest {
-    private static final String JUSTIFICATION = 'Requested by the case handling team';
+    private static final String JUSTIFICATION = AAREG_AdminActionService.REASON_OPERATIONAL_FOLLOW_UP;
 
     @TestSetup
     static void setup() {
@@ -55,6 +55,33 @@ private class AAREG_AdminActionServiceTest {
 
         System.Assert.areEqual(AAREG_AdminActionService.CODE_JUSTIFICATION_REQUIRED, code);
         System.Assert.areEqual(0, countAudits());
+    }
+
+    /**
+     * Rejects arbitrary free text before it can change a target or enter the audit trail.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void arbitraryFreeTextIsRejectedAndNotStored() {
+        setOperativeActionsEnabled(true);
+        User operator = createAdminUser(true);
+        P360_Archive_Job__c job = insertJobAsSystem('Failed', operator.Id);
+        String code;
+
+        System.Test.startTest();
+        System.runAs(operator) {
+            try {
+                AAREG_AdminActionService.retryP360Jobs(new List<Id>{ job.Id }, 'Requested by the case handling team');
+            } catch (AAREG_AdminActionService.ActionException error) {
+                code = error.code;
+            }
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(AAREG_AdminActionService.CODE_JUSTIFICATION_NOT_ALLOWED, code);
+        System.Assert.areEqual('Failed', reloadJob(job.Id).Status__c, 'An unsupported reason cannot change the job');
+        System.Assert.areEqual(0, countAudits(), 'Unsupported free text is not stored');
     }
 
     @IsTest
@@ -167,30 +194,34 @@ private class AAREG_AdminActionServiceTest {
         System.Assert.areEqual('Pending', reloadJob(job.Id).Status__c);
     }
 
+    /**
+     * Rejects oversized free text before it can change a target or enter the audit trail.
+     *
+     * @since 2026-12
+     */
     @IsTest
-    static void justificationsUpTo500CharactersAreStored() {
+    static void longFreeTextIsRejectedBeforeItCanChangeATarget() {
         setOperativeActionsEnabled(true);
         User operator = createAdminUser(true);
         P360_Archive_Job__c job = insertJobAsSystem('Failed', operator.Id);
-        P360_Archive_Job__c other = insertJobAsSystem('Failed', operator.Id);
-        String longest = 'x'.repeat(AAREG_AdminActionService.MAX_JUSTIFICATION_LENGTH);
         String code;
 
         System.Test.startTest();
         System.runAs(operator) {
-            AAREG_AdminActionService.retryP360Jobs(new List<Id>{ job.Id }, longest);
             try {
-                AAREG_AdminActionService.retryP360Jobs(new List<Id>{ other.Id }, longest + 'x');
+                AAREG_AdminActionService.retryP360Jobs(
+                    new List<Id>{ job.Id },
+                    'x'.repeat(AAREG_AdminActionService.MAX_JUSTIFICATION_LENGTH + 1)
+                );
             } catch (AAREG_AdminActionService.ActionException error) {
                 code = error.code;
             }
         }
         System.Test.stopTest();
 
-        System.Assert.areEqual(500, AAREG_AdminActionService.MAX_JUSTIFICATION_LENGTH);
-        System.Assert.areEqual(longest, singleAudit().Justification__c);
         System.Assert.areEqual(AAREG_AdminActionService.CODE_JUSTIFICATION_TOO_LONG, code);
-        System.Assert.areEqual('Failed', reloadJob(other.Id).Status__c);
+        System.Assert.areEqual('Failed', reloadJob(job.Id).Status__c);
+        System.Assert.areEqual(0, countAudits(), 'Long free text is not stored');
     }
 
     @IsTest
@@ -241,7 +272,11 @@ private class AAREG_AdminActionServiceTest {
         AAREG_Admin_Action__c audit = singleAudit();
         System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, audit.Outcome__c);
         System.Assert.areEqual(String.valueOf(job.Id), audit.Target_Record_Id__c);
-        System.Assert.areEqual(JUSTIFICATION, audit.Justification__c, 'The justification is stored trimmed');
+        System.Assert.areEqual(
+            System.Label.AAREG_AdminAction_Reason_OperationalFollowUp,
+            audit.Justification__c,
+            'The selected reason is stored as a fixed label'
+        );
         System.Assert.areEqual(operator.Id, audit.CreatedById);
     }
 
@@ -380,7 +415,7 @@ private class AAREG_AdminActionServiceTest {
 
         System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, result.outcome);
         Agreement__c stored = [
-            SELECT isRevision__c, Status__c, LastRevisionOutcome__c
+            SELECT isRevision__c, Status__c, LastRevisionOutcome__c, LastRevisionReason__c
             FROM Agreement__c
             WHERE Id = :agreement.Id
             WITH SYSTEM_MODE
@@ -388,6 +423,11 @@ private class AAREG_AdminActionServiceTest {
         System.Assert.isFalse(stored.isRevision__c);
         System.Assert.areEqual('Active', stored.Status__c);
         System.Assert.areEqual('Continued', stored.LastRevisionOutcome__c);
+        System.Assert.areEqual(
+            System.Label.AAREG_AdminAction_Reason_OperationalFollowUp,
+            stored.LastRevisionReason__c,
+            'The agreement stores a predefined reason, never user-supplied free text'
+        );
         AAREG_Admin_Action__c audit = singleAudit();
         System.Assert.areEqual(AAREG_AdminActionService.ACTION_END_REVISION, audit.Action__c);
         System.Assert.areEqual('Continued', audit.Detail__c);

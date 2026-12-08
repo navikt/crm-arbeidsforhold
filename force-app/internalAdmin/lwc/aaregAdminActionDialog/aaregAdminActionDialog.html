@@ -19,15 +19,15 @@
                 <p data-id="no-personal-data" class="slds-text-color_weak slds-m-bottom_x-small">
                     {labels.noPersonalData}
                 </p>
-                <lightning-textarea
+                <lightning-combobox
                     data-id="justification"
                     label={labels.justification}
-                    field-level-help={labels.justificationHelp}
+                    field-level-help={labels.reasonHelp}
                     required
-                    max-length={maxLength}
+                    options={reasonOptions}
                     value={justification}
                     onchange={handleChange}
-                ></lightning-textarea>
+                ></lightning-combobox>
                 <p class="slds-text-body_small slds-m-top_x-small">{labels.audited}</p>
             </div>
             <div class="slds-modal__footer">

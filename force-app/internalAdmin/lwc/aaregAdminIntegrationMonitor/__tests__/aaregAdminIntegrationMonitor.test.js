@@ -146,10 +146,13 @@ describe('c-aareg-admin-integration-monitor', () => {
             await flush();
             element.shadowRoot
                 .querySelector('c-aareg-admin-action-dialog')
-                .dispatchEvent(new CustomEvent('confirm', { detail: { justification: 'Ticket 9' } }));
+                .dispatchEvent(new CustomEvent('confirm', { detail: { justification: 'OPERATIONAL_FOLLOW_UP' } }));
             await flush();
 
-            expect(retryP360Jobs).toHaveBeenCalledWith({ jobIds: ['a02'], justification: 'Ticket 9' });
+            expect(retryP360Jobs).toHaveBeenCalledWith({
+                jobIds: ['a02'],
+                justification: 'OPERATIONAL_FOLLOW_UP'
+            });
             expect(element.shadowRoot.querySelector('[data-id="action-message"]').textContent).toBe(
                 '1 ok, 0 failed, 0 denied.'
             );

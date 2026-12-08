@@ -63,7 +63,7 @@ async function mount() {
     return element;
 }
 
-async function confirm(element, justification = 'Ticket 7') {
+async function confirm(element, justification = 'CASE_HANDLING') {
     const dialog = element.shadowRoot.querySelector('c-aareg-admin-action-dialog');
     dialog.dispatchEvent(new CustomEvent('confirm', { detail: { justification } }));
     await flush();
@@ -125,7 +125,7 @@ describe('c-aareg-admin-operative-actions', () => {
         expect(changeCaseHandler).toHaveBeenCalledWith({
             applicationId: 'a0P1',
             caseHandlerId: '005B',
-            justification: 'Ticket 7'
+            justification: 'CASE_HANDLING'
         });
         expect(query(element, 'c-aareg-admin-action-dialog')).toBeNull();
         expect(query(element, '[data-id="message"]').textContent).toBe('1 ok, 0 failed, 0 denied.');
@@ -139,7 +139,7 @@ describe('c-aareg-admin-operative-actions', () => {
         query(element, '[data-action="release"]').click();
         await flush();
         await confirm(element);
-        expect(releaseDecisions).toHaveBeenCalledWith({ decisionIds: ['a0D1'], justification: 'Ticket 7' });
+        expect(releaseDecisions).toHaveBeenCalledWith({ decisionIds: ['a0D1'], justification: 'CASE_HANDLING' });
         expect(query(element, '[data-id="message"]').textContent).toBe(
             '0 ok, 1 failed, 0 denied. Reasons: ALREADY_RELEASED'
         );
@@ -159,7 +159,7 @@ describe('c-aareg-admin-operative-actions', () => {
             agreementId: 'a0A1',
             outcome: 'Changed',
             expectedLastModified: '2026-01-01T10:00:00.000Z',
-            justification: 'Ticket 7'
+            justification: 'CASE_HANDLING'
         });
     });
 

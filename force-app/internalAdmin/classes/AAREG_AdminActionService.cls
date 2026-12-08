@@ -48,12 +48,21 @@ public with sharing class AAREG_AdminActionService {
     /** Audit action name for ending an agreement revision. */
     public static final String ACTION_END_REVISION = 'Agreement revision end';
 
+    /** Predefined reason code for routine operational follow-up. */
+    public static final String REASON_OPERATIONAL_FOLLOW_UP = 'OPERATIONAL_FOLLOW_UP';
+    /** Predefined reason code for correcting a technical issue. */
+    public static final String REASON_TECHNICAL_CORRECTION = 'TECHNICAL_CORRECTION';
+    /** Predefined reason code for a case-handling need. */
+    public static final String REASON_CASE_HANDLING = 'CASE_HANDLING';
+
     /** The operative actions are switched off. */
     public static final String CODE_FEATURE_OFF = 'FEATURE_OFF';
     /** The justification is missing. */
     public static final String CODE_JUSTIFICATION_REQUIRED = 'JUSTIFICATION_REQUIRED';
     /** The justification is longer than `MAX_JUSTIFICATION_LENGTH` characters. */
     public static final String CODE_JUSTIFICATION_TOO_LONG = 'JUSTIFICATION_TOO_LONG';
+    /** The justification is not one of the predefined, non-free-text reasons. */
+    public static final String CODE_JUSTIFICATION_NOT_ALLOWED = 'JUSTIFICATION_NOT_ALLOWED';
     /** No target record was given. */
     public static final String CODE_NO_RECORDS = 'NO_RECORDS';
     /** More than 200 target records were given. */
@@ -387,6 +396,19 @@ public with sharing class AAREG_AdminActionService {
         return error;
     }
 
+    private static String justificationLabel(String reasonCode) {
+        if (reasonCode == REASON_OPERATIONAL_FOLLOW_UP) {
+            return System.Label.AAREG_AdminAction_Reason_OperationalFollowUp;
+        }
+        if (reasonCode == REASON_TECHNICAL_CORRECTION) {
+            return System.Label.AAREG_AdminAction_Reason_TechnicalCorrection;
+        }
+        if (reasonCode == REASON_CASE_HANDLING) {
+            return System.Label.AAREG_AdminAction_Reason_CaseHandling;
+        }
+        throw actionException(CODE_JUSTIFICATION_NOT_ALLOWED);
+    }
+
     /**
      * Collects one result per target and saves the audit records together: one per target, or one aggregated
      * record when the running user lacks the custom permission.
@@ -407,10 +429,11 @@ public with sharing class AAREG_AdminActionService {
             if (String.isBlank(justification)) {
                 throw actionException(CODE_JUSTIFICATION_REQUIRED);
             }
-            this.justification = justification.trim();
-            if (this.justification.length() > MAX_JUSTIFICATION_LENGTH) {
+            String reasonCode = justification.trim();
+            if (reasonCode.length() > MAX_JUSTIFICATION_LENGTH) {
                 throw actionException(CODE_JUSTIFICATION_TOO_LONG);
             }
+            this.justification = justificationLabel(reasonCode);
             Set<Id> seen = new Set<Id>();
             for (Id targetId : requestedIds == null ? new List<Id>() : requestedIds) {
                 if (targetId != null && seen.add(targetId)) {

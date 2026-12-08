@@ -398,6 +398,38 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <value>Cancel</value>
     </labels>
     <labels>
+        <fullName>AAREG_AdminAction_ReasonHelp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Predefined justification help</shortDescription>
+        <value>Select a predefined reason. Free text is not stored.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Reason_OperationalFollowUp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Operational follow-up justification</shortDescription>
+        <value>Operational follow-up</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Reason_TechnicalCorrection</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Technical correction justification</shortDescription>
+        <value>Technical correction</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Reason_CaseHandling</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Case-handling justification</shortDescription>
+        <value>Case-handling need</value>
+    </labels>
+    <labels>
         <fullName>AAREG_AdminAction_RetryJobs</fullName>
         <categories>Arbeidsforhold Admin actions</categories>
         <language>en_US</language>

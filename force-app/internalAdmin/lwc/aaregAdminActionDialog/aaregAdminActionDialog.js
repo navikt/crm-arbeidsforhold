@@ -1,12 +1,13 @@
 import { LightningElement, api } from 'lwc';
 import JUSTIFICATION from '@salesforce/label/c.AAREG_AdminAction_Justification';
-import JUSTIFICATION_HELP from '@salesforce/label/c.AAREG_AdminAction_JustificationHelp';
+import REASON_HELP from '@salesforce/label/c.AAREG_AdminAction_ReasonHelp';
+import OPERATIONAL_FOLLOW_UP from '@salesforce/label/c.AAREG_AdminAction_Reason_OperationalFollowUp';
+import TECHNICAL_CORRECTION from '@salesforce/label/c.AAREG_AdminAction_Reason_TechnicalCorrection';
+import CASE_HANDLING from '@salesforce/label/c.AAREG_AdminAction_Reason_CaseHandling';
 import NO_PERSONAL_DATA from '@salesforce/label/c.AAREG_AdminAction_NoPersonalData';
 import AUDITED from '@salesforce/label/c.AAREG_AdminAction_Audited';
 import CONFIRM from '@salesforce/label/c.AAREG_AdminAction_Confirm';
 import CANCEL from '@salesforce/label/c.AAREG_AdminAction_Cancel';
-
-export const MAX_JUSTIFICATION_LENGTH = 500;
 
 export default class AaregAdminActionDialog extends LightningElement {
     @api heading;
@@ -16,13 +17,17 @@ export default class AaregAdminActionDialog extends LightningElement {
 
     labels = {
         justification: JUSTIFICATION,
-        justificationHelp: JUSTIFICATION_HELP,
+        reasonHelp: REASON_HELP,
         noPersonalData: NO_PERSONAL_DATA,
         audited: AUDITED,
         confirm: CONFIRM,
         cancel: CANCEL
     };
-    maxLength = MAX_JUSTIFICATION_LENGTH;
+    reasonOptions = [
+        { label: OPERATIONAL_FOLLOW_UP, value: 'OPERATIONAL_FOLLOW_UP' },
+        { label: TECHNICAL_CORRECTION, value: 'TECHNICAL_CORRECTION' },
+        { label: CASE_HANDLING, value: 'CASE_HANDLING' }
+    ];
     justification = '';
     focused = false;
 

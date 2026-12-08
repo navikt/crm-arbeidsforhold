@@ -97,7 +97,10 @@ private class AAREG_AdminActionControllerTest {
         System.Test.startTest();
         System.runAs(operator) {
             try {
-                AAREG_AdminActionController.releaseDecisions(new List<Id>(), 'Reason');
+                AAREG_AdminActionController.releaseDecisions(
+                    new List<Id>(),
+                    AAREG_AdminActionService.REASON_OPERATIONAL_FOLLOW_UP
+                );
             } catch (AuraHandledException error) {
                 message = error.getMessage();
             }
@@ -124,7 +127,12 @@ private class AAREG_AdminActionControllerTest {
                 messages.add(error.getMessage());
             }
             try {
-                AAREG_AdminActionController.endAgreementRevision(application.Id, 'Terminated', System.now(), 'Reason');
+                AAREG_AdminActionController.endAgreementRevision(
+                    application.Id,
+                    'Terminated',
+                    System.now(),
+                    AAREG_AdminActionService.REASON_OPERATIONAL_FOLLOW_UP
+                );
             } catch (AuraHandledException error) {
                 messages.add(error.getMessage());
             }
@@ -160,7 +168,10 @@ private class AAREG_AdminActionControllerTest {
 
         System.Test.startTest();
         System.runAs(operator) {
-            results = AAREG_AdminActionController.retryP360Jobs(new List<Id>{ job.Id }, 'Reason');
+            results = AAREG_AdminActionController.retryP360Jobs(
+                new List<Id>{ job.Id },
+                AAREG_AdminActionService.REASON_OPERATIONAL_FOLLOW_UP
+            );
         }
         System.Test.stopTest();
 
