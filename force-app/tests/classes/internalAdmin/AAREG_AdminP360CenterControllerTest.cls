@@ -536,7 +536,12 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
             jobId = AAREG_AdminP360CenterController.startMigration(cutoff);
         }
         P360_TestDataFactory.setMigrationCutoffDate(cutoff.addDays(1));
-        System.Test.stopTest();
+        Boolean cutoffRejectionSurfaced = false;
+        try {
+            System.Test.stopTest();
+        } catch (P360_ContractException error) {
+            cutoffRejectionSurfaced = error.getMessage().contains('cutoff changed after the batch was queued');
+        }
 
         AsyncApexJob batchJob = [
             SELECT Status, NumberOfErrors, ExtendedStatus
@@ -545,6 +550,7 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
             WITH SYSTEM_MODE
             LIMIT 1
         ];
+        System.Assert.isTrue(cutoffRejectionSurfaced, 'The changed cutoff rejection is surfaced at batch execution');
         System.Assert.areEqual('Failed', batchJob.Status, batchJob.ExtendedStatus);
         System.Assert.isTrue(batchJob.NumberOfErrors > 0, 'The stale cutoff must fail the queued batch');
         System.Assert.areEqual(
