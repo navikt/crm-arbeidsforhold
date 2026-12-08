@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Migration_Cutoff__c</fullName>
+    <description>First date excluded from the P360 migration. Set once before queuing jobs and keep unchanged for reruns.</description>
+    <externalId>false</externalId>
+    <label>Migration Cutoff Date</label>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

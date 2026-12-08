@@ -8,6 +8,14 @@
 @IsTest
 private class P360_ArchiveJobSchedulerTest {
     /**
+     * These tests cover archiving after the P360 migration, so the migration is marked as completed.
+     */
+    @TestSetup
+    static void markMigrationCompleted() {
+        P360_TestDataFactory.setMigrationCompleted(true);
+    }
+
+    /**
      * A scheduled run should claim a pending job before dispatching the worker.
      *
      * @since 2026-09

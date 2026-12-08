@@ -49,6 +49,25 @@ Credential-namn i test og produksjon gjer at ein sandbox som er kopiert frå
 produksjon, ikkje kan kalle produksjonsarkivet utan at nokon aktivt endrar
 innstillinga.
 
+### Scratch-oppsett for P360-saksvising
+
+P360-saksvisinga i Arbeidsforhold Admin kallar P360 som den innlogga brukaren.
+I tillegg til principal-tilgangen for integrasjonsbrukaren må
+`AAREG_Admin_P360_Read` ha tilgang til same principal. Credential og
+principal-tilgangen er org-spesifikke og blir ikkje lagra i pakka.
+
+Etter at External Credential og Named Credential er oppretta i
+`crm-arbeidsforhold` scratch-org, køyr:
+
+```bash
+npm run admin:scratch -- p360-principal
+```
+
+Kommandoen verifiserer scratch-målet, viser deploy-preview og legg deretter
+principal-tilgangen til `AAREG_Admin_P360_Read`. Køyr han på nytt etter
+seinare deploy av admin-metadata. SIT2-oppsettet er omtalt i
+[runbooken](../../operations/p360-sit2-oppsett-runbook.md).
+
 ## Slik går eit kall
 
 ```mermaid

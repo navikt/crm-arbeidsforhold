@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Visibility__c</fullName>
+    <description>Default beheld standardvisinga. Hidden skjuler elementet eller seksjonen. Shown viser eit element som standardoppsettet ikkje viser i varianten, til dømes vilkår i eit avslag.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Visibility</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Default</fullName><default>true</default><label>Default</label></value>
+            <value><fullName>Hidden</fullName><default>false</default><label>Hidden</label></value>
+            <value><fullName>Shown</fullName><default>false</default><label>Shown</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -15,6 +15,7 @@ private class P360_ArchiveJobClaimServiceTest {
     @IsTest
     static void doesNotClaimJobsForInvalidBatchSize() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setMigrationCompleted(true);
         User processingUser = createProcessingUser();
 
         System.runAs(processingUser) {
@@ -37,6 +38,7 @@ private class P360_ArchiveJobClaimServiceTest {
     @IsTest
     static void claimsPendingJobIntoInProgressWithLease() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setMigrationCompleted(true);
         User processingUser = createProcessingUser();
 
         System.runAs(processingUser) {
@@ -74,6 +76,7 @@ private class P360_ArchiveJobClaimServiceTest {
     @IsTest
     static void doesNotClaimFailedJobBeforeNextAttemptIsDue() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setMigrationCompleted(true);
         User processingUser = createProcessingUser();
 
         System.runAs(processingUser) {
@@ -106,6 +109,7 @@ private class P360_ArchiveJobClaimServiceTest {
     @IsTest
     static void claimsFailedJobOnceNextAttemptIsDue() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setMigrationCompleted(true);
         User processingUser = createProcessingUser();
 
         System.runAs(processingUser) {
@@ -151,6 +155,7 @@ private class P360_ArchiveJobClaimServiceTest {
     @IsTest
     static void doesNotClaimSucceededOrManualReviewJobs() {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        P360_TestDataFactory.setMigrationCompleted(true);
         User processingUser = createProcessingUser();
 
         System.runAs(processingUser) {
@@ -169,6 +174,139 @@ private class P360_ArchiveJobClaimServiceTest {
 
             System.Assert.isTrue(claimedIds.isEmpty(), 'Expected no completed job to be claimed.');
         }
+    }
+
+    /**
+     * Verifies that new archive jobs are queued but held until the P360 migration is marked as completed.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void newJobsAreHeldUntilTheMigrationIsCompleted() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        User processingUser = createProcessingUser();
+
+        System.runAs(processingUser) {
+            Id accessRequestId = insertAccessRequest();
+            Id applicationId = insertApplication(accessRequestId);
+            P360_ArchiveJobService.getOrCreateApplicationDocumentJob(accessRequestId, applicationId, 'held-new-job');
+
+            System.Test.startTest();
+            List<Id> claimedIds = P360_ArchiveJobClaimService.claimNextBatch(10);
+            System.Test.stopTest();
+
+            System.Assert.isTrue(claimedIds.isEmpty(), 'A new job must wait until the migration is completed.');
+        }
+    }
+
+    /**
+     * Verifies that only the earliest unfinished chain advances until all its jobs have succeeded.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void migrationJobsAreClaimedInStrictChainOrder() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        User processingUser = createProcessingUser();
+
+        System.runAs(processingUser) {
+            Id laterChain = insertAccessRequest();
+            Id earlierChain = insertAccessRequest();
+            Id laterApplication = insertMigrationJob(laterChain, '20240301|B|20240301|1', 'Pending');
+            Id earlierDecision = insertMigrationJob(earlierChain, '20240101|A|20240115|2', 'Pending');
+            Id earlierApplication = insertMigrationJob(earlierChain, '20240101|A|20240101|1', 'Pending');
+
+            System.Test.startTest();
+            List<Id> claimedIds = P360_ArchiveJobClaimService.claimNextBatch(10);
+            System.Test.stopTest();
+
+            System.Assert.areEqual(new List<Id>{ earlierApplication }, claimedIds);
+            System.Assert.isTrue(
+                P360_ArchiveJobClaimService.claimNextBatch(10).isEmpty(),
+                'An In Progress job in the earliest chain must hold every later chain.'
+            );
+            update as system new P360_Archive_Job__c(Id = earlierApplication, Status__c = 'Succeeded');
+            System.Assert.areEqual(
+                new List<Id>{ earlierDecision },
+                P360_ArchiveJobClaimService.claimNextBatch(10),
+                'The next event in the same chain must run before another chain.'
+            );
+            update as system new P360_Archive_Job__c(Id = earlierDecision, Status__c = 'Succeeded');
+            System.Assert.areEqual(
+                new List<Id>{ laterApplication },
+                P360_ArchiveJobClaimService.claimNextBatch(10),
+                'The next chain may start after the earliest chain has succeeded.'
+            );
+            System.Assert.areEqual(
+                'In Progress',
+                [SELECT Status__c FROM P360_Archive_Job__c WHERE Id = :laterApplication].Status__c,
+                'The later chain should now be the only active chain.'
+            );
+        }
+    }
+
+    /**
+     * Verifies that Manual Review stops its own chain, but the explicit stop_chain exception lets the next chain run.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void aChainWaitsWhileAnEarlierMigrationJobIsNotArchived() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        User processingUser = createProcessingUser();
+
+        System.runAs(processingUser) {
+            Id stoppedChain = insertAccessRequest();
+            Id otherChain = insertAccessRequest();
+            insertMigrationJob(stoppedChain, '20240101|A|20240101|1', 'Manual Review');
+            insertMigrationJob(stoppedChain, '20240101|A|20240115|2', 'Pending');
+            Id otherApplication = insertMigrationJob(otherChain, '20240201|B|20240201|1', 'Pending');
+
+            System.Test.startTest();
+            List<Id> claimedIds = P360_ArchiveJobClaimService.claimNextBatch(10);
+            System.Test.stopTest();
+
+            System.Assert.areEqual(new List<Id>{ otherApplication }, claimedIds);
+        }
+    }
+
+    /**
+     * Verifies that the next job in a chain is claimed once the earlier migration jobs in the chain have succeeded.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void aChainContinuesWhenItsEarlierMigrationJobsHaveSucceeded() {
+        P360_TestDataFactory.setArchiveProcessingEnabled(true);
+        User processingUser = createProcessingUser();
+
+        System.runAs(processingUser) {
+            Id chain = insertAccessRequest();
+            insertMigrationJob(chain, '20240101|A|20240101|1', 'Succeeded');
+            Id decision = insertMigrationJob(chain, '20240101|A|20240115|2', 'Pending');
+
+            System.Test.startTest();
+            List<Id> claimedIds = P360_ArchiveJobClaimService.claimNextBatch(10);
+            System.Test.stopTest();
+
+            System.Assert.areEqual(new List<Id>{ decision }, claimedIds);
+        }
+    }
+
+    private static Id insertMigrationJob(Id accessRequestId, String sequenceKey, String status) {
+        P360_Archive_Job__c job = new P360_Archive_Job__c(
+            Access_Request__c = accessRequestId,
+            Archive_Event_Type__c = 'ApplicationDocument',
+            Attempt_Count__c = 0,
+            Correlation_Id__c = 'migration:' + sequenceKey,
+            Idempotency_Key__c = 'migration:' + accessRequestId + ':' + sequenceKey,
+            Is_Migration__c = true,
+            Queued_Date__c = System.now(),
+            Sequence_Key__c = sequenceKey,
+            Status__c = status
+        );
+        insert as system job;
+        return job.Id;
     }
 
     private static Id insertAccessRequest() {

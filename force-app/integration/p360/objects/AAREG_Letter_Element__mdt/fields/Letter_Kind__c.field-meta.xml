@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Letter_Kind__c</fullName>
+    <description>Brevtypen posten gjeld: APPLICATION, DECISION, AGREEMENT eller AGREEMENT_TERMINATION. Tom verdi gjeld alle brevtypar.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Letter Kind</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

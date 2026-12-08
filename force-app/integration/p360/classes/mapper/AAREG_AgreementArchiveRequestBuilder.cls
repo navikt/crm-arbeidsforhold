@@ -49,6 +49,8 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
             return buildRequest(job);
         } catch (P360_IntegrationException integrationError) {
             throw integrationError;
+        } catch (AAREG_LetterLayout.ConfigurationException configurationError) {
+            throw new P360_ContractException('Letter configuration is invalid: ' + configurationError.getMessage());
         } catch (Exception unexpectedError) {
             throw new P360_ContractException(
                 'Agreement archive request could not be built: ' + unexpectedError.getTypeName()
@@ -69,7 +71,8 @@ public with sharing class AAREG_AgreementArchiveRequestBuilder {
             job.Archive_Event_Type__c == AGREEMENT_TERMINATION_EVENT
                 ? AAREG_LetterDocuments.Kind.AGREEMENT_TERMINATION
                 : AAREG_LetterDocuments.Kind.AGREEMENT,
-            job.Agreement__c
+            job.Agreement__c,
+            AAREG_LetterDocuments.archiveOptions(job.Is_Migration__c)
         );
         if (source == null) {
             throw new P360_ContractException('Agreement archive source is unavailable.');

@@ -1,0 +1,159 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const { runApexTests, runDeployValidation } = require('../ci-salesforce-progress.cjs');
+
+test('streams check-only deploy progress and preserves the terminal result', async (context) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-deploy-progress-'));
+    context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const calls = [];
+    const messages = [];
+    let polls = 0;
+    const terminal = {
+        status: 0,
+        result: {
+            id: '0Af000000000001',
+            done: true,
+            status: 'Succeeded',
+            success: true,
+            numberComponentsTotal: 2,
+            numberComponentsDeployed: 2,
+            numberComponentErrors: 0,
+            numberTestsTotal: 2,
+            numberTestsCompleted: 2,
+            numberTestErrors: 0,
+            details: {
+                runTestResult: {
+                    numTestsRun: '2',
+                    numFailures: '0',
+                    totalTime: 4200,
+                    successes: []
+                }
+            }
+        }
+    };
+    const outcome = await runDeployValidation({
+        args: ['--target-org', 'ci-reuse', '--wait', '60', '--results-dir', path.join(directory, 'results')],
+        resultFile: path.join(directory, 'deploy.json'),
+        progressFile: path.join(directory, 'progress.json'),
+        pollIntervalMs: 1,
+        now: () => 1000 + polls * 1000,
+        sleep: async () => {},
+        log: (message) => messages.push(message),
+        run: async (args) => {
+            calls.push(args);
+            if (args.includes('start')) return { status: 0, json: { status: 0, result: { id: terminal.result.id } } };
+            polls++;
+            if (polls === 1) {
+                return {
+                    status: 0,
+                    json: {
+                        status: 0,
+                        result: {
+                            ...terminal.result,
+                            done: false,
+                            status: 'InProgress',
+                            numberComponentsDeployed: 1,
+                            numberTestsCompleted: 1
+                        }
+                    }
+                };
+            }
+            return { status: 0, json: terminal };
+        }
+    });
+
+    assert.equal(outcome.status, 0);
+    assert.ok(calls[0].includes('--async'));
+    assert.equal(calls[0].includes('--wait'), false);
+    assert.equal(
+        messages.some((message) => /0Af000000000001/.test(message)),
+        false
+    );
+    assert.ok(messages.some((message) => /components 1\/2.*tests 1\/2.*elapsed 00:00:01/i.test(message)));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, 'deploy.json'), 'utf8')), terminal);
+    const progress = JSON.parse(fs.readFileSync(path.join(directory, 'progress.json'), 'utf8'));
+    assert.equal(progress.operation, 'deploy');
+    assert.equal(progress.durationMs, 2000);
+    assert.equal(progress.final.status, 'Succeeded');
+});
+
+test('polls Apex Tooling API progress and reports class and method counts', async (context) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-apex-progress-'));
+    context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const calls = [];
+    const messages = [];
+    let progressPoll = 0;
+    const outcome = await runApexTests({
+        args: [
+            '--target-org',
+            'ci-fresh',
+            '--tests',
+            'ExampleTest',
+            '--output-dir',
+            path.join(directory, 'apex-results')
+        ],
+        resultFile: path.join(directory, 'apex.json'),
+        progressFile: path.join(directory, 'progress.json'),
+        pollIntervalMs: 1,
+        now: () => 1000 + progressPoll * 1000,
+        sleep: async () => {},
+        log: (message) => messages.push(message),
+        run: async (args) => {
+            calls.push(args);
+            if (args[0] === 'apex' && args[1] === 'run') {
+                return { status: 0, json: { status: 0, result: { testRunId: '707000000000001' } } };
+            }
+            if (args[0] === 'data' && args[1] === 'query') {
+                progressPoll++;
+                return {
+                    status: 0,
+                    json: {
+                        status: 0,
+                        result: {
+                            records: [
+                                {
+                                    Id: '05m000000000001',
+                                    Status: progressPoll === 1 ? 'Processing' : 'Completed',
+                                    ClassesCompleted: progressPoll === 1 ? 1 : 2,
+                                    ClassesEnqueued: 2,
+                                    MethodsCompleted: progressPoll === 1 ? 3 : 5,
+                                    MethodsEnqueued: 5,
+                                    MethodsFailed: progressPoll === 1 ? 0 : 1,
+                                    TestTime: 43000
+                                }
+                            ]
+                        }
+                    }
+                };
+            }
+            if (args.includes('json')) {
+                return {
+                    status: 1,
+                    json: {
+                        status: 1,
+                        result: {
+                            summary: { outcome: 'Failed', testsRan: 5, passing: 4, failing: 1, skipped: 0 },
+                            tests: [
+                                {
+                                    FullName: 'ExampleTest.fails',
+                                    Outcome: 'Fail',
+                                    RunTime: 1200,
+                                    Message: 'Expected one result'
+                                }
+                            ]
+                        }
+                    }
+                };
+            }
+            return { status: 0, json: { status: 0, result: {} } };
+        }
+    });
+
+    assert.equal(outcome.status, 1);
+    assert.ok(calls.some((args) => args[0] === 'apex' && args[1] === 'get' && args.includes('junit')));
+    assert.ok(messages.some((message) => /classes 1\/2.*methods 3\/5.*failed 0.*elapsed 00:00:01/i.test(message)));
+    assert.match(fs.readFileSync(path.join(directory, 'apex.json'), 'utf8'), /Expected one result/);
+});

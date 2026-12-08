@@ -9,6 +9,10 @@
  */
 @IsTest
 private class AAREG_ApplicationControllerTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     /**
      * Creates a county account for use across the controller tests.
      *

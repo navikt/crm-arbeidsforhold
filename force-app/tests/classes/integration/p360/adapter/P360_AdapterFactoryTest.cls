@@ -79,6 +79,12 @@ private class P360_AdapterFactoryTest {
             P360_StubArchiveAdapter.class,
             'Expected the explicit mock setting to select the stub adapter.'
         );
+        try {
+            factory.createRpcClient();
+            System.Assert.fail('Mock transport must not expose a live RPC client.');
+        } catch (P360_ConfigException expected) {
+            System.Assert.isTrue(expected.getMessage().contains('mock transport'));
+        }
     }
 
     /**
@@ -93,7 +99,8 @@ private class P360_AdapterFactoryTest {
             Rpc_Client_Class__c = 'P360_CapturingRpcClient'
         );
 
-        P360_IArchiveAdapter archiveAdapter = new P360_AdapterFactory().createArchiveAdapter();
+        P360_AdapterFactory factory = new P360_AdapterFactory();
+        P360_IArchiveAdapter archiveAdapter = factory.createArchiveAdapter();
 
         System.Assert.isInstanceOfType(archiveAdapter, P360_ArchiveAdapter.class);
         System.Assert.isInstanceOfType(
@@ -101,6 +108,7 @@ private class P360_AdapterFactoryTest {
             P360_CapturingRpcClient.class,
             'Expected the configured RPC client class.'
         );
+        System.Assert.isInstanceOfType(factory.createRpcClient(), P360_CapturingRpcClient.class);
     }
 
     /**

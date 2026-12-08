@@ -46,6 +46,8 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
             return buildRequest(job);
         } catch (P360_IntegrationException integrationError) {
             throw integrationError;
+        } catch (AAREG_LetterLayout.ConfigurationException configurationError) {
+            throw new P360_ContractException('Letter configuration is invalid: ' + configurationError.getMessage());
         } catch (Exception unexpectedError) {
             throw new P360_ContractException(
                 'Decision archive request could not be built: ' + unexpectedError.getTypeName()
@@ -64,7 +66,8 @@ public with sharing class AAREG_DecisionArchiveRequestBuilder {
         }
         AAREG_LetterDocuments.Letter source = AAREG_LetterDocuments.build(
             AAREG_LetterDocuments.Kind.DECISION,
-            job.Application_Decision__c
+            job.Application_Decision__c,
+            AAREG_LetterDocuments.archiveOptions(job.Is_Migration__c)
         );
         if (source == null) {
             throw new P360_ContractException('Decision archive source is unavailable.');

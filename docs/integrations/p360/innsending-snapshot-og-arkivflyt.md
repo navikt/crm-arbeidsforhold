@@ -1,9 +1,8 @@
 # Innsendingssnapshot, kundekopi og P360-arkivering
 
 Dette dokumentet viser korleis ei innsending blir frosen, kopiert til kunden og
-arkivert i P360 etter commit `5e91c9f` på PR #1326. Til slutt følgjer eit
-**forslag** til korleis same mønster kan dekkje alle breva. Forslaget er ikkje
-implementert.
+arkivert i P360. Til slutt følgjer eit **forslag** til korleis same mønster kan
+dekkje alle breva. Forslaget er ikkje implementert.
 
 Alt arkivarbeid er stengt i produksjon så lenge `P360_Archive_Processing` og
 kundekopibrytaren er av.
@@ -24,7 +23,7 @@ erDiagram
     ContentDocument ||--|{ ContentVersion : "versjonar"
     Application_Submission_Snapshot__c {
         AutoNumber Name "ASS-000000"
-        LongTextArea Content__c "brev-JSON og attachmentVersionIds"
+        LongTextArea Content__c "brev-JSON, titlar og attachmentVersionIds"
     }
     P360_Archive_Job__c }o--|| Access_Request__c : "Lookup"
     P360_Archive_Job__c }o--o| Application__c : "Lookup"
@@ -54,7 +53,8 @@ flowchart TD
     A -- Feil --> X[Innsending feilar og blir rulla tilbake]
     A -- OK --> J[Lag P360_Archive_Job__c med Submission_Snapshot_Id__c]
     G -- Berre kundekopi på --> C[Lag snapshot med savepoint]
-    C -- Feil --> R[Rull tilbake snapshot, logg berre feiltype] --> L[Kopijobb med live render]
+    C -- Ugyldig brevkonfigurasjon --> X
+    C -- Anna snapshotfeil --> R[Rull tilbake snapshot, logg berre feiltype] --> L[Kopijobb med live render]
     C -- OK --> K[Kopijobb med snapshotId]
     J --> K
     K --> OK
@@ -63,7 +63,14 @@ flowchart TD
 
 Når arkivet er på, må snapshotet finnast. Utan det kan P360 ikkje få nøyaktig
 det som vart sendt inn. Når berre kundekopi er på, er kopien ein service til
-kunden, så ein feil der skal ikkje stoppe innsendinga (funn A).
+kunden, så andre snapshotfeil skal ikkje stoppe innsendinga. Ugyldig
+brevkonfigurasjon stoppar alltid innsendinga, også når berre kundekopiar er på.
+
+Snapshotet lagrar separate titlar for P360-saka, P360-dokumentet og
+kundekopifila. Eldre snapshot har berre `letterTitle`; lesaren utleier om det
+gjeld ei endringssøknad frå den frosne tittelen og byggjer dei tidlegare
+standardtitlane frå verdien. `letterTitle` blir brukt som kundekopitittel.
+Lesaren treng ikkje hente gjeldande søknadsdata for å støtte eldre snapshot.
 
 ## Arkivjobben
 
@@ -78,7 +85,7 @@ sequenceDiagram
     W->>B: build(job)
     B->>S: read(applicationId, snapshotId)
     Note over S: System mode, men berre<br/>Id = snapshotId OG Application__c = applicationId
-    S-->>B: brev + attachmentVersionIds
+    S-->>B: brev, P360- og kundetitlar + attachmentVersionIds
     B->>R: attachmentVersions(applicationId, versionIds)
     Note over R: Berre versjonar som framleis<br/>er kopla til søknaden
     alt Alle versjonar finst

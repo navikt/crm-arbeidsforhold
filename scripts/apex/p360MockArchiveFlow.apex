@@ -43,6 +43,8 @@ if (settings == null) {
 }
 settings.SetupOwnerId = UserInfo.getOrganizationId();
 settings.Use_Mock_Transport__c = true;
+// Without the migration marker, only P360 migration jobs are claimed and the smoke job would be held.
+settings.Migration_Completed__c = true;
 upsert settings;
 
 Access_Request__c accessRequest = new Access_Request__c();

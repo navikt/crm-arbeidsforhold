@@ -42,6 +42,8 @@ Each component has one responsibility. Actions are gated by custom permissions t
 
 Existing P360 runtime permission sets (`P360_Archive_Job_Processing`, `P360_RPC_Callout_Access` and so on) remain for the integration user and are not added to these groups.
 
+The P360 case-view component also needs org-specific access to the P360 External Credential principal on `AAREG_Admin_P360_Read`. The External Credential and principal grant are not packaged. After credentials exist, the scratch setup applies the grant with `npm run admin:scratch -- p360-principal`; other orgs follow their approved setup runbook.
+
 ## Contract
 
 ### General

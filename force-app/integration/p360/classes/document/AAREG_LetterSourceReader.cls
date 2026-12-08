@@ -132,6 +132,27 @@ public without sharing class AAREG_LetterSourceReader {
     }
 
     /**
+     * Reads the latest version of every file on an application, including saved letter PDFs, for migration.
+     *
+     * @param applicationId Application__c id.
+     * @return Latest linked file versions with title, extension and content, oldest first.
+     * @since 2026-12
+     */
+    public List<ContentVersion> migrationAttachments(Id applicationId) {
+        Set<Id> documentIds = linkedDocumentIds(applicationId);
+        if (documentIds.isEmpty()) {
+            return new List<ContentVersion>();
+        }
+        return [
+            SELECT Title, FileExtension, VersionData
+            FROM ContentVersion
+            WHERE ContentDocumentId IN :documentIds AND IsLatest = TRUE
+            WITH SYSTEM_MODE
+            ORDER BY CreatedDate ASC, Id ASC
+        ];
+    }
+
+    /**
      * Reads the ids of the latest version of every file uploaded to an application, without file content.
      *
      * @param applicationId Application__c id.
@@ -204,6 +225,7 @@ public without sharing class AAREG_LetterSourceReader {
                 Name,
                 Status__c,
                 Decision_date__c,
+                CreatedDate,
                 Process_status__c,
                 decision_description__c,
                 Letter_terms_text__c,
@@ -275,6 +297,7 @@ public without sharing class AAREG_LetterSourceReader {
                 Application__c,
                 Status__c,
                 CreatedDate,
+                LastModifiedDate,
                 lastRevisionDate__c,
                 AA_ConfirmedAgreementCancellationDate__c,
                 AccountName__c,
@@ -354,5 +377,22 @@ public without sharing class AAREG_LetterSourceReader {
             LIMIT 1
         ];
         return accessRequests.isEmpty() ? null : accessRequests[0].P360_Case_Number__c;
+    }
+
+    /**
+     * Counts the P360 archive jobs for submissions of an application. Every submission, including re-submission
+     * after a request for more information, gets its own `ApplicationDocument` job.
+     *
+     * @param applicationId Application__c id.
+     * @return Number of submissions archived or queued for archiving; `0` when P360 archiving has not been used.
+     * @since 2026-12
+     */
+    public Integer applicationSubmissionCount(Id applicationId) {
+        return [
+            SELECT COUNT()
+            FROM P360_Archive_Job__c
+            WHERE Application__c = :applicationId AND Archive_Event_Type__c = 'ApplicationDocument'
+            WITH SYSTEM_MODE
+        ];
     }
 }

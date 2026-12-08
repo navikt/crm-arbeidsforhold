@@ -87,18 +87,39 @@ jobs:
                   HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
                   REPOSITORY: ${{ github.repository }}
               run: |
-                  test "$CHANGES_RESULT" = success
+                  append_summary() {
+                    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                      printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+                    fi
+                  }
+                  if [ "$CHANGES_RESULT" != success ]; then
+                    echo "::error title=Change classification::The Salesforce change classifier did not complete successfully."
+                    append_summary "❌ **Metadata compilation:** blocked because change classification failed."
+                    exit 1
+                  fi
                   if [ "$RELEVANT" = false ]; then
-                    test "$VALIDATION_RESULT" = skipped
+                    if [ "$VALIDATION_RESULT" != skipped ]; then
+                      echo "::error title=Validation gate::Salesforce validation should be skipped when no relevant changes were found."
+                      append_summary "❌ **Metadata compilation:** the change classification and validation route disagree."
+                      exit 1
+                    fi
                     echo "No Salesforce changes; metadata compilation is not required."
+                    append_summary "⏭️ **Metadata compilation:** not required; no relevant Salesforce changes were found."
                   elif [ "$RELEVANT" = true ]; then
                     if [ "$BASE_REF" != main ] || [ "$HEAD_REPOSITORY" != "$REPOSITORY" ]; then
                       echo "::error::Salesforce changes require a same-repository PR targeting main for validation."
+                      append_summary "❌ **Metadata compilation:** blocked because the PR source or target is unsupported."
                       exit 1
                     fi
-                    test "$VALIDATION_RESULT" = success
+                    if [ "$VALIDATION_RESULT" != success ]; then
+                      echo "::error title=Validation gate::Metadata compilation is blocked by the Salesforce validation job."
+                      append_summary "❌ **Metadata compilation:** blocked by the Salesforce validation job; inspect the detailed validation report."
+                      exit 1
+                    fi
+                    append_summary "✅ **Metadata compilation:** passed in the Salesforce validation job."
                   else
                     echo "::error::Salesforce change classification is invalid."
+                    append_summary "❌ **Metadata compilation:** blocked because the change classification output is invalid."
                     exit 1
                   fi
 
@@ -112,7 +133,19 @@ jobs:
             - name: Require successful Salesforce validation gate
               env:
                   RESULT: ${{ needs.compile.result }}
-              run: test "$RESULT" = success
+              run: |
+                  if [ "$RESULT" = success ]; then
+                    echo "✅ Apex tests completed without failures in the Salesforce validation job."
+                    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                      echo "✅ **Apex tests:** passed in the Salesforce validation job." >> "$GITHUB_STEP_SUMMARY"
+                    fi
+                  else
+                    echo "::error title=Validation gate::Apex tests are blocked by the preceding Salesforce validation result: $RESULT."
+                    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                      echo "❌ **Apex tests:** blocked by the preceding Salesforce validation result (\`$RESULT\`)." >> "$GITHUB_STEP_SUMMARY"
+                    fi
+                    exit 1
+                  fi
 
     check-code-coverage:
         name: Validate 85% Code Coverage
@@ -124,4 +157,16 @@ jobs:
             - name: Require successful Salesforce validation gate
               env:
                   RESULT: ${{ needs.compile.result }}
-              run: test "$RESULT" = success
+              run: |
+                  if [ "$RESULT" = success ]; then
+                    echo "✅ Repository Apex coverage reached the required threshold."
+                    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                      echo "✅ **Code coverage:** passed the 85% repository threshold in the Salesforce validation job." >> "$GITHUB_STEP_SUMMARY"
+                    fi
+                  else
+                    echo "::error title=Validation gate::Code coverage is blocked by the preceding Salesforce validation result: $RESULT."
+                    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                      echo "❌ **Code coverage:** blocked by the preceding Salesforce validation result (\`$RESULT\`)." >> "$GITHUB_STEP_SUMMARY"
+                    fi
+                    exit 1
+                  fi

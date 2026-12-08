@@ -7,6 +7,10 @@
  */
 @IsTest
 private class AAREG_ApplicationArchiveDocumentTest {
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void newApplicationDocumentDescribesApplicantPurposesAndContacts() {
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
@@ -67,6 +71,67 @@ private class AAREG_ApplicationArchiveDocumentTest {
         System.Assert.isTrue(html.contains('<h2>Endringer i søknaden</h2><p>Ny databehandler<br>fra 1. mars</p>'));
         System.Assert.isTrue(html.contains('<p>Ingen formål er registrert.</p>'));
         System.Assert.isTrue(html.contains('<p>Ingen kontaktpersoner er registrert.</p>'));
+    }
+
+    /**
+     * Hides the main heading and configured role labels in both application letter copies.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void hiddenTitleAndContactRoleOverridesAreHonouredInBothCopies() {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideApplicationTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'application.title',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideApplicationSubmitterRole',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'contacts.role.Submitter',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            ),
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'HideApplicationNotificationRole',
+                Letter_Kind__c = 'APPLICATION',
+                Element_Key__c = 'contacts.role.NotificationContact',
+                Visibility__c = 'Hidden',
+                Is_Active__c = true
+            )
+        };
+        RelatedContact__c submitter = contact();
+        RelatedContact__c notificationContact = contact();
+        notificationContact.Name = 'Nina Varslingskontakt';
+        notificationContact.Role__c = 'NotificationContact';
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            P360_HtmlDocument letter = AAREG_ApplicationArchiveDocument.render(
+                new AAREG_LetterLayout(AAREG_LetterDocuments.Kind.APPLICATION, AAREG_LetterLayout.CHANNEL_P360),
+                application(false),
+                new List<ApplicationBasisCode__c>(),
+                new List<RelatedContact__c>{ submitter, notificationContact }
+            );
+            String archiveHtml = letter.render();
+            String customerHtml = letter.renderCustomerCopy(null);
+            System.Test.stopTest();
+
+            for (String html : new List<String>{ archiveHtml, customerHtml }) {
+                System.Assert.isFalse(html.contains('<h1>'));
+                System.Assert.isTrue(
+                    html.contains('<title>Søknad om tilgang til arbeidsgiver- og arbeidstakerregisteret</title>')
+                );
+                System.Assert.isFalse(html.contains('<td>Innsender</td>'));
+                System.Assert.isFalse(html.contains('<td>Varslingskontakt</td>'));
+                System.Assert.isTrue(html.contains('Ola Testkontakt'));
+                System.Assert.isTrue(html.contains('Nina Varslingskontakt'));
+            }
+        }
     }
 
     @IsTest

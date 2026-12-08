@@ -11,6 +11,10 @@ private class AAREG_LetterPdfControllerTest {
     private static final String ARCHIVE_NOTE = 'for oversendelse til arkivet';
     private static final String TERMINATION_TITLE = 'Avslutning av avtale om tilgang til Arbeidsgiver- og arbeidstakerregisteret';
 
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
+
     @IsTest
     static void decisionPageShowsTheArchivedLetterWithALinkedLogo() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
@@ -34,6 +38,42 @@ private class AAREG_LetterPdfControllerTest {
             'The PDF renderer cannot show embedded images, so the page links the logo resource.'
         );
         System.Assert.isFalse(html.contains('data:image'), 'The page does not embed the logo.');
+    }
+
+    /**
+     * Verifies that a customer-only decision title override does not change the P360 letter.
+     *
+     * @since 2026-12-07
+     */
+    @IsTest
+    static void customerDecisionTitleOverrideIsScopedToCustomerCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'CustomerDecisionTitle',
+                Letter_Kind__c = 'DECISION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Element_Key__c = 'decision.title',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Kundetilpasset vedtakstittel'
+            )
+        };
+        Application__c application = givenApplication();
+        Application_Decision__c decision = new Application_Decision__c(
+            Application__c = application.Id,
+            Process_status__c = 'Completed',
+            Decision_date__c = Date.newInstance(2026, 2, 10),
+            Decision_description__c = 'Tilgang er innvilget.'
+        );
+        insert as system decision;
+
+        String customerHtml = openPage(AAREG_LetterDocuments.Kind.DECISION, decision.Id);
+        String p360Html = AAREG_LetterDocuments.build(AAREG_LetterDocuments.Kind.DECISION, decision.Id)
+            .document.render();
+
+        System.Assert.isTrue(customerHtml.contains('<h1>Kundetilpasset vedtakstittel</h1>'));
+        System.Assert.isTrue(p360Html.contains('<h1>' + DECISION_TITLE + '</h1>'));
     }
 
     /**

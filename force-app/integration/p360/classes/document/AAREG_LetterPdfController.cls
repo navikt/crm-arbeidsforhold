@@ -107,7 +107,11 @@ public with sharing class AAREG_LetterPdfController {
                 return unavailable();
             }
         }
-        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(letterKind, recordId);
+        AAREG_LetterDocuments.Letter letter = AAREG_LetterDocuments.build(
+            letterKind,
+            recordId,
+            new AAREG_LetterDocuments.Options(AAREG_LetterLayout.CHANNEL_CUSTOMER)
+        );
         if (letter == null) {
             return unavailable();
         }

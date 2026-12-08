@@ -360,9 +360,11 @@ async function installPackageVersions(plan, targetOrg, packageKey, run) {
     if (!Array.isArray(plan) || plan.length === 0 || !targetOrg || typeof run !== 'function') {
         throw new Error('A package plan, target org and command runner are required.');
     }
-    for (const entry of plan) {
+    for (const [index, entry] of plan.entries()) {
+        process.stdout.write(`[${index + 1}/${plan.length}] Installing ${entry.name} ${entry.versionId}...\n`);
         try {
             await run(installArguments(entry, targetOrg, packageKey));
+            process.stdout.write(`[${index + 1}/${plan.length}] Installed ${entry.name}.\n`);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             throw new Error(
@@ -531,6 +533,14 @@ function coverageDiagnostics(output, secrets = diagnosticSecrets()) {
 
 function commandRunner(args, packageKey = '', { quiet = false } = {}) {
     return new Promise((resolve, reject) => {
+        const started = Date.now();
+        const heartbeat = !quiet
+            ? setInterval(() => {
+                  process.stdout.write(
+                      `Salesforce package command is still running (${Math.floor((Date.now() - started) / 1000)}s).\n`
+                  );
+              }, 30000)
+            : null;
         const child = spawn('sf', args, { stdio: ['ignore', 'pipe', 'pipe'] });
         let stdout = '';
         let stderr = '';
@@ -542,8 +552,12 @@ function commandRunner(args, packageKey = '', { quiet = false } = {}) {
         child.stderr.on('data', (chunk) => {
             stderr += chunk;
         });
-        child.on('error', reject);
+        child.on('error', (error) => {
+            if (heartbeat) clearInterval(heartbeat);
+            reject(error);
+        });
         child.on('close', (status) => {
+            if (heartbeat) clearInterval(heartbeat);
             const redact = (value) => (packageKey ? value.replaceAll(packageKey, '[REDACTED]') : value);
             if (stdout && (!quiet || status !== 0)) process.stdout.write(redact(stdout));
             if (stderr) process.stderr.write(redact(stderr));

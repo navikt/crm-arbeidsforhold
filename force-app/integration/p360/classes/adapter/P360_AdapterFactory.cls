@@ -27,12 +27,14 @@ public with sharing class P360_AdapterFactory {
      * @throws P360_ConfigException When the configured RPC client class is missing or has the wrong type.
      */
     public P360_AdapterFactory() {
-        this(resolveDefaultAdapter());
-    }
-
-    private P360_AdapterFactory(P360_IArchiveAdapter archiveAdapter) {
-        this.rpcClient = null;
-        this.archiveAdapter = archiveAdapter;
+        P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
+        if (settings != null && settings.Use_Mock_Transport__c == true) {
+            this.rpcClient = null;
+            this.archiveAdapter = new P360_StubArchiveAdapter();
+        } else {
+            this.rpcClient = resolveRpcClient(settings);
+            this.archiveAdapter = new P360_ArchiveAdapter(this.rpcClient);
+        }
     }
 
     /**
@@ -44,16 +46,25 @@ public with sharing class P360_AdapterFactory {
         return archiveAdapter;
     }
 
-    private static P360_IArchiveAdapter resolveDefaultAdapter() {
-        P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
-        if (settings != null && settings.Use_Mock_Transport__c == true) {
-            return new P360_StubArchiveAdapter();
+    /**
+     * Returns the RPC client selected by org defaults.
+     *
+     * @return Configured RPC client.
+     * @throws P360_ConfigException When mock transport is enabled or the configured client class is invalid.
+     */
+    public P360_IRpcClient createRpcClient() {
+        if (rpcClient == null) {
+            throw new P360_ConfigException('The P360 mock transport does not provide a live RPC client.');
         }
+        return rpcClient;
+    }
+
+    private static P360_IRpcClient resolveRpcClient(P360_Integration_Setting__c settings) {
         String configuredClass = settings == null ? null : settings.Rpc_Client_Class__c;
         if (String.isBlank(configuredClass)) {
-            return new P360_ArchiveAdapter(new P360_RpcClient());
+            return new P360_RpcClient();
         }
-        return new P360_ArchiveAdapter(instantiateRpcClient(configuredClass.trim()));
+        return instantiateRpcClient(configuredClass.trim());
     }
 
     private static P360_IRpcClient instantiateRpcClient(String className) {

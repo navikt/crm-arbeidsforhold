@@ -13,9 +13,21 @@
  */
 @IsTest
 private class P360_ArchiveEndToEndTest {
+    /**
+     * These tests cover archiving after the P360 migration, so the migration is marked as completed.
+     */
+    @TestSetup
+    static void markMigrationCompleted() {
+        P360_TestDataFactory.setMigrationCompleted(true);
+    }
+
     private static final String NAMED_CREDENTIAL = 'P360AaregIntegrationTest';
     private static final String FAKE_NATIONAL_ID = '01017012345';
     private static final String CASEWORKER_NAV_IDENT = 'X999001';
+
+    static {
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>();
+    }
 
     /**
      * When P360 answers normally, the application gets a P360 case, the document is filed in it,
@@ -470,7 +482,8 @@ private class P360_ArchiveEndToEndTest {
 
     private static void configureP360Transport(Boolean sendFlatBody) {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
-        insert as system new P360_Integration_Setting__c(
+        upsert as system new P360_Integration_Setting__c(
+            Id = P360_Integration_Setting__c.getOrgDefaults().Id,
             SetupOwnerId = UserInfo.getOrganizationId(),
             Named_Credential_Name__c = NAMED_CREDENTIAL,
             Send_Flat_Body__c = sendFlatBody

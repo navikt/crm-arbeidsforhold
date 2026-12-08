@@ -1,0 +1,144 @@
+<template>
+    <lightning-card title="P360-sak" icon-name="standard:case">
+        <lightning-button
+            slot="actions"
+            label="Oppdater"
+            icon-name="utility:refresh"
+            onclick={handleRefresh}
+            disabled={loading}
+        ></lightning-button>
+        <div class="slds-var-p-horizontal_medium">
+            <template lwc:if={loading}>
+                <div class="slds-is-relative slds-var-p-vertical_large">
+                    <lightning-spinner alternative-text="Hentar P360-saka" size="small"></lightning-spinner>
+                </div>
+            </template>
+            <template lwc:elseif={accessDenied}>
+                <p data-id="access-denied" class="slds-text-color_weak">{error}</p>
+            </template>
+            <template lwc:elseif={failed}>
+                <div data-id="error" class="slds-notify slds-notify_alert slds-alert_error" role="alert">{error}</div>
+            </template>
+            <template lwc:elseif={view}>
+                <template lwc:if={isFallback}>
+                    <div data-id="fallback" class="slds-notify slds-notify_alert slds-alert_warning" role="status">
+                        {view.fallbackReason}&nbsp;Sist endra
+                        <lightning-formatted-date-time
+                            value={view.storedAt}
+                            year="numeric"
+                            month="2-digit"
+                            day="2-digit"
+                            hour="2-digit"
+                            minute="2-digit"
+                        ></lightning-formatted-date-time
+                        >.
+                    </div>
+                </template>
+                <dl class="slds-list_horizontal slds-wrap slds-var-m-vertical_small" data-id="case">
+                    <dt class="slds-item_label slds-text-color_weak">Saksnummer</dt>
+                    <dd class="slds-item_detail">
+                        <template lwc:if={view.url}>
+                            <a href={view.url} target="_blank" rel="noopener noreferrer">{view.caseNumber}</a>
+                        </template>
+                        <template lwc:else>{view.caseNumber}</template>
+                    </dd>
+                    <dt class="slds-item_label slds-text-color_weak">Tittel</dt>
+                    <dd class="slds-item_detail">{view.title}</dd>
+                    <dt class="slds-item_label slds-text-color_weak">Status</dt>
+                    <dd class="slds-item_detail">{view.status}</dd>
+                    <dt class="slds-item_label slds-text-color_weak">Ansvarleg</dt>
+                    <dd class="slds-item_detail">{view.responsiblePersonName}</dd>
+                    <dt class="slds-item_label slds-text-color_weak">Ekstern ref.</dt>
+                    <dd class="slds-item_detail">{view.externalReference}</dd>
+                    <dt class="slds-item_label slds-text-color_weak">Oppretta</dt>
+                    <dd class="slds-item_detail">
+                        <lightning-formatted-date-time value={view.createdDate}></lightning-formatted-date-time>
+                    </dd>
+                    <dt class="slds-item_label slds-text-color_weak">Sist endra</dt>
+                    <dd class="slds-item_detail">
+                        <lightning-formatted-date-time value={view.lastChangedDate}></lightning-formatted-date-time>
+                    </dd>
+                </dl>
+
+                <template lwc:if={downloadError}>
+                    <div data-id="download-error" class="slds-notify slds-notify_alert slds-alert_error" role="alert">
+                        {downloadError}
+                    </div>
+                </template>
+
+                <h3 class="slds-text-heading_small slds-var-m-top_medium">Dokument</h3>
+                <template lwc:if={hasDocuments}>
+                    <ul class="slds-has-dividers_bottom-space" data-id="documents">
+                        <template for:each={documents} for:item="document">
+                            <li key={document.key} class="slds-item">
+                                <div class="slds-grid slds-gutters_x-small slds-wrap">
+                                    <div class="slds-col">
+                                        <template lwc:if={document.url}>
+                                            <a href={document.url} target="_blank" rel="noopener noreferrer"
+                                                >{document.documentNumber}</a
+                                            >
+                                        </template>
+                                        <template lwc:else>{document.documentNumber}</template>
+                                        &nbsp;<strong>{document.title}</strong>
+                                    </div>
+                                    <div class="slds-col slds-no-flex">
+                                        <span class={document.originClass} data-id="origin">{document.origin}</span>
+                                    </div>
+                                </div>
+                                <p class="slds-text-body_small slds-text-color_weak">
+                                    {document.direction} · {document.category} · {document.status} ·
+                                    <lightning-formatted-date-time
+                                        data-id="document-date"
+                                        value={document.documentDate}
+                                        time-zone="UTC"
+                                    ></lightning-formatted-date-time>
+                                </p>
+                                <template lwc:if={document.contactsText}>
+                                    <p class="slds-text-body_small">{document.contactsText}</p>
+                                </template>
+                                <ul class="slds-var-m-left_medium">
+                                    <template for:each={document.files} for:item="file">
+                                        <li key={file.key} class="slds-text-body_small" data-id="file">
+                                            <lightning-icon
+                                                icon-name="doctype:attachment"
+                                                size="xx-small"
+                                            ></lightning-icon>
+                                            &nbsp;{file.title} ({file.format} {file.versionText}, {file.relationType})
+                                            <template lwc:if={file.canDownload}>
+                                                <lightning-button-icon
+                                                    icon-name="utility:download"
+                                                    variant="bare"
+                                                    alternative-text={file.downloadLabel}
+                                                    title={file.downloadLabel}
+                                                    data-document-number={document.documentNumber}
+                                                    data-recno={file.recno}
+                                                    disabled={file.isDownloading}
+                                                    onclick={handleDownload}
+                                                ></lightning-button-icon>
+                                            </template>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </li>
+                        </template>
+                    </ul>
+                </template>
+                <template lwc:else>
+                    <p class="slds-text-color_weak">Ingen dokument.</p>
+                </template>
+
+                <template lwc:if={hasJobs}>
+                    <h3 class="slds-text-heading_small slds-var-m-top_medium">Arkiveringsjobbar</h3>
+                    <ul data-id="jobs">
+                        <template for:each={jobs} for:item="job">
+                            <li key={job.key} class="slds-text-body_small">
+                                {job.name} · {job.eventType} · {job.status}
+                                <template lwc:if={job.lastErrorCode}> · {job.lastErrorCode}</template>
+                            </li>
+                        </template>
+                    </ul>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>
