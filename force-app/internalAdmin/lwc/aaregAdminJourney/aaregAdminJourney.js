@@ -231,9 +231,14 @@ export default class AaregAdminJourney extends LightningElement {
     }
 
     loadAccessRequest(accessRequestId) {
-        return this.loadJourney(async () => {
-            this.accessRequestJourneyEnabled = await isAccessRequestJourneyEnabled().catch(() => false);
-            return this.accessRequestJourneyEnabled ? getAccessRequestJourney({ accessRequestId }) : null;
+        this.accessRequestJourneyEnabled = undefined;
+        return this.loadJourney(async (version) => {
+            const enabled = await isAccessRequestJourneyEnabled().catch(() => false);
+            if (version !== this.requestVersion) {
+                return null;
+            }
+            this.accessRequestJourneyEnabled = enabled;
+            return enabled ? getAccessRequestJourney({ accessRequestId }) : null;
         });
     }
 
@@ -254,7 +259,7 @@ export default class AaregAdminJourney extends LightningElement {
         this.selectedSource = 'ALL';
         this.selectedPhase = 'ALL';
         try {
-            const journey = await fetchJourney();
+            const journey = await fetchJourney(version);
             if (version !== this.requestVersion || journey === null) {
                 return;
             }
