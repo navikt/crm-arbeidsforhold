@@ -1,0 +1,77 @@
+import { createElement } from 'lwc';
+import Center from 'c/aaregAdminP360Center';
+import getCenter from '@salesforce/apex/AAREG_AdminP360CenterController.getCenter';
+import getArchiveJobs from '@salesforce/apex/AAREG_AdminP360CenterController.getArchiveJobs';
+import ping from '@salesforce/apex/AAREG_AdminP360CenterController.ping';
+
+jest.mock('@salesforce/apex/AAREG_AdminP360CenterController.getCenter', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminP360CenterController.getArchiveJobs', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminP360CenterController.ping', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function mount(data) {
+    getCenter.mockResolvedValue(data);
+    const element = createElement('c-aareg-admin-p360-center', { is: Center });
+    document.body.appendChild(element);
+    return element.shadowRoot;
+}
+
+describe('P360 centre', () => {
+    afterEach(() => {
+        document.body.replaceChildren();
+        jest.resetAllMocks();
+    });
+
+    it('shows nothing and requests no jobs with the centre off', async () => {
+        const root = mount({ enabled: false, canPing: true });
+        await flush();
+        expect(root.querySelector('lightning-card')).toBeNull();
+        expect(getArchiveJobs).not.toHaveBeenCalled();
+    });
+
+    it('shows support the overview and filters jobs without offering operations', async () => {
+        const root = mount({
+            enabled: true,
+            jobsAvailable: true,
+            codeTableAvailable: true,
+            settings: [{ key: 'mock', label: 'Mock-transport', value: 'På', explanation: 'Simulerer svar.' }],
+            jobs: [],
+            statusCounts: [{ status: 'Failed', live: 3, migration: 1 }],
+            stoppedChains: [{ id: 'stop', name: 'Jobb 1', lastErrorCode: 'P360_ContractException' }],
+            codeTableRows: [{ key: 'one', tableName: 'CaseType', code: 'ABC' }],
+            nextSequenceKey: '2026-01-01|chain|1'
+        });
+        await flush();
+        expect(root.textContent).toContain('Simulerer svar.');
+        expect(root.textContent).toContain('P360_ContractException');
+        expect(root.textContent).toContain('2026-01-01|chain|1');
+        expect(root.textContent).toContain('CaseType');
+        expect(root.querySelector('lightning-button')).toBeNull();
+
+        getArchiveJobs.mockResolvedValue([{ id: 'failed', name: 'Jobb 2', status: 'Failed' }]);
+        root.querySelector('lightning-combobox').dispatchEvent(
+            new CustomEvent('change', { detail: { value: 'Failed' } })
+        );
+        await flush();
+        expect(getArchiveJobs).toHaveBeenCalledWith({ status: 'Failed' });
+        expect(root.textContent).toContain('Jobb 2');
+    });
+
+    it('lets an authorised viewer request Ping and reports only the outcome', async () => {
+        const root = mount({ enabled: true, canPing: true });
+        ping.mockResolvedValue({ successful: false, outcome: 'HTTP_ERROR', statusCode: 503 });
+        await flush();
+        root.querySelector('lightning-button').click();
+        await flush();
+        expect(ping).toHaveBeenCalledTimes(1);
+        expect(root.querySelector('[role="status"]').textContent).toContain('HTTP_ERROR');
+        expect(root.querySelector('[role="status"]').textContent).toContain('503');
+    });
+});
