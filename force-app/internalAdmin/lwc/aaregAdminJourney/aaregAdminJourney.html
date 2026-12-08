@@ -76,6 +76,16 @@
                 <template lwc:else>
                     <p class="slds-text-color_weak">Ingen hendingar passar filtreringa.</p>
                 </template>
+                <template for:each={continuationButtons} for:item="button">
+                    <lightning-button
+                        key={button.source}
+                        class="slds-m-right_x-small slds-m-bottom_x-small"
+                        data-source={button.source}
+                        label={button.label}
+                        disabled={button.loading}
+                        onclick={loadMore}
+                    ></lightning-button>
+                </template>
                 <template for:each={missingSteps} for:item="missing">
                     <p key={missing.step} class="slds-text-color_weak slds-m-top_x-small">{missing.text}</p>
                 </template>

@@ -309,4 +309,20 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <shortDescription>Refresh organizations</shortDescription>
         <value>Refresh organizations</value>
     </labels>
+    <labels>
+        <fullName>AAREG_AdminJourney_LoadMore</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Load more timeline events</shortDescription>
+        <value>Load more: {0}</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminJourney_InvalidContinuation</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Invalid timeline continuation cursor</shortDescription>
+        <value>Invalid timeline continuation cursor.</value>
+    </labels>
 </CustomLabels>

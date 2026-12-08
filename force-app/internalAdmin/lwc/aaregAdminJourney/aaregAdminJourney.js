@@ -1,6 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import getJourney from '@salesforce/apex/AAREG_AdminJourneyController.getJourney';
 import getAccessRequestJourney from '@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney';
+import getMoreAccessRequestJourneyEvents from '@salesforce/apex/AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents';
+import loadMoreLabel from '@salesforce/label/c.AAREG_AdminJourney_LoadMore';
 
 const SOURCE_LABEL = {
     Access_Request__c: 'Tilgangsførespurnad',
@@ -50,8 +52,20 @@ const PHASE_BY_SOURCE = {
 
 const ALL_OPTION = { label: 'Alle', value: 'ALL' };
 const PHASE_ORDER = ['DRAFT', 'SUBMISSION', 'CASE_HANDLING', 'DECISION', 'AGREEMENT', 'ARCHIVE', 'INTEGRATION'];
+const PHASE_RANK = {
+    DRAFT: 1,
+    SUBMISSION: 2,
+    CASE_HANDLING: 3,
+    DECISION: 4,
+    AGREEMENT: 5,
+    ARCHIVE: 6,
+    INTEGRATION: 7
+};
 
 function getPhase(entry) {
+    if (entry.phase) {
+        return entry.phase;
+    }
     if (entry.source === 'Application__c') {
         if (entry.title === 'Sendt inn') {
             return 'SUBMISSION';
@@ -73,6 +87,8 @@ export default class AaregAdminJourney extends LightningElement {
     requestVersion = 0;
     journey;
     entries = [];
+    continuations = [];
+    loadingSources = [];
     error;
     loading = false;
     selectedSource = 'ALL';
@@ -142,6 +158,14 @@ export default class AaregAdminJourney extends LightningElement {
         return this.timelineEntries.length > 0;
     }
 
+    get continuationButtons() {
+        return this.continuations.map((continuation) => ({
+            ...continuation,
+            label: loadMoreLabel.replace('{0}', SOURCE_LABEL[continuation.source] ?? continuation.source),
+            loading: this.loadingSources.includes(continuation.source)
+        }));
+    }
+
     get timelineEntries() {
         return this.entries.filter(
             (entry) =>
@@ -208,6 +232,8 @@ export default class AaregAdminJourney extends LightningElement {
         this.requestVersion += 1;
         this.journey = undefined;
         this.entries = [];
+        this.continuations = [];
+        this.loadingSources = [];
         this.loading = false;
         this.error = undefined;
     }
@@ -224,20 +250,8 @@ export default class AaregAdminJourney extends LightningElement {
                 return;
             }
             this.journey = journey;
-            this.entries = (journey.entries ?? []).map((entry, index) => {
-                const phase = getPhase(entry);
-                return {
-                    ...entry,
-                    key: `${index}-${entry.recordId}`,
-                    sourceLabel: SOURCE_LABEL[entry.source] ?? entry.source,
-                    phase,
-                    phaseLabel: PHASE_LABEL[phase],
-                    url:
-                        entry.source === 'ContentDocument'
-                            ? `/lightning/r/ContentDocument/${entry.recordId}/view`
-                            : `/lightning/r/${entry.recordId}/view`
-                };
-            });
+            this.entries = this.mapEntries(journey.entries ?? []);
+            this.continuations = journey.continuations ?? [];
         } catch (error) {
             if (version === this.requestVersion) {
                 this.journey = undefined;
@@ -249,6 +263,86 @@ export default class AaregAdminJourney extends LightningElement {
                 this.loading = false;
             }
         }
+    }
+
+    mapEntries(entries) {
+        return entries.map((entry) => {
+            const phase = getPhase(entry);
+            const eventId =
+                entry.source === 'ContentDocument'
+                    ? entry.recordId
+                    : entry.title === 'Saksbehandlar endra'
+                      ? `${entry.recordId}-${entry.timestamp}`
+                      : (entry.sourceRecordId ?? `${entry.recordId}-${entry.title}-${entry.timestamp}`);
+            return {
+                ...entry,
+                key: `${entry.source}-${eventId}`,
+                eventKey: `${entry.source}-${eventId}`,
+                sourceLabel: SOURCE_LABEL[entry.source] ?? entry.source,
+                phase,
+                phaseLabel: PHASE_LABEL[phase] ?? phase,
+                url:
+                    entry.source === 'ContentDocument'
+                        ? `/lightning/r/ContentDocument/${entry.recordId}/view`
+                        : `/lightning/r/${entry.recordId}/view`
+            };
+        });
+    }
+
+    async loadMore(event) {
+        const source = event.currentTarget.dataset.source;
+        const continuation = this.continuations.find((item) => item.source === source);
+        const accessRequestId = this.journey?.accessRequestId;
+        const version = this.requestVersion;
+        if (!continuation || !accessRequestId || this.loadingSources.includes(source)) {
+            return;
+        }
+
+        this.loadingSources = [...this.loadingSources, source];
+        this.error = undefined;
+        try {
+            const page = await getMoreAccessRequestJourneyEvents({
+                accessRequestId,
+                source,
+                afterTimestamp: continuation.afterTimestamp,
+                afterRecordId: continuation.afterRecordId
+            });
+            if (version !== this.requestVersion) {
+                return;
+            }
+            this.mergeEntries(page.entries ?? []);
+            this.continuations = [
+                ...this.continuations.filter((item) => item.source !== source),
+                ...(page.continuations ?? [])
+            ];
+            this.journey = {
+                ...this.journey,
+                continuations: this.continuations,
+                missingSteps: [...new Set([...(this.journey.missingSteps ?? []), ...(page.missingSteps ?? [])])],
+                notes: [...new Set([...(this.journey.notes ?? []), ...(page.notes ?? [])])]
+            };
+        } catch (error) {
+            if (version === this.requestVersion) {
+                this.error = error?.body?.message ?? error?.message ?? 'Ukjend feil';
+            }
+        } finally {
+            if (version === this.requestVersion) {
+                this.loadingSources = this.loadingSources.filter((item) => item !== source);
+            }
+        }
+    }
+
+    mergeEntries(entries) {
+        const merged = new Map(this.entries.map((entry) => [entry.eventKey, entry]));
+        for (const entry of this.mapEntries(entries)) {
+            const existing = merged.get(entry.eventKey);
+            if (!existing || (PHASE_RANK[entry.phase] ?? 0) > (PHASE_RANK[existing.phase] ?? 0)) {
+                merged.set(entry.eventKey, entry);
+            }
+        }
+        this.entries = [...merged.values()].sort(
+            (left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime()
+        );
     }
 
     get hiddenText() {

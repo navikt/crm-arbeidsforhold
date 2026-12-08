@@ -183,6 +183,388 @@ private with sharing class AAREG_AdminJourneyControllerTest {
     }
 
     /**
+     * One document linked to both the application and its request appears once in the draft phase.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void normalUploadLinkedToBothParentsAppearsOnce() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        ContentVersion version = new ContentVersion(
+            Title = 'Synthetic draft file',
+            PathOnClient = 'draft-file.txt',
+            VersionData = Blob.valueOf('Synthetic test content'),
+            FirstPublishLocationId = application.Id
+        );
+        insert as system version;
+        ContentVersion savedVersion = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :version.Id];
+        insert as system new ContentDocumentLink(
+            LinkedEntityId = application.Access_Request__c,
+            ContentDocumentId = savedVersion.ContentDocumentId,
+            ShareType = 'I'
+        );
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        Integer matchingFiles = 0;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'ContentDocument' && entry.recordId == savedVersion.ContentDocumentId) {
+                matchingFiles++;
+                System.Assert.areEqual('DRAFT', entry.phase, 'Application uploads belong to the draft phase');
+            }
+        }
+        System.Assert.areEqual(1, matchingFiles, 'The same upload linked to two parents appears once');
+    }
+
+    /**
+     * Agreement-linked documents retain the agreement phase in the Access Request journey.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void agreementLinkedDocumentUsesAgreementPhase() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
+        insert as system agreement;
+        ContentVersion version = new ContentVersion(
+            Title = 'Synthetic agreement file',
+            PathOnClient = 'agreement-file.txt',
+            VersionData = Blob.valueOf('Synthetic test content'),
+            FirstPublishLocationId = agreement.Id
+        );
+        insert as system version;
+        ContentVersion savedVersion = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :version.Id];
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        AAREG_AdminJourneyController.Entry fileEntry;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'ContentDocument' && entry.recordId == savedVersion.ContentDocumentId) {
+                fileEntry = entry;
+            }
+        }
+        System.Assert.isNotNull(fileEntry, 'The agreement-linked file must be included');
+        System.Assert.areEqual('AGREEMENT', fileEntry.phase, 'The file must retain its parent phase');
+    }
+
+    /**
+     * Field history records the structured outcome when an agreement revision ends.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void agreementRevisionOutcomeAppearsInJourneyHistory() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
+        insert as system agreement;
+        update as system new Agreement__c(Id = agreement.Id, LastRevisionOutcome__c = 'Continued');
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        Boolean outcomeIncluded = false;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            outcomeIncluded =
+                outcomeIncluded ||
+                (entry.source == 'Agreement__History' &&
+                entry.detail != null &&
+                entry.detail.contains('Continued'));
+        }
+        System.Assert.isTrue(outcomeIncluded, 'The timeline must show the structured revision outcome');
+    }
+
+    /**
+     * Expected steps are not reported as missing while their event sources are truncated.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void truncatedSourcesDoNotReportDecisionsAgreementsOrArchivesAsMissing() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        List<Application__c> applications = new List<Application__c>();
+        for (Integer index = 0; index < 4; index++) {
+            applications.add(
+                new Application__c(Access_Request__c = accessRequest.Id, ApplicationSubmittedDate__c = System.today())
+            );
+        }
+        insert as system applications;
+        Application__c decisionBeyondPage = applications[1];
+        Application__c agreementBeyondPage = applications[2];
+        Application__c archiveBeyondPage = applications[3];
+
+        List<Application_Decision__c> decisions = new List<Application_Decision__c>();
+        decisions.add(new Application_Decision__c(Application__c = agreementBeyondPage.Id));
+        for (Integer index = 0; index < 99; index++) {
+            decisions.add(new Application_Decision__c(Application__c = applications[0].Id));
+        }
+        decisions.add(new Application_Decision__c(Application__c = decisionBeyondPage.Id));
+        insert as system decisions;
+        insert as system new Application_Decision_Details__c(
+            Application_Decision__c = decisions[0].Id,
+            Approved__c = true,
+            Purpose__c = 'Kontroll av førerkort',
+            Processing_Basis__c = 'Behandlingsgrunnlag',
+            Legal_Basis__c = 'Lov om test § 1',
+            API_Access__c = true,
+            Online_Access__c = true,
+            Extraction_Access__c = false
+        );
+
+        List<Agreement__c> agreements = new List<Agreement__c>();
+        for (Integer index = 0; index < 100; index++) {
+            agreements.add(new Agreement__c(Application__c = applications[0].Id, Status__c = 'Active'));
+        }
+        agreements.add(new Agreement__c(Application__c = agreementBeyondPage.Id, Status__c = 'Active'));
+        insert as system agreements;
+
+        List<P360_Archive_Job__c> jobs = new List<P360_Archive_Job__c>();
+        for (Integer index = 0; index < 100; index++) {
+            jobs.add(
+                new P360_Archive_Job__c(
+                    Idempotency_Key__c = 'journey-truncated-' + index,
+                    Status__c = 'Failed',
+                    Archive_Event_Type__c = 'ApplicationDocument',
+                    Application__c = applications[0].Id,
+                    Access_Request__c = accessRequest.Id,
+                    Attempt_Count__c = 1
+                )
+            );
+        }
+        jobs.add(
+            new P360_Archive_Job__c(
+                Idempotency_Key__c = 'journey-truncated-archive',
+                Status__c = 'Succeeded',
+                Archive_Event_Type__c = 'ApplicationDocument',
+                Application__c = archiveBeyondPage.Id,
+                Access_Request__c = accessRequest.Id,
+                Attempt_Count__c = 1
+            )
+        );
+        insert as system jobs;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.isFalse(
+            journey.missingSteps.contains(decisionBeyondPage.Name + ': Vedtak'),
+            'A decision beyond the first page must not be reported as missing'
+        );
+        System.Assert.isFalse(
+            journey.missingSteps.contains(agreementBeyondPage.Name + ': Avtale'),
+            'An agreement beyond the first page must not be reported as missing'
+        );
+        System.Assert.isFalse(
+            journey.missingSteps.contains(archiveBeyondPage.Name + ': Arkivert i P360'),
+            'A successful archive job beyond the first page must not be reported as missing'
+        );
+    }
+
+    /**
+     * A source continuation returns its next bounded page and then signals completion.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void nextSourcePageReturnsRemainingTasks() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        List<Task> tasks = new List<Task>();
+        for (Integer index = 0; index < 101; index++) {
+            tasks.add(
+                new Task(
+                    WhatId = application.Id,
+                    Subject = 'Timeline page task',
+                    Status = 'Not Started',
+                    Priority = 'Normal'
+                )
+            );
+        }
+        insert as system tasks;
+
+        AAREG_AdminJourneyController.Journey firstPage;
+        System.runAs(admin) {
+            System.Test.startTest();
+            firstPage = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        AAREG_AdminJourneyController.SourceContinuation continuation;
+        Integer firstPageTasks = 0;
+        for (AAREG_AdminJourneyController.Entry entry : firstPage.entries) {
+            if (entry.source == 'Task') {
+                firstPageTasks++;
+            }
+        }
+        for (AAREG_AdminJourneyController.SourceContinuation page : firstPage.continuations) {
+            if (page.source == 'Task') {
+                continuation = page;
+            }
+        }
+        System.Assert.areEqual(100, firstPageTasks, 'The first page is bounded to 100 tasks');
+        System.Assert.isNotNull(continuation, 'The truncated source must return a continuation');
+
+        AAREG_AdminJourneyController.Journey nextPage;
+        System.runAs(admin) {
+            System.Test.startTest();
+            nextPage = AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents(
+                application.Access_Request__c,
+                continuation.source,
+                continuation.afterTimestamp,
+                continuation.afterRecordId
+            );
+            System.Test.stopTest();
+        }
+
+        Integer nextPageTasks = 0;
+        for (AAREG_AdminJourneyController.Entry entry : nextPage.entries) {
+            if (entry.source == 'Task') {
+                nextPageTasks++;
+            }
+        }
+        System.Assert.areEqual(1, nextPageTasks, 'The next page returns the remaining task');
+        for (AAREG_AdminJourneyController.SourceContinuation page : nextPage.continuations) {
+            System.Assert.areNotEqual('Task', page.source, 'The task continuation is removed when exhausted');
+        }
+    }
+
+    /**
+     * Generated application lifecycle events stay within the 100-event source page limit.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void applicationLifecycleEventsRespectPerSourcePageLimit() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        List<Application__c> applications = new List<Application__c>();
+        for (Integer index = 0; index < 21; index++) {
+            applications.add(
+                new Application__c(
+                    Access_Request__c = accessRequest.Id,
+                    ApplicationSubmittedDate__c = System.today(),
+                    DecisionDate__c = System.today(),
+                    AA_ApplicationArchivedDate__c = System.now(),
+                    AA_DecisionArchivedDate__c = System.now()
+                )
+            );
+        }
+        insert as system applications;
+
+        AAREG_AdminJourneyController.Journey firstPage;
+        System.runAs(admin) {
+            System.Test.startTest();
+            firstPage = AAREG_AdminJourneyController.getAccessRequestJourney(accessRequest.Id);
+            System.Test.stopTest();
+        }
+        Integer firstPageApplicationEvents = 0;
+        AAREG_AdminJourneyController.SourceContinuation continuation;
+        for (AAREG_AdminJourneyController.Entry entry : firstPage.entries) {
+            if (entry.source == 'Application__c') {
+                firstPageApplicationEvents++;
+            }
+        }
+        for (AAREG_AdminJourneyController.SourceContinuation page : firstPage.continuations) {
+            if (page.source == 'Application__c') {
+                continuation = page;
+            }
+        }
+
+        System.Assert.areEqual(100, firstPageApplicationEvents, 'No application page may exceed 100 events');
+        System.Assert.isNotNull(continuation, 'Remaining application events must have a continuation');
+
+        AAREG_AdminJourneyController.Journey nextPage;
+        System.runAs(admin) {
+            System.Test.startTest();
+            nextPage = AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents(
+                accessRequest.Id,
+                continuation.source,
+                continuation.afterTimestamp,
+                continuation.afterRecordId
+            );
+            System.Test.stopTest();
+        }
+        Integer nextPageApplicationEvents = 0;
+        for (AAREG_AdminJourneyController.Entry entry : nextPage.entries) {
+            if (entry.source == 'Application__c') {
+                nextPageApplicationEvents++;
+            }
+        }
+        System.Assert.areEqual(
+            5,
+            nextPageApplicationEvents,
+            'The next application page returns remaining lifecycle events'
+        );
+        for (AAREG_AdminJourneyController.SourceContinuation page : nextPage.continuations) {
+            System.Assert.areNotEqual('Application__c', page.source, 'The exhausted application source is removed');
+        }
+    }
+
+    /**
+     * Related activity remains in scope when its application is beyond the first application page.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void relatedEventsIncludeApplicationsBeyondVisibleApplicationPage() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        List<Application__c> applications = new List<Application__c>();
+        for (Integer index = 0; index < 101; index++) {
+            applications.add(new Application__c(Access_Request__c = accessRequest.Id));
+        }
+        insert as system applications;
+        List<Application__c> orderedApplications = [
+            SELECT Id
+            FROM Application__c
+            WHERE Access_Request__c = :accessRequest.Id
+            ORDER BY CreatedDate, Id
+        ];
+        Id beyondVisiblePageId = orderedApplications[100].Id;
+        Task relatedTask = new Task(
+            WhatId = beyondVisiblePageId,
+            Subject = 'Activity outside the first application page',
+            Status = 'Not Started',
+            Priority = 'Normal'
+        );
+        insert as system relatedTask;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        Boolean taskIncluded = false;
+        Boolean applicationIncluded = false;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            taskIncluded = taskIncluded || (entry.source == 'Task' && entry.recordId == relatedTask.Id);
+            applicationIncluded =
+                applicationIncluded || (entry.source == 'Application__c' && entry.recordId == beyondVisiblePageId);
+        }
+        System.Assert.isTrue(taskIncluded, 'Related task must be found using the complete application scope');
+        System.Assert.isFalse(applicationIncluded, 'The first page remains bounded to 100 application events');
+    }
+
+    /**
      * An Access Request the current user cannot read is rejected explicitly.
      * @since 2026-12
      */
@@ -276,8 +658,12 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         }
         System.Assert.areEqual(100, visibleTasks, 'The timeline remains bounded to 100 tasks');
         System.Assert.areEqual(0, journey.hiddenCount, 'Visible tasks omitted by the limit are not hidden by access');
+        Boolean taskContinuationAvailable = false;
+        for (AAREG_AdminJourneyController.SourceContinuation continuation : journey.continuations) {
+            taskContinuationAvailable = taskContinuationAvailable || continuation.source == 'Task';
+        }
         System.Assert.isTrue(
-            String.join(journey.notes, '\n').contains('Oppgåve'),
+            taskContinuationAvailable,
             'The timeline must identify that the task source reached its limit'
         );
     }
@@ -313,8 +699,13 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         }
 
         System.Assert.areEqual(0, journey.hiddenCount, 'Records outside the displayed applications are not hidden');
+        Boolean applicationContinuationAvailable = false;
+        for (AAREG_AdminJourneyController.SourceContinuation continuation : journey.continuations) {
+            applicationContinuationAvailable =
+                applicationContinuationAvailable || continuation.source == 'Application__c';
+        }
         System.Assert.isTrue(
-            String.join(journey.notes, '\n').contains('Søknader'),
+            applicationContinuationAvailable,
             'The timeline must identify that the application source reached its limit'
         );
     }

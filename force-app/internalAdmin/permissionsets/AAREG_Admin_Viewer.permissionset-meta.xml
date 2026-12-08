@@ -94,6 +94,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Agreement__c.LastRevisionOutcome__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Agreement__c.lastRevisionDate__c</field>
         <readable>true</readable>
     </fieldPermissions>
