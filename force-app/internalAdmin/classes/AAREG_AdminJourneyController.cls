@@ -193,11 +193,13 @@ public with sharing class AAREG_AdminJourneyController {
      *
      * @param accessRequestId Access_Request__c record id.
      * @return Chronological journey with hidden record counts and unrecorded expected steps.
-     * @throws AuraHandledException When the Access Request cannot be read by the current user.
+     * @throws AuraHandledException When the Access Request timeline is switched off (see AAREG_AdminJourneyGate)
+     *     or the Access Request cannot be read by the current user.
      * @since 2026-12
      */
     @AuraEnabled
     public static Journey getAccessRequestJourney(Id accessRequestId) {
+        requireAccessRequestJourney();
         return buildAccessRequestJourney(readAccessRequest(accessRequestId), new PageRequest());
     }
 
@@ -209,7 +211,7 @@ public with sharing class AAREG_AdminJourneyController {
      * @param afterTimestamp Timestamp of the last record on the preceding page.
      * @param afterRecordId Id of the last record on the preceding page.
      * @return Journey page with entries and a continuation when more records remain.
-     * @throws AuraHandledException When the Access Request or source cannot be read.
+     * @throws AuraHandledException When the timeline is switched off, or the Access Request or source cannot be read.
      * @since 2026-12
      */
     @AuraEnabled
@@ -219,6 +221,7 @@ public with sharing class AAREG_AdminJourneyController {
         Datetime afterTimestamp,
         Id afterRecordId
     ) {
+        requireAccessRequestJourney();
         if (!PAGEABLE_SOURCES.contains(source) || afterTimestamp == null || afterRecordId == null) {
             throw handled(System.Label.AAREG_AdminJourney_InvalidContinuation);
         }
@@ -227,6 +230,12 @@ public with sharing class AAREG_AdminJourneyController {
         pageRequest.afterTimestamp = afterTimestamp;
         pageRequest.afterRecordId = afterRecordId;
         return buildAccessRequestJourney(readAccessRequest(accessRequestId), pageRequest);
+    }
+
+    private static void requireAccessRequestJourney() {
+        if (!AAREG_AdminJourneyGate.isAccessRequestJourneyEnabled()) {
+            throw handled(System.Label.AAREG_AdminJourney_AccessRequestDisabled);
+        }
     }
 
     private static Journey buildAccessRequestJourney(Access_Request__c accessRequest, PageRequest pageRequest) {

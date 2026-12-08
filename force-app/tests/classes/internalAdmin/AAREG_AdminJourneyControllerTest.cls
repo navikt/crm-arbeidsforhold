@@ -18,6 +18,25 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         return application;
     }
 
+    private static void setAccessRequestJourneyFlag(Boolean enabled, String requiredPermission) {
+        CustomMetadataDAO.customMetadataRecordsMap.put(
+            FeatureToggleBase.METADATA_QUERY,
+            new List<Feature_Flag__mdt>{
+                new Feature_Flag__mdt(
+                    MasterLabel = AAREG_AdminJourneyGate.ACCESS_REQUEST_JOURNEY,
+                    DeveloperName = AAREG_AdminJourneyGate.ACCESS_REQUEST_JOURNEY,
+                    Is_Enabled__c = enabled,
+                    Required_Custom_Permission__c = requiredPermission
+                )
+            }
+        );
+        AAREG_AdminJourneyGate.resetFeatureToggle();
+    }
+
+    private static void enableAccessRequestJourney() {
+        setAccessRequestJourneyFlag(true, null);
+    }
+
     private static Set<String> sources(AAREG_AdminJourneyController.Journey journey) {
         Set<String> result = new Set<String>();
         for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
@@ -89,6 +108,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void accessRequestJourneyCombinesMultipleApplications() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Access_Request__c accessRequest = new Access_Request__c();
         insert as system accessRequest;
@@ -129,6 +149,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void agreementAppearsInAccessRequestJourney() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Application__c application = insertApplication(System.today());
         Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
@@ -154,6 +175,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void accessRequestJourneyIncludesLinkedDocument() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Application__c application = insertApplication(System.today());
         Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
@@ -188,6 +210,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void normalUploadLinkedToBothParentsAppearsOnce() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Application__c application = insertApplication(System.today());
         ContentVersion version = new ContentVersion(
@@ -227,6 +250,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void agreementLinkedDocumentUsesAgreementPhase() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Application__c application = insertApplication(System.today());
         Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
@@ -283,6 +307,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void truncatedSourcesDoNotReportDecisionsAgreementsOrArchivesAsMissing() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Access_Request__c accessRequest = new Access_Request__c();
         insert as system accessRequest;
@@ -401,6 +426,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void nextSourcePageReturnsRemainingTasks() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Application__c application = insertApplication(System.today());
         List<Task> tasks = new List<Task>();
@@ -476,6 +502,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void applicationLifecycleEventsRespectPerSourcePageLimit() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Access_Request__c accessRequest = new Access_Request__c();
         insert as system accessRequest;
@@ -546,6 +573,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void relatedEventsIncludeApplicationsBeyondVisibleApplicationPage() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Access_Request__c accessRequest = new Access_Request__c();
         insert as system accessRequest;
@@ -617,6 +645,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void accessRequestWithoutReadAccessGetsExplanation() {
+        enableAccessRequestJourney();
         Application__c application = insertApplication(System.today());
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
         String message;
@@ -640,6 +669,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void inaccessibleApplicationsAreNotCountedOrReturned() {
+        enableAccessRequestJourney();
         User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
         PermissionSet viewer = [SELECT Id FROM PermissionSet WHERE Name = 'AAREG_Admin_Viewer' LIMIT 1];
         User runningUser = new User(Id = UserInfo.getUserId());
@@ -675,6 +705,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void boundedTimelineDoesNotReportOmittedTasksAsHidden() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Application__c application = insertApplication(System.today());
         List<Task> tasks = new List<Task>();
@@ -721,6 +752,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
      */
     @IsTest
     static void recordsUnderOmittedApplicationAreNotReportedAsHidden() {
+        enableAccessRequestJourney();
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Access_Request__c accessRequest = new Access_Request__c();
         insert as system accessRequest;
@@ -942,5 +974,90 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         }
 
         System.Assert.isNotNull(message, 'Unreadable application must be explained');
+    }
+
+    @IsTest
+    static void accessRequestJourneyIsUnavailableWhileTheFlagIsOff() {
+        setAccessRequestJourneyFlag(false, null);
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        String message;
+
+        System.runAs(admin) {
+            System.Test.startTest();
+            try {
+                AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            } catch (AuraHandledException error) {
+                message = error.getMessage();
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual(
+            System.Label.AAREG_AdminJourney_AccessRequestDisabled,
+            message,
+            'The Access Request timeline must stay closed while its flag is off'
+        );
+    }
+
+    @IsTest
+    static void moreAccessRequestEventsAreUnavailableWhenTheFlagIsMissing() {
+        CustomMetadataDAO.customMetadataRecordsMap.put(FeatureToggleBase.METADATA_QUERY, new List<Feature_Flag__mdt>());
+        AAREG_AdminJourneyGate.resetFeatureToggle();
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        String message;
+
+        System.runAs(admin) {
+            System.Test.startTest();
+            try {
+                AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents(
+                    application.Access_Request__c,
+                    'Task',
+                    System.now(),
+                    application.Id
+                );
+            } catch (AuraHandledException error) {
+                message = error.getMessage();
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual(
+            System.Label.AAREG_AdminJourney_AccessRequestDisabled,
+            message,
+            'A missing flag must keep later timeline pages closed'
+        );
+    }
+
+    @IsTest
+    static void accessRequestJourneyStaysClosedForUsersWithoutTheRequiredPermission() {
+        setAccessRequestJourneyFlag(true, 'AAREG_ContactModelPilot');
+        User minimumAccessUser = P360_TestDataFactory.createMinimumAccessUser();
+        PermissionSet viewer = [SELECT Id FROM PermissionSet WHERE Name = 'AAREG_Admin_Viewer' LIMIT 1];
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system new PermissionSetAssignment(
+                AssigneeId = minimumAccessUser.Id,
+                PermissionSetId = viewer.Id
+            );
+        }
+        Application__c application = insertApplication(System.today());
+        String message;
+
+        System.runAs(minimumAccessUser) {
+            System.Test.startTest();
+            try {
+                AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            } catch (AuraHandledException error) {
+                message = error.getMessage();
+            }
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual(
+            System.Label.AAREG_AdminJourney_AccessRequestDisabled,
+            message,
+            'Users without the pilot permission must not see the Access Request timeline'
+        );
     }
 }

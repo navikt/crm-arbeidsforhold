@@ -325,4 +325,12 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <shortDescription>Invalid timeline continuation cursor</shortDescription>
         <value>Invalid timeline continuation cursor.</value>
     </labels>
+    <labels>
+        <fullName>AAREG_AdminJourney_AccessRequestDisabled</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Access Request timeline is switched off</shortDescription>
+        <value>The Access Request timeline is not switched on.</value>
+    </labels>
 </CustomLabels>
