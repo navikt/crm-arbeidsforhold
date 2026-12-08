@@ -32,6 +32,47 @@ private with sharing class AAREG_RequestOverviewControllerTest {
         return accessRequest;
     }
 
+    private static User createRestrictedOverviewUser() {
+        User user;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            user = P360_TestDataFactory.createMinimumAccessUser();
+        }
+        PermissionSet overviewPermissions = [
+            SELECT Id
+            FROM PermissionSet
+            WHERE Name = :CASE_HANDLER_PERMISSION_SET
+            LIMIT 1
+        ];
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system new PermissionSetAssignment(
+                AssigneeId = user.Id,
+                PermissionSetId = overviewPermissions.Id
+            );
+        }
+        return user;
+    }
+
+    private static Access_Request__c insertOverviewRecords(Id ownerId) {
+        Account organisation = AAREG_TestDataFactory.getAccount();
+        organisation.OwnerId = ownerId;
+        insert as system organisation;
+        Access_Request__c accessRequest = new Access_Request__c(
+            Account__c = organisation.Id,
+            OwnerId = ownerId,
+            P360_Case_Number__c = 'synthetic-case-number'
+        );
+        insert as system accessRequest;
+        Application__c application = new Application__c(Access_Request__c = accessRequest.Id, OwnerId = ownerId);
+        insert as system application;
+        insert as system new Application_Decision__c(Application__c = application.Id);
+        insert as system new Agreement__c(
+            Access_Request__c = accessRequest.Id,
+            OwnerId = ownerId,
+            Status__c = 'Active'
+        );
+        return accessRequest;
+    }
+
     /**
      * Verifies that the newest application and its related decision and agreement are summarised.
      * @since 2026-12
@@ -199,6 +240,74 @@ private with sharing class AAREG_RequestOverviewControllerTest {
         }
 
         System.Assert.isTrue(refused, 'An enabled flag does not bypass the permission');
+    }
+
+    /**
+     * Verifies that an unreadable agreement is hidden while other cards remain available.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void unreadableAgreementIsHiddenWithoutHidingOtherCards() {
+        setOverviewFlag(true);
+        User restrictedUser = createRestrictedOverviewUser();
+        Access_Request__c accessRequest = insertOverviewRecords(restrictedUser.Id);
+        AAREG_RequestOverview overview;
+
+        System.runAs(restrictedUser) {
+            System.Assert.isTrue(
+                AAREG_RequestOverviewController.getAvailability().get('enabled'),
+                'The overview flag and capability are enabled for this restricted user'
+            );
+            System.Assert.isTrue(
+                FeatureManagement.checkPermission('AAREG_Access_Request_Overview'),
+                'The restricted user has the overview capability'
+            );
+            System.Assert.isTrue(
+                Agreement__c.Access_Request__c.getDescribe().isAccessible(),
+                'The capability permission set grants this lookup'
+            );
+            // Isolate the hidden-card branch because the capability permission set grants this lookup.
+            AAREG_RequestOverviewController.unreadablePathsForTest.add('Agreement__c.Access_Request__c');
+            System.Test.startTest();
+            overview = AAREG_RequestOverviewController.getOverview(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.isTrue(overview.agreementHidden, 'Unreadable agreements are marked hidden');
+        System.Assert.isNull(overview.agreement, 'An unreadable agreement is not returned');
+        System.Assert.isNotNull(overview.application, 'The application card still loads');
+        System.Assert.isNotNull(overview.decision, 'The decision card still loads');
+    }
+
+    /**
+     * Verifies that an unreadable field is omitted while readable cards still load.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void unreadableHeaderFieldReturnsNullWithoutBlockingOtherCards() {
+        setOverviewFlag(true);
+        User restrictedUser = createRestrictedOverviewUser();
+        Access_Request__c accessRequest = insertOverviewRecords(restrictedUser.Id);
+        AAREG_RequestOverview overview;
+
+        System.runAs(restrictedUser) {
+            System.Assert.isTrue(
+                AAREG_RequestOverviewController.getAvailability().get('enabled'),
+                'The overview flag and capability are enabled for this restricted user'
+            );
+            System.Assert.isFalse(
+                Access_Request__c.P360_Case_Number__c.getDescribe().isAccessible(),
+                'The restricted user cannot read the P360 case number'
+            );
+            System.Test.startTest();
+            overview = AAREG_RequestOverviewController.getOverview(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.isNull(overview.p360CaseNumber, 'Unreadable header fields return null');
+        System.Assert.isNotNull(overview.application, 'The application card still loads');
+        System.Assert.isNotNull(overview.decision, 'The decision card still loads');
+        System.Assert.isNotNull(overview.agreement, 'The agreement card still loads');
     }
 
     /**

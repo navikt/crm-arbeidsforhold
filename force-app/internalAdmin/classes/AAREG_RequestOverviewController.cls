@@ -21,6 +21,10 @@ public with sharing class AAREG_RequestOverviewController {
         'LegalBasisElectricitySupervision__c'
     };
 
+    /** Test-only denied paths for exercising hidden-card and unreadable-field responses. */
+    @TestVisible
+    private static Set<String> unreadablePathsForTest = new Set<String>();
+
     /**
      * Returns section availability for the running user without reading record data. The check is not client-cached.
      *
@@ -256,6 +260,10 @@ public with sharing class AAREG_RequestOverviewController {
     }
 
     private static Boolean isReadable(SObjectType objectType, String path) {
+        String accessPath = objectType.getDescribe().getName() + '.' + path;
+        if (System.Test.isRunningTest() && unreadablePathsForTest.contains(accessPath)) {
+            return false;
+        }
         if (!objectType.getDescribe().isAccessible()) {
             return false;
         }
