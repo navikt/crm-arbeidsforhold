@@ -333,4 +333,12 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <shortDescription>Access Request timeline is switched off</shortDescription>
         <value>The Access Request timeline is not switched on.</value>
     </labels>
+    <labels>
+        <fullName>AAREG_AdminJourney_RelatedScopeLimited</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Related timeline scope is limited</shortDescription>
+        <value>Related events are shown for the {0} newest applications, decisions and agreements of each kind. Older ones are not included.</value>
+    </labels>
 </CustomLabels>

@@ -1060,4 +1060,61 @@ private with sharing class AAREG_AdminJourneyControllerTest {
             'Users without the pilot permission must not see the Access Request timeline'
         );
     }
+
+    /**
+     * Related activity is read for the newest parents only, and the user is told when older parents are left out.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void relatedScopeIsBoundedAndTheLimitIsShown() {
+        enableAccessRequestJourney();
+        AAREG_AdminJourneyController.maxRelatedParents = 2;
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        List<Application__c> applications = new List<Application__c>();
+        for (Integer index = 0; index < 3; index++) {
+            applications.add(new Application__c(Access_Request__c = accessRequest.Id));
+        }
+        insert as system applications;
+        List<Task> tasks = new List<Task>();
+        for (Integer index = 0; index < 3; index++) {
+            System.Test.setCreatedDate(applications[index].Id, System.now().addDays(index - 3));
+            tasks.add(
+                new Task(
+                    WhatId = applications[index].Id,
+                    Subject = 'Activity ' + index,
+                    Status = 'Not Started',
+                    Priority = 'Normal'
+                )
+            );
+        }
+        insert as system tasks;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        Set<Id> shownTasks = new Set<Id>();
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'Task') {
+                shownTasks.add(entry.recordId);
+            }
+        }
+        System.Assert.isFalse(
+            shownTasks.contains(tasks[0].Id),
+            'Activity on the oldest application is outside the bound'
+        );
+        System.Assert.isTrue(shownTasks.contains(tasks[1].Id), 'Activity on newer applications is shown');
+        System.Assert.isTrue(shownTasks.contains(tasks[2].Id), 'Activity on the newest application is shown');
+        System.Assert.isTrue(
+            journey.notes.contains(
+                String.format(System.Label.AAREG_AdminJourney_RelatedScopeLimited, new List<Object>{ 2 })
+            ),
+            'The user must be told that older related records are left out'
+        );
+    }
 }

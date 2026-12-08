@@ -17,6 +17,8 @@ public with sharing class AAREG_AdminJourneyController {
     private static final Integer MAX_APPLICATION_EVENTS_PER_RECORD = 5;
     private static final Integer MAX_APPLICATIONS_PER_PAGE = MAX_PER_SOURCE / MAX_APPLICATION_EVENTS_PER_RECORD;
     private static final Integer APPLICATION_QUERY_LIMIT = MAX_APPLICATIONS_PER_PAGE + 1;
+    @TestVisible
+    private static Integer maxRelatedParents = 2000;
 
     /**
      * The journey for one application.
@@ -377,49 +379,74 @@ public with sharing class AAREG_AdminJourneyController {
     private static RelatedRecordIds readRelatedRecordIds(Journey journey, Id accessRequestId) {
         RelatedRecordIds related = new RelatedRecordIds();
         related.allIds.add(accessRequestId);
+        Integer parentQueryLimit = maxRelatedParents + 1;
+        Boolean scopeLimited = false;
         try {
-            for (Application__c application : [
+            List<Application__c> applications = [
                 SELECT Id
                 FROM Application__c
                 WHERE Access_Request__c = :accessRequestId
                 WITH USER_MODE
-            ]) {
-                related.applicationIds.add(application.Id);
-                related.allIds.add(application.Id);
-                related.phaseById.put(application.Id, 'DRAFT');
+                ORDER BY CreatedDate DESC, Id DESC
+                LIMIT :parentQueryLimit
+            ];
+            scopeLimited |= applications.size() > maxRelatedParents;
+            for (Integer i = 0; i < Math.min(applications.size(), maxRelatedParents); i++) {
+                Id applicationId = applications[i].Id;
+                related.applicationIds.add(applicationId);
+                related.allIds.add(applicationId);
+                related.phaseById.put(applicationId, 'DRAFT');
             }
         } catch (QueryException error) {
             journey.notes.add('Søknader kunne ikkje lesast for å finne relaterte hendingar.');
         }
         if (!related.applicationIds.isEmpty()) {
             try {
-                for (Application_Decision__c decision : [
-                    SELECT Id, Application__c
+                List<Application_Decision__c> decisions = [
+                    SELECT Id
                     FROM Application_Decision__c
                     WHERE Application__c IN :related.applicationIds
                     WITH USER_MODE
-                ]) {
-                    related.decisionIds.add(decision.Id);
-                    related.allIds.add(decision.Id);
-                    related.phaseById.put(decision.Id, 'DECISION');
+                    ORDER BY CreatedDate DESC, Id DESC
+                    LIMIT :parentQueryLimit
+                ];
+                scopeLimited |= decisions.size() > maxRelatedParents;
+                for (Integer i = 0; i < Math.min(decisions.size(), maxRelatedParents); i++) {
+                    Id decisionId = decisions[i].Id;
+                    related.decisionIds.add(decisionId);
+                    related.allIds.add(decisionId);
+                    related.phaseById.put(decisionId, 'DECISION');
                 }
             } catch (QueryException error) {
                 journey.notes.add('Vedtak kunne ikkje lesast for å finne relaterte hendingar.');
             }
         }
         try {
-            for (Agreement__c agreement : [
-                SELECT Id, Application__c, Access_Request__c
+            List<Agreement__c> agreements = [
+                SELECT Id
                 FROM Agreement__c
                 WHERE Access_Request__c = :accessRequestId OR Application__c IN :related.applicationIds
                 WITH USER_MODE
-            ]) {
-                related.agreementIds.add(agreement.Id);
-                related.allIds.add(agreement.Id);
-                related.phaseById.put(agreement.Id, 'AGREEMENT');
+                ORDER BY CreatedDate DESC, Id DESC
+                LIMIT :parentQueryLimit
+            ];
+            scopeLimited |= agreements.size() > maxRelatedParents;
+            for (Integer i = 0; i < Math.min(agreements.size(), maxRelatedParents); i++) {
+                Id agreementId = agreements[i].Id;
+                related.agreementIds.add(agreementId);
+                related.allIds.add(agreementId);
+                related.phaseById.put(agreementId, 'AGREEMENT');
             }
         } catch (QueryException error) {
             journey.notes.add('Avtalar kunne ikkje lesast for å finne relaterte hendingar.');
+        }
+        if (scopeLimited) {
+            journey.notes.add(
+                String.format(
+                    System.Label.AAREG_AdminJourney_RelatedScopeLimited,
+                    new List<Object>{ String.valueOf(maxRelatedParents) }
+                )
+            );
         }
         return related;
     }
