@@ -1464,7 +1464,6 @@ public with sharing class AAREG_AdminJourneyController {
         ) {
             return null;
         }
-        String latestApplicationDocumentStatus;
         for (P360_Archive_Job__c job : [
             SELECT
                 Id,
@@ -1481,9 +1480,6 @@ public with sharing class AAREG_AdminJourneyController {
             ORDER BY CreatedDate, Id
             LIMIT :MAX_PER_SOURCE
         ]) {
-            if (job.Archive_Event_Type__c == 'ApplicationDocument') {
-                latestApplicationDocumentStatus = job.Status__c;
-            }
             String detail =
                 'Status: ' +
                 job.Status__c +
@@ -1504,7 +1500,15 @@ public with sharing class AAREG_AdminJourneyController {
                 )
             );
         }
-        return latestApplicationDocumentStatus;
+        List<P360_Archive_Job__c> latestApplicationDocumentJobs = [
+            SELECT Status__c
+            FROM P360_Archive_Job__c
+            WHERE Application__c = :applicationId AND Archive_Event_Type__c = 'ApplicationDocument'
+            WITH USER_MODE
+            ORDER BY CreatedDate DESC, Id DESC
+            LIMIT 1
+        ];
+        return latestApplicationDocumentJobs.isEmpty() ? null : latestApplicationDocumentJobs[0].Status__c;
     }
 
     private static void addLogs(Journey journey, Id applicationId) {

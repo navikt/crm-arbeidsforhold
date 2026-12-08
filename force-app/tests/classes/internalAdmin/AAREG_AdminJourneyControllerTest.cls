@@ -1130,7 +1130,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
             Attempt_Count__c = 0,
             Correlation_Id__c = 'corr-legacy-resubmission'
         );
-        return [SELECT Id, Name, Access_Request__c FROM Application__c WHERE Id = :application.Id];
+        return [SELECT Id, Name, Access_Request__c FROM Application__c WHERE Id = :application.Id WITH SYSTEM_MODE];
     }
 
     /**
@@ -1203,6 +1203,45 @@ private with sharing class AAREG_AdminJourneyControllerTest {
                 'In Progress'
             ),
             'Only the application status marks a resubmission'
+        );
+    }
+
+    /**
+     * The newest archive job decides the status even when older jobs fill the displayed page.
+     *
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void latestArchiveJobBeyondTheDisplayedPageDecidesTheApplicationStatus() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        update as system new Application__c(Id = application.Id, AA_ApplicationArchivedDate__c = System.now());
+        List<P360_Archive_Job__c> jobs = new List<P360_Archive_Job__c>();
+        for (Integer index = 0; index <= 100; index++) {
+            jobs.add(
+                new P360_Archive_Job__c(
+                    Idempotency_Key__c = 'journey-many-jobs-' + index,
+                    Status__c = index < 100 ? 'Failed' : 'Succeeded',
+                    Archive_Event_Type__c = 'ApplicationDocument',
+                    Application__c = application.Id,
+                    Access_Request__c = application.Access_Request__c,
+                    Attempt_Count__c = 1,
+                    Correlation_Id__c = 'corr-many-' + index
+                )
+            );
+        }
+        insert as system jobs;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getJourney(application.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.isFalse(
+            journey.missingSteps.contains('Arkivert i P360'),
+            'A successful latest job beyond the first page means the application is archived'
         );
     }
 }
