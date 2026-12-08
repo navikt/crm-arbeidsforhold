@@ -3,6 +3,7 @@ import AaregAdminJourney from 'c/aaregAdminJourney';
 import getJourney from '@salesforce/apex/AAREG_AdminJourneyController.getJourney';
 import getAccessRequestJourney from '@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney';
 import getMoreAccessRequestJourneyEvents from '@salesforce/apex/AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents';
+import isAccessRequestJourneyEnabled from '@salesforce/apex/AAREG_AdminJourneyController.isAccessRequestJourneyEnabled';
 import loadMoreLabel from '@salesforce/label/c.AAREG_AdminJourney_LoadMore';
 
 jest.mock('@salesforce/label/c.AAREG_AdminJourney_LoadMore', () => ({ default: 'Load more: {0}' }), { virtual: true });
@@ -14,6 +15,12 @@ jest.mock('@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney
 });
 jest.mock(
     '@salesforce/apex/AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents',
+    () => ({ default: jest.fn() }),
+    { virtual: true }
+);
+
+jest.mock(
+    '@salesforce/apex/AAREG_AdminJourneyController.isAccessRequestJourneyEnabled',
     () => ({ default: jest.fn() }),
     { virtual: true }
 );
@@ -51,6 +58,10 @@ function mount(recordId, objectApiName) {
 }
 
 describe('c-aareg-admin-journey', () => {
+    beforeEach(() => {
+        isAccessRequestJourneyEnabled.mockResolvedValue(true);
+    });
+
     afterEach(() => {
         while (document.body.firstChild) {
             document.body.removeChild(document.body.firstChild);
@@ -83,6 +94,25 @@ describe('c-aareg-admin-journey', () => {
         expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R1' });
         expect(element.shadowRoot.textContent).toContain('AAREG-0001');
         expect(element.shadowRoot.textContent).toContain('søknadene under tilgangsførespurnaden');
+    });
+
+    it('renders nothing on an Access Request record page while the timeline is switched off', async () => {
+        isAccessRequestJourneyEnabled.mockResolvedValue(false);
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(getAccessRequestJourney).not.toHaveBeenCalled();
+        expect(element.shadowRoot.querySelector('lightning-card')).toBeNull();
+        expect(element.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('renders nothing on an Access Request record page when the switch cannot be read', async () => {
+        isAccessRequestJourneyEnabled.mockRejectedValue(new Error('no access'));
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        expect(getAccessRequestJourney).not.toHaveBeenCalled();
+        expect(element.shadowRoot.querySelector('lightning-card')).toBeNull();
     });
 
     it('reports no duplicate list keys for distinct history rows at the same timestamp', async () => {

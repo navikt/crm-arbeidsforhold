@@ -212,6 +212,12 @@
                 <identifier>c_aareg_accessRequestTasks</identifier>
             </componentInstance>
         </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentName>aaregAdminJourney</componentName>
+                <identifier>c_aaregAdminJourney</identifier>
+            </componentInstance>
+        </itemInstances>
         <name>main</name>
         <type>Region</type>
     </flexiPageRegions>

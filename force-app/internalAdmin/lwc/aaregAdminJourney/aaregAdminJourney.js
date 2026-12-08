@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import getJourney from '@salesforce/apex/AAREG_AdminJourneyController.getJourney';
 import getAccessRequestJourney from '@salesforce/apex/AAREG_AdminJourneyController.getAccessRequestJourney';
 import getMoreAccessRequestJourneyEvents from '@salesforce/apex/AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents';
+import isAccessRequestJourneyEnabled from '@salesforce/apex/AAREG_AdminJourneyController.isAccessRequestJourneyEnabled';
 import loadMoreLabel from '@salesforce/label/c.AAREG_AdminJourney_LoadMore';
 
 const SOURCE_LABEL = {
@@ -91,6 +92,7 @@ export default class AaregAdminJourney extends LightningElement {
     loadingSources = [];
     error;
     loading = false;
+    accessRequestJourneyEnabled;
     selectedSource = 'ALL';
     selectedPhase = 'ALL';
 
@@ -138,6 +140,10 @@ export default class AaregAdminJourney extends LightningElement {
                 this.loadRecord();
             }
         });
+    }
+
+    get isVisible() {
+        return this.objectApiName !== 'Access_Request__c' || this.accessRequestJourneyEnabled === true;
     }
 
     get isAppPage() {
@@ -225,7 +231,10 @@ export default class AaregAdminJourney extends LightningElement {
     }
 
     loadAccessRequest(accessRequestId) {
-        return this.loadJourney(() => getAccessRequestJourney({ accessRequestId }));
+        return this.loadJourney(async () => {
+            this.accessRequestJourneyEnabled = await isAccessRequestJourneyEnabled().catch(() => false);
+            return this.accessRequestJourneyEnabled ? getAccessRequestJourney({ accessRequestId }) : null;
+        });
     }
 
     clearJourney() {
@@ -246,7 +255,7 @@ export default class AaregAdminJourney extends LightningElement {
         this.selectedPhase = 'ALL';
         try {
             const journey = await fetchJourney();
-            if (version !== this.requestVersion) {
+            if (version !== this.requestVersion || journey === null) {
                 return;
             }
             this.journey = journey;
