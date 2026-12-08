@@ -542,6 +542,49 @@ private with sharing class AAREG_AdminJourneyControllerTest {
     }
 
     /**
+     * SMS linked to a thread hidden by record sharing contributes no journey entries or hidden-record count.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void smsOnUnsharedThreadDoesNotRevealEntriesOrCounts() {
+        enableAccessRequestJourney();
+        User reader = P360_TestDataFactory.createMinimumAccessUser();
+        grantJourneySmsPermissions(reader, true, true, true);
+        Access_Request__c request = new Access_Request__c();
+        insert as system request;
+        Id ownerId = UserInfo.getUserId();
+        Id dialogueId = insertJourneyDialogue(request.Id, ownerId);
+        Integer hiddenBeforeSms = readHiddenCount(reader, request.Id);
+        insertJourneySms(dialogueId, ownerId);
+
+        UserRecordAccess dialogueAccess = [
+            SELECT HasReadAccess
+            FROM UserRecordAccess
+            WHERE UserId = :reader.Id AND RecordId = :dialogueId
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.isFalse(dialogueAccess.HasReadAccess, 'The fixture must hide the owning thread by sharing');
+
+        System.runAs(reader) {
+            System.Assert.isTrue(Schema.SObjectType.Thread__c.isAccessible(), 'The user can read thread objects');
+            System.Assert.isTrue(Schema.SObjectType.SMS__c.isAccessible(), 'The user can read SMS objects');
+            System.Test.startTest();
+            AAREG_AdminJourneyController.Journey journey = AAREG_AdminJourneyController.getAccessRequestJourney(
+                request.Id
+            );
+            System.Test.stopTest();
+            System.Assert.isFalse(sources(journey).contains('Thread__c'), 'A shared-away thread is not returned');
+            System.Assert.isFalse(sources(journey).contains('SMS__c'), 'SMS on the hidden thread is not returned');
+            System.Assert.areEqual(
+                hiddenBeforeSms,
+                journey.hiddenCount,
+                'Records hidden by sharing do not change the hidden-record count'
+            );
+        }
+    }
+
+    /**
      * SMS object access alone does not reveal messages when their status cannot be read.
      * @since 2026-12-08
      */
