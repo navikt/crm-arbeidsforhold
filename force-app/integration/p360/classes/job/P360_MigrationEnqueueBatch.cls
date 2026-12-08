@@ -9,8 +9,9 @@
  * migration sequence instead. Finished live jobs are left as they are.
  *
  * The batch only creates jobs and does not depend on the archive processing flag. It runs without sharing in
- * system mode because it is an operator task over all records. Every public entry point that reads or writes records
- * refuses users who cannot create archive jobs, and a fixed exclusive cutoff scopes every run and rerun alike.
+ * system mode because it is an operator task over all records. The runbook entry requires archive-job creation
+ * access; the Admin entry uses the dedicated Full admin permission without granting direct job creation access.
+ * Each queued batch captures the exclusive cutoff and refuses to process with a changed cutoff.
  *
  * @author Kenneth Sørensen
  * @since 2026-12
@@ -29,17 +30,147 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
     private static final String SUCCEEDED_STATUS = 'Succeeded';
     private static final String DEACTIVATED_AGREEMENT_STATUS = 'Deactivated';
     private static final Set<String> FINISHED_DECISION_STATUSES = new Set<String>{ 'Completed', 'Archived', 'Closed' };
+    private static final Set<String> ACTIVE_BATCH_STATUSES = new Set<String>{
+        'Holding',
+        'Queued',
+        'Preparing',
+        'Processing'
+    };
+    private static final String MIGRATION_ADMIN_GROUP = 'AAREG_Admin_Full';
+    private static final String MIGRATION_PERMISSION = 'AAREG_Migration_Run';
+    private Boolean startedFromAdmin = false;
+    private Date queuedCutoff;
+
+    /** Safe, operator-facing refusal to start a migration. */
+    public class MigrationStartException extends Exception {
+    }
 
     /**
      * Starts the migration batch with {@link #DEFAULT_SCOPE_SIZE} access requests per transaction.
      *
      * @return Id of the started AsyncApexJob.
      * @throws P360_ContractException When the running user cannot create P360 archive jobs or the cutoff is unset.
+     * @throws MigrationStartException When another migration batch is active.
      */
     public static Id run() {
         requireCreatePermission();
-        migrationCutoffDate();
-        return Database.executeBatch(new P360_MigrationEnqueueBatch(), DEFAULT_SCOPE_SIZE);
+        P360_Integration_Setting__c config = lockMigrationSettings();
+        if (config?.Migration_Cutoff__c == null) {
+            throw new P360_ContractException('A P360 migration cutoff date must be configured before the batch runs.');
+        }
+        requireNoActiveBatch();
+        return enqueue(config.Migration_Cutoff__c, false);
+    }
+
+    /**
+     * Checks the effective permission and active Full admin group assignment for the current user.
+     *
+     * @return True for a Full admin authorised to request migration.
+     */
+    public static Boolean hasAdminPermission() {
+        if (!FeatureManagement.checkPermission(MIGRATION_PERMISSION)) {
+            return false;
+        }
+        Id userId = UserInfo.getUserId();
+        Datetime now = System.now();
+        return ![
+                SELECT Id
+                FROM PermissionSetAssignment
+                WHERE
+                    AssigneeId = :userId
+                    AND PermissionSetGroup.DeveloperName = :MIGRATION_ADMIN_GROUP
+                    AND (ExpirationDate = NULL
+                    OR ExpirationDate > :now)
+                WITH SYSTEM_MODE
+                LIMIT 1
+            ]
+            .isEmpty();
+    }
+
+    /**
+     * Queues an authorised and confirmed Admin migration, and records the audit in the same transaction.
+     *
+     * @param confirmedCutoff Exclusive cutoff the operator confirmed in the app.
+     * @return Id of the queued batch.
+     * @throws MigrationStartException If permission, confirmation, configuration or availability checks fail.
+     */
+    public static Id runFromAdmin(Date confirmedCutoff) {
+        if (!AAREG_AdminP360CenterController.isEnabled() || !hasAdminPermission()) {
+            throw new MigrationStartException('Du har ikkje tilgang til å starte P360-migrering.');
+        }
+        if (confirmedCutoff == null) {
+            throw new MigrationStartException('Du må stadfeste migreringsgrensa før du kan starte.');
+        }
+        P360_Integration_Setting__c config = lockMigrationSettings();
+        if (config?.Migration_Completed__c == true) {
+            throw new MigrationStartException('P360-migreringa er markert som fullført.');
+        }
+        if (config?.Migration_Cutoff__c == null || config.Migration_Cutoff__c != confirmedCutoff) {
+            throw new MigrationStartException('Migreringsgrensa manglar eller er endra. Last sida på nytt.');
+        }
+        requireNoActiveBatch();
+        Savepoint beforeEnqueue = Database.setSavepoint();
+        try {
+            Id jobId = enqueue(confirmedCutoff, true);
+            insert as system new Application_Log__c(
+                Application_Domain__c = 'AAREG',
+                Category__c = 'AAREG_P360_Migration',
+                Source_Class__c = 'P360_MigrationEnqueueBatch',
+                Log_Level__c = 'Info',
+                Log_Message__c = 'P360 migration batch queued from Arbeidsforhold Admin.',
+                Pay_Load__c = JSON.serialize(
+                    new Map<String, Object>{
+                        'action' => 'StartMigration',
+                        'jobId' => jobId,
+                        'cutoff' => confirmedCutoff,
+                        'outcome' => 'Queued'
+                    }
+                )
+            );
+            return jobId;
+        } catch (Exception error) {
+            Database.rollback(beforeEnqueue);
+            throw error;
+        }
+    }
+
+    private static P360_Integration_Setting__c lockMigrationSettings() {
+        // Both entry points serialize enqueueing against the same existing org-default row.
+        Id orgId = UserInfo.getOrganizationId();
+        List<P360_Integration_Setting__c> settings = [
+            SELECT Migration_Cutoff__c, Migration_Completed__c
+            FROM P360_Integration_Setting__c
+            WHERE SetupOwnerId = :orgId
+            WITH SYSTEM_MODE
+            LIMIT 1
+            FOR UPDATE
+        ];
+        return settings.isEmpty() ? null : settings[0];
+    }
+
+    private static void requireNoActiveBatch() {
+        if (
+            ![
+                    SELECT Id
+                    FROM AsyncApexJob
+                    WHERE
+                        ApexClass.Name = 'P360_MigrationEnqueueBatch'
+                        AND JobType = 'BatchApex'
+                        AND Status IN :ACTIVE_BATCH_STATUSES
+                    WITH SYSTEM_MODE
+                    LIMIT 1
+                ]
+                .isEmpty()
+        ) {
+            throw new MigrationStartException('Ein P360-migreringsbatch køyrer allereie eller ligg i kø.');
+        }
+    }
+
+    private static Id enqueue(Date cutoff, Boolean fromAdmin) {
+        P360_MigrationEnqueueBatch batch = new P360_MigrationEnqueueBatch();
+        batch.queuedCutoff = cutoff;
+        batch.startedFromAdmin = fromAdmin;
+        return Database.executeBatch(batch, DEFAULT_SCOPE_SIZE);
     }
 
     /**
@@ -50,8 +181,7 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
      * @throws P360_ContractException When the running user cannot create P360 archive jobs or the cutoff is unset.
      */
     public Database.QueryLocator start(Database.BatchableContext context) {
-        requireCreatePermission();
-        Date cutoff = migrationCutoffDate();
+        Date cutoff = validatedBatchCutoff();
         return Database.getQueryLocator(
             'SELECT Id FROM Access_Request__c WHERE Id IN (SELECT Access_Request__c FROM Application__c ' +
                 'WHERE Status__c != \'Draft\' AND ApplicationSubmittedDate__c < ' +
@@ -70,8 +200,7 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
      *         job cannot be saved for a reason other than an existing job.
      */
     public void execute(Database.BatchableContext context, List<Access_Request__c> scope) {
-        requireCreatePermission();
-        Date cutoff = migrationCutoffDate();
+        Date cutoff = validatedBatchCutoff();
         Set<Id> chainIds = new Map<Id, Access_Request__c>(scope).keySet();
         Map<String, P360_Archive_Job__c> jobsByKey = new Map<String, P360_Archive_Job__c>();
         Map<Id, Date> firstSubmissionByChain = addApplicationJobs(chainIds, jobsByKey, cutoff);
@@ -272,10 +401,23 @@ public without sharing class P360_MigrationEnqueueBatch implements Database.Batc
         }
     }
 
-    private static Date migrationCutoffDate() {
+    private Date validatedBatchCutoff() {
+        if (startedFromAdmin) {
+            if (!hasAdminPermission()) {
+                throw new P360_ContractException('The migration operator no longer has Full admin migration access.');
+            }
+        } else {
+            requireCreatePermission();
+        }
         P360_Integration_Setting__c settings = P360_Integration_Setting__c.getOrgDefaults();
         if (settings == null || settings.Migration_Cutoff__c == null) {
             throw new P360_ContractException('A P360 migration cutoff date must be configured before the batch runs.');
+        }
+        if (queuedCutoff != null && settings.Migration_Cutoff__c != queuedCutoff) {
+            throw new P360_ContractException('The P360 migration cutoff changed after the batch was queued.');
+        }
+        if (startedFromAdmin && settings.Migration_Completed__c == true) {
+            throw new P360_ContractException('P360 migration was marked completed after the batch was queued.');
         }
         return settings.Migration_Cutoff__c;
     }

@@ -3,6 +3,7 @@ import Center from 'c/aaregAdminP360Center';
 import getCenter from '@salesforce/apex/AAREG_AdminP360CenterController.getCenter';
 import getArchiveJobs from '@salesforce/apex/AAREG_AdminP360CenterController.getArchiveJobs';
 import ping from '@salesforce/apex/AAREG_AdminP360CenterController.ping';
+import startMigration from '@salesforce/apex/AAREG_AdminP360CenterController.startMigration';
 
 jest.mock('@salesforce/apex/AAREG_AdminP360CenterController.getCenter', () => ({ default: jest.fn() }), {
     virtual: true
@@ -11,6 +12,9 @@ jest.mock('@salesforce/apex/AAREG_AdminP360CenterController.getArchiveJobs', () 
     virtual: true
 });
 jest.mock('@salesforce/apex/AAREG_AdminP360CenterController.ping', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminP360CenterController.startMigration', () => ({ default: jest.fn() }), {
     virtual: true
 });
 
@@ -73,5 +77,30 @@ describe('P360 centre', () => {
         expect(ping).toHaveBeenCalledTimes(1);
         expect(root.querySelector('[role="status"]').textContent).toContain('HTTP_ERROR');
         expect(root.querySelector('[role="status"]').textContent).toContain('503');
+    });
+
+    it('shows the cutoff before sending a single confirmed start request', async () => {
+        const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
+        startMigration.mockResolvedValue('synthetic-job');
+        await flush();
+        root.querySelector('[data-action="prepare-migration"]').click();
+        await flush();
+        expect(root.querySelector('[data-confirmation]').textContent).toContain('2026-01-01');
+        expect(startMigration).not.toHaveBeenCalled();
+
+        root.querySelector('[data-action="cancel-migration"]').click();
+        await flush();
+        expect(startMigration).not.toHaveBeenCalled();
+        expect(root.querySelector('[data-confirmation]')).toBeNull();
+
+        root.querySelector('[data-action="prepare-migration"]').click();
+        await flush();
+        const confirm = root.querySelector('[data-action="confirm-migration"]');
+        confirm.click();
+        confirm.click();
+        await flush();
+        expect(startMigration).toHaveBeenCalledTimes(1);
+        expect(startMigration).toHaveBeenCalledWith({ confirmedCutoff: '2026-01-01' });
+        expect(root.querySelector('[data-migration-result]').textContent).toContain('synthetic-job');
     });
 });

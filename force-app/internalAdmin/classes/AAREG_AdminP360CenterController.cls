@@ -25,6 +25,12 @@ public with sharing class AAREG_AdminP360CenterController {
         public Boolean codeTableAvailable = false;
         @AuraEnabled
         public Boolean canPing = false;
+        /** Whether the running user can request migration from this centre. */
+        @AuraEnabled
+        public Boolean canStartMigration = false;
+        /** Exclusive cutoff that must be confirmed before enqueueing. */
+        @AuraEnabled
+        public Date migrationCutoff;
         @AuraEnabled
         public Boolean chainsTruncated = false;
         @AuraEnabled
@@ -125,6 +131,13 @@ public with sharing class AAREG_AdminP360CenterController {
             return center;
         }
         center.canPing = FeatureManagement.checkPermission(PING_PERMISSION);
+        center.canStartMigration = P360_MigrationEnqueueBatch.hasAdminPermission();
+        if (center.canStartMigration) {
+            P360_Integration_Setting__c config = P360_Integration_Setting__c.getOrgDefaults();
+            if (config?.Migration_Completed__c != true) {
+                center.migrationCutoff = config?.Migration_Cutoff__c;
+            }
+        }
         center.settings = getSettings();
         try {
             loadArchiveState(center);
@@ -199,7 +212,38 @@ public with sharing class AAREG_AdminP360CenterController {
         }
     }
 
-    private static Boolean isEnabled() {
+    /**
+     * Queues the migration for the explicitly confirmed configured cutoff. Does not change processing switches.
+     *
+     * @param confirmedCutoff The cutoff displayed and confirmed by the operator.
+     * @return Id of the queued batch.
+     * @throws AuraHandledException When the request is refused or the batch could not be queued and audited.
+     */
+    @AuraEnabled
+    public static Id startMigration(Date confirmedCutoff) {
+        try {
+            return P360_MigrationEnqueueBatch.runFromAdmin(confirmedCutoff);
+        } catch (P360_MigrationEnqueueBatch.MigrationStartException refused) {
+            throw migrationError(refused.getMessage());
+        } catch (Exception error) {
+            throw migrationError(
+                'Kunne ikkje leggje P360-migreringa i kø. Kontroller Apex Jobs før du prøver på nytt.'
+            );
+        }
+    }
+
+    private static AuraHandledException migrationError(String message) {
+        AuraHandledException error = new AuraHandledException(message);
+        error.setMessage(message);
+        return error;
+    }
+
+    /**
+     * Returns whether the centre is enabled for the caller, including any permission required by the flag.
+     *
+     * @return True only when the configured gate is open.
+     */
+    public static Boolean isEnabled() {
         try {
             if (featureToggle == null) {
                 featureToggle = new FeatureToggleBase();

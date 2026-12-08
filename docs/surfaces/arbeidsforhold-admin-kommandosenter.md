@@ -97,9 +97,10 @@ Full admin og Team Platforce kan teste den faktiske tilkoplinga med `AAREG_P360_
 External Credential-prinsipalen. Testen brukar ikkje arkivtransportens mock-modus. Loggen inneheld berre resultat
 og eventuell HTTP-status; korkje credentials, svarinnhald eller fritekstfeil blir viste.
 
-Start av migrering frå sida ventar på ei avklaring: batchen krev opprettingsrett på arkivjobbar og køyrer på tvers
-av deling, medan `AAREG_Migration_Run` åleine ikkje gir slik rett. Retry, skip og frigjeving må koplast til dei
-endelege, auditerte handlingane frå AK7.
+Berre Full admin kan leggje migreringa i kø frå senteret. Handlinga krev `AAREG_Migration_Run`, ei aktiv tildeling
+av Full admin-gruppa og stadfesting av den faste migreringsgrensa. Ho brukar den eksisterande køyringa på tvers
+av deling utan å gi direkte opprettingsrett til arkivjobbar. Sjå [migreringsprosedyren](../integrations/p360/migrering.md).
+Retry, skip og frigjeving må koplast til dei endelege, auditerte handlingane frå AK7.
 
 ```mermaid
 flowchart LR

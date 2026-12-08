@@ -429,4 +429,87 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
         }
         System.Assert.isTrue(p360.receivedRequests.isEmpty(), 'Denied requests never call P360');
     }
+
+    @IsTest
+    static void platforceToolsDoNotAuthoriseMigration() {
+        enableCenter();
+        User platforce = createCenterUser(true);
+        System.runAs(platforce) {
+            assertMigrationRejected(Date.newInstance(2026, 1, 1), 'Du har ikkje tilgang');
+        }
+    }
+
+    @IsTest
+    static void evenFullAdminCannotStartWithTheCentreOff() {
+        setFlags(false, null, false);
+        User fullAdmin = createMigrationOperator();
+        System.runAs(fullAdmin) {
+            assertMigrationRejected(Date.newInstance(2026, 1, 1), 'Du har ikkje tilgang');
+        }
+    }
+
+    @IsTest
+    static void fullAdminMustConfirmTheCurrentCutoffAndCannotOverlapABatch() {
+        enableCenter();
+        User fullAdmin = createMigrationOperator();
+        Date cutoff = Date.newInstance(2026, 1, 1);
+        insert as system new P360_Integration_Setting__c(
+            SetupOwnerId = UserInfo.getOrganizationId(),
+            Migration_Cutoff__c = cutoff
+        );
+        Id jobId;
+        System.runAs(fullAdmin) {
+            System.Test.startTest();
+            assertMigrationRejected(null, 'stadfeste');
+            assertMigrationRejected(cutoff.addDays(1), 'endra');
+            jobId = AAREG_AdminP360CenterController.startMigration(cutoff);
+            assertMigrationRejected(cutoff, 'allereie');
+            System.Test.stopTest();
+        }
+        Application_Log__c audit = [
+            SELECT CreatedById, Pay_Load__c
+            FROM Application_Log__c
+            WHERE Category__c = 'AAREG_P360_Migration'
+            WITH SYSTEM_MODE
+        ];
+        Map<String, Object> details = (Map<String, Object>) JSON.deserializeUntyped(audit.Pay_Load__c);
+        System.Assert.areEqual(fullAdmin.Id, audit.CreatedById);
+        System.Assert.areEqual(String.valueOf(jobId), details.get('jobId'));
+        System.Assert.areEqual('Queued', details.get('outcome'));
+    }
+
+    @IsTest
+    static void completedMigrationCannotBeRestartedFromTheCentre() {
+        enableCenter();
+        User fullAdmin = createMigrationOperator();
+        Date cutoff = Date.newInstance(2026, 1, 1);
+        insert as system new P360_Integration_Setting__c(
+            SetupOwnerId = UserInfo.getOrganizationId(),
+            Migration_Cutoff__c = cutoff,
+            Migration_Completed__c = true
+        );
+        System.runAs(fullAdmin) {
+            assertMigrationRejected(cutoff, 'fullført');
+        }
+    }
+
+    private static User createMigrationOperator() {
+        User user;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSetGroup full = [SELECT Id FROM PermissionSetGroup WHERE DeveloperName = 'AAREG_Admin_Full'];
+            System.Test.calculatePermissionSetGroup(full.Id);
+            user = P360_TestDataFactory.createMinimumAccessUser();
+            insert as system new PermissionSetAssignment(AssigneeId = user.Id, PermissionSetGroupId = full.Id);
+        }
+        return user;
+    }
+
+    private static void assertMigrationRejected(Date cutoff, String messageFragment) {
+        try {
+            AAREG_AdminP360CenterController.startMigration(cutoff);
+            System.Assert.fail('The migration request must be rejected');
+        } catch (AuraHandledException denied) {
+            System.Assert.isTrue(denied.getMessage().contains(messageFragment), denied.getMessage());
+        }
+    }
 }

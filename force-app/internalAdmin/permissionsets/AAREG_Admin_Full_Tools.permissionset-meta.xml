@@ -2,13 +2,9 @@
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <customPermissions>
         <enabled>true</enabled>
-        <name>AAREG_Migration_Run</name>
-    </customPermissions>
-    <customPermissions>
-        <enabled>true</enabled>
         <name>AAREG_P360_Ping</name>
     </customPermissions>
-    <description>Full admin tools: P360 migration run and connectivity check. Component of the admin permission set groups.</description>
+    <description>Connectivity diagnostics shared by Full admin and Team Platforce.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>AAREG Admin Full Tools</label>
 </PermissionSet>

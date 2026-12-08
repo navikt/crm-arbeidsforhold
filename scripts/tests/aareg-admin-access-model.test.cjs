@@ -36,7 +36,8 @@ const COMPONENTS = {
     },
     AAREG_Admin_Settings_Edit: { tiers: ALL_TIERS.slice(2), permissions: ['AAREG_Settings_Edit'] },
     AAREG_Admin_Role_Manage: { tiers: ALL_TIERS.slice(3), permissions: ['AAREG_Manage_Admin_Roles'] },
-    AAREG_Admin_Full_Tools: { tiers: ALL_TIERS.slice(3), permissions: ['AAREG_Migration_Run', 'AAREG_P360_Ping'] }
+    AAREG_Admin_Full_Tools: { tiers: ALL_TIERS.slice(3), permissions: ['AAREG_P360_Ping'] },
+    AAREG_Admin_P360_Migration: { tiers: ['AAREG_Admin_Full'], permissions: ['AAREG_Migration_Run'] }
 };
 
 const GROUPS = { AAREG_Admin_Read: 'Read', AAREG_Admin_Edit: 'Edit' };
@@ -79,6 +80,20 @@ const groups = byName('.permissionsetgroup-meta.xml');
 const customPermissions = byName('.customPermission-meta.xml');
 const publicGroups = byName('.group-meta.xml');
 const sharingRules = byName('.sharingRules-meta.xml');
+
+test('only the dedicated Full admin component grants migration without archive-job creation access', () => {
+    const grants = [...permissionSets].filter(([, xml]) =>
+        blocks(xml, 'customPermissions').some(
+            (block) =>
+                tagValues(block, 'name')[0] === 'AAREG_Migration_Run' && tagValues(block, 'enabled')[0] === 'true'
+        )
+    );
+    assert.deepEqual(
+        grants.map(([name]) => name),
+        ['AAREG_Admin_P360_Migration']
+    );
+    assert.equal(blocks(grants[0][1], 'objectPermissions').length, 0);
+});
 
 test('no Arbeidsforhold Admin permission set grants View All, Modify All or broad admin rights', () => {
     const adminSets = [...permissionSets].filter(([name]) => name.startsWith('AAREG_Admin_'));
@@ -135,7 +150,9 @@ test('the five admin permission set groups contain exactly the components for th
     }
     assert.deepEqual(
         tagValues(groups.get('AAREG_Admin_Platforce'), 'permissionSets').sort(),
-        tagValues(groups.get('AAREG_Admin_Full'), 'permissionSets').sort()
+        tagValues(groups.get('AAREG_Admin_Full'), 'permissionSets')
+            .filter((name) => name !== 'AAREG_Admin_P360_Migration')
+            .sort()
     );
 });
 

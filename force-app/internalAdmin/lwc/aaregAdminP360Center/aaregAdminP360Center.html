@@ -18,6 +18,41 @@
                     </div>
                 </template>
             </dl>
+            <template lwc:if={center.canStartMigration}>
+                <section aria-label="Legg migrering i kø" class="slds-m-vertical_small">
+                    <div lwc:if={confirmedCutoff} data-confirmation>
+                        <p>
+                            Stadfest at P360 er sett opp og røyktesta, og at den faste migreringsgrensa er rett:
+                            {confirmedCutoff}. Berre innsendingar og hendingar før denne datoen blir lagde i kø.
+                            Handlinga endrar ingen brytarar og sender ingenting direkte til P360. Er arkivhandsaminga
+                            allereie på, kan den planlagde arkivjobben handsame køen som vanleg.
+                        </p>
+                        <lightning-button data-action="cancel-migration" label="Avbryt" onclick={cancelMigration}>
+                        </lightning-button>
+                        <lightning-button
+                            data-action="confirm-migration"
+                            label="Stadfest og legg i kø"
+                            variant="brand"
+                            onclick={confirmMigration}
+                        ></lightning-button>
+                    </div>
+                    <lightning-button
+                        lwc:else
+                        data-action="prepare-migration"
+                        label="Legg P360-migrering i kø"
+                        disabled={migrationStartDisabled}
+                        onclick={prepareMigration}
+                    ></lightning-button>
+                    <p lwc:if={isStartingMigration} role="status">Legg migrering i kø …</p>
+                    <p lwc:if={migrationJobId} role="status" data-migration-result>
+                        Batch lagd i kø: {migrationJobId}. Følg køyringa i Apex Jobs.
+                    </p>
+                    <p lwc:if={migrationError} role="alert">{migrationError}</p>
+                    <p lwc:if={migrationUnavailable}>
+                        Migreringsgrensa manglar, eller migreringa er markert som fullført.
+                    </p>
+                </section>
+            </template>
             <template lwc:if={center.jobsAvailable}>
                 <h2 class="slds-text-heading_small slds-m-top_medium">Migrering og arkivjobbar</h2>
                 <p>{center.migrationSucceeded} av {center.migrationTotal} migreringsjobbar fullførte.</p>
