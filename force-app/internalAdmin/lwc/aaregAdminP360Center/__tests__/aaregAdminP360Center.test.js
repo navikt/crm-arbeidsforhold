@@ -127,4 +127,23 @@ describe('P360 centre', () => {
         expect(startMigration).toHaveBeenCalledWith({ confirmedCutoff: '2026-01-01' });
         expect(root.querySelector('[data-migration-result]').textContent).toContain('synthetic-job');
     });
+
+    it('allows another migration request after refreshing a completed enqueue', async () => {
+        const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
+        const center = document.body.firstElementChild;
+        startMigration.mockResolvedValue('synthetic-job');
+        await flush();
+
+        root.querySelector('[data-action="prepare-migration"]').click();
+        await flush();
+        root.querySelector('[data-action="confirm-migration"]').click();
+        await flush();
+        expect(root.querySelector('[data-action="prepare-migration"]').disabled).toBe(true);
+
+        getCenter.mockResolvedValueOnce({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
+        await center.refresh();
+
+        expect(root.querySelector('[data-action="prepare-migration"]').disabled).toBe(false);
+        expect(root.querySelector('[data-migration-result]')).toBeNull();
+    });
 });

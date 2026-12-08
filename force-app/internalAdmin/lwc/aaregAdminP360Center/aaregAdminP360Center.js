@@ -32,6 +32,9 @@ export default class AaregAdminP360Center extends LightningElement {
         this.isRefreshing = true;
         this.loadError = false;
         this.jobError = false;
+        if (!this.isStartingMigration) {
+            this.migrationJobId = undefined;
+        }
         this.jobRequest = undefined;
         this.isFiltering = false;
         this.confirmedCutoff = undefined;

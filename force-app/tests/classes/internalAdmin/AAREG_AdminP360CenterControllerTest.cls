@@ -511,6 +511,49 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
         System.Assert.areEqual('Queued', details.get('outcome'));
     }
 
+    /**
+     * Fails a queued Full admin batch without archive jobs when the cutoff changes before execution.
+     *
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void queuedFullAdminMigrationFailsWhenCutoffChanges() {
+        enableCenter();
+        User fullAdmin = createMigrationOperator();
+        Date cutoff = Date.newInstance(2026, 1, 1);
+        P360_TestDataFactory.setMigrationCutoffDate(cutoff);
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        insert as system new Application__c(
+            Access_Request__c = accessRequest.Id,
+            Status__c = 'Approved',
+            ApplicationSubmittedDate__c = cutoff.addDays(-1)
+        );
+
+        Id jobId;
+        System.Test.startTest();
+        System.runAs(fullAdmin) {
+            jobId = AAREG_AdminP360CenterController.startMigration(cutoff);
+        }
+        P360_TestDataFactory.setMigrationCutoffDate(cutoff.addDays(1));
+        System.Test.stopTest();
+
+        AsyncApexJob batchJob = [
+            SELECT Status, NumberOfErrors, ExtendedStatus
+            FROM AsyncApexJob
+            WHERE Id = :jobId
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.areEqual('Failed', batchJob.Status, batchJob.ExtendedStatus);
+        System.Assert.isTrue(batchJob.NumberOfErrors > 0, 'The stale cutoff must fail the queued batch');
+        System.Assert.areEqual(
+            0,
+            [SELECT COUNT() FROM P360_Archive_Job__c WHERE Is_Migration__c = TRUE WITH SYSTEM_MODE],
+            'No archive jobs are created after the cutoff changes'
+        );
+    }
+
     @IsTest
     static void completedMigrationCannotBeRestartedFromTheCentre() {
         enableCenter();
