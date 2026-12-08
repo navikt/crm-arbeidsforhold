@@ -1244,4 +1244,23 @@ private with sharing class AAREG_AdminJourneyControllerTest {
             'A successful latest job beyond the first page means the application is archived'
         );
     }
+
+    @IsTest
+    static void accessRequestJourneyAvailabilityFollowsTheFlag() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Boolean whenOff;
+        Boolean whenOn;
+
+        System.runAs(admin) {
+            System.Test.startTest();
+            setAccessRequestJourneyFlag(false, null);
+            whenOff = AAREG_AdminJourneyController.isAccessRequestJourneyEnabled();
+            enableAccessRequestJourney();
+            whenOn = AAREG_AdminJourneyController.isAccessRequestJourneyEnabled();
+            System.Test.stopTest();
+        }
+
+        System.Assert.isFalse(whenOff, 'The record page must hide the timeline while its flag is off');
+        System.Assert.isTrue(whenOn, 'The record page must show the timeline once its flag is on');
+    }
 }
