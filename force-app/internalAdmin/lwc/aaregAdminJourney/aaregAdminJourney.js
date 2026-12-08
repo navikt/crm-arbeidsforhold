@@ -67,8 +67,10 @@ function getPhase(entry) {
 }
 
 export default class AaregAdminJourney extends LightningElement {
-    @api recordId;
-    @api objectApiName;
+    currentRecordId;
+    currentObjectApiName;
+    recordLoadScheduled = false;
+    requestVersion = 0;
     journey;
     entries = [];
     error;
@@ -76,10 +78,50 @@ export default class AaregAdminJourney extends LightningElement {
     selectedSource = 'ALL';
     selectedPhase = 'ALL';
 
-    connectedCallback() {
-        if (this.recordId) {
-            this.loadRecord();
+    @api
+    get recordId() {
+        return this.currentRecordId;
+    }
+
+    set recordId(value) {
+        if (value !== this.currentRecordId) {
+            this.currentRecordId = value;
+            this.scheduleRecordLoad();
         }
+    }
+
+    @api
+    get objectApiName() {
+        return this.currentObjectApiName;
+    }
+
+    set objectApiName(value) {
+        if (value !== this.currentObjectApiName) {
+            this.currentObjectApiName = value;
+            this.scheduleRecordLoad();
+        }
+    }
+
+    connectedCallback() {
+        this.scheduleRecordLoad();
+    }
+
+    disconnectedCallback() {
+        this.clearJourney();
+    }
+
+    scheduleRecordLoad() {
+        this.clearJourney();
+        if (!this.isConnected || this.recordLoadScheduled) {
+            return;
+        }
+        this.recordLoadScheduled = true;
+        Promise.resolve().then(() => {
+            this.recordLoadScheduled = false;
+            if (this.isConnected && this.recordId) {
+                this.loadRecord();
+            }
+        });
     }
 
     get isAppPage() {
@@ -134,8 +176,7 @@ export default class AaregAdminJourney extends LightningElement {
         if (applicationId) {
             this.loadApplication(applicationId);
         } else {
-            this.journey = undefined;
-            this.entries = [];
+            this.clearJourney();
         }
     }
 
@@ -163,13 +204,25 @@ export default class AaregAdminJourney extends LightningElement {
         return this.loadJourney(() => getAccessRequestJourney({ accessRequestId }));
     }
 
-    async loadJourney(fetchJourney) {
-        this.loading = true;
+    clearJourney() {
+        this.requestVersion += 1;
+        this.journey = undefined;
+        this.entries = [];
+        this.loading = false;
         this.error = undefined;
+    }
+
+    async loadJourney(fetchJourney) {
+        this.clearJourney();
+        const version = this.requestVersion;
+        this.loading = true;
         this.selectedSource = 'ALL';
         this.selectedPhase = 'ALL';
         try {
             const journey = await fetchJourney();
+            if (version !== this.requestVersion) {
+                return;
+            }
             this.journey = journey;
             this.entries = (journey.entries ?? []).map((entry, index) => {
                 const phase = getPhase(entry);
@@ -186,11 +239,15 @@ export default class AaregAdminJourney extends LightningElement {
                 };
             });
         } catch (error) {
-            this.journey = undefined;
-            this.entries = [];
-            this.error = error?.body?.message ?? error?.message ?? 'Ukjend feil';
+            if (version === this.requestVersion) {
+                this.journey = undefined;
+                this.entries = [];
+                this.error = error?.body?.message ?? error?.message ?? 'Ukjend feil';
+            }
         } finally {
-            this.loading = false;
+            if (version === this.requestVersion) {
+                this.loading = false;
+            }
         }
     }
 

@@ -47,7 +47,7 @@ describe('c-aareg-admin-journey', () => {
         while (document.body.firstChild) {
             document.body.removeChild(document.body.firstChild);
         }
-        jest.clearAllMocks();
+        jest.resetAllMocks();
     });
 
     it('loads the journey for the record page application', async () => {
@@ -75,6 +75,40 @@ describe('c-aareg-admin-journey', () => {
         expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R1' });
         expect(element.shadowRoot.textContent).toContain('AAREG-0001');
         expect(element.shadowRoot.textContent).toContain('søknadene under tilgangsførespurnaden');
+    });
+
+    it.each(['success', 'error'])('ignores an older %s after switching a late record context', async (outcome) => {
+        let finishApplication;
+        getJourney.mockReturnValueOnce(
+            new Promise((resolve, reject) => {
+                finishApplication = () => (outcome === 'success' ? resolve(JOURNEY) : reject(new Error('Old error')));
+            })
+        );
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: []
+        });
+        const element = mount();
+        element.recordId = 'a0A1';
+        element.objectApiName = 'Application__c';
+        await flush();
+        expect(getJourney).toHaveBeenCalledWith({ applicationId: 'a0A1' });
+
+        element.recordId = 'a0R1';
+        element.objectApiName = 'Access_Request__c';
+        await flush();
+        finishApplication();
+        await flush();
+
+        expect(getJourney).toHaveBeenCalledTimes(1);
+        expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R1' });
+        expect(element.shadowRoot.textContent).toContain('AAREG-0001');
+        expect(element.shadowRoot.textContent).not.toContain('APP-1');
+        expect(element.shadowRoot.textContent).not.toContain('Old error');
     });
 
     it('filters timeline entries by phase and source', async () => {

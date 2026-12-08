@@ -13,6 +13,7 @@
  */
 public with sharing class AAREG_AdminJourneyController {
     private static final Integer MAX_PER_SOURCE = 100;
+    private static final Integer QUERY_LIMIT = MAX_PER_SOURCE + 1;
 
     /**
      * The journey for one application.
@@ -157,6 +158,8 @@ public with sharing class AAREG_AdminJourneyController {
         Map<Id, String> decisionStatuses = addRequestDecisions(journey, accessRequestId, applicationIds);
         Map<Id, Integer> agreementCounts = addRequestAgreements(journey, accessRequestId, applicationIds);
         Map<Id, String> latestArchiveStatus = addRequestJobs(journey, accessRequestId, applicationIds);
+        relatedIds.addAll(requestRecordIds(journey, 'Application_Decision__c'));
+        relatedIds.addAll(requestRecordIds(journey, 'Agreement__c'));
 
         for (Application__c application : applications) {
             addApplicationEvents(journey, application);
@@ -229,9 +232,6 @@ public with sharing class AAREG_AdminJourneyController {
         addRequestThreads(journey, relatedIds);
         addRequestLogs(journey, relatedIds);
 
-        if (applications.size() == MAX_PER_SOURCE) {
-            journey.notes.add('Viser dei første 100 søknadene og hendingane per kjelde.');
-        }
         journey.notes.add('SMS blir knytt til henvendingar, ikkje til søknader, og er derfor ikkje med her.');
         journey.notes.add('Val av vedlegg for innsending er ikkje lagra som historikk i Salesforce.');
         journey.entries.sort();
@@ -281,21 +281,21 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE Access_Request__c = :accessRequestId
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'Application__c', scope, binds, 0);
             journey.notes.add('Søknader kunne ikkje lesast.');
             return new List<Application__c>();
         }
-        addHiddenRecords(journey, 'Application__c', scope, binds, applications.size());
+        limitVisibleRecords(journey, 'Application__c', scope, binds, applications, 'Søknader');
         return applications;
     }
 
     private static Map<Id, String> addRequestDecisions(Journey journey, Id accessRequestId, Set<Id> applicationIds) {
         Map<Id, String> latestStatus = new Map<Id, String>();
-        String scope = 'Application__r.Access_Request__c = :accessRequestId';
-        Map<String, Object> binds = new Map<String, Object>{ 'accessRequestId' => accessRequestId };
+        String scope = 'Application__c IN :applicationIds';
+        Map<String, Object> binds = new Map<String, Object>{ 'applicationIds' => applicationIds };
         if (!Schema.SObjectType.Application_Decision__c.isAccessible()) {
             addHiddenRecords(journey, 'Application_Decision__c', scope, binds, 0);
             journey.notes.add('Vedtak er skjulte fordi du manglar lesetilgang.');
@@ -309,14 +309,21 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE Application__c IN :applicationIds
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'Application_Decision__c', scope, binds, 0);
             journey.notes.add('Vedtak kunne ikkje lesast.');
             return latestStatus;
         }
-        addHiddenRecords(journey, 'Application_Decision__c', scope, binds, decisions.size());
+        limitVisibleRecords(
+            journey,
+            'Application_Decision__c',
+            'Application__c IN :applicationIds',
+            new Map<String, Object>{ 'applicationIds' => applicationIds },
+            decisions,
+            'Vedtak'
+        );
         for (Application_Decision__c decision : decisions) {
             latestStatus.put(decision.Application__c, decision.Status__c);
             journey.entries.add(
@@ -334,8 +341,11 @@ public with sharing class AAREG_AdminJourneyController {
 
     private static Map<Id, Integer> addRequestAgreements(Journey journey, Id accessRequestId, Set<Id> applicationIds) {
         Map<Id, Integer> counts = new Map<Id, Integer>();
-        String scope = 'Access_Request__c = :accessRequestId OR Application__r.Access_Request__c = :accessRequestId';
-        Map<String, Object> binds = new Map<String, Object>{ 'accessRequestId' => accessRequestId };
+        String scope = 'Access_Request__c = :accessRequestId OR Application__c IN :applicationIds';
+        Map<String, Object> binds = new Map<String, Object>{
+            'accessRequestId' => accessRequestId,
+            'applicationIds' => applicationIds
+        };
         if (!Schema.SObjectType.Agreement__c.isAccessible()) {
             addHiddenRecords(journey, 'Agreement__c', scope, binds, 0);
             journey.notes.add('Avtalar er skjulte fordi du manglar lesetilgang.');
@@ -349,14 +359,21 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE Access_Request__c = :accessRequestId OR Application__c IN :applicationIds
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'Agreement__c', scope, binds, 0);
             journey.notes.add('Avtalar kunne ikkje lesast.');
             return counts;
         }
-        addHiddenRecords(journey, 'Agreement__c', scope, binds, agreements.size());
+        limitVisibleRecords(
+            journey,
+            'Agreement__c',
+            'Access_Request__c = :accessRequestId OR Application__c IN :applicationIds',
+            new Map<String, Object>{ 'accessRequestId' => accessRequestId, 'applicationIds' => applicationIds },
+            agreements,
+            'Avtalar'
+        );
         for (Agreement__c agreement : agreements) {
             if (agreement.Application__c != null) {
                 Integer count = counts.containsKey(agreement.Application__c) ? counts.get(agreement.Application__c) : 0;
@@ -377,8 +394,11 @@ public with sharing class AAREG_AdminJourneyController {
 
     private static Map<Id, String> addRequestJobs(Journey journey, Id accessRequestId, Set<Id> applicationIds) {
         Map<Id, String> latestStatus = new Map<Id, String>();
-        String scope = 'Access_Request__c = :accessRequestId';
-        Map<String, Object> binds = new Map<String, Object>{ 'accessRequestId' => accessRequestId };
+        String scope = 'Access_Request__c = :accessRequestId OR Application__c IN :applicationIds';
+        Map<String, Object> binds = new Map<String, Object>{
+            'accessRequestId' => accessRequestId,
+            'applicationIds' => applicationIds
+        };
         if (!Schema.SObjectType.P360_Archive_Job__c.isAccessible()) {
             addHiddenRecords(journey, 'P360_Archive_Job__c', scope, binds, 0);
             journey.notes.add('P360-jobbar er skjulte fordi du manglar lesetilgang.');
@@ -400,14 +420,21 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE Access_Request__c = :accessRequestId OR Application__c IN :applicationIds
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'P360_Archive_Job__c', scope, binds, 0);
             journey.notes.add('P360-jobbar kunne ikkje lesast.');
             return latestStatus;
         }
-        addHiddenRecords(journey, 'P360_Archive_Job__c', scope, binds, jobs.size());
+        limitVisibleRecords(
+            journey,
+            'P360_Archive_Job__c',
+            'Access_Request__c = :accessRequestId OR Application__c IN :applicationIds',
+            new Map<String, Object>{ 'accessRequestId' => accessRequestId, 'applicationIds' => applicationIds },
+            jobs,
+            'P360-jobbar'
+        );
         for (P360_Archive_Job__c job : jobs) {
             if (job.Application__c != null && job.Archive_Event_Type__c == 'ApplicationDocument') {
                 latestStatus.put(job.Application__c, job.Status__c);
@@ -449,14 +476,14 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE LinkedEntityId IN :relatedIds
                 WITH USER_MODE
                 ORDER BY ContentDocument.CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'ContentDocumentLink', scope, binds, 0);
             journey.notes.add('Vedlegg kunne ikkje lesast.');
             return;
         }
-        addHiddenRecords(journey, 'ContentDocumentLink', scope, binds, links.size());
+        limitVisibleRecords(journey, 'ContentDocumentLink', scope, binds, links, 'Vedlegg');
         for (ContentDocumentLink link : links) {
             journey.entries.add(
                 new Entry(
@@ -486,14 +513,14 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE WhatId IN :relatedIds
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'Task', scope, binds, 0);
             journey.notes.add('Oppgåver kunne ikkje lesast.');
             return;
         }
-        addHiddenRecords(journey, 'Task', scope, binds, tasks.size());
+        limitVisibleRecords(journey, 'Task', scope, binds, tasks, 'Oppgåver');
         for (Task task : tasks) {
             journey.entries.add(
                 new Entry(
@@ -523,14 +550,14 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE RelatedToId IN :relatedIds
                 WITH USER_MODE
                 ORDER BY MessageDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'EmailMessage', scope, binds, 0);
             journey.notes.add('E-postar kunne ikkje lesast.');
             return;
         }
-        addHiddenRecords(journey, 'EmailMessage', scope, binds, emails.size());
+        limitVisibleRecords(journey, 'EmailMessage', scope, binds, emails, 'E-postar');
         for (EmailMessage email : emails) {
             journey.entries.add(
                 new Entry(
@@ -560,14 +587,14 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE CRM_Related_Object__c IN :relatedIds
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'Thread__c', scope, binds, 0);
             journey.notes.add('Dialogar kunne ikkje lesast.');
             return;
         }
-        addHiddenRecords(journey, 'Thread__c', scope, binds, threads.size());
+        limitVisibleRecords(journey, 'Thread__c', scope, binds, threads, 'Dialogar');
         for (Thread__c thread : threads) {
             journey.entries.add(new Entry(thread.CreatedDate, 'Thread__c', 'Dialog oppretta', null, thread.Id));
         }
@@ -594,14 +621,14 @@ public with sharing class AAREG_AdminJourneyController {
                 WHERE Referrence_ID__c IN :references
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
-                LIMIT :MAX_PER_SOURCE
+                LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'Application_Log__c', scope, binds, 0);
             journey.notes.add('Integrasjonsloggar kunne ikkje lesast.');
             return;
         }
-        addHiddenRecords(journey, 'Application_Log__c', scope, binds, logs.size());
+        limitVisibleRecords(journey, 'Application_Log__c', scope, binds, logs, 'Integrasjonsloggar');
         for (Application_Log__c log : logs) {
             journey.entries.add(
                 new Entry(
@@ -626,30 +653,42 @@ public with sharing class AAREG_AdminJourneyController {
         if (parentIds.isEmpty()) {
             return;
         }
-        String scope = 'ParentId IN :parentIds';
-        Map<String, Object> binds = new Map<String, Object>{ 'parentIds' => parentIds };
+        String scope = 'ParentId IN :parentIds AND Field IN :allowedFields';
+        Map<String, Object> binds = new Map<String, Object>{
+            'parentIds' => parentIds,
+            'allowedFields' => allowedFields
+        };
         List<SObject> history;
         try {
+            Map<String, Object> queryBinds = binds.clone();
+            queryBinds.put('queryLimit', QUERY_LIMIT);
             history = Database.queryWithBinds(
                 'SELECT ParentId, Field, OldValue, NewValue, CreatedDate FROM ' +
                     historyObject +
-                    ' WHERE ParentId IN :parentIds ORDER BY CreatedDate LIMIT :maxPerSource',
-                new Map<String, Object>{ 'parentIds' => parentIds, 'maxPerSource' => MAX_PER_SOURCE },
+                    ' WHERE ' +
+                    scope +
+                    ' ORDER BY CreatedDate LIMIT :queryLimit',
+                queryBinds,
                 AccessLevel.USER_MODE
             );
         } catch (QueryException error) {
             journey.notes.add('Historikk for ' + source + ' kunne ikkje lesast.');
             return;
         }
-        addHiddenRecords(journey, historyObject, scope, binds, history.size());
+        limitVisibleRecords(journey, historyObject, scope, binds, history, 'Historikk for ' + source);
+        Set<String> casehandlerChanges = new Set<String>();
         for (SObject change : history) {
             String fieldName = (String) change.get('Field');
-            if (!allowedFields.contains(fieldName)) {
-                continue;
-            }
             Schema.SObjectField field = fields.get(fieldName);
             String label = field == null ? fieldName : field.getDescribe().getLabel();
             Boolean isCasehandlerChange = fieldName == 'CasehandlerOwner__c';
+            // Lookup history is stored as an id row and a name row; show one identity-free event.
+            if (
+                isCasehandlerChange &&
+                !casehandlerChanges.add(String.valueOf(change.get('ParentId')) + change.get('CreatedDate'))
+            ) {
+                continue;
+            }
             journey.entries.add(
                 new Entry(
                     (Datetime) change.get('CreatedDate'),
@@ -664,6 +703,24 @@ public with sharing class AAREG_AdminJourneyController {
         }
     }
 
+    private static void limitVisibleRecords(
+        Journey journey,
+        String objectName,
+        String whereClause,
+        Map<String, Object> binds,
+        List<SObject> records,
+        String label
+    ) {
+        if (records.size() > MAX_PER_SOURCE) {
+            while (records.size() > MAX_PER_SOURCE) {
+                records.remove(records.size() - 1);
+            }
+            journey.notes.add(label + ': viser dei første ' + MAX_PER_SOURCE + '. Fleire finst.');
+            return;
+        }
+        addHiddenRecords(journey, objectName, whereClause, binds, records.size());
+    }
+
     private static void addHiddenRecords(
         Journey journey,
         String objectName,
@@ -671,9 +728,6 @@ public with sharing class AAREG_AdminJourneyController {
         Map<String, Object> binds,
         Integer visibleCount
     ) {
-        if (visibleCount == MAX_PER_SOURCE) {
-            return;
-        }
         Integer totalCount = new HiddenRecordCounter().count(objectName, whereClause, binds);
         journey.hiddenCount += Math.max(0, totalCount - visibleCount);
     }
@@ -760,23 +814,37 @@ public with sharing class AAREG_AdminJourneyController {
     }
 
     private static void addHistory(Journey journey, Id applicationId) {
+        Set<String> allowedFields = new Set<String>{
+            'Status__c',
+            'Casehandler_Status__c',
+            'CasehandlerOwner__c',
+            'ApplicationDeadlineForReply__c'
+        };
         try {
             List<Application__History> history = [
                 SELECT Field, OldValue, NewValue, CreatedDate
                 FROM Application__History
-                WHERE ParentId = :applicationId
+                WHERE ParentId = :applicationId AND Field IN :allowedFields
                 WITH USER_MODE
                 ORDER BY CreatedDate
                 LIMIT :MAX_PER_SOURCE
             ];
             Map<String, Schema.SObjectField> fields = Schema.SObjectType.Application__c.fields.getMap();
-            Set<String> allowedFields = new Set<String>{
-                'Status__c',
-                'Casehandler_Status__c',
-                'ApplicationDeadlineForReply__c'
-            };
+            Set<Datetime> casehandlerChanges = new Set<Datetime>();
             for (Application__History change : history) {
-                if (!allowedFields.contains(change.Field)) {
+                if (change.Field == 'CasehandlerOwner__c') {
+                    // Lookup history is stored as an id row and a name row; show one identity-free event.
+                    if (casehandlerChanges.add(change.CreatedDate)) {
+                        journey.entries.add(
+                            new Entry(
+                                change.CreatedDate,
+                                'Application__History',
+                                'Saksbehandlar endra',
+                                null,
+                                applicationId
+                            )
+                        );
+                    }
                     continue;
                 }
                 Schema.SObjectField field = fields.get(change.Field);

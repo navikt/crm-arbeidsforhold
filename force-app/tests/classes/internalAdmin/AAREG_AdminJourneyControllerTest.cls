@@ -149,18 +149,20 @@ private with sharing class AAREG_AdminJourneyControllerTest {
     }
 
     /**
-     * A file linked to an application appears in the parent Access Request journey.
+     * A file linked directly to an agreement appears in the parent Access Request journey.
      * @since 2026-12
      */
     @IsTest
     static void accessRequestJourneyIncludesLinkedDocument() {
         User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
         Application__c application = insertApplication(System.today());
+        Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
+        insert as system agreement;
         ContentVersion version = new ContentVersion(
             Title = 'Synthetic timeline file',
             PathOnClient = 'timeline-file.txt',
             VersionData = Blob.valueOf('Synthetic test content'),
-            FirstPublishLocationId = application.Id
+            FirstPublishLocationId = agreement.Id
         );
         insert as system version;
         ContentVersion savedVersion = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :version.Id];
@@ -274,6 +276,48 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         }
         System.Assert.areEqual(100, visibleTasks, 'The timeline remains bounded to 100 tasks');
         System.Assert.areEqual(0, journey.hiddenCount, 'Visible tasks omitted by the limit are not hidden by access');
+        System.Assert.isTrue(
+            String.join(journey.notes, '\n').contains('Oppgåve'),
+            'The timeline must identify that the task source reached its limit'
+        );
+    }
+
+    /**
+     * Decisions and agreements under an application beyond the limit are not reported as hidden.
+     * @since 2026-12
+     */
+    @IsTest
+    static void recordsUnderOmittedApplicationAreNotReportedAsHidden() {
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        List<Application__c> applications = new List<Application__c>();
+        for (Integer index = 0; index < 101; index++) {
+            applications.add(new Application__c(Access_Request__c = accessRequest.Id));
+        }
+        insert as system applications;
+        Application__c omittedApplication = [
+            SELECT Id
+            FROM Application__c
+            WHERE Access_Request__c = :accessRequest.Id
+            ORDER BY CreatedDate DESC, Id DESC
+            LIMIT 1
+        ];
+        insert as system new Application_Decision__c(Application__c = omittedApplication.Id);
+        insert as system new Agreement__c(Application__c = omittedApplication.Id, Status__c = 'Active');
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(accessRequest.Id);
+            System.Test.stopTest();
+        }
+
+        System.Assert.areEqual(0, journey.hiddenCount, 'Records outside the displayed applications are not hidden');
+        System.Assert.isTrue(
+            String.join(journey.notes, '\n').contains('Søknader'),
+            'The timeline must identify that the application source reached its limit'
+        );
     }
 
     @IsTest
