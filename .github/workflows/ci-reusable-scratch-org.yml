@@ -357,13 +357,14 @@ jobs:
                       --wait 60 \
                       --json > "$result_file" || status=$?
                   fi
-                  echo "::$command_token::"
                   if ((status != 0)); then
                     if [[ -s "$result_file" ]]; then
                       node "$TRUSTED_ROOT/scripts/ci-scratch-plan.cjs" diagnostics deployment "$result_file" || true
                     fi
+                    echo "::$command_token::"
                     exit "$status"
                   fi
+                  echo "::$command_token::"
                   changed=()
                   if [[ -s "$RUNNER_TEMP/changed-apex.txt" ]]; then changed=("$RUNNER_TEMP/changed-apex.txt"); fi
                   node "$TRUSTED_ROOT/scripts/ci-scratch-plan.cjs" coverage "$result_file" force-app ${changed[@]+"${changed[@]}"}

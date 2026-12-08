@@ -865,7 +865,7 @@ test('validation streams Salesforce progress and always creates sanitized report
     );
     assert.match(
         reuseValidation,
-        /echo "::\$command_token::"\s+if \(\(status != 0\)\); then\s+if \[\[ -s "\$result_file" \]\]; then\s+node "\$TRUSTED_ROOT\/scripts\/ci-scratch-plan\.cjs" diagnostics deployment "\$result_file" \|\| true\s+fi\s+exit "\$status"\s+fi/
+        /if \(\(status != 0\)\); then\s+if \[\[ -s "\$result_file" \]\]; then\s+node "\$TRUSTED_ROOT\/scripts\/ci-scratch-plan\.cjs" diagnostics deployment "\$result_file" \|\| true\s+fi\s+echo "::\$command_token::"\s+exit "\$status"\s+fi\s+echo "::\$command_token::"/
     );
     assert.match(
         stepScript(fresh, 'Deploy source to fresh org'),
