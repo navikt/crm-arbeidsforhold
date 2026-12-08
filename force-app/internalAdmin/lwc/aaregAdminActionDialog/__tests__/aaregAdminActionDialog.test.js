@@ -30,7 +30,7 @@ describe('c-aareg-admin-action-dialog', () => {
         element.addEventListener('confirm', handler);
         await flush();
         expect(confirmButton(element).disabled).toBe(true);
-        expect(element.shadowRoot.querySelector('lightning-textarea').maxLength).toBe(255);
+        expect(element.shadowRoot.querySelector('lightning-textarea').maxLength).toBe(500);
 
         typeJustification(element, '   ');
         await flush();
@@ -42,6 +42,13 @@ describe('c-aareg-admin-action-dialog', () => {
         confirmButton(element).click();
         expect(handler).toHaveBeenCalledTimes(1);
         expect(handler.mock.calls[0][0].detail).toEqual({ justification: 'Ticket 42' });
+    });
+
+    it('shows the personal data warning next to the justification', async () => {
+        const element = mount();
+        await flush();
+        const warning = element.shadowRoot.querySelector('[data-id="no-personal-data"]');
+        expect(warning.textContent).toBe('c.AAREG_AdminAction_NoPersonalData');
     });
 
     it('stays disabled when the parent blocks the action or is busy', async () => {

@@ -16,6 +16,9 @@
                     <p class="slds-m-bottom_small">{help}</p>
                 </template>
                 <slot></slot>
+                <p data-id="no-personal-data" class="slds-text-color_weak slds-m-bottom_x-small">
+                    {labels.noPersonalData}
+                </p>
                 <lightning-textarea
                     data-id="justification"
                     label={labels.justification}

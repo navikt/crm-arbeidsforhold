@@ -65,7 +65,7 @@ A "P360" area in the app with:
 Every action:
 
 - checks the custom permission in Apex, not only in the UI;
-- runs in user mode and fails with an explanation when access is missing;
+- runs in user mode and fails with an explanation when access is missing (AK7 deviates for the writes; see the delivery status below);
 - writes an `AAREG_Admin_Action__c` record with actor, action, target record, reason, outcome and timestamp, but no payloads or personal content;
 - is bulk-safe when started from a list (maximum 200 records per action).
 
@@ -74,16 +74,18 @@ Every action:
 Delivered behind the feature flag `AAREG_Admin_Operative_Actions` (off by default; Apex fails closed and the UI shows no buttons while it is off):
 
 - `AAREG_AdminActionService` implements retry P360 job, release decision, change case handler and end agreement revision. `AAREG_AdminActionController` exposes them to `aaregAdminIntegrationMonitor` (retry selected jobs) and `aaregAdminOperativeActions` inside the application journey (case handler, release, end revision).
-- Every action requires a justification (maximum 255 characters), checks the flag and then the custom permission, updates in user mode and writes one `AAREG_Admin_Action__c` per target with action, target, outcome, reason code, detail (previous job status, new handler Id or revision outcome) and justification. Requests rejected before any target is evaluated (flag off, missing justification, more than 200 records) are not audited.
+- Every action requires a justification (maximum 500 characters; the dialog warns against personal data), checks the flag and then the custom permission before any target is read, and writes one `AAREG_Admin_Action__c` per target with action, target, outcome, reason code, detail (previous job status, new handler Id or revision outcome) and justification. A user without the custom permission gets one aggregated `Denied` record per request, without target. Requests rejected before the permission check (flag off, missing or too long justification, more than 200 records) are not audited.
+- Access model, a deliberate deviation from "runs in user mode": the targets and the case handling group membership are read in user mode, but only the action fields are written in system mode, `with sharing`, so record-level edit access still applies. No admin permission set grants edit access to the target objects or fields, so the same change cannot be made from the ordinary record page without justification and audit. `AAREG_AgreementRevisionService.endRevision(requests, AccessLevel)` lets Admin end a revision this way; the invocable method still updates in user mode.
 - Retry only accepts `Failed` and `Manual Review` jobs that are not migration jobs. It sets `Pending` and clears the next attempt and lease dates; the attempt counter is kept.
 - Release is refused while `P360_Archive_Processing` is off and for decisions that are already released. The existing trigger creates the archive job.
 - Change case handler only accepts active users who are direct members of `AAREG_Casehandling` or `group_4534`. It updates `CasehandlerOwner__c` and `applicationOwner__c` only.
 - End revision calls `AAREG_AgreementRevisionService.endRevision` with the outcomes `Continued` and `Changed`, and requires `AAREG_Agreement_Revision_Outcome`.
-- `AAREG_Admin_Operations` grants Read/Edit (no Create or Delete) on the four target objects and edit access only on the fields above. `AAREG_Admin_Viewer` reads `AAREG_Admin_Action__c`. A criteria sharing rule shares `AAREG_Admin_Action__c` Read to `AAREG_Admin_Read`.
+- `AAREG_Admin_Operations` grants only the custom permissions and Read on `P360_Archive_Job__c.Is_Migration__c`. `AAREG_Admin_Viewer` reads `AAREG_Admin_Action__c`; no permission set grants Create, Edit or Delete on it, so only Apex writes audit records. A criteria sharing rule shares the audit records of the four actions (`Action__c`) Read to `AAREG_Admin_Read`; other audit records, such as P360 downloads, stay private. Deploying the rule to production recalculates sharing and requires Team Platforce approval.
 
 Follow-up, not delivered in AK7:
 
 - Skip P360 job with `Manual_Release_*`: `P360_ArchiveJobClaimService` does not yet skip jobs based on these fields ([#1368](https://github.com/navikt/crm-arbeidsforhold/issues/1368)).
+- `P360_Archive_Job__c` has the org-wide default Public Read/Write, so every user with object edit access through other permission sets can still change jobs directly. Changing the org-wide default is out of scope for AK7.
 - Start agreement revision: only the screen flow has this logic today. The `Terminated` outcome needs the termination flow.
 - Change case handler does not set status, send e-mail or create the task that the case handler flow does, and nested group membership is not supported.
 - Retry from a list filtered by error type (bulk retry with dry run).

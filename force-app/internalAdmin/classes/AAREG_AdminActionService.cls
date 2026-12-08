@@ -1,10 +1,19 @@
 /**
  * Operative actions in Arbeidsforhold Admin, each with an audit trail in `AAREG_Admin_Action__c`.
  *
- * Every action is off unless `AAREG_Admin_Operative_Actions` is on (fail-closed), requires a justification, handles
- * at most 200 records and checks its own custom permission. A user without the permission gets one `Denied` audit
- * record per target and no change. Reads and updates run in user mode, so object, field and record access still
- * apply. Audit records are written in system mode because operators cannot create them directly; they hold the
+ * Every action is off unless `AAREG_Admin_Operative_Actions` is on (fail-closed), requires a justification of at
+ * most 500 characters, handles at most 200 records and checks its own custom permission before any target is read.
+ * A request from a user without the permission is refused with one aggregated `Denied` audit record and no change.
+ *
+ * Access model, a deliberate deviation from "runs in user mode" in
+ * https://github.com/navikt/crm-arbeidsforhold/issues/1353: the targets are read in user mode, so the running user
+ * must be able to see them, but only the concrete action fields are written in system mode. The admin permission
+ * sets therefore grant no edit access to these fields, and an operator cannot make the same change on the ordinary
+ * record page without justification and audit. The class runs `with sharing`, so record-level edit access still
+ * applies to the writes. The custom permission and the feature flag are the authorisation.
+ *
+ * System mode is otherwise used only to insert audit records, because no permission set may create, edit or delete
+ * them. All queries, including the case handling group membership, run in user mode. The audit records hold the
  * action, the target, the outcome, a technical code and the justification, never a payload.
  *
  * The actions reuse the existing domain logic: the P360 archive job state machine, the decision release guard in
@@ -20,6 +29,8 @@
 public with sharing class AAREG_AdminActionService {
     /** Largest number of records one action may handle. */
     public static final Integer MAX_RECORDS = 200;
+    /** Longest justification an action accepts. */
+    public static final Integer MAX_JUSTIFICATION_LENGTH = 500;
 
     /** Outcome when the action changed the target. */
     public static final String OUTCOME_SUCCEEDED = 'Succeeded';
@@ -41,7 +52,7 @@ public with sharing class AAREG_AdminActionService {
     public static final String CODE_FEATURE_OFF = 'FEATURE_OFF';
     /** The justification is missing. */
     public static final String CODE_JUSTIFICATION_REQUIRED = 'JUSTIFICATION_REQUIRED';
-    /** The justification is longer than 255 characters. */
+    /** The justification is longer than `MAX_JUSTIFICATION_LENGTH` characters. */
     public static final String CODE_JUSTIFICATION_TOO_LONG = 'JUSTIFICATION_TOO_LONG';
     /** No target record was given. */
     public static final String CODE_NO_RECORDS = 'NO_RECORDS';
@@ -247,8 +258,9 @@ public with sharing class AAREG_AdminActionService {
 
     /**
      * Ends an agreement revision as Continued or Changed through `AAREG_AgreementRevisionService`, with the
-     * justification as the revision reason. Requires the structured revision outcome to be on. Terminated is not
-     * offered here because it changes access and triggers deactivation.
+     * justification as the revision reason. The agreement is read in user mode and updated in system mode. Requires
+     * the structured revision outcome to be on. Terminated is not offered here because it changes access and triggers
+     * deactivation.
      *
      * @param agreementId The agreement under revision.
      * @param outcome `Continued` or `Changed`.
@@ -288,7 +300,8 @@ public with sharing class AAREG_AdminActionService {
         try {
             if (
                 AAREG_AgreementRevisionService.endRevision(
-                        new List<AAREG_AgreementRevisionService.EndRevisionRequest>{ request }
+                        new List<AAREG_AgreementRevisionService.EndRevisionRequest>{ request },
+                        AccessLevel.SYSTEM_MODE
                     )[0]
                     .ended
             ) {
@@ -314,20 +327,10 @@ public with sharing class AAREG_AdminActionService {
 
     private static List<User> caseHandlers(Id onlyUserId) {
         Set<Id> memberIds = new Set<Id>();
-        // Group membership is configuration, not business data; it is read in system mode so the check does not
-        // depend on the operator's setup visibility. Only user ids are used.
-        for (GroupMember member : [
-            SELECT UserOrGroupId
-            FROM GroupMember
-            WHERE Group.DeveloperName IN :CASE_HANDLING_GROUPS AND Group.Type = 'Regular'
-            WITH SYSTEM_MODE
-        ]) {
+        for (GroupMember member : caseHandlingMembers(onlyUserId)) {
             if (member.UserOrGroupId.getSObjectType() == User.SObjectType) {
                 memberIds.add(member.UserOrGroupId);
             }
-        }
-        if (onlyUserId != null) {
-            memberIds.retainAll(new Set<Id>{ onlyUserId });
         }
         if (memberIds.isEmpty()) {
             return new List<User>();
@@ -339,6 +342,27 @@ public with sharing class AAREG_AdminActionService {
             WITH USER_MODE
             ORDER BY Name
             LIMIT :MAX_CASE_HANDLERS
+        ];
+    }
+
+    // Only member ids are selected, and a change checks only the selected case handler.
+    private static List<GroupMember> caseHandlingMembers(Id onlyUserId) {
+        if (onlyUserId != null) {
+            return [
+                SELECT UserOrGroupId
+                FROM GroupMember
+                WHERE
+                    Group.DeveloperName IN :CASE_HANDLING_GROUPS
+                    AND Group.Type = 'Regular'
+                    AND UserOrGroupId = :onlyUserId
+                WITH USER_MODE
+            ];
+        }
+        return [
+            SELECT UserOrGroupId
+            FROM GroupMember
+            WHERE Group.DeveloperName IN :CASE_HANDLING_GROUPS AND Group.Type = 'Regular'
+            WITH USER_MODE
         ];
     }
 
@@ -363,7 +387,10 @@ public with sharing class AAREG_AdminActionService {
         return error;
     }
 
-    /** Collects one result and one audit record per target, and saves the audit records together. */
+    /**
+     * Collects one result per target and saves the audit records together: one per target, or one aggregated
+     * record when the running user lacks the custom permission.
+     */
     private class Audit {
         final String action;
         final String justification;
@@ -381,7 +408,7 @@ public with sharing class AAREG_AdminActionService {
                 throw actionException(CODE_JUSTIFICATION_REQUIRED);
             }
             this.justification = justification.trim();
-            if (this.justification.length() > 255) {
+            if (this.justification.length() > MAX_JUSTIFICATION_LENGTH) {
                 throw actionException(CODE_JUSTIFICATION_TOO_LONG);
             }
             Set<Id> seen = new Set<Id>();
@@ -416,12 +443,14 @@ public with sharing class AAREG_AdminActionService {
             setResult(targetId, OUTCOME_FAILED, code);
         }
 
+        // The records were read in user mode and the custom permission was checked, so only the action fields are
+        // written in system mode. Sharing still applies because the class runs with sharing.
         void applyUpdates(List<SObject> records) {
             if (records.isEmpty()) {
                 return;
             }
             try {
-                List<Database.SaveResult> saveResults = Database.update(records, false, AccessLevel.USER_MODE);
+                List<Database.SaveResult> saveResults = Database.update(records, false, AccessLevel.SYSTEM_MODE);
                 for (Integer index = 0; index < records.size(); index++) {
                     if (saveResults[index].isSuccess()) {
                         succeed(records[index].Id);
@@ -440,8 +469,23 @@ public with sharing class AAREG_AdminActionService {
             List<AAREG_Admin_Action__c> audits = new List<AAREG_Admin_Action__c>();
             List<ActionResult> ordered = new List<ActionResult>();
             for (Id targetId : targetIds) {
+                ordered.add(results.get(targetId));
+            }
+            if (denied) {
+                audits.add(
+                    new AAREG_Admin_Action__c(
+                        Action__c = action,
+                        Outcome__c = OUTCOME_DENIED,
+                        Reason__c = CODE_NO_PERMISSION,
+                        Detail__c = targetIds.size() + ' targets',
+                        Justification__c = justification
+                    )
+                );
+                Database.insert(audits, AccessLevel.SYSTEM_MODE);
+                return ordered;
+            }
+            for (Id targetId : targetIds) {
                 ActionResult result = results.get(targetId);
-                ordered.add(result);
                 String detail = details.get(targetId);
                 audits.add(
                     new AAREG_Admin_Action__c(

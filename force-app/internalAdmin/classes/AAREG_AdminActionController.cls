@@ -3,7 +3,7 @@
  *
  * Tells the UI which actions the running user may perform, lists the targets on an application and runs the actions
  * through `AAREG_AdminActionService`. Everything is off while `AAREG_Admin_Operative_Actions` is off. Reads run in
- * user mode.
+ * user mode; the service writes the action fields in system mode after checking the custom permission.
  *
  * @author Kenneth Sørensen
  * @since 2026-12

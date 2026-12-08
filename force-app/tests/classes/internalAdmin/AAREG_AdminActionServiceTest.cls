@@ -83,26 +83,140 @@ private class AAREG_AdminActionServiceTest {
     }
 
     @IsTest
-    static void viewerWithoutTheCustomPermissionIsDeniedAndAudited() {
+    static void viewerWithoutTheCustomPermissionGetsOneDeniedAuditPerRequest() {
         setOperativeActionsEnabled(true);
         User viewer = createAdminUser(false);
         List<AAREG_AdminActionService.ActionResult> results;
-        P360_Archive_Job__c job;
+        List<Id> jobIds = new List<Id>();
+        for (Integer index = 0; index < 3; index++) {
+            jobIds.add(insertJobAsSystem('Failed', viewer.Id).Id);
+        }
 
         System.Test.startTest();
         System.runAs(viewer) {
-            job = insertJobAsSystem('Failed', viewer.Id);
-            results = AAREG_AdminActionService.retryP360Jobs(new List<Id>{ job.Id }, JUSTIFICATION);
+            results = AAREG_AdminActionService.retryP360Jobs(jobIds, JUSTIFICATION);
         }
         System.Test.stopTest();
 
-        System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_DENIED, results[0].outcome);
-        System.Assert.areEqual('Failed', reloadJob(job.Id).Status__c, 'A denied retry leaves the job unchanged');
+        System.Assert.areEqual(3, results.size());
+        for (AAREG_AdminActionService.ActionResult result : results) {
+            System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_DENIED, result.outcome);
+            System.Assert.areEqual(AAREG_AdminActionService.CODE_NO_PERMISSION, result.code);
+        }
+        System.Assert.areEqual('Failed', reloadJob(jobIds[0]).Status__c, 'A denied retry leaves the job unchanged');
         AAREG_Admin_Action__c audit = singleAudit();
         System.Assert.areEqual(AAREG_AdminActionService.ACTION_RETRY_JOB, audit.Action__c);
         System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_DENIED, audit.Outcome__c);
         System.Assert.areEqual(AAREG_AdminActionService.CODE_NO_PERMISSION, audit.Reason__c);
+        System.Assert.isNull(audit.Target_Record_Id__c, 'A denied request is audited once, not per target');
+        System.Assert.areEqual('3 targets', audit.Detail__c);
         System.Assert.areEqual(viewer.Id, audit.CreatedById, 'The actor is the running user');
+    }
+
+    @IsTest
+    static void deniedRequestsDoNotReadTheTargets() {
+        setOperativeActionsEnabled(true);
+        User viewer = createAdminUser(false);
+        Id missingJobId = Id.valueOf(P360_Archive_Job__c.SObjectType.getDescribe().getKeyPrefix() + '000000000001');
+        List<AAREG_AdminActionService.ActionResult> results;
+
+        System.Test.startTest();
+        System.runAs(viewer) {
+            results = AAREG_AdminActionService.retryP360Jobs(new List<Id>{ missingJobId }, JUSTIFICATION);
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            AAREG_AdminActionService.CODE_NO_PERMISSION,
+            results[0].code,
+            'The permission is checked before the target is looked up'
+        );
+    }
+
+    @IsTest
+    static void operatorCannotEditTheTargetsDirectlyButTheActionSucceeds() {
+        setOperativeActionsEnabled(true);
+        User operator = createAdminUser(true);
+        P360_Archive_Job__c job = insertJobAsSystem('Failed', operator.Id);
+        Application_Decision__c decision = insertDecision(operator.Id);
+        Application__c application = insertApplication(operator.Id);
+        Agreement__c agreement = insertAgreementUnderRevision(operator.Id);
+        List<Database.SaveResult> direct;
+        List<AAREG_AdminActionService.ActionResult> results;
+
+        System.Test.startTest();
+        System.runAs(operator) {
+            direct = Database.update(
+                new List<SObject>{
+                    new P360_Archive_Job__c(Id = job.Id, Next_Attempt_Date__c = null),
+                    new Application_Decision__c(Id = decision.Id, Ready_For_P360_Archive__c = true),
+                    new Application__c(Id = application.Id, CasehandlerOwner__c = operator.Id),
+                    new Agreement__c(Id = agreement.Id, isRevision__c = false)
+                },
+                false,
+                AccessLevel.USER_MODE
+            );
+            results = AAREG_AdminActionService.retryP360Jobs(new List<Id>{ job.Id }, JUSTIFICATION);
+        }
+        System.Test.stopTest();
+
+        for (Database.SaveResult result : direct) {
+            System.Assert.isFalse(result.isSuccess(), 'Operations cannot edit action fields outside the actions');
+        }
+        System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, results[0].outcome);
+        System.Assert.areEqual('Pending', reloadJob(job.Id).Status__c);
+    }
+
+    @IsTest
+    static void justificationsUpTo500CharactersAreStored() {
+        setOperativeActionsEnabled(true);
+        User operator = createAdminUser(true);
+        P360_Archive_Job__c job = insertJobAsSystem('Failed', operator.Id);
+        P360_Archive_Job__c other = insertJobAsSystem('Failed', operator.Id);
+        String longest = 'x'.repeat(AAREG_AdminActionService.MAX_JUSTIFICATION_LENGTH);
+        String code;
+
+        System.Test.startTest();
+        System.runAs(operator) {
+            AAREG_AdminActionService.retryP360Jobs(new List<Id>{ job.Id }, longest);
+            try {
+                AAREG_AdminActionService.retryP360Jobs(new List<Id>{ other.Id }, longest + 'x');
+            } catch (AAREG_AdminActionService.ActionException error) {
+                code = error.code;
+            }
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(500, AAREG_AdminActionService.MAX_JUSTIFICATION_LENGTH);
+        System.Assert.areEqual(longest, singleAudit().Justification__c);
+        System.Assert.areEqual(AAREG_AdminActionService.CODE_JUSTIFICATION_TOO_LONG, code);
+        System.Assert.areEqual('Failed', reloadJob(other.Id).Status__c);
+    }
+
+    @IsTest
+    static void adminUsersCannotChangeOrDeleteAuditRecords() {
+        setOperativeActionsEnabled(true);
+        User operator = createAdminUser(true);
+        P360_Archive_Job__c job = insertJobAsSystem('Failed', operator.Id);
+        Database.SaveResult changed;
+        Database.DeleteResult deleted;
+
+        System.Test.startTest();
+        System.runAs(operator) {
+            AAREG_AdminActionService.retryP360Jobs(new List<Id>{ job.Id }, JUSTIFICATION);
+            AAREG_Admin_Action__c audit = [SELECT Id FROM AAREG_Admin_Action__c WITH USER_MODE LIMIT 1];
+            changed = Database.update(
+                new AAREG_Admin_Action__c(Id = audit.Id, Outcome__c = 'Failed'),
+                false,
+                AccessLevel.USER_MODE
+            );
+            deleted = Database.delete(audit, false, AccessLevel.USER_MODE);
+        }
+        System.Test.stopTest();
+
+        System.Assert.isFalse(changed.isSuccess(), 'Audit records are read-only for admin users');
+        System.Assert.isFalse(deleted.isSuccess(), 'Audit records cannot be deleted by admin users');
+        System.Assert.areEqual(AAREG_AdminActionService.OUTCOME_SUCCEEDED, singleAudit().Outcome__c);
     }
 
     @IsTest
@@ -335,12 +449,12 @@ private class AAREG_AdminActionServiceTest {
     }
 
     @IsTest
-    static void viewerPermissionSetGrantsNoEditOnActionTargets() {
-        User viewer = createAdminUser(false);
+    static void adminPermissionSetsGrantNoEditOnActionTargets() {
+        User operator = createAdminUser(true);
 
         System.Test.startTest();
         Boolean canEdit;
-        System.runAs(viewer) {
+        System.runAs(operator) {
             canEdit =
                 Schema.SObjectType.P360_Archive_Job__c.isUpdateable() ||
                 Schema.SObjectType.Application__c.isUpdateable() ||
@@ -349,7 +463,7 @@ private class AAREG_AdminActionServiceTest {
         }
         System.Test.stopTest();
 
-        System.Assert.isFalse(canEdit, 'The viewer reads only');
+        System.Assert.isFalse(canEdit, 'Viewer and Operations read only; the actions write');
     }
 
     static void setOperativeActionsEnabled(Boolean enabled) {

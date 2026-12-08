@@ -5,9 +5,8 @@
     <externalId>false</externalId>
     <inlineHelpText>Why the action was performed. Do not enter personal data.</inlineHelpText>
     <label>Justification</label>
-    <length>255</length>
-    <required>false</required>
+    <length>500</length>
     <trackTrending>false</trackTrending>
-    <type>Text</type>
-    <unique>false</unique>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
 </CustomField>

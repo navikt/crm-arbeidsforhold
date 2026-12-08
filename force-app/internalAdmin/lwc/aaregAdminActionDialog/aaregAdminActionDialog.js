@@ -1,11 +1,12 @@
 import { LightningElement, api } from 'lwc';
 import JUSTIFICATION from '@salesforce/label/c.AAREG_AdminAction_Justification';
 import JUSTIFICATION_HELP from '@salesforce/label/c.AAREG_AdminAction_JustificationHelp';
+import NO_PERSONAL_DATA from '@salesforce/label/c.AAREG_AdminAction_NoPersonalData';
 import AUDITED from '@salesforce/label/c.AAREG_AdminAction_Audited';
 import CONFIRM from '@salesforce/label/c.AAREG_AdminAction_Confirm';
 import CANCEL from '@salesforce/label/c.AAREG_AdminAction_Cancel';
 
-export const MAX_JUSTIFICATION_LENGTH = 255;
+export const MAX_JUSTIFICATION_LENGTH = 500;
 
 export default class AaregAdminActionDialog extends LightningElement {
     @api heading;
@@ -16,6 +17,7 @@ export default class AaregAdminActionDialog extends LightningElement {
     labels = {
         justification: JUSTIFICATION,
         justificationHelp: JUSTIFICATION_HELP,
+        noPersonalData: NO_PERSONAL_DATA,
         audited: AUDITED,
         confirm: CONFIRM,
         cancel: CANCEL

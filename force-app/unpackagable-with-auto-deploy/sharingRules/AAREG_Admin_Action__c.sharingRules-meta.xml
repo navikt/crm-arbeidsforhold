@@ -3,15 +3,15 @@
     <sharingCriteriaRules>
         <fullName>AAREG_Admin_Read</fullName>
         <accessLevel>Read</accessLevel>
-        <description>ADR-0010: read access to the Arbeidsforhold Admin audit trail for members of the Arbeidsforhold Admin permission set groups. No role hierarchy. Records are only written by Apex.</description>
+        <description>ADR-0010: read access to the audit records of the Arbeidsforhold Admin operative actions for members of the Arbeidsforhold Admin permission set groups. Other audit records, such as P360 downloads, stay private. No role hierarchy. Records are only written by Apex.</description>
         <label>AAREG Admin Read</label>
         <sharedTo>
             <group>AAREG_Admin_Read</group>
         </sharedTo>
         <criteriaItems>
-            <field>Name</field>
-            <operation>notEqual</operation>
-            <value></value>
+            <field>Action__c</field>
+            <operation>equals</operation>
+            <value>P360 job retry,Decision release,Case handler change,Agreement revision end</value>
         </criteriaItems>
         <includeRecordsOwnedByAll>true</includeRecordsOwnedByAll>
     </sharingCriteriaRules>

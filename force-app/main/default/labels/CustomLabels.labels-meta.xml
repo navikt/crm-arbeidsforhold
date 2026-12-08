@@ -374,6 +374,14 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <value>Required. Stored in the audit trail. Do not enter personal data.</value>
     </labels>
     <labels>
+        <fullName>AAREG_AdminAction_NoPersonalData</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Personal data warning for justifications</shortDescription>
+        <value>Do not enter personal data in the justification. Refer to a ticket or case number instead.</value>
+    </labels>
+    <labels>
         <fullName>AAREG_AdminAction_Confirm</fullName>
         <categories>Arbeidsforhold Admin actions</categories>
         <language>en_US</language>

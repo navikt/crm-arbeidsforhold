@@ -513,6 +513,10 @@
         <name>AAREG_AdminAction_JustificationHelp</name>
     </customLabels>
     <customLabels>
+        <label>Ikkje skriv personopplysningar i grunngjevinga. Vis heller til ein sak eller eit saksnummer.</label>
+        <name>AAREG_AdminAction_NoPersonalData</name>
+    </customLabels>
+    <customLabels>
         <label>Stadfest</label>
         <name>AAREG_AdminAction_Confirm</name>
     </customLabels>
