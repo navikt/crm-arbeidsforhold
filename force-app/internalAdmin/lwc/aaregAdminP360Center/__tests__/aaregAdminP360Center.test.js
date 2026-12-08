@@ -128,6 +128,26 @@ describe('P360 centre', () => {
         expect(root.querySelector('[data-migration-result]').textContent).toContain('synthetic-job');
     });
 
+    it('keeps the migration trigger available and announces the confirmation', async () => {
+        const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
+        await flush();
+        const trigger = root.querySelector('[data-action="prepare-migration"]');
+        const focusTrigger = jest.spyOn(trigger, 'focus');
+
+        trigger.click();
+        await flush();
+
+        expect(root.querySelector('[data-action="prepare-migration"]')).toBe(trigger);
+        expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        expect(root.querySelector('[data-migration-confirmation-announcement]').textContent).toContain('2026-01-01');
+
+        root.querySelector('[data-action="cancel-migration"]').click();
+        await flush();
+
+        expect(focusTrigger).toHaveBeenCalled();
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('allows another migration request after refreshing a completed enqueue', async () => {
         const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
         const center = document.body.firstElementChild;

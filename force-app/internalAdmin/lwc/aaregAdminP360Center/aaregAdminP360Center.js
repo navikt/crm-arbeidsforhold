@@ -97,7 +97,25 @@ export default class AaregAdminP360Center extends LightningElement {
         return !this.center?.migrationCutoff;
     }
 
+    get migrationConfirmationExpanded() {
+        return Boolean(this.confirmedCutoff);
+    }
+
+    get migrationPreparationLabel() {
+        return this.confirmedCutoff ? 'Skjul stadfesting' : 'Legg P360-migrering i kø';
+    }
+
+    get migrationConfirmationAnnouncement() {
+        return this.confirmedCutoff
+            ? `Stadfesting for P360-migrering. Grense ${this.confirmedCutoff}. Stadfest eller avbryt.`
+            : '';
+    }
+
     prepareMigration() {
+        if (this.confirmedCutoff) {
+            this.cancelMigration();
+            return;
+        }
         if (this.center?.canStartMigration === true && !this.migrationStartDisabled) {
             this.migrationError = undefined;
             this.confirmedCutoff = this.center.migrationCutoff;
@@ -106,6 +124,7 @@ export default class AaregAdminP360Center extends LightningElement {
 
     cancelMigration() {
         this.confirmedCutoff = undefined;
+        this.template.querySelector('[data-action="prepare-migration"]')?.focus();
     }
 
     async confirmMigration() {

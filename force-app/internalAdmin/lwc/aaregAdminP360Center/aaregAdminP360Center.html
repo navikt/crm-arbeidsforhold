@@ -20,6 +20,16 @@
             </dl>
             <template lwc:if={center.canStartMigration}>
                 <section aria-label="Legg migrering i kø" class="slds-m-vertical_small">
+                    <p role="status" class="slds-assistive-text" data-migration-confirmation-announcement>
+                        {migrationConfirmationAnnouncement}
+                    </p>
+                    <lightning-button
+                        data-action="prepare-migration"
+                        label={migrationPreparationLabel}
+                        aria-expanded={migrationConfirmationExpanded}
+                        disabled={migrationStartDisabled}
+                        onclick={prepareMigration}
+                    ></lightning-button>
                     <div lwc:if={confirmedCutoff} data-confirmation>
                         <p>
                             Stadfest at P360 er sett opp og røyktesta, og at den faste migreringsgrensa er rett:
@@ -36,13 +46,6 @@
                             onclick={confirmMigration}
                         ></lightning-button>
                     </div>
-                    <lightning-button
-                        lwc:else
-                        data-action="prepare-migration"
-                        label="Legg P360-migrering i kø"
-                        disabled={migrationStartDisabled}
-                        onclick={prepareMigration}
-                    ></lightning-button>
                     <p lwc:if={isStartingMigration} role="status">Legg migrering i kø …</p>
                     <p lwc:if={migrationJobId} role="status" data-migration-result>
                         Batch lagd i kø: {migrationJobId}. Følg køyringa i Apex Jobs.
