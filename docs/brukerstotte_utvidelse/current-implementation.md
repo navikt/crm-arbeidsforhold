@@ -1,193 +1,169 @@
-# Current technical implementation
+# Situasjonsanalyse etter merge fra main
 
-## End-to-end process flow today
+**Analysert:** 7. desember 2026. **Kilderevisjon:** `26333e50`.
+**Sammenligningspunkt:** lokal `main`, `3c5dd145`, som også er merge-base.
+**Tidligere spesifikasjonsgrunnlag:** dokumentoppdateringen `0404dfde`.
 
-```mermaid
-sequenceDiagram
-    actor U as User
-    participant H as aareg_home
-    participant HC as Home controller
-    participant SRC as Altinn
-    participant LUO as Last used organization
-    participant T as My threads controller
-    participant APP as Application and agreement controllers
+Dette er en statisk gjennomgang av samlet løsning etter merge, supplert med lokale
+tester. Scratch-status må dokumenteres separat i [verifiseringen](verifisering.md).
+Et kodefunn er ikke bevis på deploy, publisering, effektiv tilgang eller aktivert funksjon.
 
-    U->>H: Open current page
-    H->>HC: getOrganizationsWithRoles
-    HC->>SRC: Fetch organizations and roles
-    SRC-->>H: Organization list
-    U->>H: Select organization
-    H->>HC: updateLastUsedOrganization
-    HC->>LUO: Save selected organization
-    H->>HC: checkAndShareIfAuthorized
-    HC->>SRC: Check access
-    SRC-->>H: Access result
-    U->>T: Open messages
-    T->>LUO: Read last organization
-    U->>APP: Open application or agreement pages
-    APP->>LUO: Read last organization
-```
+## 1. Relevante endringer fra main
 
-## 1. Home page and organization selection
+| Kilderevisjon      | Levert i repoet                                                                       | Betydning for oppgaven                                                        |
+| ------------------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `7ff4e9b8` (#1309) | Identitetskontroller i HomeController; delingshjelperen er ikke lenger `@AuraEnabled` | Den gamle sikkerhetsbeskrivelsen kan ikke gjenbrukes som en uendret funnliste |
+| `2d398a04` (#1238) | Kontaktmodell, inngangsportal, rollesider og adminfunksjoner bak avslåtte brytere     | Tidligere planlagte portal-, modell- og gatefundamenter finnes allerede       |
+| `da552b9e` (#1310) | Serverbundet opplastingsbatch og utkastvalidering                                     | Delvis støttefundament; ikke ferdig klientkobling eller personstøtte          |
+| `51a2fc39` (#1319) | ExperienceBundle i automatisk deploy-område og dekoratøroppsett                       | Ny portal skal bruke denne bundlen, ikke en parallell eller eldre bundle      |
+| `8be34257` (#1367) | Aksel v8 i portalkomponentene                                                         | Gjenbruk eksisterende tilgjengelige byggesteiner                              |
+| `b650d60e` (#1371) | Sharing rules utenfor 2GP, i auto-deploy-området                                      | Ekstern scope må ikke forveksles med interne admin-delingsregler              |
+| `ef11978e` (#1326) | P360-transport og endringer i søknads-/avtaleflater                                   | Nye tilgangsgrep må bevare innsending, arkivering og brevkopier               |
 
-The home page for the external user experience is implemented in the LWC [force-app/externalAccess/lwc/aareg_home/aareg_home.js](../force-app/externalAccess/lwc/aareg_home/aareg_home.js) and the server controller [force-app/externalAccess/classes/AAREG_HomeController.cls](../force-app/externalAccess/classes/AAREG_HomeController.cls).
+Ikke alle disse endringene kom i siste merge. Kontaktmodell, portal og dialogbinding
+kom inn gjennom tidligere main-merger. Siste merge tilfører særlig P360-relaterte
+endringer i søknads- og avtalekontrollerne. Branch-diffen mot main for dialogområdet
+er tom; utvidelsens særskilte branchinnhold er dokumentasjon.
 
-The current model uses Altinn organizations and the user’s last-used organization number. This is a solid model for company representatives, but it is not the correct policy for the new user groups:
+## 2. Kontaktmodellen
 
-- `LastUsedOrganization__c` should only be used for company representatives,
-- employers, partners, and private individuals use person-based context in addition to an optional selected organization number,
-- private individuals do not need an organization number,
-- the other groups should have one active organization context per flow and not multiple simultaneous active organization selections.
+Kilde: [kontaktmodellspesifikasjonen](../../.github/specs/aareg-contact-model.md),
+[modellens README](../architecture/kontaktmodell/README.md) og
+[ContactModelService](../../force-app/contactModel/classes/AAREG_ContactModelService.cls).
 
-- `AAREG_HomeController.getOrganizationsWithRoles()` fetches organizations for the logged-in user.
-- `AAREG_HomeController.getLastUsersLastUsedOrganization()` reads `User.LastUsedOrganization__c`.
-- `AAREG_HomeController.updateLastUsedOrganization()` updates the selected organization number.
-- `AAREG_HomeController.checkAndShareIfAuthorized()` verifies whether the user has access to the selected organization and shares relevant agreements with the user.
+- Én domenekontakt per portalbruker gjennom unik `AAREG_Identity_Key__c`.
+- Teknisk primærkonto kommer fra
+  `AAREG_Default_Settings__c.Contact_Model_Account_Id__c`.
+- ACR har `AAREG_Managed__c` og `AAREG_Altinn_Verified_At__c`; standard `Roles`
+  brukes ikke av kontaktmodellen.
+- Adresser lagres i `AAREG_Contact_Point__c`, med Private intern og ekstern deling,
+  Lookup til Contact og unik `Context_Key__c`.
+- `RelatedContact__c` har `Contact__c`, `Role__c`, `Participation_Key__c` og
+  `Contact_Point__c`. `Email__c` er et transaksjonsøyeblikksbilde.
+- Søknadsinnsending kaller `AAREG_ContactModelShadowWriteJob.enqueueForCurrentUser`.
+  Kontaktmodellen arbeider på `Application__c`; `Access_Request__c` er et annet,
+  relatert objekt, ikke synonym for søknaden.
+- Profilkontrolleren finner egen domenekontakt og eget kontaktpunkt på serveren.
+  Organisasjonsadresse krever Altinn-kontroll. Privatadresse avledes ikke fra
+  en virksomhetsadresse.
+- Skjermingsregelen ligger i `AAREG_ContactModelShielding`. Skjermede brukere
+  holdes utenfor den nye modellen og portalen.
 
-This means that the current user flow is strongly tied to organization selection as context. The `aareg_home` LWC also handles sorting, display of available organizations, and security checks before the user gains access to organization-based features.
+**Dokumentasjonsavvik:** Kontaktmodellens gamle README sier e-post på ACR, mens
+spesifikasjon, ADR-0007, metadata og service bruker eget kontaktpunktobjekt.
+Oppdragsgiver bekrefter godkjent modell; ADR-ene står fortsatt som «Foreslått».
+Formell ADR-status må avstemmes av eier, ikke endres automatisk i denne oppgaven.
 
-## 2. Current access model
+## 3. Portal, navigasjon og faktisk rolletilgang
 
-The home page does more than display information. It also performs server-side authorization:
+Kilder: [EntryPortalController](../../force-app/contactModel/classes/AAREG_EntryPortalController.cls),
+[RoleAccessService](../../force-app/contactModel/classes/AAREG_RoleAccessService.cls),
+[inngangsportalen](../architecture/kontaktmodell/inngangsportal.md).
 
-- `checkAndShareIfAuthorized` calls `AAREG_CommunityUtils.getUserRights()` for access control.
-- If the user has permission for the Altinn role `nav_arbeidsforhold_aa-registeret-sok-tilgang` or `nav_arbeidsforhold_aa-registeret-brukerstotte`, the access status is set on the server.
-- This is not just hiding UI elements; it is actual authorization in Apex.
+| Del                         | Observert ansvar                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `aaregEntryPortal`          | Viser serverens tilgjengelige rollevalg; ellers `aareg_home`                                  |
+| `aaregRolePage`             | Bruker sidens `roleKey`, organisasjonsvelger, serveravgjørelse og capability-paneler          |
+| `AAREG_PortalRole__mdt`     | `Employer` og `Partner`: Organization; `Private`: Person; sidereferanse og rollebryter        |
+| `AAREG_RoleCapability__mdt` | Arbeidsgiver og partner har samme to Altinn-ressurser; ingen privat-capabilityposter          |
+| `AAREG_RoleAccessService`   | `decide` og `require`, aktive brytere, skjerming, konteksttype og rettighetsoppslag           |
+| `aaregPortalContext`        | Rolle, organisasjonsnummer og eventuelt organisasjonsnavn i `sessionStorage`; bare navigasjon |
+| `aaregPortalNav`            | Brødsmulesti og kontekstlinje; eksisterende undersider bruker fortsatt siste organisasjon     |
 
-This is important to keep in mind when supporting new user groups. The same pattern should be reused for new user types, even if the rights roles granting access vary.
+`sok-tilgang` gir `APPLICATION`, `MY_APPLICATIONS`, `AGREEMENTS`, `SUPPORT` og
+`MESSAGES`. Bare `brukerstotte` gir `AGREEMENTS`, `SUPPORT` og `MESSAGES`.
+Dette er observert metadata og testatferd, ikke godkjenning av partnerens rettigheter
+eller av alle lese-/skriveoperasjoner under `AGREEMENTS`.
 
-## 3. My applications and my agreements
+Personrolla kontrollerer at organisasjon ikke sendes og at eksisterende personidentitet
+finnes. Den returnerer `GRANTED` med tom capabilityliste i dagens repo.
+Profilpanelet vises på privatrollesiden også uten en separat profilinnstillingssjekk
+der; profilserveren håndhever `Profile`-bryteren.
 
-The current application logic for the external application flow is in the following files:
+Portalens `decide` skriver `LastUsedOrganization__c` etter godkjent organisasjonsavgjørelse
+og deler avtaler når `AGREEMENTS` er gitt. Dette er en overgang med sideeffekter,
+ikke en rent lesende autorisasjonsoperasjon. Personavgjørelsen tømmer ikke brukerfeltet.
 
-- [force-app/externalApplication/classes/AAREG_ApplicationController.cls](../force-app/externalApplication/classes/AAREG_ApplicationController.cls)
-- [force-app/externalApplication/classes/AAREG_MyApplicationsController.cls](../force-app/externalApplication/classes/AAREG_MyApplicationsController.cls)
-- [force-app/externalAgreement/classes/AAREG_MyAgreementsController.cls](../force-app/externalAgreement/classes/AAREG_MyAgreementsController.cls)
+## 4. Brukerstøtte, meldinger og filer
 
-`AAREG_ApplicationController` handles:
+Kilder: [støttekontrolleren](../../force-app/dialog/classes/AAREG_contactSupportController.cls),
+[trådlisten](../../force-app/dialog/classes/AAREG_MyThreadsController.cls),
+[opplastingstjenesten](../../force-app/dialog/classes/AAREG_MessageUploadService.cls),
+[skjemaet](../../force-app/main/default/lwc/aareg_contactSupportForm/aareg_contactSupportForm.js).
 
-- creation and saving of applications,
-- draft storage,
-- updating `Access_Request__c`,
-- updating `RelatedContact__c`,
-- upserting basic codes,
-- document linking and submission.
+- Skjemaet bruker fortsatt `initDraftRecord({ userId })`, ikke `beginDraft`.
+  Det laster organisasjonens søknader som mulige koblinger og bruker `lightning-file-upload`.
+- `AAREG_MessageUploadService` binder uploader, rolle, organisasjon og eventuelt utkast.
+  Den krever `SUPPORT` og at organisasjonen fortsatt stemmer med brukerfeltet.
+  `beginBatch` og `beginDraft` har bare testkall i undersøkt produktkilde.
+- Eksisterende støtteoppdatering, ferdigstilling og Inquiry-filberikelse kaller
+  `validateDraftForUpdate`. Utkast uten serverbinding følger fortsatt eldre vei.
+  Derfor er «ingen require-kobling» for kategorisk, men «alle serverkall er sikret»
+  er også feil.
+- Trådlisten filtrerer på kontoen til `LastUsedOrganization__c`, ikke domenekontakt
+  eller privatperson. Den er `cacheable=true`.
+- Tråddetaljen bruker `c:crmMessagingCommunityThreadViewer`, en avhengighetskomponent.
+  Lokalmappen har ikke implementasjonen. Svar, nedlasting og faktisk effektiv
+  filtilgang kan derfor ikke sertifiseres fra dette repoet alene.
 
-`AAREG_MyApplicationsController.getUsersApplications()` fetches applications for the most recently selected organization. This means the current model is organization-centered and not person-centered for these functions.
+### Automatisering som påvirker nye roller
 
-`AAREG_MyAgreementsController` is similarly focused on the organization or selected context and includes operations such as updating, deleting, and retrieving agreement contact information.
+| Flow                                       | Observert avhengighet                                           | Konsekvens                                                     |
+| ------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------- |
+| `AAREG_createSupportContact`               | Matcher Contact på Account og e-post ved opprettelse av Inquiry | Må ikke bli ny personidentitets- eller adresse-master          |
+| `AAREG_SupportThreadUpdateAccountId`       | Finner konto fra Inquiry-organisasjonsnummer                    | Personlig tråd kan ikke arve en tilfeldig tidligere virksomhet |
+| `AAREG_afterInsertUpdateThreadOwnerId`     | Leser Inquiry/Application og setter trådens konto/eier          | Må vurderes sammen med personlig eierskap og intern behandling |
+| `AAREG_SupportSendNotificationToUser`      | `EmailQueue__c.TargetObjectId__c` fra `Inquiry.ContactId__c`    | Kontaktpunktets adresse brukes ikke automatisk som mottaker    |
+| `AAREG_setThreadToInactiveOnInquiryClosed` | Lukking av Inquiry påvirker trådstatus                          | Må inngå i test av personlig svar- og lukkeflyt                |
 
-## 4. Support and messages
+## 5. Søknader, avtaler og tilgangsgrenser
 
-The support flow and message handling are currently implemented in the dialog module:
+[HomeController](../../force-app/externalAccess/classes/AAREG_HomeController.cls)
+har nå kontroll av at mottatt bruker er innlogget bruker. Avtaledelingshjelperen
+er offentlig Apex, men ikke lenger klienteksponert. Den gamle påstanden om
+direkte eksponert delingsmetode er erstattet.
 
-- [force-app/dialog/classes/AAREG_contactSupportController.cls](../force-app/dialog/classes/AAREG_contactSupportController.cls)
-- [force-app/dialog/classes/AAREG_MyThreadsController.cls](../force-app/dialog/classes/AAREG_MyThreadsController.cls)
+Søknads- og avtalelistene bruker fortsatt siste organisasjon. Søknadsinnsending
+har felt-/statuskontroll, lagring, snapshot, P360-arkivering, brevkopi og skyggejobb.
+Dette er ikke det samme som operasjonsspesifikk rolle-/Altinn-autorisasjon.
+Eksisterende grenser må avstemmes før de deles med partner eller personflyten.
+Funnene beskrives uten fremgangsmåter for misbruk.
 
-`AAREG_MyThreadsController.getUsersThreads()` retrieves threads based on `User.LastUsedOrganization__c` and then finds the associated account via the organization number.
+## 6. Metadata og konfigurasjon
 
-This is important: the current messaging model is typically organization-centered for company representatives. It therefore does not cover the current requirements for personal messages for employers, partners, or private individuals without further extension.
+- `AAREG_CommunityPermission` gir tilgang til portal- og profilkontroller og
+  nødvendige eksisterende Inquiry/Thread-felt. Den inneholder ikke en ferdig
+  personlig record-scope-modell.
+- `AAREG_ContactModel_Pilot` gir custom permissionen `AAREG_ContactModelPilot`.
+  `AAREG_ContactModel_Admin` er administrativ, ikke ekstern brukerrettighet.
+- `Inquiry__c` og kontaktpunkt har Private OWD i repoet. Effektiv tilgang må også
+  undersøke profiller, permission sets, sharing og avhengigheter i org.
+- `Thread__c.AAREG_Thread` er eksisterende record type. Ingen separat personlig
+  Inquiry-record type eller meldingskontekstmodell er funnet i undersøkt metadata.
+- `AAREG_MessageUploadBatch__c` lagrer organisasjonsbinding og tokendigest,
+  ikke en ferdig personlig samtalemodell.
+- Interne admin-delingsregler bruker public groups og omfatter Inquiry, Application
+  og Agreement. De skal ikke gjenbrukes som ekstern autorisasjon.
+- Feature flags ligger i `force-app/contactModel/customMetadata`; alle ni er av
+  i repoet. `AAREG_ContactModelGate` bruker `FeatureToggleBase`.
+  Avhengighetsmappen inneholder bare README, så pakkens interne kontrakt er ikke
+  fullstendig lokalt tilgjengelig.
+- ExperienceBundle er
+  `force-app/unpackagable-with-auto-deploy/experiences/Aa_registeret1`,
+  med rolle-ruter og `pageAccess: UseParent`. Bundlen er unntatt fra ignore-regelen.
+- Prosjektets `sourceApiVersion` er nå `68.0`. Eldre versjonsomtale må ikke brukes
+  som dokumentasjon på gjeldende Apex execution mode.
 
-## 5. Direct entry via URL and state parameters
+## 7. Konklusjon
 
-There is already use of `CurrentPageReference` and `state` parameters in the LWC for the application flow:
+Etter den lokale analysen ble det eksisterende scratch-målet verifisert og
+avstemt. De 3 rollene, 16 capabilities, 5 støtteflows og 9 relevante
+produksjonsklasser samsvarer med repoet. 68 Apex-tester er bestått.
+Scratch har alle 9 flagg på uten pilotpermission og 2 avvik i
+Community-permission; effektiv sluttbrukertilgang er ikke ferdig verifisert.
+Detaljer og avgrensning står i [rapporten](verifisering.md).
 
-- [force-app/externalApplication/lwc/aareg_application/aareg_application.js](../force-app/externalApplication/lwc/aareg_application/aareg_application.js)
-
-This component reads `this.currentPageReference.state` and uses fields such as:
-
-- `c__applicationType`
-- `c__isDraft`
-- `c__status`
-
-This provides a pattern for direct URL entry, but the current use is focused on the application flow and not on broader user-group selection. The first version of a shared entry page therefore needs to be built without making large changes to the same navigation model while still respecting existing `state`-based navigation patterns.
-
-## 6. What must be understood in the analysis
-
-The current solution has a clear pattern:
-
-- organization selection is the context for much of the business functionality,
-- user group and representation are not clearly separated into a context model,
-- messages and applications are partly organization-focused,
-- server logic performs actual access control, while UIs only show or hide elements in addition.
-
-This is a good foundation for the extension, but it requires a conscious model to separate business context from personal context and actual entitlement.
-
-## Dependency map today
-
-```mermaid
-flowchart TD
-    subgraph UI[Experience Cloud UI]
-        H[aareg_home]
-        M[aareg_myThreads]
-        S[aareg_contactSupportForm]
-        AP[aareg_application]
-    end
-
-    subgraph Apex[Controllers]
-        HC[AAREG_HomeController]
-        TC[AAREG_MyThreadsController]
-        SC[AAREG_contactSupportController]
-        AC[AAREG_ApplicationController]
-        MC[AAREG_MyApplicationsController]
-        GC[AAREG_MyAgreementsController]
-    end
-
-    subgraph Context[Context and access]
-        LUO[LastUsedOrganization__c]
-        AR[AAREG_CommunityUtils.getUserRights]
-        ALT[Altinn access/resources]
-    end
-
-    H --> HC
-    M --> TC
-    S --> SC
-    AP --> AC
-    AP --> MC
-    AP --> GC
-
-    HC --> AR --> ALT
-    HC --> LUO
-    TC --> LUO
-    MC --> LUO
-    GC --> LUO
-    AC --> LUO
-```
-
-## Data/context relationships today
-
-```mermaid
-erDiagram
-    USER ||--o{ INQUIRY : creates
-    USER ||--o{ THREAD : reads
-    USER ||--|| USER_LAST_USED_ORG : stores
-    USER_LAST_USED_ORG }o--|| ACCOUNT : points_to
-    ACCOUNT ||--o{ AGREEMENT : has
-    ACCOUNT ||--o{ ACCESS_REQUEST : has
-    ACCESS_REQUEST ||--o{ RELATED_CONTACT : has
-
-    USER {
-        id userId
-    }
-    USER_LAST_USED_ORG {
-        string organizationNumber
-    }
-    ACCOUNT {
-        string organizationNumber
-    }
-    THREAD {
-        id threadId
-    }
-    INQUIRY {
-        id inquiryId
-    }
-    AGREEMENT {
-        id agreementId
-    }
-    ACCESS_REQUEST {
-        id requestId
-    }
-    RELATED_CONTACT {
-        id relatedContactId
-    }
-```
+Fundamentet kan gjenbrukes. Gjenstående arbeid ligger primært i operative
+servergrenser, partnerens kilde og personlige henvendelser/tråder med tilhørende
+filer og varsling. Portalens UI alene er ikke ferdig støtte for nye brukergrupper.
+Se [gap-analysen](gap-analysis.md) og [verifiseringsrapporten](verifisering.md).

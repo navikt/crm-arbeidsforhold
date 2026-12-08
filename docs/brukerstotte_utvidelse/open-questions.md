@@ -1,57 +1,115 @@
-# Decision register and open gates before implementation
+# Beslutningsregister og implementeringsgates
 
-This file now acts as a decision register instead of a pure question list.
+**Oppdatert:** 8. desember 2026.
+«Besluttet», «Observert» og «Anbefalt» er forskjellige statuser.
+Ingen tom godkjenningsrubrikk regnes som en faktisk beslutning.
 
-Status values:
+## Besluttet utgangspunkt
 
-- `Confirmed`: agreed and can be used as implementation input.
-- `Needs owner decision`: still unresolved and blocks part of implementation.
-- `Proposed`: recommendation exists but must be approved.
+| ID  | Beslutning                                                            | Grunnlag                                                 |
+| --- | --------------------------------------------------------------------- | -------------------------------------------------------- |
+| B1  | Gjenbruk eksisterende portal og tre rollesider                        | Oppdraget og eksisterende implementasjon                 |
+| B2  | Kontaktmodell med domenekontakt, ACR, deltakelse og eget kontaktpunkt | Oppdragsgivers godkjenning; kontaktmodellspesifikasjonen |
+| B3  | Ingen organisasjon kreves for privatperson                            | Oppdrag og personpolicy i dagens service                 |
+| B4  | Rolle/URL er ikke autorisasjon; operative kall skal kontrolleres      | Oppdrag og eksisterende standarder                       |
+| B5  | Bevar eksisterende brukerflyt og rollback; ingen kode i analysefasen  | Oppdraget                                                |
 
-## Decision table
+B2 betyr ikke at ACR er godkjent kilde for partnerrettighet.
+Portalrollen og søknadens deltakelsesrolle er forskjellige begreper.
 
-| ID  | Topic                              | Decision                                                                                                                                      | Status               | Owner                          | Notes                                                                                   |
-| --- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------ | --------------------------------------------------------------------------------------- |
-| D1  | First-release user groups          | First version supports employer, partner, and private individual.                                                                             | Confirmed            | Product owner                  | Existing company representative/support flow remains during transition.                 |
-| D2  | Separate context model             | Use explicit model for selected role, organization/person context, Altinn result, and effective capabilities.                                 | Confirmed            | Tech lead + Product owner      | Selected role is UX/context; Altinn determines capabilities.                            |
-| D3  | Message model per group            | Existing company representative/support message behavior remains unchanged. New roles use person-based model; organization is context/filter. | Confirmed            | Product owner + Tech lead      | Must be enforced server-side, not only UI.                                              |
-| D4  | Multiple active organizations      | No. One active organization context per flow where organization context is required.                                                          | Confirmed            | Product owner                  | `LastUsedOrganization__c` only for company representatives.                             |
-| D5  | Users without organization context | Private individual: no organization required. Employer/partner: organization required (via URL or selection).                                 | Confirmed            | Product owner                  | Must be validated on server in role flow.                                               |
-| D6  | Metadata vs permission sets        | Need explicit decision on which parts belong in Custom Metadata and/or permission sets.                                                       | Needs owner decision | Tech lead + Security owner     | Impacts implementation boundaries and operations.                                       |
-| D7  | Component strategy                 | Limit new components. Use a small new portal/entry layer and reuse current flows where safe.                                                  | Confirmed            | Product owner + Tech lead      | Do not build parallel app without need.                                                 |
-| D8  | Allowed/not-allowed matrix         | Matrix is capability-based and derived from server-side access checks, primarily Altinn for organization contexts.                            | Confirmed            | Product owner + Domain owner   | Role selection does not grant access. Final capabilities must be approved before build. |
-| D9  | Audit/tracking scope               | Keep first step small and AAREG-specific.                                                                                                     | Proposed             | Product owner + Security owner | Decide minimum needed history before implementation.                                    |
-| D10 | Isolation vs shared logic          | Keep first phase AAREG-specific while reusing existing shared components/services where safe.                                                 | Confirmed            | Tech lead                      | Avoid speculative generic framework.                                                    |
+## Gjenstående beslutninger
 
-## Baseline capability matrix
+### Prioritering besluttet 8. desember 2026
 
-The selected role determines presentation and context. The server derives the effective capabilities from Altinn or another approved source for the selected organization/person. A capability is available only when the server decision is `GRANTED`.
+**B6:** Oppdragsgiver har valgt L1, arbeidsgiverens organisasjonsbundne
+støtteutkast, vedlegg og innsending, som første utviklingsleveranse.
+Dette lukker spørsmålet om første leveranses avgrensning, ikke dens
+implementeringsgates. Se [beslutningsloggen](decision-log.md).
 
-| Selected role                       | Context required | Data/action source                                          | New application              | My applications              | Agreements                                                  | Support                                      | My messages                                  |
-| ----------------------------------- | ---------------- | ----------------------------------------------------------- | ---------------------------- | ---------------------------- | ----------------------------------------------------------- | -------------------------------------------- | -------------------------------------------- |
-| Company representative              | Organization     | Altinn for selected organization                            | If `sok-tilgang` is granted  | If `sok-tilgang` is granted  | Existing behavior; support-capability clarification remains | If support or application capability applies | If support or application capability applies |
-| Employer                            | Organization     | Altinn for selected organization                            | If `sok-tilgang` is granted  | If `sok-tilgang` is granted  | Only according to effective capability                      | If support/application capability applies    | Only server-approved thread scope            |
-| Partner / authorized representative | Organization     | Altinn or approved partner source; source must be confirmed | As approved for partner role | As approved for partner role | As approved for partner role                                | As approved for partner role                 | Only server-approved thread scope            |
-| Private individual / employee       | Person           | Approved person/self source; source is not yet confirmed    | No                           | No                           | No                                                          | As approved for person role                  | Personal scope only                          |
-| Existing support user               | Existing context | Current support/access behavior                             | Existing behavior            | Existing behavior            | Existing behavior                                           | Existing behavior                            | Existing behavior                            |
+Avklar først G2 for L1, deretter G6 og gamle ubundne utkast, konkret
+server-/filkontrakt og G5 for nødvendig ekstern tilgang. Relevante deler av
+G7/G8, testakseptanse og rollback må konkretiseres før løsningsforslaget
+godkjennes. Fullført runtime-verifisering er en leveransegate; testkrav og
+gjennomførbar testseam må foreligge ved implementeringsstart.
 
-The matrix for selected role and capability is UX guidance. It is never authorization. If the same person holds company representative and employer roles simultaneously, the server aggregates capabilities for the selected organization and chosen role context. One role can be shown without granting every capability that another role provides.
+G1, partnerens øvrige rettigheter og personspesifikke deler av G3–G5/G10
+utsettes til sine leveranser. Ingen av disse spørsmålene er lukket.
+G3 vurderes for L1 dersom utkast eller filer skal deles mellom representanter.
+Søknads- og avtalerettigheter utvides ikke i L1.
 
-```mermaid
-flowchart TD
-    P[Person with one or several roles] --> R{Selected role/page}
-    R --> C{Organization or person context}
-    C --> ALT[Altinn or approved source]
-    ALT --> D{Server evaluates capability}
-    D -->|GRANTED| CAP[Effective capabilities]
-    D -->|DENIED| NO[No capability; safe denial]
-    D -->|TECHNICAL_ERROR| ERR[Technical error; retry]
-    CAP --> UI[Show only granted actions]
-```
+### G2 – Delbeslutning for L1, 8. desember 2026
 
-## Remaining implementation gates
+Oppdragsgiver har besluttet å bevare begge eksisterende rettighetsgrunnlag:
+enten `nav_arbeidsforhold_aa-registeret-sok-tilgang` eller
+`nav_arbeidsforhold_aa-registeret-brukerstotte` for aktuell virksomhet gir
+grunnlag for `SUPPORT`, med aktuell serverkontroll.
+Dette lukker bare spørsmålet om rettighetskilde for arbeidsgiverens støtteflyt.
+Utkasteierskap er avklart i neste delbeslutning; konkrete server-/filgrenser
+er fortsatt åpne. Søknads-/avtale- og partner-/personrettigheter er ikke
+godkjent gjennom dette vedtaket.
+Se [operasjonsmatrisen](Endelig%20rolle-%20og%20capability-matrise%20er%20godkjent.md).
 
-1. Final owner approval of D2, D6, and D9.
-2. Final role-function matrix approved for data access and not only navigation.
-3. Direct-link contract finalized for denied and technical-error outcomes.
-4. Feature-toggle transition and rollback contract approved.
+### G2/G3 – Utkasteierskap i L1, 8. desember 2026
+
+Bare oppretteren kan åpne, redigere og sende et uferdig støtteutkast eller
+håndtere dets vedlegg, fortsatt med aktuell virksomhetsrettighet. Andre
+representanter for samme virksomhet får ikke tilgang til utkastet gjennom L1.
+Ingen deling eller overtakelse innføres.
+
+Dette lukker eierskapsspørsmålet for nye L1-utkast, ikke G3 for innsendte
+henvendelser eller intern behandling. Overgangsregel for gamle ubundne utkast,
+G6 og konkret server-/filkontrakt gjenstår.
+
+### G6 – Delvis beslutning for L1, 8. desember 2026
+
+En innsending som allerede er startet for organisasjon A, kan fullføres i
+opprinnelig kontekst etter organisasjons- eller rollebytte, dersom serverens
+rettighets- og scopekontroller fortsatt godkjenner fullføringen. Den skal aldri
+flyttes til ny organisasjon. Dette lukker bare brukerregelen for en pågående
+innsending.
+
+Oppdragsgiver besluttet senere samme dag at oppretteren kan fortsette å lese og
+redigere et nytt, serverbundet utkast i opprinnelig kontekst etter bytte dersom
+serverkontrollene fortsatt består. Utkastet vises ikke i ny kontekst og
+overføres ikke.
+
+G6 er dermed avklart for brukeratferden for nye L1-utkast og innsendinger.
+Overgang for gamle ubundne utkast og den konkrete server-/filmekanismen som
+bevarer og revaliderer kontekst gjenstår. Se
+[beslutningsloggen](decision-log.md) og
+[meldingseierskapsskjemaet](Meldings-eierskap%20og%20filtermodell%20er%20avklart.md).
+
+| ID  | Spørsmål / nødvendig beslutning                                                                                                | Status og observasjon                                                                                                                                                                                                                     | Ansvar                               | Blokkerer                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------- |
+| G1  | Hvilken autoritativ kilde gir partner representasjon og operativ rettighet? Hvordan håndteres tilbakekalling og kildekonflikt? | Åpen. Dagens partner kopierer arbeidsgivers Altinn-ressurser                                                                                                                                                                              | Produkt-/domeneeier og kildeeier     | L2-aktivering                                        |
+| G2  | Eksakt capability- og operasjonsmatrise, særlig avtale-lesing kontra endring og personens tjenester                            | Åpen. Repoets metadata gir arbeidsgiver/partner avtaler også med bare støtte; privat har ingen tjenestecapabilities                                                                                                                       | Produkt og tilgangsansvarlig         | Nye operative grenser og aktivering                  |
+| G3  | Inquiry/Thread/svar/fil-eierskap og synlighet mellom personer, roller og representanter                                        | Åpen. Gamle tråder er organisasjonsfiltrert                                                                                                                                                                                               | Domeneeier, personvern og dialogeier | L3–L4                                                |
+| G4  | Mottaker ved senere støttevarsling: innsendt øyeblikksbilde eller aktuell kontekstadresse? Hvem kan rette den?                 | Åpen. E-postkø bruker Inquiry-kontakt, ikke automatisk kontaktpunkt                                                                                                                                                                       | Produkt, kommunikasjon og personvern | L3-aktivering                                        |
+| G5  | Faktisk ekstern lisens/profil, minimale permissions og sharing; intern kø/eier og svarrett for personhenvendelser              | Delvis avstemt: Community Plus-profil, Private OWD og permission-avvik. Full effektiv bruker-/filtilgang gjenstår                                                                                                                         | Salesforce-/tilgangsansvarlig        | L0, L3–L5                                            |
+| G6  | Hvordan håndteres org-/rollebytte under pågående utkast/innsending?                                                            | Brukeratferd besluttet 8. desember for nye L1-utkast/innsendinger: oppretteren kan fortsette i opprinnelig kontekst hvis ny serverkontroll består; aldri flytt eller vis i ny org. Overgang for eldre utkast og teknisk kontrakt gjenstår | Produkt og teknisk ansvarlig         | Teknisk kontekst-/filbinding og gamle utkast i L1/L3 |
+| G7  | Login/retur, publiserte ruter, direkte tjenestelenker og avhengighetsviewerens fil-/svargrenser                                | Scratch-rutemetadata samsvarer. Publisert login og viewer/svar/filer er ikke ende-til-ende-testet                                                                                                                                         | Nettsteds- og pakkeeier              | L0/L4/L5                                             |
+| G8  | Selektiv utrulling, flaggeier, oppgraderingers påvirkning på miljøverdier og persondata ved rollback                           | Åpen. Alle 9 scratch-flagg er på uten pilotpermission; selektiv aktivering/oppgradering/rollback er ikke verifisert                                                                                                                       | Drift, produkt og teknisk ansvarlig  | L5                                                   |
+| G9  | Formell ADR-/dokumentstatus for allerede godkjent kontaktmodell                                                                | Avvik: oppdrag/spesifikasjon besluttet, ADR-filer «Foreslått»                                                                                                                                                                             | ADR-eier                             | Konsistent beslutningsgrunnlag, ikke ny modell       |
+| G10 | Skjermede brukere og støtteinnsending etter ny modell; etterfølgende skjerming av eksisterende data                            | Eksisterende ekskludering skal bevares; personstøtte må ikke åpnes uten separat avklaring                                                                                                                                                 | Personvern-/tilgangsansvarlig        | L3–L5-aktivering                                     |
+
+## Detaljerte skjemaer
+
+- [Rolle- og capability-matrise](Endelig%20rolle-%20og%20capability-matrise%20er%20godkjent.md): G2.
+- [Datakilder](Datakilder%20for%20partner-%20og%20privatpersonroller%20er%20avklart.md): G1 og relevant personbinding.
+- [Meldingseierskap](Meldings-eierskap%20og%20filtermodell%20er%20avklart.md): G3 og G6.
+- [Direkte lenker](Direkte%20lenke-%2C%20portal-%20og%20feilkontrakt%20er%20godkjent.md): G7.
+- [Servergrense og minimumstilgang](Server-side%20tilgangskontroll%20og%20minimumsaksesscenario%20er%20avklart.md): G5.
+
+Skjemaene er ikke godkjent ut fra filnavnet. Når en beslutning foreligger,
+registrer faktisk status, teamrolle, dato og ikke-sensitiv saksreferanse.
+Ikke fyll inn navn, identiteter eller orgdetaljer i offentlig dokumentasjon.
+
+## Godkjenning per leveranse
+
+Lukk bare gates som gjelder den aktuelle skiven. Partnerens kilde trenger ikke
+blokkere arbeidsgivers støttebinding. Kontaktmodellens gamle ADR-0002/0003-spørsmål
+skal ikke gjenåpnes som generelle forutsetninger for hele prosjektet.
+
+Oppdragsgiver skal før hver leveranse godkjenne atferd, scope, berørte filer,
+brytere, testseam, deploy/rollback og risiko. Godkjent analyse er ikke godkjent kode.
+Se [planen](implementation-plan.md) og [klargjøringssjekklisten](implementation-readiness-checklist.md).

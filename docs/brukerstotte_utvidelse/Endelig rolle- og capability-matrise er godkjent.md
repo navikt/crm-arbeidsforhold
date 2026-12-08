@@ -1,185 +1,91 @@
-# Endelig rolle- og capability-matrise er godkjent
+# Avklaringsskjema: rolle- og operasjonsmatrise
 
-**Status:** For avklaring — ikke godkjent før beslutninger, ansvarlige og dato er fylt ut
+**Oppdatert:** 7. desember 2026. **Status:** Åpen G2, ikke godkjent.
+Filnavnet er historisk og er ikke et vedtak.
 
-Dette dokumentet skal fange den endelige matrise som bestemmer hvilke handlinger hver rolle kan utføre i den utvidede eksterne brukerflaten.
+## Delbeslutning for L1 – 8. desember 2026
 
-## Beslutningsregel
+Oppdragsgiver har godkjent at arbeidsgiverens støtteflyt fortsatt kan brukes
+med enten `nav_arbeidsforhold_aa-registeret-sok-tilgang` eller
+`nav_arbeidsforhold_aa-registeret-brukerstotte` for den aktuelle virksomheten.
+Aktuell rettighet må kontrolleres på serveren. Dette bevarer eksisterende
+`SUPPORT`-mapping og krever ikke at brukeren har begge rettighetene.
 
-Rollen bestemmer brukeropplevelse og kontekst. Rollen gir ikke tilgang alene.
+Vedtaket gjelder bare rettighetsgrunnlaget i L1. Utkasteierskap er avklart
+nedenfor; konkrete server-/filgrenser og øvrig operasjonsmatrise er fortsatt
+åpne. Søknad, avtale, partner og privatperson er ikke godkjent
+gjennom dette vedtaket. Se [beslutningsloggen](decision-log.md).
 
-Serveren skal på hvert kall finne frem:
+### Påfølgende delbeslutning samme dag – utkast
 
-- valgt rolle,
-- virksomhets- eller personkontekst,
-- godkjent datakilde,
-- effektive capabilities, og
-- ett av statusene `GRANTED`, `DENIED` eller `TECHNICAL_ERROR`.
+Bare oppretteren med aktuell virksomhetsrettighet kan åpne, redigere og
+sende utkastet eller håndtere dets vedlegg. En annen ekstern representant
+med rettighet for samme virksomhet har ikke tilgang til utkastet.
+L1 innfører ikke deling eller overtakelse.
 
-UI skal bare vise handlinger som serveren har godkjent. Samme beslutning skal brukes både for portalvisning og direkte Apex-kall.
+Dette avklarer utkastets eierskap, men ikke gammel utkastkompatibilitet,
+kontekstbytte, konkrete filgrenser eller tilgang til innsendte henvendelser.
+Intern saksbehandling omfattes ikke av denne eksterne utkastregelen.
 
-## Roller som skal avklares
+Rolle velger opplevelse og kontekst, ikke tilgang. Capabilities er overordnede
+tjenester; en `AGREEMENTS`-capability gir ikke automatisk godkjent sletting,
+oppretting eller kontaktendring.
 
-- [ ] Virksomhetsrepresentant
-- [ ] Arbeidsgiver
-- [ ] Samarbeidspartner/fullmektig
-- [ ] Privatperson/arbeidstaker
-- [ ] Eksisterende brukerstøttebruker
-- [ ] Fremtidige roller, for eksempel styremedlem
+## Observert metadata, ikke ny godkjenning
 
-## Capabilities
+| Rolle / rettighet              | Kontekst                   | Capabilities                                                          |
+| ------------------------------ | -------------------------- | --------------------------------------------------------------------- |
+| Employer / `sok-tilgang`       | Organisasjon               | APPLICATION, MY_APPLICATIONS, AGREEMENTS, SUPPORT, MESSAGES           |
+| Employer / bare `brukerstotte` | Organisasjon               | AGREEMENTS, SUPPORT, MESSAGES                                         |
+| Partner                        | Organisasjon               | Kopierer Employer; kilde/operasjoner er åpen G1/G2                    |
+| Private                        | Person, ingen organisasjon | Ingen tjenestecapabilities; personpolicy kan gi GRANTED med tom liste |
 
-- `APPLICATION`: opprette eller sende ny søknad.
-- `MY_APPLICATIONS`: lese søkerens søknader.
-- `AGREEMENTS`: lese, opprette, endre eller slette avtaler og relevant kontaktdata.
-- `SUPPORT`: opprette en støttehenvendelse eller Inquiry.
-- `MESSAGES`: lese og svare på godkjente tråder.
+«Virksomhetsrepresentant» og «eksisterende brukerstøttebruker» beskriver dagens
+organisasjonsflyt, ikke to nye metadata-roller.
+Fremtidige roller inngår ikke i første leveranse.
 
-Angi for hver celle om handlingen er `LES`, `SKRIV`, `LES + SKRIV`, `NONE` eller en annet eksplisitt nivå.
+## Matrise som skal vedtas
 
-## Baseline-matrise
+Fyll ut per rolle og operasjon: **ikke tillatt**, **lesing**, **oppretting**,
+**endring**, **sletting**, kilde, scope og vilkår. Flere rettigheter skal ikke
+slås sammen på tvers av roller/kontekster uten eksplisitt godkjenning.
 
-| Rolle                           | Påkrevd kontekst                  | Godkjent datakilde                                        | APPLICATION        | MY_APPLICATIONS    | AGREEMENTS                                        | SUPPORT            | MESSAGES                                           |
-| ------------------------------- | --------------------------------- | --------------------------------------------------------- | ------------------ | ------------------ | ------------------------------------------------- | ------------------ | -------------------------------------------------- |
-| Virksomhetsrepresentant         | Organisasjon                      | Altinn for valgt organisasjon                             | Fyll ut            | Fyll ut            | Fyll ut, behold dagens regler der de skal bevares | Fyll ut            | Fyll ut, behold dagens organisasjonsbaserte modell |
-| Arbeidsgiver                    | Organisasjon                      | Altinn for valgt organisasjon                             | Fyll ut            | Fyll ut            | Fyll ut                                           | Fyll ut            | Fyll ut                                            |
-| Samarbeidspartner/fullmektig    | Organisasjon eller person         | Godkjent kilde for representasjon, etter særlig avklaring | Fyll ut            | Fyll ut            | Fyll ut                                           | Fyll ut            | Fyll ut                                            |
-| Privatperson/arbeidstaker       | Person; organisasjon ikke påkrevd | Godkjent person-/selvkilde, etter særlig avklaring        | Fyll ut            | Fyll ut            | Fyll ut                                           | Fyll ut            | Fyll ut                                            |
-| Eksisterende brukerstøttebruker | Dagens kontekst                   | Dagens eksisterende tilgangsmodell                        | Behold dagens flyt | Behold dagens flyt | Behold dagens flyt                                | Behold dagens flyt | Behold dagens flyt                                 |
+| Operasjon                            | Employer | Partner | Private | Autoritativ rettighet / scope |
+| ------------------------------------ | -------- | ------- | ------- | ----------------------------- |
+| Ny/innsendt søknad                   | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Liste/detalj søknad                  | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Liste/detalj avtale                  | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Endre avtale-/kontaktdata            | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Opprette/redigere/sende støtteutkast | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Trådliste/detalj                     | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Svar / lukket tråd                   | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Laste opp/ned/slette vedlegg         | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
+| Endre kontekstadresse                | Fyll ut  | Fyll ut | Fyll ut | Fyll ut                       |
 
-## Spesifikke beslutninger som må fylles ut
+## Beslutningspunkter
 
-### 1. Rettighet som gir hver capability
+- [ ] Hva bare `brukerstotte` gir av avtale-lesing og -endring.
+- [ ] Partnerens representasjonskilde, aktive rettighet, tilbakekalling og ferskhet.
+- [ ] Personens tjenester og egen-scope; ingen virksomhetsarv.
+- [ ] Flere roller, flere representanter og samme organisasjons tråder.
+- [ ] Scope ved utkast-/rollebytte og hvilke historiske meldinger som kan følges opp.
+- [ ] CRUD/FLS og sharing per operasjon, separat fra capability.
 
-For hver rolle må det avklares hvilke av de eksisterende rettighetene som gir hver capability:
+## Feil og tester
 
-- `sok-tilgang`
-- `brukerstotte`
-- annen godkjent rettighet eller kilde
+Avgjørelsesfeltet er `outcome`: GRANTED, DENIED eller TECHNICAL_ERROR.
+Direkte kall må håndheve samme vedtatte operasjon. Tom liste er ikke kildefeil.
+Test godkjent handling, manglende capability, kildefeil, annen person/org,
+tilbakekalling, flagg av og gammel arbeidsgiver-/støtteflyt.
 
-| Rolle eller capability                        | Rettighet     | Krav | Beslutning |
-| --------------------------------------------- | ------------- | ---- | ---------- |
-| Virksomhetsrepresentant / alle capabilities   |               |      | Uavklart   |
-| Arbeidsgiver / APPLICATION og MY_APPLICATIONS | `sok-tilgang` |      | Uavklart   |
-| Arbeidsgiver / SUPPORT og MESSAGES            |               |      | Uavklart   |
-| Arbeidsgiver / AGREEMENTS                     |               |      | Uavklart   |
-| Partner/fullmektig / alle capabilities        |               |      | Uavklart   |
-| Privatperson / SUPPORT                        |               |      | Uavklart   |
-| Privatperson / MESSAGES                       |               |      | Uavklart   |
+## Godkjenning og leveransekobling
 
-### 2. Sammenheng mellom rettigheter
+| Ansvar              | Beslutning / dato / ikke-sensitiv saksreferanse |
+| ------------------- | ----------------------------------------------- |
+| Produkt-/domeneeier | Fyll ut                                         |
+| Tilgang/personvern  | Fyll ut                                         |
+| Teknisk ansvarlig   | Fyll ut                                         |
 
-Beslutningen må angi om følgende gjelder:
-
-- [ ] Én rettighet er tilstrekkelig.
-- [ ] Alle påkrevde rettigheter må finnes.
-- [ ] Forskjellige rettigheter gir forskjellige skrive-/lesenivåer.
-- [ ] Manglende rettighet gir `DENIED`.
-- [ ] Teknisk feil ved kildeoppslag gir `TECHNICAL_ERROR`.
-
-**Beslutning:**
-
-### 3. Arbeidsgiver og organisasjonskontekst
-
-- [ ] Må ha valgt eller levert organisasjonsnummer.
-- [ ] Serveren validerer organisasjonen på nytt ved hvert kall.
-- [ ] URL-parametere brukes bare som kontekst og ikke som autorisasjonsbevis.
-- [ ] Ugyldig, manipulert eller utdatert organisasjonsnummer skal håndteres som `DENIED` eller avvist input.
-- [ ] Bare én aktiv arbeidskontekst støttes per handling.
-
-**Beslutning:**
-
-### 4. Partner/fullmektig
-
-- [ ] Godkjent datakilde for representasjon er bestemt.
-- [ ] Godkjent datakilde for tilgang er bestemt og skilt fra representasjonsdata.
-- [ ] ACR og Altinn brukes ikke om hverandre som samme type beslutning.
-- [ ] Organisasjonskontekst er avklart.
-- [ ] Aktiv, tidsbegrenset og tilbakekalt representasjon er avklart.
-
-**Godkjent representasjonskilde:**
-
-**Godkjent tilgangskilde:**
-
-### 5. Privatperson/arbeidstaker
-
-- [ ] Person-/selvkilden er bestemt.
-- [ ] Organisasjonskontekst er ikke påkrevd.
-- [ ] Rettlederen for personbaserte meldinger er avklart.
-- [ ] Mulig tilgang til søknader, Mine søknader eller avtaler er bestemt.
-- [ ] Mulig skrivetilgang er bestemt.
-
-**Beslutning:**
-
-### 6. Brukerstøtterettighet
-
-Det må uttrykkelig avklares om `brukerstotte` gir:
-
-- [ ] Kun `SUPPORT` og `MESSAGES`.
-- [ ] Også `AGREEMENTS` med leseadgang.
-- [ ] Også skriveadgang til avtaler og/eller kontaktdata.
-- [ ] Ingenting utover dagens eksisterende støtteflyt.
-
-**Beslutning:**
-
-**Begrunnelse:**
-
-## Flere samtidige roller
-
-Hvis samme person har flere aktive roller, må følgende avklares:
-
-- valgt rolle er en brukerkontekst, ikke en uavhengig tilgangskilde,
-- serveren kan slå sammen capabilities for valgt rolle og godkjent kontekst,
-- en rolle kan være synlig uten å gi alle handlinger fra en annen rolle,
-- organisasjon er revalidert for hver handling,
-- samme person kan ha forskjellige tråd- og meldingsscoper per rolle,
-- historiske eller inaktive roller ikke brukes som autorisasjon.
-
-**Beslutning:**
-
-## Negative og tekniske utfall
-
-| Situasjon                                            | Forventet status             | Brukerrettet handling                                            |
-| ---------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------- |
-| Rolle er ukjent                                      | `DENIED`                     | Returner til portalen med begrenset statuskode                   |
-| Brukeren mangler capability                          | `DENIED`                     | Vis bare godkjente handlinger eller en tydelig manglende tilgang |
-| Manglende eller ugyldig kontekst                     | `DENIED`                     | Be brukeren velge eller levere gyldig kontekst                   |
-| Datakilden svarer ikke eller returnerer teknisk feil | `TECHNICAL_ERROR`            | Vis egen retry-feilmelding                                       |
-| Resultatet er tomt                                   | Ikke automatisk teknisk feil | Vis relevant tomtilstand                                         |
-| Direkte Apex-kall uten godkjent capability           | `DENIED`                     | Ikke utføre handlingen                                           |
-
-## Regresjonskrav
-
-Følgende eksisterende flater må være uendret med mindre den endelige matrisa uttrykkelig sier noe annet:
-
-- [ ] Virksomhetsrepresentantens organisasjonsvalg
-- [ ] Eksisterende søknadsflyt
-- [ ] Mine søknader
-- [ ] Eksisterende avtalevisning
-- [ ] Eksisterende støtteflyt
-- [ ] Eksisterende meldings- og trådmodell
-- [ ] Direkte søknad- og portalnavigasjon
-
-## Godkjenning
-
-Matrisa regnes som godkjent når alle felt over har en faktisk beslutning, og godkjenningene er dokumentert.
-
-| Rolle                                | Godkjent av | Dato | Kommentar |
-| ------------------------------------ | ----------- | ---- | --------- |
-| Produkt- og brukergruppeansvarlig    |             |      |           |
-| Domene-/teknisk eier                 |             |      |           |
-| Security/privacy-eier                |             |      |           |
-| Tech lead, server- og kontekstmodell |             |      |           |
-
-## Endelig beslutning
-
-- [ ] Hele matrisa er godkjent.
-- [ ] Alle capabilities har les-/skrivnivåer.
-- [ ] Alle rettigheter og datakilder er dokumentert.
-- [ ] Multi-role-scenarioer er avklart.
-- [ ] Regresjonskravene er godkjent.
-- [ ] Ingen kode startes før gate er oppfylt.
-
-**Referanse til godkjenning/issue/PR:**
-
-**Godkjent dato:**
+G2 lukkes per aktuell skive L1–L4, ikke ved automatisk godkjenning av hele
+matrisen. Se [register](open-questions.md), [plan](implementation-plan.md) og
+[originalskjema](archive/2026-12-07/Endelig%20rolle-%20og%20capability-matrise%20er%20godkjent.md).

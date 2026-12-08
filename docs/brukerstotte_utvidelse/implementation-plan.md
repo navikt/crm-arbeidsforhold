@@ -1,197 +1,239 @@
-# Implementation plan
+# Inkrementell implementerings- og leveranseplan
 
-## Phase dependency overview
+**Oppdatert:** 8. desember 2026. **Status:** Forslag til godkjenning.
+Ingen leveranse er implementert som del av dokumentoppdateringen.
+Jira-forslaget er beskrevet i [egen fil](jira-forslag.md); ingen issues er opprettet.
+
+## Avgrensning besluttet 8. desember 2026
+
+Oppdragsgiver har valgt **L1 som første utviklingsleveranse**, etter relevante
+L0-avklaringer. Valget gjelder arbeidsgiverens støtteutkast, vedlegg og
+innsending; partner/person og utvidelse av søknads-/avtalefunksjonalitet inngår
+ikke. Rekkefølgen for senere leveranser er fortsatt et forslag.
+
+L1s detaljerte rettigheter, kontekstbytte, gamle utkast, minimumstilgang,
+akseptanse og aktivering/rollback må fortsatt avklares. Ingen implementering
+starter før oppdragsgiver har godkjent samlet løsningsforslag for L1.
+Se [beslutningsloggen](decision-log.md) og [åpne gates](open-questions.md).
+
+## Rekkefølge
 
 ```mermaid
 flowchart LR
-    A1[Track A1 role/access contract]
-    A2[Track A2 context/data source]
-    A3[Track A3 transition/rollback]
-
-    P1[Phase 1 security hardening]
-    P2[Phase 2 portal and role pages]
-    P3[Phase 3 context handling]
-    P4[Phase 4 messaging/support alignment]
-    P5[Phase 5 rollout and verification]
-
-    A1 --> P2
-    A2 --> P3
-    A3 --> P5
-    P1 --> P2 --> P3 --> P4 --> P5
+    L0[L0: beslutninger og baseline] --> L1[L1: organisasjonsbundet støtte]
+    L0 --> L2[L2: godkjent partnerpolicy]
+    L0 --> L3[L3: personlig innsending mørkt]
+    L3 --> L4[L4: personlig dialog]
+    L1 --> L5[L5: selektiv pilot]
+    L2 --> L5
+    L4 --> L5
+    L5 --> L6[L6: eventuell opprydding]
 ```
 
-## Indicative timeline
+L1, L2 og L3 kan utvikles uavhengig når deres egne gates er lukket. Ikke krev at
+hele partneravklaringen er ferdig før arbeidsgiverbinding kan verifiseres.
+Hver skive har eksplisitt godkjenning, fokusert red–green–refactor der testmiljøet
+tillater det, review og faktisk deploy-/testresultat før neste avhengige skive.
 
-```mermaid
-gantt
-    title Clarification and implementation timeline (indicative)
-    dateFormat  YYYY-MM-DD
-    section Clarification tracks
-    Track A1 role and access contract     :a1, 2026-11-20, 10d
-    Track A2 context and data decisions   :a2, 2026-11-20, 14d
-    Track A3 transition and rollback      :a3, 2026-11-24, 10d
-    section Implementation phases
-    Phase 1 security hardening            :p1, after a1, 10d
-    Phase 2 portal and role pages         :p2, after p1, 14d
-    Phase 3 context handling              :p3, after a2, 10d
-    Phase 4 messaging and support         :p4, after p3, 10d
-    Phase 5 rollout and verification      :p5, after a3, 7d
+## Felles deploy- og verifiseringskontrakt
+
+Dette er planlagte kommandoer, ikke utførte deployer:
+
+```text
+sf project deploy preview --source-dir <avtalte-kildemapper> --target-org <verifisert-scratch-mål>
+sf project deploy start --source-dir <avtalte-kildemapper> --target-org <verifisert-scratch-mål> --test-level RunSpecifiedTests --tests <berørte-Apex-testklasser>
+sf apex run test --target-org <verifisert-scratch-mål> --class-names <berørte-Apex-testklasser> --wait 20
 ```
 
-## Part A: Clarification tracks (must be completed before major implementation)
+Verifiser lokal scratch-identitet og deretter `Organization.IsSandbox` før
+orgoperasjoner. Bruk godkjent vertsterminal og native approvals.
+Ved første oppsett av nettsted må Network/Site finnes før ExperienceBundle
+deployeres. Publisering av `Aa-registeret1` gjøres bare ved avtalt sideendring og
+etter kontroll av hva som er ventende i Builder. Ikke deploy hele nettstedet
+for en ren Apex-skive.
 
-### Track A1: Role and access contract
+I andre ikke-produksjonsmiljøer kreves fersk bekreftelse av eksakt mål og handling
+før hver kommando. Agenter bruker aldri produksjon eller produksjonsbasert Dev Hub.
+Pakkeoppretting/promotering, CI/auth og nye/live eksterne integrasjoner er egne
+godkjenningshandlinger, ikke implisitt del av planen.
 
-#### Goal for A1
+## L0 – Beslutninger og målbar baseline
 
-- freeze exact function and data access per role,
-- keep current company representative and support behavior unchanged,
-- confirm that role/URL/context do not grant access on their own.
+1. **Formål/resultat:** Et verifiserbart utgangspunkt og godkjente beslutninger
+   for hver kommende skive.
+2. **Omfang:** Avstem G1–G10 i [beslutningsregisteret](open-questions.md);
+   sammenlign relevant metadata og effektiv tilgang med scratch.
+3. **Berørte deler:** Eksisterende portal, rolle-/capabilitymetadata, profile,
+   Inquiry/Thread/filer, Flows, permissions og ExperienceBundle. Bare lesing
+   og dokumentasjon.
+4. **Avhengighet:** Godkjent terminal, uavhengig forventet scratch-ID og
+   nødvendige produkteier-/pakkeeierbeslutninger.
+5. **Toggles:** Registrer faktisk verdi og pilotpermission; ikke endre dem.
+6. **Deploy:** Ingen. Lesende metadata-/schema-/tilgangskontroller.
+7. **Test:** Eksisterende portal-Jest, relevante lokale Node-tester; deretter
+   fokuserte Apex-/nettstedskontroller uten live Altinn.
+8. **Akseptanse:** Repo-/org-forskjeller registrert per type; ingen ukjent
+   rettighetskilde er merket godkjent. Hver neste story har egen testseam.
+9. **Risiko:** Manglende org-/pakkeevidens. Marker den som blokkert, ikke som likt.
+10. **Rollback:** Ingen systemendring; dokumentoriginalene er arkivert.
 
-#### Deliverables for A1
+## L1 – Organisasjonsbundet støtte som vertikal skive
 
-- approved role-function matrix,
-- approved direct-link behavior contract,
-- approved denial and technical-error behavior.
+1. **Formål/resultat:** Arbeidsgiverens skjema oppretter et serverbundet utkast og
+   sender bare i validert, opprinnelig organisasjonskontekst.
+2. **Omfang:** Koble eksisterende `beginDraft` til skjemaet, sikre tillatte
+   skjemafelt, ferdigstilling og filhandlinger. Bevar gammel flyt med flagg av.
+3. **Berørte deler:** `AAREG_contactSupportController`,
+   `AAREG_MessageUploadService`, `aareg_contactSupportForm`, eksisterende batch,
+   dialog-/LWC-tester og bare nødvendige permission-endringer.
+4. **Avhengighet:** L0/G2, G5 og G6 for arbeidsgiver. Ikke partnerkilde.
+   G2s rettighetsgrunnlag er besluttet 8. desember 2026: behold `SUPPORT`
+   ved enten søknads- eller brukerstøtterettighet for aktuell virksomhet.
+   Senere samme dag ble utkast avgrenset til oppretteren: ingen andre eksterne
+   representanter kan åpne, redigere, sende eller håndtere utkastets vedlegg.
+   En allerede startet innsending kan fullføres i opprinnelig virksomhet
+   etter bytte hvis ny serverkontroll godkjenner det; den flyttes aldri.
+   Oppretteren kan også fortsette å lese/redigere et nytt, serverbundet utkast
+   i opprinnelig kontekst etter bytte dersom ny serverkontroll består; det
+   vises ikke i ny kontekst. Gamle utkast og konkrete server-/filgrenser
+   er fortsatt åpne.
+5. **Toggles:** Eksisterende EntryPortal og RoleEmployer; både UI og ny
+   operativ grense sjekker aktivering. Ingen ny flaggmekanisme.
+6. **Deploy:** Felles deploykontrakt for berørt Apex, LWC og eventuelle
+   rettigheter. Ingen ny Experience-side er nødvendig.
+7. **Test:** Utkast → redigering → fil → innsending, annen bruker/org,
+   tilbakekalt rettighet, org-/rollebytte etter start av innsending,
+   direkte serverkall og gammel flyt av. Verifiser at fullføring bare skjer
+   i opprinnelig scope når ny serverkontroll består; ellers avslag uten
+   feilregistrering eller filkobling til valgt ny organisasjon.
+   Test begge rettighetsgrunnlag hver for seg og avvis manglende/annen
+   virksomhets rettighet og teknisk kildefeil.
+   En annen ekstern bruker med rettighet for samme virksomhet skal heller
+   ikke kunne lese/redigere/sende utkastet eller håndtere dets vedlegg.
+   Kontekstbytte endrer ikke bindingen til en påbegynt innsending.
+   Test også at oppretteren kan gjenoppta et nytt bundet utkast kun i
+   opprinnelig scope etter bytte hvis serverkontroll består; annen bruker,
+   ny kontekst eller tilbakekalt rettighet skal ikke gi tilgang.
+8. **Akseptanse:** Skjemaet bruker faktisk serverbinding; feil stopper
+   innsending uten feil org-stempling; ingen filer kan kobles utenfor scope.
+9. **Risiko:** Callout/DML-rekkefølge og gamle ubundne utkast.
+   Avgrens migrerings-/kompatibilitetsatferd; ikke masseendre gamle data.
+10. **Rollback:** Slå av RoleEmployer/ny portalvei. Bevar bundne utkast og
+    sikkerhetskontroller; tilbakeføring skal ikke oppheve record-/filvern.
 
-#### Dependencies for A1
+## L2 – Partnerens godkjente rettighet og gjenbrukte org-flyt
 
-- input from product owner and technical owners.
+1. **Formål/resultat:** Partnerrollen gir bare eksplisitt godkjente tjenester
+   for den representasjonen brukeren har nå.
+2. **Omfang:** Avstem metadata mot G1/G2. Bruk dagens Altinn-policy hvis den
+   godkjennes; ellers en målrettet kildegrense etter separat integrasjonsavklaring.
+3. **Berørte deler:** RoleAccessService, PortalRole/RoleCapability-records,
+   relevante tester og eventuell eksisterende kildeadapter. L1-komponenter
+   gjenbrukes når partnerens støtte skal aktiveres.
+4. **Avhengighet:** L0/G1/G2/G7. Partnerpolicy kan testes før L1; partnerstøtte
+   aktiveres først når L1-kjeden er verifisert.
+5. **Toggles:** RolePartner med pilotpermission og EntryPortal.
+6. **Deploy:** Rollemetadata og bare nødvendige Apex-/testendringer.
+   Ingen ny partnerportal. Ingen live kildekall i automatiske tester.
+7. **Test:** Aktiv/tilbakekalt/utløpt representasjon, kildekonflikt,
+   rettighetsfeil, to organisasjoner, direkte kall og arbeidsgiverregresjon.
+8. **Akseptanse:** Ingen rettighet antas ut fra ACR eller rolleknapp.
+   Effektive capabilities og lese-/skrivegrenser samsvarer med godkjent matrise.
+9. **Risiko:** Kopiert arbeidsgiverpolicy kan være feil for partner.
+   Hold rollen av til kilde og operasjoner er verifisert.
+10. **Rollback:** Slå av RolePartner, behold arbeidsgiverflyten.
+    Tilgang til allerede innsendte partnerhenvendelser følger godkjent driftsregel.
 
-### Track A2: Context and data source decisions
+## L3 – Personlig støtteinnsending og riktig adresse, deployert mørkt
 
-#### Goal for A2
+1. **Formål/resultat:** Teknisk verifiserbar personlig henvendelse uten
+   organisasjonskrav eller lekkasje fra tidligere virksomhet.
+2. **Omfang:** Egen personbinding og lagret meldingskontekst, privat utkast/filer,
+   ferdigstilling, korrekt kontaktpunkt og avgrensede Flow-/varslingsgrener.
+3. **Berørte deler:** Støttekontroller og skjema, MessageUploadService/batch,
+   Inquiry-kontekstfelt ved behov, de kartlagte støtte-/trådflowene,
+   permissions og fokuserte tester. Kontaktmodellen gjenbrukes.
+4. **Avhengighet:** L0/G2–G5/G10 og verifisert kontrakt for dialogpakken.
+   Ingen ny kontaktmodell eller KRR-endring.
+5. **Toggles:** RolePrivate og nødvendige eksisterende profil-/adressegates.
+   Nye capabilities legges ikke ut med brukertilgang før sikker kjede er klar.
+6. **Deploy:** Additive felt først/sammen med kompatibel Apex og Flow.
+   RolePrivate holdes av for ordinære brukere; kun kontrollert syntetisk test.
+7. **Test:** Utkast/innsending/fil/varsling uten org; tidligere valgt org skal
+   ikke brukes. Manglende adresse, manglende personbinding, skjerming,
+   ugyldig input og gammel arbeidsgiverflyt.
+8. **Akseptanse:** Ingen ny personlig Inquiry/tråd får tidligere virksomhet.
+   Riktig privat adresse og intern mottakerflyt er testet; avslag/teknisk
+   feil gir ingen feilaktig opprettelse.
+9. **Risiko:** Flow og e-postkø kan overstyre binding/mottaker.
+   Test vedvarende data gjennom faktisk automatisering, ikke bare mocket controller.
+10. **Rollback:** Hold RolePrivate av. Bevar tekniske testdata etter godkjent
+    datarutine; ingen automatisk sletting eller tilbakeføring til org-listen.
 
-- confirm source of truth for representation relationships,
-- clarify ACR/email decisions that are still proposed,
-- decide where organization context is mandatory or optional.
+## L4 – Personlig dialog: liste, detalj, svar og filer
 
-#### Deliverables for A2
+1. **Formål/resultat:** En privatperson kan følge opp egen henvendelse gjennom
+   en komplett og avgrenset dialog.
+2. **Omfang:** Egen-scope i trådliste, detalj, svar og filhandlinger; refresh ved
+   kontekstbytte; intern behandling og lukking. Deles i liste-story og
+   detalj/svar/fil-story, med samme godkjente ownershipkontrakt.
+3. **Berørte deler:** MyThreadsController, `aareg_myThreads`, metadata for
+   Inquiry/Thread/filer, eksisterende nettstedsbinding og viewer-kontrakt.
+4. **Avhengighet:** L3 og G3/G5/G7. Pakkeeier godkjenner separat dersom
+   avhengighetsviewer faktisk må endres.
+5. **Toggles:** RolePrivate + EntryPortal; `SUPPORT`/`MESSAGES` blir tilgjengelig
+   først i avtalt pilot, etter komplett verifisering.
+6. **Deploy:** Controller/LWC og minimumsmetadata; ExperienceBundle bare hvis
+   konkret viewerbinding endres. Ikke endre referansepakke uten approval.
+7. **Test:** Annen person/rolle/org, tom liste, direkte record-lenke, svar i
+   lukket tråd, tilbakekalling, direkte filnedlasting og cache/refresh.
+8. **Akseptanse:** Brukeren leser/svarer bare i godkjent egen-scope; vedlegg følger
+   samme scope. Intern saksbehandler kan svare og lukke etter godkjente rettigheter.
+9. **Risiko:** Pakkekomponent kan ha andre person-/filkontrakter enn lokal liste.
+   Ikke lukk storyen med bare en grønn liste-test.
+10. **Rollback:** Slå av RolePrivate og behold lagrede meldinger.
+    Dokumenter alternativ oppfølging for sendte henvendelser uten å vise dem i
+    gammel organisasjonsflyt.
 
-- approved source mapping per role,
-- approved context rules per role,
-- approved data ownership notes for email and representation.
+## L5 – Selektiv pilot og verifisert tilbakerulling
 
-#### Dependencies for A2
+1. **Formål/resultat:** Kontrollert aktivering av hver ferdige brukergruppe.
+2. **Omfang:** Faktisk flagg-/permissionkonfigurasjon, end-to-end-ruter,
+   minimumstilgang, drift og gjenoppretting av tidligere opplevelse.
+3. **Berørte deler:** Eksisterende Feature_Flag-records, pilotpermission,
+   publisert nettsted, testdata og godkjent operativ runbook.
+4. **Avhengighet:** Bare den aktuelle rollens fullførte skiver og G5/G7/G8/G10.
+   Arbeidsgiverpilot trenger ikke vente på partner/person.
+5. **Toggles:** Aktiver bare avtalte flagg per rolle. Ikke bruk de brede
+   faseprofilene ukritisk; de aktiverer alle brukerflagg.
+6. **Deploy:** Verifiser mørk kilde først; konfigurasjonsaktivering følger
+   separat godkjent handling. Andre org-er har egne ferske approvals.
+7. **Test:** Portal/direkte lenker/login, riktig og manglende tilgang,
+   flagg av/på/mangler/permission/feil, to nettleserfaner og faktisk rollback.
+8. **Akseptanse:** Verifiseringsevidens per rolle og revisjon; ingen utilsiktet
+   rolle aktiveres. Oppgraderings-/flaggatferd og videre dialog ved rollback er kjent.
+9. **Risiko:** Uventet Builder-publisering, flaggoverstyring og gamle cachedata.
+   Registrer førverdier, ventende endringer, stoppkriterier og etterverdier.
+10. **Rollback:** Avtalt rollebryter av; eventuelt EntryPortal av.
+    Verifiser ny sidelasting og direkte serverkall, ikke bare skjult UI.
 
-- ADR owners and domain owner decisions.
+## L6 – Eventuell opprydding som egen senere sak
 
-### Track A3: Transition and rollback model
+1. **Formål/resultat:** Fjern bare dokumentert overflødig overgang.
+2. **Omfang:** Legacy-kontrakter/brytere som faktisk kan fjernes.
+3. **Berørte deler:** Bestemmes fra bruks- og avhengighetsevidens; ikke fastsatt nå.
+4. **Avhengighet:** L5, avtalt stabil driftsperiode og tilgang til historiske data.
+5. **Toggles:** Fjernes først når rollback ikke trenger dem.
+6. **Deploy:** Egen runbook med alle gamle/nye API-navn og godkjent destruktiv plan.
+7. **Test:** Regresjon, historiske henvendelser og skjermet gammel flyt.
+8. **Akseptanse:** Sletting verifisert i scratch og SIT2 etter nødvendig approval;
+   produksjon verifiseres bare av Team Platforce.
+9. **Risiko:** Tap av gammel flyt eller historikk. Ingen opprydding uten konkrete bevis.
+10. **Rollback:** Forhåndsverifisert kode-/metadatabackup og dokumentert datarutine.
 
-#### Goal for A3
+## Godkjenning før neste skive
 
-- confirm if feature toggle can safely control entry experience,
-- define fallback behavior when toggle is off, missing, or has technical error,
-- ensure same access rules in old/new entry flows.
-
-#### Deliverables for A3
-
-- approved transition contract,
-- rollout and rollback runbook,
-- removal criteria for old flow and temporary toggle logic.
-
-#### Dependencies for A3
-
-- validation against existing toggle framework and Experience Cloud behavior.
-
-## Part B: Implementation phases (after clarifications are approved)
-
-## Phase 1: Security hardening of existing flow
-
-### Goals for phase 1
-
-- strengthen server-side identity and access checks in existing exposed methods,
-- reduce reliance on client-supplied identity/context,
-- preserve current business behavior while closing high-risk control gaps.
-
-### Areas affected in phase 1
-
-- existing Apex controllers in external/support/application flows,
-- current entry and context handling logic.
-
-### Tests for phase 1
-
-- negative tests for manipulated parameters,
-- runAs tests for minimum-access users,
-- regression tests for current company representative/support flow.
-
-## Phase 2: Portal and role-page foundation
-
-### Goals for phase 2
-
-- build portal on current URL,
-- create role pages for employer, partner, and private individual,
-- ensure direct link and portal navigation call same access decision service.
-
-### Areas affected in phase 2
-
-- Experience Cloud page/routing setup,
-- LWC portal and role-shell components,
-- shared server-side access decision service.
-
-### Tests for phase 2
-
-- portal navigation tests,
-- direct role-page open tests,
-- denied/return-to-portal tests,
-- technical-error flow tests.
-
-## Phase 3: Context handling per role
-
-### Goals for phase 3
-
-- keep `aareg_home` behavior for company representative flow,
-- require organization context for employer/partner,
-- allow private individual flow without organization selection,
-- keep one active organization context per flow where relevant.
-
-### Areas affected in phase 3
-
-- role page context picker behavior,
-- server context validation.
-
-### Tests for phase 3
-
-- positive/negative context tests per role,
-- tests for missing/invalid organization context,
-- tests for no multi-active organization context.
-
-## Phase 4: Messaging and support alignment
-
-### Goals for phase 4
-
-- keep existing organization-based messaging unchanged for company representatives,
-- add person-based filtering for new roles,
-- align support flow with role/context decision.
-
-### Areas affected in phase 4
-
-- message and support controllers,
-- related LWC components.
-
-### Tests for phase 4
-
-- role-based message scope tests,
-- support permission tests per role,
-- regression tests for existing message/support behavior.
-
-## Phase 5: Controlled rollout and verification
-
-### Goals for phase 5
-
-- verify toggle on/off/missing/error behavior,
-- verify rollback path,
-- verify no regressions in old flow during transition.
-
-### Tests for phase 5
-
-- transition matrix tests,
-- end-to-end user journey checks for each role,
-- final regression pass for current users.
-
-## Approval gate before production-like rollout
-
-- all clarification tracks approved,
-- access/privacy red-zone review completed,
-- regression and negative tests passed,
-- rollback path verified.
+Presentér forslag, nødvendighet, påvirkning på eksisterende funksjon, eksakte
+filer/metadata, bryterbruk, testseam, deploy/rollback og risiko. Vent på eksplisitt
+godkjenning av akkurat den leveransen. Oppdaget tilleggsomfang krever ny godkjenning.
+Ingen datoer eller varighetsestimater erstatter avhengighets- og kvalitetsgates.

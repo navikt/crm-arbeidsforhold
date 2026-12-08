@@ -1,79 +1,126 @@
-# Risks and testing strategy
+# Risiko og teststrategi
 
-## 1. Risks
+**Oppdatert:** 8. desember 2026.
+Faktiske resultater står i [verifiseringsrapporten](verifisering.md).
+Nedenstående nye scenarioer er testkrav, ikke allerede beståtte tester.
 
-### 1.1 Regression for company representatives
+## Prioritering besluttet 8. desember 2026
 
-The biggest risk is that the existing behavior for company representatives will change when trying to expand the user groups.
+L1 er første utviklingsleveranse. Prioriter eksisterende risikoer for
+arbeidsgiverregresjon, feil utkast-/filscope, kontekstbytte og gamle ubundne
+utkast. Valget endrer ikke risikovurderingen eller godkjenner konkrete
+akseptansekriterier. L1s testkontrakt konkretiseres etter operasjonsmatrisen;
+fullført ekstern brukerreise kreves før leveransen godkjennes.
+Partner- og personscenarioene beholdes for sine senere leveranser.
+Ingen nye tester eller orgkontroller er kjørt ved denne prioriteringen.
 
-This particularly applies to:
+## Risikoer og mottiltak
 
-- organization selection and `LastUsedOrganization__c`,
-- my applications,
-- my agreements,
-- my messages,
-- access to support.
+| Risiko                                   | Konkret observasjon                                                       | Mottiltak / leveranse                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Eksisterende arbeidsgiverflyt endres     | Søknader, avtaler, støtte og tråder bruker fortsatt organisasjonskontekst | Regresjon med ny vei av og på; L1/L5                               |
+| Partner gis for mye tilgang              | Partner kopierer arbeidsgivers ressursmetadata                            | Godkjent kilde og lese-/skrivematrise før aktivering; L0/L2        |
+| Persondata arver gammel virksomhet       | Støtteskjema, trådlisteserver og Flows er organisasjonsorienterte         | Eksplisitt personbinding og Flow-/liste-/filtest; L3/L4            |
+| UI forveksles med serververn             | Rollestyring finnes, operative kall er bare delvis koblet                 | Test samme offentlige grense direkte; L1–L4                        |
+| Utkast/filer får feil scope              | Serverbinding finnes, produktkall til opprettelse mangler                 | Koble beginDraft og verifiser hele kjeden; L1/L3                   |
+| Varsling sendes til feil adresse         | Støtteflow bruker Inquiry-kontakt som TargetObjectId                      | Godkjent kontaktpunkt/snapshotregel gjennom faktisk Flow/kø; L3    |
+| Personlig liste skjuler viewerhull       | Detalj/svar/filer er pakkeeid og ikke fullt tilgjengelig lokalt           | Pakke- og orgkontrakt, negativ direkte record-/filtest; L0/L4      |
+| Skjermet gammel flyt brytes              | Ny kontaktmodell/portal har eksisterende ekskludering                     | Bevar gammel flyt; avklar nye/eksisterende persondata; L0/L3/L5    |
+| Pilot aktiverer alle nye roller          | Faseprofiler setter alle brukerflagg                                      | Selektiv konfigurasjon, før-/etterverdier, oppgraderingstest; L5   |
+| Rollback etterlater utilgjengelig dialog | Personhenvendelser kan ikke flyttes til gammel orgliste                   | Avtalt sikker oppfølging og faktisk rollback-test; L4/L5           |
+| Feil skjules som tomt resultat           | Brede catches/fail-closed-fallbacks finnes i eksisterende kode            | Skill avslag/teknisk feil og følg etablert logging uten persondata |
+| UI/server-gates avviker                  | Private profilpanel og profilserver har ikke identisk gateplassering      | Test kombinasjoner av rolle-/profil-/adresseflagg; L3/L5           |
+| Metadata antas lik org                   | Repo viser private OWD og flagg av, ikke effektiv kjøring                 | Lesende avstemming og ekstern minimumstilgang; L0                  |
 
-### 1.2 Incorrect access control
+## Eksisterende fundament som skal gjenbrukes
 
-If access is based only on UI hiding, the user may gain access to data or functionality through direct calls or manipulated parameters. Therefore, Apex server logic must be the actual authorization mechanism.
+### Vedtatt rettighetsgrunnlag for L1 – 8. desember 2026
 
-### 1.3 Direct-link behavior mismatch
+Bevaring av støtteadgang skal testes separat med bare søknadsrettighet og bare
+brukerstøtterettighet for aktuell virksomhet. Test også ingen rettighet,
+tilbakekalling, rettighet bare for annen virksomhet og teknisk kildefeil.
+Dette reduserer risikoen for utilsiktet innstramming når serverbinding kobles
+til skjemaet. Testene er krav, ikke gjennomførte resultater.
+Utkasteierskap er avklart nedenfor; øvrig operasjonsmatrise er fortsatt åpen.
 
-If direct links and portal navigation do not run the same access checks, users may see inconsistent behavior or unintended access. Direct links must always use the same server-side decision path as portal navigation.
+### Påfølgende vedtak samme dag – personlige utkast i L1
 
-### 1.4 Mixing user group and representation models
+Utkasteierskap er deretter avklart: bare oppretteren med aktuell
+virksomhetsrettighet kan åpne, redigere, sende og håndtere utkastets vedlegg.
+Test negativt med en annen ekstern bruker som har rettighet for samme
+virksomhet, også gjennom direkte server- og filkall.
+Test positivt at oppretteren fortsatt kan bruke den godkjente flyten.
+Ingen kollegaovertakelse inngår; det reduserer kompleksitet, men innebærer at
+utkast ikke kan overtas ved fravær. Tilgang til innsendte henvendelser og
+intern behandling er ikke avgjort gjennom dette vedtaket.
 
-If the user group and selected organization number are mixed into the same variable or flow, it can lead to incorrect context and unintended access.
+### Påfølgende vedtak samme dag – innsending ved kontekstbytte
 
-### 1.5 Message errors
+En allerede startet innsending kan fullføres for opprinnelig virksomhet etter
+bytte hvis ny serverkontroll fortsatt godkjenner handlingen. Den flyttes aldri
+til ny virksomhet. Oppretteren kan også gjenoppta et nytt, serverbundet utkast
+i opprinnelig kontekst etter bytte dersom ny serverkontroll består. Test
+tillatt fullføring/redigering i opprinnelig scope og avslag ved
+tilbakekalt/utløpt rettighet, endret status, annen bruker eller ugyldig scope.
+Verifiser at ingen Inquiry-/Thread-/filbinding bruker ny valgt virksomhet og
+at utkastet ikke vises i ny kontekst. Dette er besluttede krav, ikke testbevis.
+Overgang for gamle ubundne utkast er fortsatt uavklart.
 
-The current message model is organization-based. There is significant risk in extending it without explicit person-based filtering for other groups.
+Portal- og rolleside-Jest dekker allerede blant annet navigasjon, valg og
+feiltilstander. Kontaktmodell-/Experience-script-tester kontrollerer lokale
+kontrakter. MessageUploadService har egne Apex-tester for binding. Dette
+erstatter ikke produktkobling, Flow-kjøring, ekstern deling eller viewer-evidens.
 
-### 1.6 Transition risk with feature toggle
+Finn de nærmeste eksisterende testfilene før en skive startes. Oppdater dem
+med noen få atferdstilfeller som ville feilet uten endringen; ikke bygg et
+parallelt testsett eller tester som bare gjentar metadata-konstanter.
 
-If old/new entry behavior is controlled by feature toggle, risk exists around missing flag values, technical flag lookup errors, and rollout/rollback behavior. Access rules must remain enforced regardless of toggle state.
+## Vertikale testskiver
 
-## 2. Test approach
+| Skive | Offentlig testseam                                            | Viktige positive/negative scenarioer                                                                                     |
+| ----- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| L1    | Støtteskjema → controller → beginDraft → fil → ferdigstilling | Gyldig org, annen bruker/org, feil/slettet rettighet, orgbytte etter start (opprinnelig scope), gamle utkast og flagg av |
+| L2    | RoleAccessService og faktisk operativ controller              | Godkjent partnerkilde, kildekonflikt, tilbakekalling, to organisasjoner, avtale-lesing kontra endring                    |
+| L3    | Personlig innsending gjennom server og faktisk automatisering | Ingen org, gammel org valgt, privatadresse mangler, adresseendring, skjerming, tråd-/e-postkøbinding                     |
+| L4    | Trådliste og pakketjenestens detalj/svar/filer                | To personer, to roller, direkte record/fillenk, lukket tråd, saksbehandlersvar                                           |
+| L5    | Publisert nettsted med godkjent ekstern testbruker            | Login/direkte lenke, valgt kontekst, to faner, flagg-/permissionmatrise, rollback                                        |
 
-### 2.1 Existing Apex tests
+Test både at uautoriserte handlinger avvises og at godkjent bruker fortsatt
+kan utføre riktig handling. Mocks skal gi eksplisitte avslag og tekniske feil,
+ikke suksessformede standardresultater.
 
-There are already test classes in several AAREG modules, for example:
+## Tilgang og personvern
 
-- AAREG_ApplicationControllerTest
-- AAREG_MyApplicationsControllerTest
-- AAREG_ContactSupportControllerTest
-- AAREG_MyThreadsControllerTest
+- Apex tester bruker `System.Assert.*`, `System.Test.*` og relevante
+  `System.runAs`-scenarioer etter lokale instrukser.
+- Intern `Minimum Access - Salesforce` brukes der atferden ikke krever mer.
+  Den er **ikke** automatisk en gyldig ekstern Experience Cloud-profil.
+- Verifiser faktisk ekstern lisens, profil, Apex Class Access, permission sets,
+  CRUD/FLS og record-/fildeling separat. Ingen View All/Modify All for å få
+  brukerreisen til å «virke».
+- ACR og sessionStorage er ikke autorisasjon. Scope testes ved lesing,
+  opprettelse, endring, svar, opplasting, sletting og nedlasting.
+- Bruk syntetiske data, ingen persondata i logger, skjermbilder eller repo.
+  Ingen live Altinn/P360-kall i denne analyse-/testplanen.
 
-These must be reviewed and extended, especially when access control or message configuration is changed.
+## Cache, kontekst og feil
 
-### 2.2 New tests that should be created
+`aaregPortalFlag` deler pågående forespørsel, ikke en varig tilgangsbeslutning.
+MyThreadsController er cacheable; test faktisk oppfrisking ved bytte.
+Autorisasjon gjøres på serverhandlingen uavhengig av tidligere GRANTED/UI.
 
-- access test for employer without application access,
-- access test for partner without organization-based display of applications and agreements,
-- access test for private individual with only personal messages,
-- negative test for invalid URL parameters,
-- negative test for manipulated organization number,
-- test that the existing company representative flow remains unchanged.
-- direct-link tests for each role page,
-- denied access returns to portal with safe message code,
-- technical access-lookup failure shows dedicated safe error behavior,
-- toggle matrix tests: on, off, missing value, technical error.
+Test trygg rolle-/URL-allowlist, manglende org der den kreves, org der den ikke
+skal brukes, ukjent rolle, avslag, teknisk feil og avgrenset retry.
+Pågående innsending skal aldri flyttes til ny organisasjon.
 
-### 2.3 LWC test coverage
+## Valideringsrekkefølge
 
-There are LWC tests in the affected areas that already use Apex wires, for example the `aareg_home` test. These should be extended for the new user-group pattern and for error handling of the selected context.
+1. Fokusert lokal Jest-/Node-test ved relevant skive.
+2. Fokusert formatteringskontroll av endrede filer.
+3. Godkjent målverifisering og fokuserte Apex-/Flow-/metadata-kontroller.
+4. Ekstern minimumstilgang og full brukerreise for den ferdige rollen.
+5. Selektiv pilot og faktisk rollback før bredere aktivering.
 
-### 2.4 Verification of server-side access
-
-It must be tested in Apex that not only UI elements are hidden, but that the server actually rejects unauthorized calls.
-
-### 2.5 Regression and rollout checks
-
-- verify existing support and company representative user journeys without behavior drift,
-- verify the same data-level authorization in both old and new entry experiences during transition,
-- verify rollback path before production-like rollout.
-
-## 3. Recommendation
-
-To limit regression risk, the implementation should be split into small phases and validated after each phase. This is important because the current organization-based flow is central to the solution and should not be changed without targeted regression testing.
+Manglende orgtilgang blokkerer Apex og runtime-evidens, ikke et dokumentert
+lokalt testresultat. Registrer kommando, resultat, revisjon og blokkert
+forutsetning i [verifiseringsrapporten](verifisering.md).

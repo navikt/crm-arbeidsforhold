@@ -40,7 +40,7 @@
     <path d="M 390 260 H 335" class="link" stroke-dasharray="5 4"/>
 
     <rect x="45" y="370" width="450" height="340" rx="14" fill="#eef8f3" stroke="#87b6a0"/>
-    <text x="75" y="404" class="heading">Privatperson – på egne vegne</text>
+    <text x="75" y="404" class="heading">Privatperson</text>
     <path d="M 465 310 V 340 H 270 V 445" class="link"/>
 
     <rect x="75" y="445" width="390" height="180" rx="10" class="box"/>
@@ -54,7 +54,7 @@
     <text x="75" y="686" class="note">Ingen organisasjon eller ACR kreves.</text>
 
     <rect x="520" y="370" width="635" height="340" rx="14" fill="#eef4ff" stroke="#91acd2"/>
-    <text x="550" y="404" class="heading">Organisasjon – for en virksomhet</text>
+    <text x="550" y="404" class="heading">Organisasjoner</text>
     <path d="M 735 310 V 340 H 765 V 445" class="link"/>
     <path d="M 735 340 H 1055 V 445" class="link"/>
 

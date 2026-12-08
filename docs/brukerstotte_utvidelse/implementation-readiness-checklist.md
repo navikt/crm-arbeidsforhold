@@ -1,203 +1,87 @@
-# Implementation readiness checklist
+# Klargjøringssjekkliste
 
-**Status:** Specification review checklist — not approval to implement
+**Oppdatert:** 8. desember 2026. Ingen avkryssing er implementeringsgodkjenning.
+Bruk [beslutningsregisteret](open-questions.md) og
+[leveranseplanen](implementation-plan.md) per skive.
 
-Denne listen samler avklaringene som må være på plass før utvikling av utvidelsen av den eksterne brukerflaten kan starte. `open-questions.md` inneholder den løpende beslutningsregistertabellen, mens dette dokumentet er samlet gate-/klareringsliste.
+## Avklart utgangspunkt
 
-## Mest kritiske avklaringer for umiddelbar videregang
+- [x] Gjenbruk av eksisterende portal og tre rollesider er oppdragets retning.
+- [x] Kontaktmodellen er godkjent som utgangspunkt; ACR er ikke rettighetskilde.
+- [x] Privatperson krever ikke organisasjonskontekst.
+- [x] Analysefasen skal ikke implementere funksjonell kode/metadata.
+- [x] Originaldokumentene er sikret i arkiv før tekstendring.
 
-Disse punktene må være avklart før den første implementasjonsfasen kan startes:
+Dette bekrefter retning, ikke at systemet er ferdig eller org-verifisert.
+ADR-0002/0003 og en alternativ e-post-/ACR-modell er ikke generelle startgates.
 
-1. **ADR-0002 er godkjent eller eksplisitt erstattet av en godkjent beslutning.**
-    - Personkonto/Contact og ACR som relasjonsmodell må være avklart.
-    - Rollverdier, aktive/inaktive relasjoner, start/sluttdato og flere samtidige roller må være avklart.
+## L0 – Evidens og konkrete beslutninger
 
-2. **ADR-0003 er godkjent eller eksplisitt erstattet av en godkjent beslutning.**
-    - Master for person-e-post må være avklart.
-    - KRR/AAREG/manuell prioritet, oppdatering og personvernhåndtering må være avklart.
+- [x] Første utviklingsleveranse er avgrenset til L1 av oppdragsgiver 8. desember 2026. Dette er ikke implementeringsgodkjenning.
+- [x] Rettighetsgrunnlag for L1 er besluttet: behold søknadsrettighet eller
+      brukerstøtterettighet for aktuell virksomhet, med serverkontroll.
+- [x] Nye L1-utkast og deres vedlegg er avgrenset til oppretteren med aktuell
+      virksomhetsrettighet; deling og overtakelse inngår ikke.
+- [ ] L1s operasjonsmatrise, kontekstbytte og kompatibilitet for gamle utkast
+      er besluttet; server-/filkontrakt og nødvendig minimumstilgang er konkrete.
+- [ ] Relevante direkte innganger, flagg, akseptanse og rollback for L1 er
+      beskrevet, og samlet løsningsforslag er uttrykkelig godkjent.
 
-3. **Endelig rolle- og capability-matrise er godkjent.**
-    - Brukergruppe og valgt rolle må ikke alene gi tilgang.
-    - Hvilke handlinger som er tillatt for virksomhetsrepresentant, arbeidsgiver, samarbeidspartner og privatperson må være godkjent.
+- [x] Forventet scratch-identitet er satt i godkjent task og verifisert mot org.
+- [ ] Relevante repo-/org-forskjeller er dokumentert: roller, capabilities,
+      flagg, Flows, felt, permissions, sharing og publiserte ruter.
+- [ ] Faktisk ekstern lisens/profil er verifisert separat fra intern Minimum Access.
+- [ ] Partnerkilde og operasjoner er godkjent for L2 (G1/G2).
+- [ ] Personlig Inquiry/Thread/svar/filscope og kryssroller er besluttet (G3).
+- [ ] Varslingsadresse, retting og intern behandling er besluttet (G4/G5).
+- [x] Atferd for en allerede startet innsending ved org-/rollebytte er besluttet
+      (G6): fullfør kun i opprinnelig kontekst dersom ny serverkontroll godkjenner.
+- [x] Oppretteren kan fortsette å lese/redigere nye bundne utkast i opprinnelig
+      kontekst etter bytte dersom serverkontroll består.
+- [ ] Kompatibilitet og sikker overgang for gamle ubundne utkast er avklart.
+- [ ] Login/retur og pakkeviewerens kontrakt har evidens (G7).
+- [ ] Selektiv aktivering/oppgradering og historikk ved rollback er avtalt (G8).
+- [ ] Formell kontaktmodell-ADR-status er avstemt av eier (G9).
+- [ ] Skjerming og videre bruk av eksisterende meldinger er avklart (G10).
 
-4. **Datakilder for partner- og privatpersonroller er avklart.**
-    - Hvilken kilde som avgjør representasjon og adgang må være bestemt.
-    - ACR og Altinn må ikke blandes sammen som om de er samme type beslutning.
+Partnergates blokkerer ikke en ellers klar arbeidsgiverskive.
 
-5. **Meldings-eierskap og filtermodell er avklart.**
-    - Eierskap for Inquiry, Thread, Attachment og svar må være bestemt.
-    - Om meldinger er organisasjonsbaserte eller personbaserte per rolle må være bestemt.
-    - Om meldinger skal være synlige på tvers av roller for samme person må være bestemt.
+## Før hver implementeringsskive
 
-6. **Direkte lenke-, portal- og feilkontrakt er godkjent.**
-    - Samme tilgangskontroll for portal og direkte lenke.
-    - Tydelig forskjell mellom denial, teknisk feil og manglende rolle.
-    - Safe retur til portal med begrenset statuskode.
+- [ ] Formål, observerbar atferd, scope og eksisterende kontrakt er godkjent.
+- [ ] Berørte produksjonsfiler, metadata og testsøm er identifisert.
+- [ ] Pakkeeier godkjenner eventuelle endringer i avhengigheter.
+- [ ] På/av/mangler/permission/feil og serveraktivering er spesifisert.
+- [ ] Callout/DML-rekkefølge, bulkgrenser, CRUD/FLS og sharing er eksplisitte.
+- [ ] Direkte kall og negative person-/org-/filtilfeller er inkludert.
+- [ ] Fokusert red-test kan kjøres, eller Apex-orgblokkeringen er dokumentert.
+- [ ] Deploy-/publiseringsomfang og rollback er godkjent.
+- [ ] Ingen større eller nye rødsonebeslutninger skjules i implementeringen.
 
-7. **Server-side tilgangskontroll og minimumsaksesscenario er avklart.**
-    - Klientinput kan ikke gi tilgang.
-    - Hver Apex-kontroller må gjøre sin egen kontroll.
-    - CRUD/FLS, sharing og minimum-access testing må være en del av implementasjonskravet.
+## Før rolleaktivering
 
-## 1. Roller, representasjon og brukergrupper
+- [ ] Arbeidsgiver: hele serverbundne støtte-/filkjeden fra L1 er verifisert.
+- [ ] Partner: godkjent kilde, capability-/operasjonsmatrise og aktuell rettighet.
+- [ ] Privatperson: både innsending/varsling (L3) og liste/detalj/svar/filer (L4).
+- [ ] Minimumstilgang, annen bruker/org/rolle og direkte filtilgang er testet.
+- [ ] Skjermede brukere og gammel flyt fungerer som avtalt.
+- [ ] Teknisk kildefeil og manglende adresse gir tydelig, sikker feilatferd.
+- [ ] Faktiske flaggverdier/pilotpermissions og publisert nettsted er kontrollert.
+- [ ] Ingen bred faseprofil aktiverer uferdige roller utilsiktet.
+- [ ] Rollback er faktisk prøvd, inkludert direkte kall og sendte personhenvendelser.
+- [ ] Test-/deploy-/publiseringsresultat har eksakt revisjon og nødvendig evidens.
 
-- [ ] Første releases brukergrupper er godkjent.
-- [ ] Virksomhetsrepresentant er mappet mot dagens eksisterende flyt.
-- [ ] Arbeidsgiver er mappet mot rolle, kontekst og Altinn-rettigheter.
-- [ ] Samarbeidspartner/fullmektig er mappet mot godkjent kilde for representasjon og tilgang.
-- [ ] Privatperson/arbeidstaker er mappet uten obligatorisk organisasjonskontekst.
-- [ ] Fremtidige roller, for eksempel styremedlem, skal kunne legges til uten å bygge ny nav-logikk.
-- [ ] Flere samtidige roller for samme person er eksplisitt behandlet.
-- [ ] Valgt rolle styrer opplevelse/kontekst, men ikke tilgang alene.
+## Ved metadatafjerning eller navnendring
 
-## 2. Handlinger og capabilities
+- [ ] Egen godkjent sak og runbook med berørte API-navn, backup og rollback.
+- [ ] Historiske meldinger og gammel skjermet flyt er ivaretatt.
+- [ ] Scratch- og SIT2-verifisering har faktisk evidens og nødvendige approvals.
+- [ ] Produksjonsarbeid er overlatt til Team Platforce; ingen agentaksess.
 
-- [ ] Capabilities er definert for alle handlinger:
-    - [ ] `APPLICATION`
-    - [ ] `MY_APPLICATIONS`
-    - [ ] `AGREEMENTS`
-    - [ ] `SUPPORT`
-    - [ ] `MESSAGES`
-- [ ] Matrise er godkjent for virksomhetsrepresentant.
-- [ ] Matrise er godkjent for arbeidsgiver.
-- [ ] Matrise er godkjent for samarbeidspartner.
-- [ ] Matrise er godkjent for privatperson.
-- [ ] Matrise er godkjent for eksisterende brukerstøttebruker.
-- [ ] Hvilke av `sok-tilgang` og `brukerstotte` som gir hvert funksjonsområde er avklart.
-- [ ] Det er avklart om brukerstøtterettighet gir Mine avtaler og skrivetilgang til avtale-/kontaktdata.
-- [ ] Serveren returnerer `GRANTED`, `DENIED` eller `TECHNICAL_ERROR`.
-- [ ] UI viser bare handlinger som er server-godkjent.
-- [ ] Direkte Apex-kall kontrollerer den samme capability-beslutningen som UI.
+## Nåværende status
 
-## 3. Organisasjons- og personkontekst
-
-- [ ] `LastUsedOrganization__c` brukes bare for virksomhetsrepresentanter.
-- [ ] Arbeidsgiver må ha valgt eller leverert organisasjonsnummer.
-- [ ] Samarbeidspartner må ha riktig godkjent organisasjonskontekst.
-- [ ] Privatperson trenger ikke organisasjonsnummer.
-- [ ] Det støttes bare én aktiv arbeidskontekst per flyt der organisasjon er påkrevd.
-- [ ] Manuell organisasjonsbytte og organisasjonsformater er avklart.
-- [ ] Ugyldig, manipulert eller utdatert organisasjonsnummer håndteres sikkert.
-- [ ] URL-parametere brukes bare som kontekst og ikke som autorisasjonsbevis.
-- [ ] Serveren revaliderer valgt organisasjonskontekst ved hver handling.
-
-## 4. ACR og representasjonsrelasjoner
-
-- [ ] ADR-0002 har endelig godkjent status eller er erstattet av godkjent beslutning.
-- [ ] Personkonto eller Contact er valgt som personmaster der det er relevant.
-- [ ] ACR er godkjent som relasjonsmodell for person-og-organisasjon.
-- [ ] Rollverdier i ACR/Roles er definert.
-- [ ] Historikk og tidsbegrensning med StartDate, EndDate og IsActive er definert.
-- [ ] Samme person med flere ACR-relasjoner og flere roller er avklart.
-- [ ] Eierskap for opprettelse og vedlikehold av ACR er avklart.
-- [ ] Datakilde for migrering fra eksisterende koblingsmodeller er avklart.
-- [ ] Tilgang til ACR-data er avklart på nivåer for CRUD/FLS og record sharing.
-
-## 5. E-post og kommunikasjon
-
-- [ ] ADR-0003 har endelig godkjent status eller er erstattet av godkjent beslutning.
-- [ ] Master for person-e-post er avklart.
-- [ ] Standard `Contact.Email`, `email_AAREG_KRR__c` eller annen modell er godkjent.
-- [ ] Prioritet mellom AAREG, KRR og manuell overstyring er avklart.
-- [ ] Oppdateringsfrekvens og synkronisering er avklart.
-- [ ] Brukerstøtte sin rett til å korrigere e-post er avklart.
-- [ ] Privatpersonens rett til å korrigere e-post er avklart.
-- [ ] Historikk, retention og kilde-sporing er avklart.
-- [ ] Email-to-Case og svar/trådkorrelasjon er avklart.
-- [ ] E-postadgang, logging og personvern er godkjent.
-- [ ] ADR-0003s «svar fra NAV/retur»-beskrivelse er avklart mot Confluence der den er tvetydig.
-
-## 6. Meldinger, Inquiry og tråder
-
-- [ ] Hvem som eier Inquiry, Thread, Attachment og svar er avklart.
-- [ ] Om meldinger er personbaserte eller organisasjonsbaserte per rolle er avklart.
-- [ ] Virksomhetsrepresentanter beholder dagens organisasjonsbaserte meldingsmodell.
-- [ ] Arbeidsgiver/samarbeidspartner/privatperson har godkjent person- eller rollebaserte filtreringsregel.
-- [ ] Meldinger synlige på tvers av roller for samme person er avklart.
-- [ ] Meldinger begrenset til rolle/kontekst der meldingen ble opprettet er avklart.
-- [ ] Serverfilter er implementert uavhengig av skjult navigasjon.
-- [ ] Feil ved tomt resultat er skilt fra teknisk feil.
-
-## 7. Portal, rollelenker og Experience Cloud
-
-- [ ] Dagens Experience Cloud-URL er avklart som ny portal eller fallback.
-- [ ] Rolle-sider har stabile, godkjente URLer/routing.
-- [ ] Direkte lenker kjører samme tilgangskontroll som portalnavigasjon.
-- [ ] Manglende tilgang sender brukeren til portalen med begrenset statuskode.
-- [ ] Teknisk feil viser egen feilmelding og retry, ikke «ingen tilgang».
-- [ ] Login/redirect og direkte link uten pålogging er avklart.
-- [ ] Return-URL og redirect-beskyttelse er avklart.
-- [ ] Experience Cloud audience/pageAccess er ikke brukt som eneste tilgangsvern.
-- [ ] Alle serverkall har eksplisitt autorisasjon uavhengig av Experience Cloud-sidevisibility.
-
-## 8. Feature toggle og overgang
-
-- [ ] Togglemekanismen støtter faktisk Experience Cloud/LWC-entry.
-- [ ] Verdi for on er avklart.
-- [ ] Verdi for off er avklart.
-- [ ] Manglende flaggverdi er fail-closed.
-- [ ] Teknisk feil ved flaggvurdering er fail-closed.
-- [ ] Toggle påvirker bare brukeropplevelse, ikke tilgangsregler.
-- [ ] Cache- og oppdateringsatferd er avklart.
-- [ ] Aktivering, rollback og feilmeldinger har eiere.
-- [ ] Exit-kriterier for å fjerne gammel logikk og toggle er avklart.
-- [ ] Gamle og nye flyter testes mot samme access-rules under overgang.
-
-## 9. Sikkerhet, tilgang og personvern
-
-- [ ] Bruker-ID hentes alltid fra `UserInfo.getUserId()` på serveren.
-- [ ] Klienten sender aldri et `userId` som tilgangsbevis.
-- [ ] CRUD/FLS valideres i relevant execution mode.
-- [ ] Record sharing er avklart for alle lesing og skriving.
-- [ ] Metoder i system-mode har eksplisitte data- og action-grenser.
-- [ ] Hele dagens brukerflate er testet med minimum-access external user der relevant.
-- [ ] Direkt Apex-kall som ikke kommer fra LWC er testet.
-- [ ] Logging inkluderer ikke unødvendig persondata.
-- [ ] E-post-, ACR-, Inquiry-, Thread- og Attachment-data behandles som rød sone.
-- [ ] Human security/personvern-review er gjennomført før implementasjon av disse områdene.
-
-## 10. Ytelse, cache og drift
-
-- [ ] «Sanntid» er definert som målbart oppfriskingskrav.
-- [ ] Altinn-kall og cache-strategi er avklart.
-- [ ] Cache må aldri erstatte autorisasjonskontroll.
-- [ ] Cache invalidation ved rolle-/organisasjonsbytte er avklart.
-- [ ] Timeout-, retry- og circuit-breaker-kontrakt er avklart der det er relevant.
-- [ ] Tomt resultat er ikke lik teknisk feil.
-- [ ] Driftsansvar og alarm ved access-kildefeil er avklart.
-
-## 11. Test- og verifikasjonskrav
-
-- [ ] Jest-tester for portal, rollevalg og feiltilstander er planlagt.
-- [ ] Jest-tester for ukjent rolle og manipulert URL er planlagt.
-- [ ] Apex-tester for positive, negative og technical-error scenarios er planlagt.
-- [ ] Apex-tester bruker `System.runAs(minimumAccessUser)` der oppførselen ikke krever høyere tilgang.
-- [ ] Tester dekker alle roller og representative multi-role scenarios.
-- [ ] Eksisterende virksomhetsrepresentantfløte er regresjonstestet.
-- [ ] Eksisterende brukerstøttefløte er regresjonstestet.
-- [ ] Toggle on/off/missing/error er testet.
-- [ ] Direct URL og portal navigation er testet i godkjent ikke-produksjonsorg.
-- [ ] UX, UU, direct-call safety og data access er verifisert separat.
-
-## 12. Godkjennings- og leveransegate
-
-- [ ] Produktowner har godkjent målbildet og brukergruppene.
-- [ ] Technical lead har godkjent server/service- og kontekstmodell.
-- [ ] Security/privacy-eier har godkjent rødsoneområdene.
-- [ ] ADR-0002 er godkjent eller eksplisitt erstattet.
-- [ ] ADR-0003 er godkjent eller eksplisitt erstattet.
-- [ ] Rolle-/capability-matrise er godkjent.
-- [ ] Portal-, direct-link-, feil- og toggle-kontrakt er godkjent.
-- [ ] Organisasjons- og personkontekst er avklart.
-- [ ] Regression strategy er godkjent.
-- [ ] Runbook for rollout og rollback er godkjent.
-- [ ] Skilt fra implementasjonsbeslutning at ingen kode startes før gate er oppfylt.
-
-## Anbefalt avklaringsrekkefølge
-
-1. GODKJENN målbilde: portal, rolepages, reuse og overgang.
-2. GODKJENN rolle-/capability-matrise og datakilder.
-3. GODKJENN ADR-0002 og deretter ADR-0003.
-4. GODKJENN meldings-eierskap, email/threads og personvern.
-5. GODKJENN server-access, feature-toggle og portal/direct-link-kontrakt.
-6. FØRST DERETTER: start implementasjon i små vertikale skiver med regression baseline.
+Lokale portal-/script-tester og 68 fokuserte Apex-tester er bestått.
+Rolle-/capability-/flow-/klassemetadata er avstemt. Scratch-flagg og
+Community-permission har dokumenterte avvik; komplett effektiv tilgang,
+publisert login/viewer/filer og personkjede er ikke verifisert.
+Se [verifiseringsrapporten](verifisering.md) for eksakte resultater og blokkering.

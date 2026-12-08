@@ -1,110 +1,110 @@
 # Utrulling og tilbakerulling av kontaktmodellen
 
-Runbook for [K10 #1235](https://github.com/navikt/crm-arbeidsforhold/issues/1235). Krava står i
-[spesifikasjonen](../../../.github/specs/aareg-contact-model.md#9-utrulling), og skjerminga i
-[ADR-0008](../../adr/0008-skjerming-i-kontaktmodellen.md).
+**Avstemt:** 7. desember 2026. Kontaktmodellens opprinnelige runbook gjelder
+[K10 #1235](https://github.com/navikt/crm-arbeidsforhold/issues/1235).
+Krav: [spesifikasjonen](../../../.github/specs/aareg-contact-model.md)
+og [skjerming](../../adr/0008-skjerming-i-kontaktmodellen.md).
+Denne teksten avklarer faseprofiler, ikke utført aktivering.
 
-## Ansvar og godkjenning
+## Ansvar og mål
 
-| Miljø                        | Kven utfører          | Godkjenning                                                   |
-| ---------------------------- | --------------------- | ------------------------------------------------------------- |
-| Scratch `crm-arbeidsforhold` | Utviklar eller agent  | Ingen ny godkjenning. Verifiser org-ID-en først.              |
-| SIT2                         | Utviklar              | Eksplisitt godkjenning av mål og handling før kvar operasjon. |
-| Produksjon                   | Menneske, aldri agent | Team Platforce godkjenner metadataendringar og verifiserer.   |
-| Fase 2 i produksjon (skugge) | Team Arbeidsforhold   | Tryggleiksansvarleg har godkjent ADR-0008.                    |
+| Miljø / handling                                             | Utføring og godkjenning                                                                            |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Verifisert eksisterende scratch                              | Utvikler/agent innen rotinstruksens autorisasjon; ingen ny samtalegodkjenning                      |
+| Annen ikke-produksjonsorg                                    | Fersk bekreftelse av eksakt mål og handling før hver agentkommando                                 |
+| Produksjon / produksjonsbasert Dev Hub                       | Ingen agentaksess; Team Platforce godkjenner menneskelige metadataendringer og verifiserer/sletter |
+| Org-/pakkeoppretting, promotering, CI/auth, live integrasjon | Særskilt godkjenning; ikke inkludert i scratch-unntaket                                            |
 
-## Fasar
+Verifiser uavhengig forventet org-ID og eksplisitt mål, ikke bare alias.
+Bruk godkjent vertsterminal og native approvals. Ikke skriv ID eller credentials i runbook.
 
-Kvar fase har ein fast brytarprofil. Å gå tilbake betyr å setje profilen til førre fase. Den gamle modellen blir
-skriven heilt til fase 7, så ingen fase krev datamigrering for å rullast tilbake.
+## Eksisterende faseprofiler
 
-| Fase         | `ShadowWrite` | `OrgSelector`, `Profile`, `ContextAddress` | `LegacyMatchingOff` | Kommando i scratch        |
-| ------------ | ------------- | ------------------------------------------ | ------------------- | ------------------------- |
-| 1 Mørk       | av            | av                                         | av                  | `phase dark`              |
-| 2 Skugge     | alle          | av                                         | av                  | `phase shadow`            |
-| 3 Migrering  | alle          | av                                         | av                  | `plan`, `apply`, `verify` |
-| 4 Pilot      | alle          | pilot                                      | av                  | `phase pilot`             |
-| 5 Brei       | alle          | alle                                       | av                  | `phase broad`             |
-| 6 Skifte     | alle          | alle                                       | alle                | `phase switch`            |
-| 7 Opprydding | Eiga sak      | Eiga sak                                   | Eiga sak            | Ingen                     |
+Disse profilene finnes i [contact-model-scriptet](../../../scripts/contact-model.cjs).
+«Brukerflagg» nedenfor betyr **OrgSelector, Profile, ContextAddress,
+EntryPortal, RoleEmployer, RolePartner og RolePrivate**.
 
-Kommandoane blir køyrde med `npm run contact-model -- <kommando>` og
-`AAREG_SCRATCH_ORG_ID=<verifisert org-ID>`. Skriptet stoppar på alle andre org-ar. I SIT2 og produksjon blir
-`Feature_Flag__mdt`-postane endra i Setup eller med ein godkjend deploy av berre dei fem postane, med same verdiar
-som i tabellen. «Pilot» betyr `Required_Custom_Permission__c = AAREG_ContactModelPilot`, som blir gitt med
-permission set `AAREG_ContactModel_Pilot`.
+| Profil/fase       | ShadowWrite         | Alle sju brukerflagg | LegacyMatchingOff |
+| ----------------- | ------------------- | -------------------- | ----------------- |
+| `dark` / mørk     | Av                  | Av                   | Av                |
+| `shadow` / skygge | Alle                | Av                   | Av                |
+| Migrering         | Etter avtalt profil | Etter avtalt profil  | Av                |
+| `pilot`           | Alle                | Pilot                | Av                |
+| `broad` / bred    | Alle                | Alle                 | Av                |
+| `switch` / skifte | Alle                | Alle                 | Alle              |
+| Opprydding        | Egen senere sak     | Egen senere sak      | Egen senere sak   |
 
-Brytarane for inngangsportalen (`EntryPortal`, `RoleEmployer`, `RolePartner` og `RolePrivate`) følgjer kolonna
-`OrgSelector`, `Profile`, `ContextAddress`. Sjå [inngangsportal.md](inngangsportal.md).
+`npm run contact-model -- phase <profil>` og `flags <verdi>` gjør
+konfigurasjonsendringer; de er ikke lesende statuskommandoer.
+Scriptet krever uavhengig `AAREG_SCRATCH_ORG_ID` og stopper uten riktig scratch-binding.
+Pilotpermission er `AAREG_ContactModelPilot`, via `AAREG_ContactModel_Pilot`.
 
-## Før kvar fase
+**Faseprofilene er ikke en trygg selektiv partner-/personpilot.**
+De aktiverer alle brukerflagg samtidig. Ikke slå dem på mens partnerkilde
+eller personlig dialog mangler. Bruk en godkjent selektiv konfigurasjonsplan
+med eksisterende flagg; ikke innfør en ny togglemekanisme.
 
-- [ ] `npm run contact-model -- status` (eller dashboardet «Aa-registeret Kontaktmodell») er lagra som evidens.
-- [ ] Førre fase har gått minst éi veke utan nye feil frå `AAREG_ContactModel*`-klassane i applikasjonsloggen.
-- [ ] Tilbakerullingssteget for fasen er lese og forstått.
-- [ ] Brukarstøtta er orientert om fasar som endrar portalen (4, 5 og 6).
+## Kontroll før faseendring
 
-## 1 Mørk
+- Registrer revisjon, miljøets faktiske førverdier og pilotpermissions.
+- Kontroller effektiv tilgang og gammel flyt, ikke bare sourceverdier.
+- Godkjenn aktuell skive og nødvendige gates; ha navngitt ansvar og stoppkriterier.
+- Verifiser flaggenes effekt på UI **og** serverhandling, direkte lenker og ny sidelasting.
+- Avklar pakkeoppgraderingens effekt på miljøkonfigurasjonen med faktisk evidens.
+  Ikke anta at Setup-verdier bevares eller overskrives uten verifisering.
+- Kontroller ventende Builder-endringer før eventuell publisering.
 
-1. Deploy pakka. Alle brytarar er av i repoet.
-2. Kontroller at søknad, innsending og stadfesting fungerer som før.
+## Kontaktmodellskriver og migrering
 
-Tilbake: ingen endring er gjord i data.
+Skyggefasen skal verifisere domenekontakt/ACR/deltakelse ved innsending og
+at skjermede brukere følger gammel modell.
+Migreringens `plan`, `apply`, `verify` og `rollback` brukes bare etter
+godkjent migreringsomfang og kontroll av rapport/backup.
+Avvik må være 0 før migreringen erklæres verifisert; ved rollback kontrolleres
+faktisk antall gjenopprettede rader mot endrede rader.
 
-## 2 Skugge
+Portalutvidelsen endrer ikke `LegacyMatchingOff` eller starter ny migrering.
+Gammel kontaktmodell bevares for skjermede brukere.
+Støtteflowens gamle kontaktmatching er egen oppfølging, ikke automatisk løst av
+søknadens recipient/skyggejobb.
 
-1. Set profilen `shadow`.
-2. Følg dashboardet: domenekontaktar, ACR og deltakingar aukar ved innsending.
-3. Kontroller at skjerma personar ikkje får data (testskript 8).
+## Selektiv portalutvidelse
 
-Tilbake: set `dark`. Data som er skriven, blir verande og påverkar ikkje gammal modell.
+Følg [L0–L5-planen](../../brukerstotte_utvidelse/implementation-plan.md):
 
-## 3 Migrering
+- Arbeidsgiver: serverbundet støtte-/filkjede før aktivering.
+- Partner: godkjent representasjonskilde og operasjonsmatrise i tillegg.
+- Privatperson: personbundet innsending/adresse/varsling **og** liste,
+  detalj, svar og filtilgang før ordinær pilot.
 
-1. Køyr `plan` og les fordelinga på klasse A–E i rapporten «Migreringsrader per klasse».
-2. Ta stilling til klasse B, C og E i rapporten «Søknader til manuell vurdering». Ingen av dei blir endra automatisk.
-3. Køyr `apply`. Backup av gamle verdiar blir lagra per rad før endring.
-4. Køyr `verify`. Avvik skal vere 0.
+Hver rolle kan aktiveres separat når akkurat dens avhengigheter er ferdige.
+En mørk deploy av uferdig personkjede er ikke brukeraktivering.
+Alle ni flagg er av i repoet. Scratch-avstemmingen viste derimot alle ni på
+uten pilotpermission, også RolePartner, RolePrivate og LegacyMatchingOff.
+Denne konfigurasjonen ble ikke endret og er ikke godkjent som selektiv pilot.
+Se [verifiseringsrapporten](../../brukerstotte_utvidelse/verifisering.md).
 
-Tilbake: `rollback` på siste APPLY. Kontroller at `rolledBack` er lik `linked`.
+## Tilbakerulling
 
-## 4 Pilot
+Slå av avtalt rolleflagging, eventuelt EntryPortal, og verifiser gammel
+opplevelse ved ny sidelasting og direkte serverkall.
+Ikke bruk en bred faseendring som også endrer urelaterte migreringsbrytere.
 
-1. Tildel permission set `AAREG_ContactModel_Pilot` til utvalde portalbrukarar.
-2. Set profilen `pilot`.
-3. Pilotbrukarane vel rolle og organisasjon før søknaden, har «Min profil» og får stadfesting til adressa for
-   organisasjonen.
+Kontaktmodellens skrevne data kan bli liggende ved UI-deaktivering; dette er
+ikke bevis for at alle fremtidige personhenvendelser kan håndteres uendret.
+Avtal sikker videre dialog, varslingsadresser og intern behandling uten
+at persondata flyttes inn i gammel organisasjonsliste.
 
-Tilbake: set `shadow`. Pilotbrukarane får den gamle flyten att ved neste sidelasting.
+## Senere opprydding
 
-## 5 Brei
+Egen sak/runbook med alle API-navn, gamle/nye navn, godkjenning, backup,
+skript, rollback og evidens. Scratch først, SIT2-verifisering etter fersk
+approval, produksjon bare ved Team Platforce.
+Ikke fjern gammel kontaktkobling som fortsatt trengs for skjermede brukere.
 
-1. Set profilen `broad`.
-2. Følg talet på førespurnader til brukarstøtta om organisasjonsval og adresser.
+## Evidens
 
-Tilbake: set `pilot` eller `shadow`.
-
-## 6 Skifte
-
-1. Set profilen `switch`. Innsending koplar no domenekontakten og opprettar ikkje lenger ein kontakt per e-post.
-2. Skjerma personar følgjer framleis den gamle koplinga (ADR-0008).
-
-Tilbake: set `broad`. Den gamle koplinga per e-post er straks i bruk igjen.
-
-## 7 Opprydding
-
-Eiga sak med eigen runbook. Ho skal liste alle API-namn som blir sletta eller endra, gamle og nye namn,
-godkjenningar, skript, tilbakerulling og verifisering. Rekkjefølgja er:
-
-1. Scratch: utfør og verifiser.
-2. SIT2: etter eksplisitt godkjenning, verifiser slettinga.
-3. Produksjon: Team Platforce godkjenner, utfører og verifiserer.
-
-Den gamle koplinga kan berre avgrensast til skjerma personar, ikkje fjernast (ADR-0008).
-
-## Kjende opne punkt
-
-- `AAREG_createSupportContact` (førespurnader til brukarstøtta) brukar framleis den gamle kontaktkoplinga. Eiga
-  oppfølging.
-- Rolla frå start-steget (arbeidsgivar eller samarbeidspartnar) blir ikkje lagra. Det finst ikkje noko felt for
-  henne på søknaden. Domeneavgjerd står att.
+Tidligere runbook er bevart i [arkivet](arkiv/2026-12-07/utrulling.md).
+Den er ikke bevis for at nye roller er ferdige eller aktivert.
+Faktiske kontroller i dette arbeidet står i
+[verifiseringsrapporten](../../brukerstotte_utvidelse/verifisering.md).

@@ -1,172 +1,78 @@
-# Overview of the AAREG external user experience extension
+# Mål og avgrensning for portalutvidelsen
 
-## Purpose
+**Oppdatert:** 7. desember 2026. **Status:** Analysegrunnlag og anbefalt videre arbeid.
 
-This document describes the analysis and specification for extending the current external user experience in crm-arbeidsforhold. The goal is to support new user groups without changing the current behavior for existing company representatives or support users more than necessary.
+## Besluttet løsning
 
-This document is now aligned with the review direction in [review-og-forslag.md](review-og-forslag.md), and should be treated as the authoritative target direction for the next implementation phase.
+1. Gjenbruk dagens Experience Cloud-inngang med tre rollevalg: arbeidsgiver,
+   samarbeidspartner/fullmektig og privatperson/arbeidstaker.
+2. Hver rolle har egen side. Direkte lenker og portalnavigasjon skal bruke samme
+   serverkontroll. Rollevalg og URL-parametere gir aldri tilgang.
+3. Organisasjonsroller trenger en validert organisasjon. Privatpersonen handler på egne
+   vegne uten organisasjonskrav.
+4. Bevar eksisterende virksomhetsrepresentant- og brukerstøtteflyt under overgangen.
+5. Kontaktmodellen er godkjent som utgangspunkt: én domenekontakt per portalbruker,
+   ACR til organisasjoner, deltakelsesrolle på `RelatedContact__c` og adresser i
+   `AAREG_Contact_Point__c`. Ikke endre `User.ContactId`, Person Account eller KRR.
+6. Nye funksjoner skal kunne aktiveres og deaktiveres kontrollert. Ingen funksjonell
+   implementering starter før oppdragsgiver har godkjent den konkrete leveransen.
 
-## Background
+## Dagens løsning er lenger kommet enn den gamle planen
 
-The current solution is built around a company-specific context and the existing access model for company representatives. The home page and navigation in AAREG are largely based on the last selected organization number, and access to application data and messages is currently tied to that selection.
+`aaregEntryPortal`, `aaregRolePage`, `AAREG_EntryPortalController` og
+`AAREG_RoleAccessService` finnes allerede. Rollevalget skal ikke bygges en gang til.
+Partner bruker foreløpig samme Altinn-ressurser som arbeidsgiver. Privatrollen får
+`GRANTED` uten organisasjon, men ingen tjenestecapabilities fra repoets metadata.
+Rollesiden viser «Min profil», ikke en ferdig personlig meldingsflyt.
 
-The new solution should expand this to also support:
+Det er viktig å skille mellom **tilgang til et rolleskall** og **tilgang til en
+forretningsoperasjon**. En portalavgjørelse beskytter ikke automatisk alle undersider.
 
-- employers,
-- partners / authorized representatives,
-- private individuals / employees.
+## Kontakt, identitet, rolle og arbeidskontekst
 
-## Decisions that form the basis
+| Begrep              | Gjeldende avgrensning                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| Innlogget identitet | Serverens `UserInfo.getUserId()`; eksisterende personbinding brukes ved Altinn-oppslag |
+| Domenekontakt       | `Contact.AAREG_Identity_Key__c` inneholder portalbrukerens ID, ikke e-post             |
+| ACR                 | Forvaltet organisasjonsrelasjon; ikke bevis på aktuell representasjonsrett             |
+| Deltakelsesrolle    | `RelatedContact__c.Role__c`, eksempelvis `Submitter`; ikke portalrolle                 |
+| Portalrolle         | `Employer`, `Partner` eller `Private`; bestemmer ønsket brukeropplevelse               |
+| Capability          | Serverbestemt funksjonsrettighet i valgt, validert kontekst                            |
+| Adresse             | Privat eller organisasjonsspesifikt kontaktpunkt, uten fallback mellom kontekster      |
+| Siste organisasjon  | Overgangsfelt for eksisterende undersider, ikke autorisasjonsbevis                     |
 
-1. The first version supports private individuals, employers, and partners.
-2. The current solution for company representatives and the current support flow should work as today without regression.
-3. `LastUsedOrganization__c` is used only for company representatives.
-4. For employers, partners, and private individuals, person-based context is the primary model, while the organization is used as a work context or filter.
-5. Private individuals do not need an organization number or organization selection.
-6. Employers and partners must either have an organization number or choose an organization on the homepage before continuing.
-7. We will limit the number of new components and build a small new entry page on top of the current `aareg_home` model.
+Eldre krav om at `LastUsedOrganization__c` bare brukes av virksomhetsrepresentanter
+beskriver ikke dagens implementasjon: portalen skriver feltet også for godkjent
+arbeidsgiver- og partnerkontekst. Det er en dokumentert overgang, ikke en ny domenemodell.
+Privatflyten skal ikke arve dette feltet.
 
-## Authoritative target direction
-
-1. The current Experience Cloud URL becomes the entry portal.
-2. The portal shows three explicit choices: employer, partner/authorized representative, and private individual/employee.
-3. Each role gets its own Experience Cloud page with stable route behavior.
-4. Direct links to role pages must run the same server-side access checks as portal navigation.
-5. If access is denied, the user is returned to the portal with a clear message.
-6. Existing company representative and support behavior remains available and must not regress during transition.
-7. Transition from old to new entry experience may use a feature toggle, but access control must remain server-side regardless of toggle status.
-
-## End-to-end visual summary
-
-### Current flow (today)
-
-```mermaid
-flowchart LR
-    A[User opens current page] --> B[aareg_home]
-    B --> C[Select organization]
-    C --> D[Store LastUsedOrganization__c]
-    D --> E[checkAndShareIfAuthorized]
-    E --> F{Access from server?}
-    F -- Yes --> G[Open support/messages/application pages]
-    F -- No --> H[Missing access screen]
-```
-
-### Target flow (proposed)
+## Oppdatert målflyt
 
 ```mermaid
-flowchart LR
-    A[User opens current URL] --> P[Entry portal]
-    A2[Direct link to role page] --> R
-    P --> S{Select role}
-    S --> R[Role page]
-    R --> C{Server-side role/context access decision}
-    C -- Granted --> G[Support/messages/application in allowed scope]
-    C -- Denied --> P2[Return to portal with safe message]
-    C -- Technical error --> E[Show safe error with retry]
+flowchart TD
+    P[Eksisterende inngangsportal] --> R[Eksisterende rolleside]
+    L[Direkte lenke] --> R
+    R --> A[Serveravgjørelse for rolle og kontekst]
+    A -- GRANTED --> U[Gjenbrukte tjenestesider]
+    A -- Manglende organisasjon --> V[Organisasjonsvelger]
+    V --> A
+    A -- DENIED --> D[Sikker avvisning eller retur]
+    A -- TECHNICAL_ERROR --> E[Feilmelding og nytt forsøk]
+    U --> K[Ny kontroll av operasjon og record-scope]
+    K --> DATA[Henvendelse, tråd, svar og filer]
 ```
 
-### Access decision states (proposed)
+## Gjenstående arbeid
 
-```mermaid
-stateDiagram-v2
-    [*] --> Portal
-    Portal --> RolePage: role chosen or direct link
-    RolePage --> CheckingAccess: server decision call
-    CheckingAccess --> Granted: decision = GRANTED
-    CheckingAccess --> Denied: decision = DENIED
-    CheckingAccess --> TechnicalError: decision = TECHNICAL_ERROR
-    Granted --> InRoleExperience
-    Denied --> Portal: return with safe message code
-    TechnicalError --> RoleErrorView: retry available
-    InRoleExperience --> [*]
-    RoleErrorView --> [*]
-```
+- Godkjenn partnerkilde og operasjonsmatrise, uten å åpne kontaktmodellen på nytt.
+- Koble eksisterende tilgangstjeneste til alle berørte tjenestegrenser.
+- Fullfør organisasjonsbundet støtteinnsending; en serverbundet utkasttjeneste finnes,
+  men dagens skjema bruker fortsatt den eldre utkastmetoden.
+- Etabler personlig støtte og meldinger med godkjent eierskap, filter, filtilgang,
+  varsling og intern saksbehandlerflyt.
+- Verifiser repo mot scratch-org, og test aktivering og tilbakerulling per rolle.
 
-### What changes vs what stays
-
-```mermaid
-flowchart TB
-    subgraph Keep[Preserved behavior]
-        K1[Company representative flow]
-        K2[Current support behavior]
-        K3[Core existing components reused]
-    end
-    subgraph New[New behavior]
-        N1[Portal on current URL]
-        N2[Role pages for employer, partner, private individual]
-        N3[Direct-link parity with portal checks]
-        N4[Person-based context for new roles]
-    end
-    subgraph Guardrails[Cross-cutting guardrails]
-        G1[Server-side authorization only]
-        G2[One active organization context when required]
-        G3[Toggle controls entry experience, not access]
-    end
-    New --> Guardrails
-    Keep --> Guardrails
-```
-
-## Core principles
-
-1. Preserve the current solution for company representatives.
-2. Reuse existing LWC components, Apex classes, and data models where it is natural to do so.
-3. Ensure a clear separation between user group, representation context, and actual access.
-4. Validate all authorization dependencies on the server side.
-5. Avoid introducing new and generic architecture without a concrete need.
-6. Use one active organization context per user in the new person-based flows, not multiple simultaneous active organization selections.
-
-## Entry approaches
-
-The solution should support portal-first navigation and direct links:
-
-- Existing `aareg_home` flow remains for company representatives and current support users during transition.
-- A new, small entry page handles role selection for employers, partners, and private individuals.
-- Direct entry via URL to role pages is supported, but URL values are never treated as access proof.
-
-## How roles and actions are determined
-
-A distinction must be maintained between role, context, and action rights:
-
-- **Role** controls which page and interaction mode is presented.
-- **Context** controls whom or which organization the operation concerns.
-- **Altinn or another approved source** determines whether the operation is permitted.
-- **Server-side capability decision** is the final authority for showing or executing an action.
-
-For organization-based roles, the server must evaluate the selected organization and the relevant Altinn resources. The resource result must be converted into capabilities such as `APPLICATION`, `MY_APPLICATIONS`, `AGREEMENTS`, `SUPPORT`, and `MESSAGES`.
-
-A person may hold several roles, for example company representative and employer, at the same time. The selected role chooses the page/context, while Altinn determines the effective capabilities for that organization. The two roles must not automatically aggregate all capabilities for the person if Altinn does not grant them; capabilities are evaluated from the approved source for the current role/context combination.
-
-```mermaid
-flowchart LR
-    PERSON[Logged-in person] --> ROLES[One or more roles]
-    ROLES --> SELECTED{Selected role/page}
-    SELECTED --> CONTEXT[Selected organization or person]
-    CONTEXT --> SOURCE[Altinn or approved source]
-    SOURCE --> SERVER[Server-side capability decision]
-    SERVER --> UI[Show only granted actions]
-```
-
-## Draft of desired behavior
-
-- Company representative: receives capabilities according to the current organization-specific Altinn access. The current application, agreement, support, and message behavior is preserved where the corresponding capability is granted.
-- Support user: receives support and relevant message capabilities according to the existing/current server-side access model.
-- Employer: receives capabilities according to Altinn for the selected organization. A selected employer page does not grant any application, agreement, support, or message action by itself.
-- Partner / authorized representative: receives capabilities according to the role source, Altinn or another approved source, for the selected organization. The exact partner source remains a decision gate.
-- Private individual: receives person-based capabilities from the approved person/self source. No organization is required.
-
-## Documentation structure
-
-This document is the overarching framework. The more detailed analyses are in the other documents in this directory:
-
-- current-implementation.md
-- proposed-changes.md
-- acr-email-handling.md
-- implementation-plan.md
-- risks-and-testing.md
-- open-questions.md
-
-## Scope limitation
-
-This is an analysis and specification phase. No code should be implemented in this phase. The changes are documented only as plans for later development.
-
-Conflicting alternatives from earlier drafts should be considered replaced by this target direction unless explicitly re-opened by product owner decision.
+Fremtidige roller, ny Person Account-modell, KRR-synkronisering, generell
+autorisasjonsplattform, metadataopprydding og produksjonsaktivering er utenfor denne fasen.
+Se [gap-analysen](gap-analysis.md), [spesifikasjonen](proposed-changes.md) og
+[implementeringsplanen](implementation-plan.md).
