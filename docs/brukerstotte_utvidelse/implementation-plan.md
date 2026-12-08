@@ -81,11 +81,17 @@ godkjenningshandlinger, ikke implisitt del av planen.
 
 1. **Formål/resultat:** Arbeidsgiverens skjema oppretter et serverbundet utkast og
    sender bare i validert, opprinnelig organisasjonskontekst.
-2. **Omfang:** Koble eksisterende `beginDraft` til skjemaet, sikre tillatte
-   skjemafelt, ferdigstilling og filhandlinger. Bevar gammel flyt med flagg av.
+2. **Omfang:** Koble eksisterende `beginDraft` til begge relevante
+   skjema-grener: generell henvendelse og «Søknad under behandling». Bevar
+   søknadskoblingen, sikre tillatte felt, ferdigstilling og vedlegg. For
+   søknadsgrenen er Thread-posten besluttet som vedleggsforelder, etter
+   servervalidering mot det bundne utkastet. Verifiser viewer-/pakke- og
+   tilgangsstøtte før implementering; ingen fil skal bli liggende på et ubrukt
+   utkast. Bevar gammel flyt med flagg av.
 3. **Berørte deler:** `AAREG_contactSupportController`,
    `AAREG_MessageUploadService`, `aareg_contactSupportForm`, eksisterende batch,
-   dialog-/LWC-tester og bare nødvendige permission-endringer.
+   `createThreadForApplication`, dialog-/LWC-tester og bare nødvendige
+   permission-endringer.
 4. **Avhengighet:** L0/G2, G5 og G6 for arbeidsgiver. Ikke partnerkilde.
    G2s rettighetsgrunnlag er besluttet 8. desember 2026: behold `SUPPORT`
    ved enten søknads- eller brukerstøtterettighet for aktuell virksomhet.
@@ -95,8 +101,12 @@ godkjenningshandlinger, ikke implisitt del av planen.
    etter bytte hvis ny serverkontroll godkjenner det; den flyttes aldri.
    Oppretteren kan også fortsette å lese/redigere et nytt, serverbundet utkast
    i opprinnelig kontekst etter bytte dersom ny serverkontroll består; det
-   vises ikke i ny kontekst. Gamle utkast og konkrete server-/filgrenser
-   er fortsatt åpne.
+   vises ikke i ny kontekst. Eldre ubundne utkast kan bare gjenbrukes dersom
+   serveren verifiserer oppretter, opprinnelig virksomhet, status og filscope;
+   ellers kreves nytt utkast. Ingen massebinding. Kvalifisering og konkrete
+   server-/filgrenser må fortsatt spesifiseres. L1 omfatter også
+   «Søknad under behandling»; valider valgt søknad mot opprinnelig virksomhet
+   og eksisterende tilgang, og bevar koblingen i innsendt tråd.
 5. **Toggles:** Eksisterende EntryPortal og RoleEmployer; både UI og ny
    operativ grense sjekker aktivering. Ingen ny flaggmekanisme.
 6. **Deploy:** Felles deploykontrakt for berørt Apex, LWC og eventuelle
@@ -114,6 +124,11 @@ godkjenningshandlinger, ikke implisitt del av planen.
    Test også at oppretteren kan gjenoppta et nytt bundet utkast kun i
    opprinnelig scope etter bytte hvis serverkontroll består; annen bruker,
    ny kontekst eller tilbakekalt rettighet skal ikke gi tilgang.
+   For eldre utkast, test gjenopptakelse når eier/org/status/filscope kan
+   verifiseres og avslag/nytt utkast når noe av dette er ukjent eller avviker.
+   Test også søknadsrelatert gren: gyldig søknad i opprinnelig org, ugyldig
+   eller annen-org søknads-ID, tråd fortsatt knyttet til søknad, alle filer
+   tilgjengelige på riktig forelder og ingen fil på et foreldreløst utkast.
 8. **Akseptanse:** Skjemaet bruker faktisk serverbinding; feil stopper
    innsending uten feil org-stempling; ingen filer kan kobles utenfor scope.
 9. **Risiko:** Callout/DML-rekkefølge og gamle ubundne utkast.

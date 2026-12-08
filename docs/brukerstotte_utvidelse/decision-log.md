@@ -131,6 +131,53 @@ ved endret/tilbakekalt rettighet og manglende synlighet i ny kontekst.
 Teknisk kontrakt, gamle utkast og øvrige L1-gates gjenstår. Ingen kode,
 metadata, orgkonfigurasjon eller tester er endret/kjørt.
 
+### Samme dag – Overgang for eldre ubundne støtteutkast
+
+**Besluttet av oppdragsgiver:** Eldre, ubundne utkast kan bare brukes videre
+dersom serveren pålitelig kan verifisere oppretter, opprinnelig virksomhet,
+utkaststatus og vedleggenes scope. Hvis ett av disse forholdene ikke kan
+verifiseres, må brukeren starte et nytt utkast.
+
+**Begrunnelse:** Bevar brukerarbeid der eierskap og organisasjons-/filscope kan
+fastslås, men ikke la historiske data omgå den nye serverbindingen.
+
+**Avgrensning:** Ingen automatisk massebinding eller migrering av gamle utkast.
+Utkast som ikke kvalifiserer, skal ikke gjenbrukes i L1. Beslutningen endrer
+ikke gammel datalagring eller sletter eldre poster.
+
+**Påvirkning:** L1 må kartlegge hvilke eldre utkast som kan verifiseres og teste
+både sikker gjenopptakelse og avslag ved manglende/uklar eier, virksomhet,
+status eller filbinding. Den tekniske kriterielisten og håndteringen av gamle
+poster som ikke kvalifiserer, må dokumenteres før implementering. Ingen kode,
+metadata, orgkonfigurasjon eller tester er endret/kjørt.
+
+### Samme dag – Søknadsrelatert brukerstøtte inngår i L1
+
+**Besluttet av oppdragsgiver:** L1 omfatter også støttehenvendelser av typen
+«Søknad under behandling». Henvendelsen skal fortsatt knyttes til riktig
+søknad, og denne grenen skal følge samme serverkontroll og ha en avklart
+vedleggsflyt som den generelle støttehenvendelsen.
+
+**Begrunnelse:** Begge brukerreisene ligger i samme eksisterende skjema.
+Å la søknadsgrenen stå aktiv med egen, uavklart server-/filkontrakt ville gi
+ulik beskyttelse innenfor samme L1-funksjon.
+
+**Observert teknisk gap:** Gjeldende LWC oppretter et midlertidig Inquiry-utkast,
+men ved «Søknad under behandling» går innsendingen via
+`createThreadForApplication` i stedet for å ferdigstille utkastet. Den nye
+`uploadedFiles`-listen sendes ikke i denne grenen. Dermed må L1 sikre at
+vedlegg ikke blir liggende på et ubrukt utkast, og at tråden beholder
+søknadskoblingen.
+
+**Fortsatt åpent:** Serverkontroll av valgt søknad mot opprinnelig virksomhet
+og brukerens eksisterende søknadstilgang. Oppdragsgiver besluttet at vedlegg
+fra denne grenen skal knyttes til den opprettede Thread-posten, etter
+servervalidering av at filene tilhører oppretterens bundne utkast. Dette er
+L1-målkontrakten, men implementering blokkeres til pakkeeier-/integrasjonstest
+bekrefter at viewer og tilgangsmodell støtter Thread-filer. Ingen kobling eller
+lesetilgang skal antas før den er verifisert. Ingen kode, metadata,
+orgkonfigurasjon eller tester er endret/kjørt.
+
 ## 7. desember 2026 – Avstemming etter merge fra main
 
 **Besluttet av oppdragsgiver:**

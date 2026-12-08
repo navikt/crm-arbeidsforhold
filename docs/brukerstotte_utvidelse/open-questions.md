@@ -26,11 +26,13 @@ støtteutkast, vedlegg og innsending, som første utviklingsleveranse.
 Dette lukker spørsmålet om første leveranses avgrensning, ikke dens
 implementeringsgates. Se [beslutningsloggen](decision-log.md).
 
-Avklar først G2 for L1, deretter G6 og gamle ubundne utkast, konkret
-server-/filkontrakt og G5 for nødvendig ekstern tilgang. Relevante deler av
-G7/G8, testakseptanse og rollback må konkretiseres før løsningsforslaget
-godkjennes. Fullført runtime-verifisering er en leveransegate; testkrav og
-gjennomførbar testseam må foreligge ved implementeringsstart.
+G2s L1-rettighetsgrunnlag og G6-brukeratferd er besluttet. Policy for eldre
+ubundne utkast er også besluttet, men hvilke poster som faktisk kvalifiserer
+må verifiseres. L1 omfatter nå også søknadsrelaterte støttehenvendelser.
+Gjenstående L1-arbeid er server-/filkontrakten for begge skjema-grenene,
+ekstern minimumstilgang, relevante G7/G8-gates og konkrete test-/rollbackkrav.
+Fullført runtime-verifisering er en leveransegate; testkrav og gjennomførbar
+testsøm må foreligge ved implementeringsstart.
 
 G1, partnerens øvrige rettigheter og personspesifikke deler av G3–G5/G10
 utsettes til sine leveranser. Ingen av disse spørsmålene er lukket.
@@ -74,23 +76,43 @@ serverkontrollene fortsatt består. Utkastet vises ikke i ny kontekst og
 overføres ikke.
 
 G6 er dermed avklart for brukeratferden for nye L1-utkast og innsendinger.
-Overgang for gamle ubundne utkast og den konkrete server-/filmekanismen som
-bevarer og revaliderer kontekst gjenstår. Se
+Oppdragsgiver besluttet også at eldre ubundne utkast bare kan brukes videre
+når serveren pålitelig kan verifisere oppretter, opprinnelig virksomhet,
+status og filscope; ellers må et nytt utkast startes. Ingen automatisk
+massebinding eller migrering. Den konkrete server-/filmekanismen, kartlegging
+av hvilke historiske utkast som kvalifiserer og håndtering av dem som ikke gjør
+det, gjenstår. Se
 [beslutningsloggen](decision-log.md) og
 [meldingseierskapsskjemaet](Meldings-eierskap%20og%20filtermodell%20er%20avklart.md).
 
-| ID  | Spørsmål / nødvendig beslutning                                                                                                | Status og observasjon                                                                                                                                                                                                                     | Ansvar                               | Blokkerer                                            |
-| --- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------- |
-| G1  | Hvilken autoritativ kilde gir partner representasjon og operativ rettighet? Hvordan håndteres tilbakekalling og kildekonflikt? | Åpen. Dagens partner kopierer arbeidsgivers Altinn-ressurser                                                                                                                                                                              | Produkt-/domeneeier og kildeeier     | L2-aktivering                                        |
-| G2  | Eksakt capability- og operasjonsmatrise, særlig avtale-lesing kontra endring og personens tjenester                            | Åpen. Repoets metadata gir arbeidsgiver/partner avtaler også med bare støtte; privat har ingen tjenestecapabilities                                                                                                                       | Produkt og tilgangsansvarlig         | Nye operative grenser og aktivering                  |
-| G3  | Inquiry/Thread/svar/fil-eierskap og synlighet mellom personer, roller og representanter                                        | Åpen. Gamle tråder er organisasjonsfiltrert                                                                                                                                                                                               | Domeneeier, personvern og dialogeier | L3–L4                                                |
-| G4  | Mottaker ved senere støttevarsling: innsendt øyeblikksbilde eller aktuell kontekstadresse? Hvem kan rette den?                 | Åpen. E-postkø bruker Inquiry-kontakt, ikke automatisk kontaktpunkt                                                                                                                                                                       | Produkt, kommunikasjon og personvern | L3-aktivering                                        |
-| G5  | Faktisk ekstern lisens/profil, minimale permissions og sharing; intern kø/eier og svarrett for personhenvendelser              | Delvis avstemt: Community Plus-profil, Private OWD og permission-avvik. Full effektiv bruker-/filtilgang gjenstår                                                                                                                         | Salesforce-/tilgangsansvarlig        | L0, L3–L5                                            |
-| G6  | Hvordan håndteres org-/rollebytte under pågående utkast/innsending?                                                            | Brukeratferd besluttet 8. desember for nye L1-utkast/innsendinger: oppretteren kan fortsette i opprinnelig kontekst hvis ny serverkontroll består; aldri flytt eller vis i ny org. Overgang for eldre utkast og teknisk kontrakt gjenstår | Produkt og teknisk ansvarlig         | Teknisk kontekst-/filbinding og gamle utkast i L1/L3 |
-| G7  | Login/retur, publiserte ruter, direkte tjenestelenker og avhengighetsviewerens fil-/svargrenser                                | Scratch-rutemetadata samsvarer. Publisert login og viewer/svar/filer er ikke ende-til-ende-testet                                                                                                                                         | Nettsteds- og pakkeeier              | L0/L4/L5                                             |
-| G8  | Selektiv utrulling, flaggeier, oppgraderingers påvirkning på miljøverdier og persondata ved rollback                           | Åpen. Alle 9 scratch-flagg er på uten pilotpermission; selektiv aktivering/oppgradering/rollback er ikke verifisert                                                                                                                       | Drift, produkt og teknisk ansvarlig  | L5                                                   |
-| G9  | Formell ADR-/dokumentstatus for allerede godkjent kontaktmodell                                                                | Avvik: oppdrag/spesifikasjon besluttet, ADR-filer «Foreslått»                                                                                                                                                                             | ADR-eier                             | Konsistent beslutningsgrunnlag, ikke ny modell       |
-| G10 | Skjermede brukere og støtteinnsending etter ny modell; etterfølgende skjerming av eksisterende data                            | Eksisterende ekskludering skal bevares; personstøtte må ikke åpnes uten separat avklaring                                                                                                                                                 | Personvern-/tilgangsansvarlig        | L3–L5-aktivering                                     |
+### L1 – Søknadsrelatert støtte, beslutning 8. desember 2026
+
+L1 omfatter «Søknad under behandling» i tillegg til generell
+støttehenvendelse. Henvendelsen skal beholde koblingen til riktig søknad og
+få samme serverkontroll og avklart vedleggsflyt.
+
+Gjeldende LWC har en separat innsending via `createThreadForApplication`;
+den sender ikke `uploadedFiles` og ferdigstiller ikke det opprettede
+Inquiry-utkastet. Oppdragsgiver har valgt Thread-posten som mål for vedlegg,
+etter servervalidering av at filene tilhører oppretterens bundne utkast.
+Før løsningsforslaget kan godkjennes må det fortsatt verifiseres at viewer-/
+pakkegrensen og tilgangsmodellen støtter Thread-filer, og at valgt søknad
+tilhører opprinnelig virksomhet og er tilgjengelig for brukeren. Se
+[beslutningsloggen](decision-log.md) og oversikten over
+[L1-tekniske avvik og verifiseringsgater](l1-tekniske-avvik-og-gates.md).
+
+| ID  | Spørsmål / nødvendig beslutning                                                                                                | Status og observasjon                                                                                                                                                                                                                                                                     | Ansvar                               | Blokkerer                                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------- |
+| G1  | Hvilken autoritativ kilde gir partner representasjon og operativ rettighet? Hvordan håndteres tilbakekalling og kildekonflikt? | Åpen. Dagens partner kopierer arbeidsgivers Altinn-ressurser                                                                                                                                                                                                                              | Produkt-/domeneeier og kildeeier     | L2-aktivering                                                         |
+| G2  | Eksakt capability- og operasjonsmatrise, særlig avtale-lesing kontra endring og personens tjenester                            | Åpen. Repoets metadata gir arbeidsgiver/partner avtaler også med bare støtte; privat har ingen tjenestecapabilities                                                                                                                                                                       | Produkt og tilgangsansvarlig         | Nye operative grenser og aktivering                                   |
+| G3  | Inquiry/Thread/svar/fil-eierskap og synlighet mellom personer, roller og representanter                                        | Åpen. Gamle tråder er organisasjonsfiltrert                                                                                                                                                                                                                                               | Domeneeier, personvern og dialogeier | L3–L4                                                                 |
+| G4  | Mottaker ved senere støttevarsling: innsendt øyeblikksbilde eller aktuell kontekstadresse? Hvem kan rette den?                 | Åpen. E-postkø bruker Inquiry-kontakt, ikke automatisk kontaktpunkt                                                                                                                                                                                                                       | Produkt, kommunikasjon og personvern | L3-aktivering                                                         |
+| G5  | Faktisk ekstern lisens/profil, minimale permissions og sharing; intern kø/eier og svarrett for personhenvendelser              | Delvis avstemt: Community Plus-profil, Private OWD og permission-avvik. Full effektiv bruker-/filtilgang gjenstår                                                                                                                                                                         | Salesforce-/tilgangsansvarlig        | L0, L3–L5                                                             |
+| G6  | Hvordan håndteres org-/rollebytte under pågående utkast/innsending?                                                            | Brukeratferd besluttet 8. desember for nye L1-utkast/innsendinger: oppretteren kan fortsette i opprinnelig kontekst hvis ny serverkontroll består; aldri flytt eller vis i ny org. Eldre utkast krever verifisert eier/org/status/filscope; ellers nytt utkast. Teknisk kontrakt gjenstår | Produkt og teknisk ansvarlig         | Teknisk kontekst-/filbinding og kvalifisering av gamle utkast i L1/L3 |
+| G7  | Login/retur, publiserte ruter, direkte tjenestelenker og avhengighetsviewerens fil-/svargrenser                                | Scratch-rutemetadata samsvarer. Publisert login og viewer/svar/filer er ikke ende-til-ende-testet                                                                                                                                                                                         | Nettsteds- og pakkeeier              | L0/L4/L5                                                              |
+| G8  | Selektiv utrulling, flaggeier, oppgraderingers påvirkning på miljøverdier og persondata ved rollback                           | Åpen. Alle 9 scratch-flagg er på uten pilotpermission; selektiv aktivering/oppgradering/rollback er ikke verifisert                                                                                                                                                                       | Drift, produkt og teknisk ansvarlig  | L5                                                                    |
+| G9  | Formell ADR-/dokumentstatus for allerede godkjent kontaktmodell                                                                | Avvik: oppdrag/spesifikasjon besluttet, ADR-filer «Foreslått»                                                                                                                                                                                                                             | ADR-eier                             | Konsistent beslutningsgrunnlag, ikke ny modell                        |
+| G10 | Skjermede brukere og støtteinnsending etter ny modell; etterfølgende skjerming av eksisterende data                            | Eksisterende ekskludering skal bevares; personstøtte må ikke åpnes uten separat avklaring                                                                                                                                                                                                 | Personvern-/tilgangsansvarlig        | L3–L5-aktivering                                                      |
 
 ## Detaljerte skjemaer
 

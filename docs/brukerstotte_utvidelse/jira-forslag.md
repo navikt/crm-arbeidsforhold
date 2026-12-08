@@ -52,9 +52,12 @@ ingen Task er en selvstendig godkjenning av mer omfang.
 - **Epic/leveranse:** E1, L1.
 - **Formål:** Koble eksisterende serverbinding til faktisk brukerflyt.
 - **Omfang:** Avgrenset controllerendpoint rundt `beginDraft`, skjemakobling,
-  kontekstvisning, autorisasjon og gamle kall med flagg av.
+  kontekstvisning, autorisasjon og gamle kall med flagg av. Ta med både generell
+  støtte og «Søknad under behandling», og bevar valgt søknadskobling.
 - **Akseptanse:** Skjemaet starter serverbundet utkast for godkjent organisasjon.
   Ukjent bruker/org eller teknisk rettighetsfeil gir ikke utkast/opplasting.
+  Søknadsgrenen tillater bare en søknad i opprinnelig virksomhet som brukeren
+  allerede har tilgang til; den oppretter ikke søknadstilgang via `SUPPORT`.
   Gammel flyt fungerer som avtalt med ny rollevei av.
 - **Avhengighet:** S1/G2/G5/G6 for arbeidsgiver.
 - **Testkrav:** Fokusert LWC/Apex red–green, minimumstilgang og annen bruker/org.
@@ -67,12 +70,17 @@ ingen Task er en selvstendig godkjenning av mer omfang.
 - **Epic/leveranse:** E1, L1.
 - **Formål:** Fullføre hele utkast → fil → innsendingskjeden.
 - **Omfang:** Oppdatering, ferdigstilling, allowlist for skjemafelt, filberikelse/
-  sletting og revalidering av lagret kontekst.
+  sletting og revalidering av lagret kontekst. Knytt søknadsrelaterte vedlegg
+  til Thread etter servervalidering; bekreft viewer-/tilgangsstøtte før binding.
 - **Akseptanse:** Ingen kontekst kan flyttes fra klientmetadata; ingen fil
-  kobles/slettes utenfor scope. Avslag/kildefeil er tydelige.
+  kobles/slettes utenfor scope. Eldre utkast gjenbrukes bare når oppretter,
+  opprinnelig virksomhet, status og filscope kan verifiseres; ellers startes
+  nytt utkast. Ingen massebinding/migrering. Avslag/kildefeil er tydelige.
 - **Avhengighet:** S2 og godkjent behandling av kontekstbytte G6.
 - **Testkrav:** Direkte controllerkall, orgbytte under innsending,
-  tilbakekalling, vedlegg utenfor scope og eksisterende støtteregresjon.
+  tilbakekalling, vedlegg utenfor scope, verifiserbare/ikke-verifiserbare eldre
+  utkast, søknads-ID fra annen virksomhet, filer som ellers ville blitt liggende
+  på ubrukt utkast og eksisterende støtteregresjon.
 - **Task:** T3.1: utkast-/filscope gjennom ferdigstillingsgrensen, L1; avhenger
   av S2 og er ferdig først når både vedvarende data og negative handlinger er testet.
 

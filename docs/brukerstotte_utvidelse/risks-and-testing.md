@@ -16,21 +16,22 @@ Ingen nye tester eller orgkontroller er kjørt ved denne prioriteringen.
 
 ## Risikoer og mottiltak
 
-| Risiko                                   | Konkret observasjon                                                       | Mottiltak / leveranse                                              |
-| ---------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Eksisterende arbeidsgiverflyt endres     | Søknader, avtaler, støtte og tråder bruker fortsatt organisasjonskontekst | Regresjon med ny vei av og på; L1/L5                               |
-| Partner gis for mye tilgang              | Partner kopierer arbeidsgivers ressursmetadata                            | Godkjent kilde og lese-/skrivematrise før aktivering; L0/L2        |
-| Persondata arver gammel virksomhet       | Støtteskjema, trådlisteserver og Flows er organisasjonsorienterte         | Eksplisitt personbinding og Flow-/liste-/filtest; L3/L4            |
-| UI forveksles med serververn             | Rollestyring finnes, operative kall er bare delvis koblet                 | Test samme offentlige grense direkte; L1–L4                        |
-| Utkast/filer får feil scope              | Serverbinding finnes, produktkall til opprettelse mangler                 | Koble beginDraft og verifiser hele kjeden; L1/L3                   |
-| Varsling sendes til feil adresse         | Støtteflow bruker Inquiry-kontakt som TargetObjectId                      | Godkjent kontaktpunkt/snapshotregel gjennom faktisk Flow/kø; L3    |
-| Personlig liste skjuler viewerhull       | Detalj/svar/filer er pakkeeid og ikke fullt tilgjengelig lokalt           | Pakke- og orgkontrakt, negativ direkte record-/filtest; L0/L4      |
-| Skjermet gammel flyt brytes              | Ny kontaktmodell/portal har eksisterende ekskludering                     | Bevar gammel flyt; avklar nye/eksisterende persondata; L0/L3/L5    |
-| Pilot aktiverer alle nye roller          | Faseprofiler setter alle brukerflagg                                      | Selektiv konfigurasjon, før-/etterverdier, oppgraderingstest; L5   |
-| Rollback etterlater utilgjengelig dialog | Personhenvendelser kan ikke flyttes til gammel orgliste                   | Avtalt sikker oppfølging og faktisk rollback-test; L4/L5           |
-| Feil skjules som tomt resultat           | Brede catches/fail-closed-fallbacks finnes i eksisterende kode            | Skill avslag/teknisk feil og følg etablert logging uten persondata |
-| UI/server-gates avviker                  | Private profilpanel og profilserver har ikke identisk gateplassering      | Test kombinasjoner av rolle-/profil-/adresseflagg; L3/L5           |
-| Metadata antas lik org                   | Repo viser private OWD og flagg av, ikke effektiv kjøring                 | Lesende avstemming og ekstern minimumstilgang; L0                  |
+| Risiko                                   | Konkret observasjon                                                       | Mottiltak / leveranse                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Eksisterende arbeidsgiverflyt endres     | Søknader, avtaler, støtte og tråder bruker fortsatt organisasjonskontekst | Regresjon med ny vei av og på; L1/L5                                    |
+| Partner gis for mye tilgang              | Partner kopierer arbeidsgivers ressursmetadata                            | Godkjent kilde og lese-/skrivematrise før aktivering; L0/L2             |
+| Persondata arver gammel virksomhet       | Støtteskjema, trådlisteserver og Flows er organisasjonsorienterte         | Eksplisitt personbinding og Flow-/liste-/filtest; L3/L4                 |
+| UI forveksles med serververn             | Rollestyring finnes, operative kall er bare delvis koblet                 | Test samme offentlige grense direkte; L1–L4                             |
+| Utkast/filer får feil scope              | Serverbinding finnes, produktkall til opprettelse mangler                 | Koble beginDraft og verifiser hele kjeden; L1/L3                        |
+| Søknadsstøtte omgår bundet utkast        | Separat `createThreadForApplication`-gren sender ikke `uploadedFiles`     | Bevar søknadskobling, autoriser søknad/org og verifiser filforelder; L1 |
+| Varsling sendes til feil adresse         | Støtteflow bruker Inquiry-kontakt som TargetObjectId                      | Godkjent kontaktpunkt/snapshotregel gjennom faktisk Flow/kø; L3         |
+| Personlig liste skjuler viewerhull       | Detalj/svar/filer er pakkeeid og ikke fullt tilgjengelig lokalt           | Pakke- og orgkontrakt, negativ direkte record-/filtest; L0/L4           |
+| Skjermet gammel flyt brytes              | Ny kontaktmodell/portal har eksisterende ekskludering                     | Bevar gammel flyt; avklar nye/eksisterende persondata; L0/L3/L5         |
+| Pilot aktiverer alle nye roller          | Faseprofiler setter alle brukerflagg                                      | Selektiv konfigurasjon, før-/etterverdier, oppgraderingstest; L5        |
+| Rollback etterlater utilgjengelig dialog | Personhenvendelser kan ikke flyttes til gammel orgliste                   | Avtalt sikker oppfølging og faktisk rollback-test; L4/L5                |
+| Feil skjules som tomt resultat           | Brede catches/fail-closed-fallbacks finnes i eksisterende kode            | Skill avslag/teknisk feil og følg etablert logging uten persondata      |
+| UI/server-gates avviker                  | Private profilpanel og profilserver har ikke identisk gateplassering      | Test kombinasjoner av rolle-/profil-/adresseflagg; L3/L5                |
+| Metadata antas lik org                   | Repo viser private OWD og flagg av, ikke effektiv kjøring                 | Lesende avstemming og ekstern minimumstilgang; L0                       |
 
 ## Eksisterende fundament som skal gjenbrukes
 
@@ -63,8 +64,20 @@ i opprinnelig kontekst etter bytte dersom ny serverkontroll består. Test
 tillatt fullføring/redigering i opprinnelig scope og avslag ved
 tilbakekalt/utløpt rettighet, endret status, annen bruker eller ugyldig scope.
 Verifiser at ingen Inquiry-/Thread-/filbinding bruker ny valgt virksomhet og
-at utkastet ikke vises i ny kontekst. Dette er besluttede krav, ikke testbevis.
-Overgang for gamle ubundne utkast er fortsatt uavklart.
+at utkastet ikke vises i ny kontekst. For eldre, ubundne utkast er policyen
+besluttet: videre bruk bare når serveren kan verifisere oppretter, opprinnelig
+virksomhet, status og filscope; ellers start nytt utkast. Test begge utfall
+uten massebinding eller migrering. Den tekniske kartleggingen av hvilke
+historiske utkast som kvalifiserer gjenstår. Dette er krav, ikke testbevis.
+
+L1 omfatter også «Søknad under behandling». Test at serveren kontrollerer at
+valgt søknad tilhører den opprinnelige virksomheten og at brukeren har den
+eksisterende tilgangen som kreves; `SUPPORT` alene skal ikke gi ny
+søknadslesetilgang. Oppdragsgiver har valgt Thread som mål for vedlegg; test at
+serveren først validerer filenes binding til utkast/oppretter, at tråden
+beholder søknadskoblingen og at viewer/tilgang faktisk viser Thread-filer.
+Thread er ikke implementeringsklart før denne pakkegrensen er verifisert.
+Dette er krav, ikke testbevis.
 
 Portal- og rolleside-Jest dekker allerede blant annet navigasjon, valg og
 feiltilstander. Kontaktmodell-/Experience-script-tester kontrollerer lokale

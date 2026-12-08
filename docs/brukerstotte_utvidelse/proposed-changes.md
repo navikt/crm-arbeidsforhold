@@ -86,7 +86,29 @@ Innsendingen flyttes aldri til ny organisasjon. Oppretteren kan også fortsette
 serverkontrollene fortsatt godkjenner det; utkastet blir ikke synlig i ny
 kontekst. Disse brukerbeslutningene er ikke i seg selv en implementasjonsmekanisme:
 den bundne opprinnelige konteksten må bevares og revalideres på serveren.
-Kompatibilitet for gamle ubundne utkast er fortsatt en åpen avklaring.
+Eldre ubundne utkast kan bare brukes videre hvis serveren kan verifisere
+oppretter, opprinnelig virksomhet, status og filscope; ellers må brukeren
+starte et nytt utkast. Ingen automatisk massebinding eller migrering.
+Kartlegging av hvilke eldre utkast som oppfyller vilkårene og den konkrete
+overgangsmekanismen er fortsatt åpen.
+
+### Søknadsrelatert støtte i L1
+
+L1 omfatter også skjemaets «Søknad under behandling»-gren. Bevar koblingen
+mellom tråd og valgt søknad, og bruk samme serverbundne opprinnelige
+organisasjonskontekst. Serveren må verifisere at søknaden tilhører denne
+virksomheten og at brukeren har eksisterende tilgang til den; `SUPPORT`
+skal ikke i seg selv utvide søknadstilgang.
+
+Gjeldende LWC går i denne grenen via `createThreadForApplication`, ikke
+ferdigstilling av det opprettede Inquiry-utkastet, og sender ikke
+`uploadedFiles`. Oppdragsgiver har besluttet at vedlegg skal knyttes til
+Thread-posten. Serveren må først verifisere at filene tilhører dette
+utkastet/opplasteren, og at de blir del av den innsendte tråden; filer skal
+ikke bli liggende på et ubrukt utkast eller kobles direkte fra en klientlevert
+ID uten scopekontroll. Pakkeeier-/integrasjonstest må bekrefte viewer- og
+tilgangsstøtte for Thread-filer før implementering. Dette er en besluttet
+målkontrakt med en fortsatt åpen verifiseringsgate.
 
 ## 4. Privatperson
 

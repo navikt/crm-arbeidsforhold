@@ -76,7 +76,9 @@ Test faktisk Flow-/e-postkødata og ekstern minimumstilgang, ikke bare mocks.
 
 G3/G4/G5 er gates for L3–L4. G6 gjelder berørt binding i L1/L3.
 Beslutningene 8. desember lukker brukerregelen for nye bundne L1-utkast og
-påbegynt innsending. Teknisk binding/revalidering og overgang for gamle
-ubundne utkast står igjen.
+påbegynt innsending. Eldre ubundne utkast kan bare gjenbrukes etter verifisering
+av oppretter, opprinnelig virksomhet, status og filscope; ellers kreves nytt
+utkast. Ingen automatisk massebinding eller migrering. Teknisk
+binding/revalidering og kartlegging av kvalifiserende historiske utkast står igjen.
 Se [register](open-questions.md), [teststrategi](risks-and-testing.md) og
 [originalskjema](archive/2026-12-07/Meldings-eierskap%20og%20filtermodell%20er%20avklart.md).
