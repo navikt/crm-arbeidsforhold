@@ -64,6 +64,7 @@ nav:
                 - 'ADR-0008: Skjerming i kontaktmodellen': adr/0008-skjerming-i-kontaktmodellen.md
                 - 'ADR-0009: Experience-bundle i Git med auto-deploy': adr/0009-experience-bundle-i-git-med-auto-deploy.md
                 - 'ADR-0010: Synlegheit i admin utan rollehierarki': adr/0010-synlegheit-i-admin-med-public-groups-og-sharing-rules.md
+                - 'ADR-0011: Redigerbar konfigurasjon med overstyringspostar': adr/0011-redigerbar-konfigurasjon-med-overstyringspostar.md
     - Integrasjonar:
           - Oversikt: integrations/README.md
           - P360:
