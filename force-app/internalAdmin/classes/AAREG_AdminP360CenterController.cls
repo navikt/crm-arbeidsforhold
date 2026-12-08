@@ -338,29 +338,38 @@ public with sharing class AAREG_AdminP360CenterController {
     }
 
     private static void loadArchiveState(Center center) {
+        Map<String, StatusCount> countsByStatus = new Map<String, StatusCount>();
         for (String status : activeStatuses()) {
             StatusCount count = new StatusCount();
             count.status = status;
-            count.migration = countJobs(status, true);
-            count.live = countJobs(status, false);
+            count.migration = 0;
+            count.live = 0;
+            countsByStatus.put(status, count);
             center.statusCounts.add(count);
-            center.migrationTotal += count.migration;
-            if (status == 'Succeeded') {
-                center.migrationSucceeded = count.migration;
+        }
+        Set<String> statuses = countsByStatus.keySet();
+        for (AggregateResult row : [
+            SELECT Status__c, Is_Migration__c, COUNT(Id) jobCount
+            FROM P360_Archive_Job__c
+            WHERE Status__c IN :statuses
+            WITH USER_MODE
+            GROUP BY Status__c, Is_Migration__c
+        ]) {
+            StatusCount count = countsByStatus.get((String) row.get('Status__c'));
+            Integer jobCount = (Integer) row.get('jobCount');
+            if ((Boolean) row.get('Is_Migration__c') == true) {
+                count.migration = jobCount;
+                center.migrationTotal += jobCount;
+                if (count.status == 'Succeeded') {
+                    center.migrationSucceeded = jobCount;
+                }
+            } else {
+                count.live = jobCount;
             }
         }
         center.jobs = queryJobs(null);
         loadMigrationChains(center);
         center.jobsAvailable = true;
-    }
-
-    private static Integer countJobs(String status, Boolean migration) {
-        return [
-            SELECT COUNT()
-            FROM P360_Archive_Job__c
-            WHERE Status__c = :status AND Is_Migration__c = :migration
-            WITH USER_MODE
-        ];
     }
 
     private static List<JobRow> queryJobs(String status) {

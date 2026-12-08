@@ -79,7 +79,7 @@
                     value={status}
                     options={statusOptions}
                     onchange={handleStatusChange}
-                    disabled={isFiltering}
+                    disabled={jobFilterDisabled}
                 ></lightning-combobox>
                 <p lwc:if={isFiltering} role="status">Lastar arkivjobbar …</p>
                 <p lwc:elseif={jobError} role="alert">Kunne ikkje lese arkivjobbar.</p>

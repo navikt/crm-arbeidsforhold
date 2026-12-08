@@ -189,15 +189,19 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
             job('count-m-ok-1', 'Succeeded', true),
             job('count-m-ok-2', 'Succeeded', true),
             job('count-m-pending', 'Pending', true),
+            job('count-new-ok', 'Succeeded', false),
             job('count-new-failed', 'Failed', false)
         };
         AAREG_AdminP360CenterController.Center center = openCenterAs(admin);
 
         System.Assert.isTrue(center.jobsAvailable, 'Jobs are readable');
         System.Assert.areEqual(2, findCount(center, 'Succeeded').migration, 'Two migration jobs succeeded');
+        System.Assert.areEqual(1, findCount(center, 'Succeeded').live, 'One new job succeeded');
         System.Assert.areEqual(1, findCount(center, 'Pending').migration, 'One migration job is pending');
         System.Assert.areEqual(1, findCount(center, 'Failed').live, 'One new job failed');
         System.Assert.areEqual(0, findCount(center, 'Failed').migration, 'No migration job failed');
+        System.Assert.areEqual(0, findCount(center, 'Manual Review').migration, 'An empty status is still shown');
+        System.Assert.areEqual(0, findCount(center, 'Manual Review').live, 'An empty status is still shown');
         System.Assert.areEqual(3, center.migrationTotal, 'Three migration jobs exist');
         System.Assert.areEqual(2, center.migrationSucceeded, 'Two migration jobs are done');
     }
@@ -448,8 +452,13 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
         }
     }
 
+    /**
+     * A Full admin without direct archive-job creation access can enqueue an audited migration for a historical application.
+     *
+     * @since 2026-12
+     */
     @IsTest
-    static void fullAdminMustConfirmTheCurrentCutoffAndCannotOverlapABatch() {
+    static void fullAdminCanQueueHistoricalApplicationAfterConfirmingCutoff() {
         enableCenter();
         User fullAdmin = createMigrationOperator();
         Date cutoff = Date.newInstance(2026, 1, 1);
@@ -457,8 +466,21 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
             SetupOwnerId = UserInfo.getOrganizationId(),
             Migration_Cutoff__c = cutoff
         );
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            Status__c = 'Approved',
+            ApplicationSubmittedDate__c = cutoff.addDays(-1)
+        );
+        insert as system application;
+
         Id jobId;
         System.runAs(fullAdmin) {
+            System.Assert.isFalse(
+                Schema.SObjectType.P360_Archive_Job__c.isCreateable(),
+                'The migration operator has no direct archive-job Create access'
+            );
             System.Test.startTest();
             assertMigrationRejected(null, 'stadfeste');
             assertMigrationRejected(cutoff.addDays(1), 'endra');
@@ -466,6 +488,17 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
             assertMigrationRejected(cutoff, 'allereie');
             System.Test.stopTest();
         }
+        List<P360_Archive_Job__c> jobs = [
+            SELECT Access_Request__c, Archive_Event_Type__c, Is_Migration__c, Status__c
+            FROM P360_Archive_Job__c
+            WHERE Application__c = :application.Id
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(1, jobs.size(), 'The batch queued one archive job for the historical application');
+        System.Assert.areEqual(accessRequest.Id, jobs[0].Access_Request__c);
+        System.Assert.areEqual('ApplicationDocument', jobs[0].Archive_Event_Type__c);
+        System.Assert.isTrue(jobs[0].Is_Migration__c);
+        System.Assert.areEqual('Pending', jobs[0].Status__c);
         Application_Log__c audit = [
             SELECT CreatedById, Pay_Load__c
             FROM Application_Log__c

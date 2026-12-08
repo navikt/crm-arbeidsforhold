@@ -79,6 +79,30 @@ describe('P360 centre', () => {
         expect(root.querySelector('[role="status"]').textContent).toContain('503');
     });
 
+    it('does not let an old filter response replace jobs loaded by refresh', async () => {
+        const root = mount({
+            enabled: true,
+            jobsAvailable: true,
+            statusCounts: [{ status: 'Failed', live: 1, migration: 0 }]
+        });
+        const center = document.body.firstElementChild;
+        let finishOldRequest;
+        getArchiveJobs
+            .mockImplementationOnce(() => new Promise((resolve) => (finishOldRequest = resolve)))
+            .mockResolvedValueOnce([{ id: 'new', name: 'Ny jobb', status: 'Failed' }]);
+        await flush();
+        root.querySelector('lightning-combobox').dispatchEvent(
+            new CustomEvent('change', { detail: { value: 'Failed' } })
+        );
+
+        await center.refresh();
+        finishOldRequest([{ id: 'old', name: 'Gammal jobb', status: 'Failed' }]);
+        await flush();
+
+        expect(root.textContent).toContain('Ny jobb');
+        expect(root.textContent).not.toContain('Gammal jobb');
+    });
+
     it('shows the cutoff before sending a single confirmed start request', async () => {
         const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
         startMigration.mockResolvedValue('synthetic-job');

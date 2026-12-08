@@ -1,4 +1,4 @@
-import { LightningElement } from 'lwc';
+import { api, LightningElement } from 'lwc';
 import getCenter from '@salesforce/apex/AAREG_AdminP360CenterController.getCenter';
 import getArchiveJobs from '@salesforce/apex/AAREG_AdminP360CenterController.getArchiveJobs';
 import ping from '@salesforce/apex/AAREG_AdminP360CenterController.ping';
@@ -9,6 +9,8 @@ export default class AaregAdminP360Center extends LightningElement {
     jobs = [];
     status = '';
     isFiltering = false;
+    isRefreshing = false;
+    jobRequest;
     jobError = false;
     isPinging = false;
     pingResult;
@@ -18,21 +20,49 @@ export default class AaregAdminP360Center extends LightningElement {
     migrationJobId;
     migrationError;
 
-    async connectedCallback() {
+    connectedCallback() {
+        this.refresh();
+    }
+
+    @api
+    async refresh() {
+        if (this.isRefreshing) {
+            return;
+        }
+        this.isRefreshing = true;
+        this.loadError = false;
+        this.jobError = false;
+        this.jobRequest = undefined;
+        this.isFiltering = false;
+        this.confirmedCutoff = undefined;
         try {
             const center = await getCenter();
-            if (center?.enabled === true) {
-                this.center = {
-                    settings: [],
-                    statusCounts: [],
-                    stoppedChains: [],
-                    codeTableRows: [],
-                    ...center
-                };
+            if (center?.enabled !== true) {
+                this.center = undefined;
+                this.status = '';
+                this.jobs = [];
+                return;
+            }
+            this.center = {
+                settings: [],
+                statusCounts: [],
+                stoppedChains: [],
+                codeTableRows: [],
+                ...center
+            };
+            if (!center.jobsAvailable || !this.center.statusCounts.some(({ status }) => status === this.status)) {
+                this.status = '';
+            }
+            if (this.status) {
+                await this.loadFilteredJobs();
+            } else {
                 this.jobs = center.jobs ?? [];
             }
         } catch {
+            this.center = undefined;
             this.loadError = true;
+        } finally {
+            this.isRefreshing = false;
         }
     }
 
@@ -47,8 +77,17 @@ export default class AaregAdminP360Center extends LightningElement {
         return this.jobs.length > 0;
     }
 
+    get jobFilterDisabled() {
+        return this.isRefreshing || this.isFiltering;
+    }
+
     get migrationStartDisabled() {
-        return this.isStartingMigration || !this.center?.migrationCutoff || Boolean(this.migrationJobId);
+        return (
+            this.isRefreshing ||
+            this.isStartingMigration ||
+            !this.center?.migrationCutoff ||
+            Boolean(this.migrationJobId)
+        );
     }
 
     get migrationUnavailable() {
@@ -83,19 +122,32 @@ export default class AaregAdminP360Center extends LightningElement {
     }
 
     async handleStatusChange(event) {
-        if (this.isFiltering) {
+        if (this.jobFilterDisabled) {
             return;
         }
         this.status = event.detail.value;
+        await this.loadFilteredJobs();
+    }
+
+    async loadFilteredJobs() {
+        const request = Symbol();
+        this.jobRequest = request;
         this.isFiltering = true;
         this.jobError = false;
         this.jobs = [];
         try {
-            this.jobs = await getArchiveJobs({ status: this.status || null });
+            const jobs = await getArchiveJobs({ status: this.status || null });
+            if (this.jobRequest === request) {
+                this.jobs = jobs;
+            }
         } catch {
-            this.jobError = true;
+            if (this.jobRequest === request) {
+                this.jobError = true;
+            }
         } finally {
-            this.isFiltering = false;
+            if (this.jobRequest === request) {
+                this.isFiltering = false;
+            }
         }
     }
 
