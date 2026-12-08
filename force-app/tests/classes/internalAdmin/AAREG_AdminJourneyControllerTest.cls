@@ -282,6 +282,108 @@ private with sharing class AAREG_AdminJourneyControllerTest {
     }
 
     /**
+     * A file uploaded earlier and linked to the application later is placed at the time it was linked.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void fileIsPlacedWhenItWasLinkedToTheApplication() {
+        enableAccessRequestJourney();
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        ContentVersion version = new ContentVersion(
+            Title = 'Synthetic earlier file',
+            PathOnClient = 'earlier-file.txt',
+            VersionData = Blob.valueOf('Synthetic test content')
+        );
+        insert as system version;
+        Id documentId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :version.Id WITH SYSTEM_MODE]
+        .ContentDocumentId;
+        System.Test.setCreatedDate(documentId, Datetime.now().addDays(-3));
+        insert as system new ContentDocumentLink(
+            LinkedEntityId = application.Id,
+            ContentDocumentId = documentId,
+            ShareType = 'I'
+        );
+        Datetime linkedAt = [
+            SELECT SystemModstamp
+            FROM ContentDocumentLink
+            WHERE LinkedEntityId = :application.Id AND ContentDocumentId = :documentId
+            WITH SYSTEM_MODE
+        ]
+        .SystemModstamp;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        AAREG_AdminJourneyController.Entry fileEntry;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'ContentDocument' && entry.recordId == documentId) {
+                fileEntry = entry;
+            }
+        }
+        System.Assert.isNotNull(fileEntry, 'The linked file must be included');
+        System.Assert.areEqual(linkedAt, fileEntry.timestamp, 'The file event uses the time it was linked');
+    }
+
+    /**
+     * An SMS sent through a dialogue on the application appears without its content or recipient.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void smsSentThroughApplicationDialogueAppearsWithoutContent() {
+        enableAccessRequestJourney();
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        Thread__c applicationThread = new Thread__c(CRM_Related_Object__c = application.Id);
+        Thread__c unrelatedThread = new Thread__c();
+        insert as system new List<Thread__c>{ applicationThread, unrelatedThread };
+        SMS__c applicationSms = new SMS__c(
+            Thread__c = applicationThread.Id,
+            Domain__c = 'AAREG',
+            Type__c = 'Security Alert',
+            Status__c = 'Sent',
+            Message__c = 'Synthetic message text'
+        );
+        SMS__c unrelatedSms = new SMS__c(
+            Thread__c = unrelatedThread.Id,
+            Domain__c = 'AAREG',
+            Type__c = 'Security Alert',
+            Status__c = 'Sent'
+        );
+        insert as system new List<SMS__c>{ applicationSms, unrelatedSms };
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        AAREG_AdminJourneyController.Entry smsEntry;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'SMS__c') {
+                System.Assert.areNotEqual(unrelatedSms.Id, entry.recordId, 'SMS on other dialogues are excluded');
+                smsEntry = entry;
+            }
+        }
+        System.Assert.isNotNull(smsEntry, 'SMS on the application dialogue must be included');
+        System.Assert.areEqual(applicationSms.Id, smsEntry.recordId, 'The entry links to the SMS record');
+        System.Assert.isFalse(
+            smsEntry.detail.contains('Synthetic message text'),
+            'SMS content is never shown in the timeline'
+        );
+        System.Assert.areEqual(
+            'Status: Sent, type: Security Alert',
+            smsEntry.detail,
+            'Only structured SMS values are shown'
+        );
+    }
+
+    /**
      * An Admin Viewer can read the structured outcome used by the agreement history timeline.
      * @since 2026-12-08
      */

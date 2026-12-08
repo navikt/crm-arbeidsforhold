@@ -182,6 +182,33 @@ describe('c-aareg-admin-journey', () => {
         expect(element.shadowRoot.querySelector('lightning-button[data-source="Task"]')).toBeNull();
     });
 
+    it('shows SMS as a case-handling event with its own source label', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [
+                {
+                    timestamp: '2026-11-03T10:00:00Z',
+                    source: 'SMS__c',
+                    title: 'SMS',
+                    detail: 'Status: Sent, type: Security Alert',
+                    recordId: 'a0S1'
+                }
+            ],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: [],
+            continuations: []
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        const [item] = element.shadowRoot.querySelectorAll('li[data-source="SMS__c"]');
+        expect(item.dataset.phase).toBe('CASE_HANDLING');
+        const badges = [...item.querySelectorAll('.slds-badge')].map((badge) => badge.textContent);
+        expect(badges).toContain('SMS');
+    });
+
     it('filters agreement-linked files under the agreement phase', async () => {
         getAccessRequestJourney.mockResolvedValue({
             accessRequestId: 'a0R1',

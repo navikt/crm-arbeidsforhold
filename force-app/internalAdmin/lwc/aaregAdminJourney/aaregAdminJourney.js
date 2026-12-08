@@ -20,7 +20,8 @@ const SOURCE_LABEL = {
     Application_Log__c: 'Integrasjon',
     EmailMessage: 'E-post',
     Task: 'Oppgåve',
-    Thread__c: 'Dialog'
+    Thread__c: 'Dialog',
+    SMS__c: 'SMS'
 };
 
 const PHASE_LABEL = {
@@ -48,7 +49,8 @@ const PHASE_BY_SOURCE = {
     Application_Log__c: 'INTEGRATION',
     EmailMessage: 'SUBMISSION',
     Task: 'CASE_HANDLING',
-    Thread__c: 'CASE_HANDLING'
+    Thread__c: 'CASE_HANDLING',
+    SMS__c: 'CASE_HANDLING'
 };
 
 const ALL_OPTION = { label: 'Alle', value: 'ALL' };
