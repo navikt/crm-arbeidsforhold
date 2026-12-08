@@ -85,6 +85,32 @@ describe('c-aareg-admin-journey', () => {
         expect(element.shadowRoot.textContent).toContain('søknadene under tilgangsførespurnaden');
     });
 
+    it('reports no duplicate list keys for distinct history rows at the same timestamp', async () => {
+        const historyEntry = {
+            timestamp: '2026-11-01T10:00:00Z',
+            source: 'Application__History',
+            title: 'Endra Status',
+            recordId: 'a0A1'
+        };
+        getJourney.mockResolvedValue({
+            ...JOURNEY,
+            entries: [
+                { ...historyEntry, sourceRecordId: 'a0H1', detail: 'Draft → Submitted' },
+                { ...historyEntry, sourceRecordId: 'a0H2', detail: 'Submitted → In Progress' }
+            ]
+        });
+        const renderError = jest.spyOn(console, 'error');
+        try {
+            const element = mount('a0A1');
+            await flush();
+
+            expect(element.shadowRoot.querySelectorAll('li[data-source="Application__History"]')).toHaveLength(2);
+            expect(renderError.mock.calls.flat().join(' ')).not.toMatch(/duplicat.*key/i);
+        } finally {
+            renderError.mockRestore();
+        }
+    });
+
     it('loads the next page for a truncated source', async () => {
         const continuation = {
             source: 'Task',

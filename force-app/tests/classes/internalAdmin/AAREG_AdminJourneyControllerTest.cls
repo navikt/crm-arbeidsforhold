@@ -396,7 +396,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
     }
 
     /**
-     * A source continuation returns its next bounded page and then signals completion.
+     * A task continuation returns remaining nondeleted tasks and then signals completion.
      * @since 2026-12-08
      */
     @IsTest
@@ -415,6 +415,14 @@ private with sharing class AAREG_AdminJourneyControllerTest {
             );
         }
         insert as system tasks;
+        Task deletedTask = new Task(
+            WhatId = application.Id,
+            Subject = 'Deleted timeline task',
+            Status = 'Not Started',
+            Priority = 'Normal'
+        );
+        insert as system deletedTask;
+        delete as system deletedTask;
 
         AAREG_AdminJourneyController.Journey firstPage;
         System.runAs(admin) {
@@ -426,6 +434,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         for (AAREG_AdminJourneyController.Entry entry : firstPage.entries) {
             if (entry.source == 'Task') {
                 firstPageTasks++;
+                System.Assert.areNotEqual(deletedTask.Id, entry.recordId, 'Deleted tasks must not be shown');
             }
         }
         for (AAREG_AdminJourneyController.SourceContinuation page : firstPage.continuations) {
@@ -452,6 +461,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         for (AAREG_AdminJourneyController.Entry entry : nextPage.entries) {
             if (entry.source == 'Task') {
                 nextPageTasks++;
+                System.Assert.areNotEqual(deletedTask.Id, entry.recordId, 'Deleted tasks must not be paginated');
             }
         }
         System.Assert.areEqual(1, nextPageTasks, 'The next page returns the remaining task');
@@ -576,6 +586,29 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         }
         System.Assert.isTrue(taskIncluded, 'Related task must be found using the complete application scope');
         System.Assert.isFalse(applicationIncluded, 'The first page remains bounded to 100 application events');
+
+        AAREG_AdminJourneyController.SourceContinuation applicationContinuation;
+        for (AAREG_AdminJourneyController.SourceContinuation continuation : journey.continuations) {
+            if (continuation.source == 'Application__c') {
+                applicationContinuation = continuation;
+            }
+        }
+        System.Assert.isNotNull(applicationContinuation, 'The remaining applications must be pageable');
+        Integer queryRows;
+        System.runAs(admin) {
+            Integer before = Limits.getQueryRows();
+            AAREG_AdminJourneyController.getMoreAccessRequestJourneyEvents(
+                accessRequest.Id,
+                applicationContinuation.source,
+                applicationContinuation.afterTimestamp,
+                applicationContinuation.afterRecordId
+            );
+            queryRows = Limits.getQueryRows() - before;
+        }
+        System.Assert.isTrue(
+            queryRows < applications.size(),
+            'An application continuation must not query the entire parent scope'
+        );
     }
 
     /**

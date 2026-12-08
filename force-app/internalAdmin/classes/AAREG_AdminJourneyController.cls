@@ -246,20 +246,12 @@ public with sharing class AAREG_AdminJourneyController {
             );
         }
 
-        RelatedRecordIds relatedRecordIds = readRelatedRecordIds(journey, accessRequestId);
         List<Application__c> applications = readApplications(journey, accessRequestId, pageRequest);
-        Set<Id> applicationIds = relatedRecordIds.applicationIds;
-        Set<Id> relatedIds = relatedRecordIds.allIds;
-
-        addRequestDecisions(journey, applicationIds, pageRequest);
-        addRequestAgreements(journey, accessRequestId, applicationIds, pageRequest);
-        addRequestJobs(journey, accessRequestId, applicationIds, pageRequest);
-
         for (Application__c application : applications) {
             addApplicationEvents(journey, application);
         }
         if (pageRequest.source == null || pageRequest.source == 'Application__c') {
-            addRequestMissingSteps(journey, applications, relatedRecordIds.applicationIds);
+            addRequestMissingSteps(journey, applications);
         }
 
         addRequestHistory(
@@ -271,6 +263,18 @@ public with sharing class AAREG_AdminJourneyController {
             Schema.SObjectType.Access_Request__c.fields.getMap(),
             pageRequest
         );
+        if (pageRequest.source == 'Application__c' || pageRequest.source == 'Access_Request__History') {
+            journey.entries.sort();
+            return journey;
+        }
+
+        RelatedRecordIds relatedRecordIds = readRelatedRecordIds(journey, accessRequestId);
+        Set<Id> applicationIds = relatedRecordIds.applicationIds;
+        Set<Id> relatedIds = relatedRecordIds.allIds;
+        addRequestDecisions(journey, applicationIds, pageRequest);
+        addRequestAgreements(journey, accessRequestId, applicationIds, pageRequest);
+        addRequestJobs(journey, accessRequestId, applicationIds, pageRequest);
+
         addRequestHistory(
             journey,
             'Application__History',
@@ -411,14 +415,11 @@ public with sharing class AAREG_AdminJourneyController {
         return related;
     }
 
-    private static void addRequestMissingSteps(
-        Journey journey,
-        List<Application__c> applications,
-        Set<Id> applicationIds
-    ) {
-        if (applications.isEmpty() || applicationIds.isEmpty()) {
+    private static void addRequestMissingSteps(Journey journey, List<Application__c> applications) {
+        if (applications.isEmpty()) {
             return;
         }
+        Set<Id> applicationIds = new Map<Id, Application__c>(applications).keySet();
         Set<Id> applicationsWithDecisions = new Set<Id>();
         Set<Id> applicationsWithApprovedDecisions = new Set<Id>();
         Set<Id> applicationsWithAgreements = new Set<Id>();
@@ -890,7 +891,7 @@ public with sharing class AAREG_AdminJourneyController {
         if (!shouldReadSource(pageRequest, 'Task')) {
             return;
         }
-        String scope = 'WhatId IN :relatedIds';
+        String scope = 'WhatId IN :relatedIds AND IsDeleted = false';
         Map<String, Object> binds = new Map<String, Object>{ 'relatedIds' => relatedIds };
         if (!Schema.SObjectType.Task.isAccessible()) {
             addHiddenRecords(journey, 'Task', scope, binds, 0);
@@ -904,12 +905,14 @@ public with sharing class AAREG_AdminJourneyController {
                 FROM Task
                 WHERE
                     WhatId IN :relatedIds
+                    AND IsDeleted = FALSE
                     AND (CreatedDate > :pageRequest.afterTimestamp
                     OR (CreatedDate = :pageRequest.afterTimestamp
                     AND Id > :pageRequest.afterRecordId))
                 WITH USER_MODE
                 ORDER BY CreatedDate, Id
                 LIMIT :QUERY_LIMIT
+                ALL ROWS
             ];
         } catch (QueryException error) {
             addHiddenRecords(journey, 'Task', scope, binds, 0);
@@ -1253,11 +1256,11 @@ public with sharing class AAREG_AdminJourneyController {
         };
         try {
             List<Application__History> history = [
-                SELECT Field, OldValue, NewValue, CreatedDate
+                SELECT Id, Field, OldValue, NewValue, CreatedDate
                 FROM Application__History
                 WHERE ParentId = :applicationId AND Field IN :allowedFields
                 WITH USER_MODE
-                ORDER BY CreatedDate
+                ORDER BY CreatedDate, Id
                 LIMIT :MAX_PER_SOURCE
             ];
             Map<String, Schema.SObjectField> fields = Schema.SObjectType.Application__c.fields.getMap();
@@ -1266,29 +1269,29 @@ public with sharing class AAREG_AdminJourneyController {
                 if (change.Field == 'CasehandlerOwner__c') {
                     // Lookup history is stored as an id row and a name row; show one identity-free event.
                     if (casehandlerChanges.add(change.CreatedDate)) {
-                        journey.entries.add(
-                            new Entry(
-                                change.CreatedDate,
-                                'Application__History',
-                                'Saksbehandlar endra',
-                                null,
-                                applicationId
-                            )
+                        Entry entry = new Entry(
+                            change.CreatedDate,
+                            'Application__History',
+                            'Saksbehandlar endra',
+                            null,
+                            applicationId
                         );
+                        entry.sourceRecordId = change.Id;
+                        journey.entries.add(entry);
                     }
                     continue;
                 }
                 Schema.SObjectField field = fields.get(change.Field);
                 String label = field == null ? change.Field : field.getDescribe().getLabel();
-                journey.entries.add(
-                    new Entry(
-                        change.CreatedDate,
-                        'Application__History',
-                        'Endra ' + label,
-                        displayValue(change.OldValue) + ' → ' + displayValue(change.NewValue),
-                        applicationId
-                    )
+                Entry entry = new Entry(
+                    change.CreatedDate,
+                    'Application__History',
+                    'Endra ' + label,
+                    displayValue(change.OldValue) + ' → ' + displayValue(change.NewValue),
+                    applicationId
                 );
+                entry.sourceRecordId = change.Id;
+                journey.entries.add(entry);
             }
             if (history.isEmpty()) {
                 journey.notes.add(
@@ -1548,7 +1551,11 @@ public with sharing class AAREG_AdminJourneyController {
     private with sharing class HiddenRecordCounter {
         private Integer count(String objectName, String whereClause, Map<String, Object> binds) {
             return Database.countQueryWithBinds(
-                'SELECT COUNT() FROM ' + objectName + ' WHERE ' + whereClause,
+                'SELECT COUNT() FROM ' +
+                    objectName +
+                    ' WHERE ' +
+                    whereClause +
+                    (objectName == 'Task' ? ' ALL ROWS' : ''),
                 binds,
                 AccessLevel.SYSTEM_MODE
             );
