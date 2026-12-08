@@ -459,7 +459,10 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         grantJourneySmsPermissions(reader, false, false, false);
         Access_Request__c request = new Access_Request__c();
         insert as system request;
-        insertJourneySms(request.Id, UserInfo.getUserId());
+        Id ownerId = UserInfo.getUserId();
+        Id dialogueId = insertJourneyDialogue(request.Id, ownerId);
+        Integer hiddenBeforeSms = readHiddenCount(reader, request.Id);
+        insertJourneySms(dialogueId, ownerId);
 
         System.runAs(reader) {
             System.Assert.isFalse(Schema.SObjectType.SMS__c.isAccessible(), 'The reader must lack SMS object access');
@@ -470,7 +473,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
             System.Test.stopTest();
             System.Assert.isFalse(sources(journey).contains('SMS__c'));
             System.Assert.isTrue(journey.notes.contains(System.Label.AAREG_AdminJourney_SmsHidden));
-            System.Assert.areEqual(0, journey.hiddenCount, 'Unreadable messages are not counted');
+            System.Assert.areEqual(hiddenBeforeSms, journey.hiddenCount, 'Unreadable messages are not counted');
         }
     }
 
@@ -485,7 +488,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         grantJourneySmsPermissions(reader, true, true, true);
         Access_Request__c request = new Access_Request__c();
         insert as system request;
-        SMS__c message = insertJourneySms(request.Id, reader.Id);
+        SMS__c message = insertJourneySms(insertJourneyDialogue(request.Id, reader.Id), reader.Id);
         Datetime sentAt = [SELECT CreatedDate FROM SMS__c WHERE Id = :message.Id WITH SYSTEM_MODE].CreatedDate;
 
         System.runAs(reader) {
@@ -515,7 +518,9 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         grantJourneySmsPermissions(reader, true, readThread, readStatus);
         Access_Request__c request = new Access_Request__c();
         insert as system request;
-        insertJourneySms(request.Id, reader.Id);
+        Id dialogueId = insertJourneyDialogue(request.Id, reader.Id);
+        Integer hiddenBeforeSms = readHiddenCount(reader, request.Id);
+        insertJourneySms(dialogueId, reader.Id);
 
         System.runAs(reader) {
             System.Assert.isTrue(Schema.SObjectType.SMS__c.isAccessible());
@@ -528,7 +533,11 @@ private with sharing class AAREG_AdminJourneyControllerTest {
             System.Test.stopTest();
             System.Assert.isFalse(sources(journey).contains('SMS__c'));
             System.Assert.isTrue(journey.notes.contains(System.Label.AAREG_AdminJourney_SmsUnreadable));
-            System.Assert.areEqual(0, journey.hiddenCount, 'No count is disclosed when the summary cannot be read');
+            System.Assert.areEqual(
+                hiddenBeforeSms,
+                journey.hiddenCount,
+                'An unreadable SMS must not affect the count even if the dialogue itself is counted'
+            );
         }
     }
 
@@ -550,17 +559,31 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         assertUnreadableSmsDoesNotRevealMessages(false, true);
     }
 
-    private static SMS__c insertJourneySms(Id requestId, Id ownerId) {
+    private static Integer readHiddenCount(User reader, Id requestId) {
+        Integer hiddenCount;
+        System.runAs(reader) {
+            hiddenCount = AAREG_AdminJourneyController.getAccessRequestJourney(requestId).hiddenCount;
+        }
+        return hiddenCount;
+    }
+
+    private static Id insertJourneyDialogue(Id requestId, Id ownerId) {
+        Thread__c dialogue = new Thread__c(CRM_Related_Object__c = requestId);
+        System.runAs(new User(Id = ownerId)) {
+            insert as system dialogue;
+        }
+        return dialogue.Id;
+    }
+
+    private static SMS__c insertJourneySms(Id dialogueId, Id ownerId) {
         SMS__c message = new SMS__c(
+            Thread__c = dialogueId,
             Domain__c = 'AAREG',
             Type__c = 'Security Alert',
             Status__c = 'Sent',
             Message__c = 'Synthetic message text'
         );
         System.runAs(new User(Id = ownerId)) {
-            Thread__c dialogue = new Thread__c(CRM_Related_Object__c = requestId);
-            insert as system dialogue;
-            message.Thread__c = dialogue.Id;
             insert as system message;
         }
         return message;
