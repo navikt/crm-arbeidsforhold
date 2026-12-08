@@ -203,12 +203,12 @@ public with sharing class AAREG_AdminJourneyController {
 
     /**
      * Returns whether the Access Request timeline is switched on for the running user, so the record page can hide
-     * the component instead of showing an error while the feature is off.
+     * the component instead of showing an error while the feature is off. The check is not client-cached.
      *
      * @return True when AAREG_AdminJourneyGate allows the Access Request timeline.
      * @since 2026-12
      */
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static Boolean isAccessRequestJourneyEnabled() {
         return AAREG_AdminJourneyGate.isAccessRequestJourneyEnabled();
     }
