@@ -114,7 +114,7 @@ public with sharing class AAREG_AdminActionController {
                     FROM Application_Decision__c
                     WHERE Application__c = :applicationId
                     WITH USER_MODE
-                    ORDER BY CreatedDate DESC
+                    ORDER BY Ready_For_P360_Archive__c ASC, CreatedDate DESC
                     LIMIT :MAX_TARGETS
                 ]) {
                     Target target = target(decision.Id, decision.Name);

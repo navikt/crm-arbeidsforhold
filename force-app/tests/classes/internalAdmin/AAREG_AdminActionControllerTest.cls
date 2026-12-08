@@ -88,6 +88,47 @@ private class AAREG_AdminActionControllerTest {
         System.Assert.isNotNull(actions.agreementsUnderRevision[0].lastModified);
     }
 
+    /**
+     * Keeps the oldest unreleased decision selectable when newer released decisions exceed the target limit.
+     *
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void olderUnreleasedDecisionIsNotHiddenByNewerReleasedDecisions() {
+        setOperativeActionsEnabled(true);
+        User operator = createAdminUser(true);
+        Application__c application = insertApplication(operator.Id);
+        Application_Decision__c unreleased = new Application_Decision__c(
+            Application__c = application.Id,
+            Decision_date__c = Date.today()
+        );
+        insert as system unreleased;
+        System.Test.setCreatedDate(unreleased.Id, Datetime.newInstance(2020, 1, 1, 0, 0, 0));
+
+        List<Application_Decision__c> released = new List<Application_Decision__c>();
+        for (Integer index = 0; index < 50; index++) {
+            released.add(
+                new Application_Decision__c(
+                    Application__c = application.Id,
+                    Decision_date__c = Date.today(),
+                    Ready_For_P360_Archive__c = true
+                )
+            );
+        }
+        insert as system released;
+
+        AAREG_AdminActionController.ApplicationActions actions;
+        System.Test.startTest();
+        System.runAs(operator) {
+            actions = AAREG_AdminActionController.getApplicationActions(application.Id);
+        }
+        System.Test.stopTest();
+
+        System.Assert.areEqual(50, actions.decisions.size(), 'The target list remains capped');
+        System.Assert.areEqual(unreleased.Id, actions.decisions[0].id, 'The unreleased target comes first');
+        System.Assert.isFalse(actions.decisions[0].released, 'The available decision remains actionable');
+    }
+
     @IsTest
     static void rejectedRequestsReturnTheServiceCode() {
         setOperativeActionsEnabled(true);
