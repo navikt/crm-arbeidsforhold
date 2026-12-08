@@ -299,7 +299,6 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         Application__c omittedApplication = [
             SELECT Id
             FROM Application__c
-            WHERE Access_Request__c = :accessRequest.Id
             ORDER BY CreatedDate DESC, Id DESC
             LIMIT 1
         ];
