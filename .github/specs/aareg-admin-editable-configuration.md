@@ -69,6 +69,25 @@ Every action:
 - writes an `AAREG_Admin_Action__c` record with actor, action, target record, reason, outcome and timestamp, but no payloads or personal content;
 - is bulk-safe when started from a list (maximum 200 records per action).
 
+### AK7 delivery status
+
+Delivered behind the feature flag `AAREG_Admin_Operative_Actions` (off by default; Apex fails closed and the UI shows no buttons while it is off):
+
+- `AAREG_AdminActionService` implements retry P360 job, release decision, change case handler and end agreement revision. `AAREG_AdminActionController` exposes them to `aaregAdminIntegrationMonitor` (retry selected jobs) and `aaregAdminOperativeActions` inside the application journey (case handler, release, end revision).
+- Every action requires a justification (maximum 255 characters), checks the flag and then the custom permission, updates in user mode and writes one `AAREG_Admin_Action__c` per target with action, target, outcome, reason code, detail (previous job status, new handler Id or revision outcome) and justification. Requests rejected before any target is evaluated (flag off, missing justification, more than 200 records) are not audited.
+- Retry only accepts `Failed` and `Manual Review` jobs that are not migration jobs. It sets `Pending` and clears the next attempt and lease dates; the attempt counter is kept.
+- Release is refused while `P360_Archive_Processing` is off and for decisions that are already released. The existing trigger creates the archive job.
+- Change case handler only accepts active users who are direct members of `AAREG_Casehandling` or `group_4534`. It updates `CasehandlerOwner__c` and `applicationOwner__c` only.
+- End revision calls `AAREG_AgreementRevisionService.endRevision` with the outcomes `Continued` and `Changed`, and requires `AAREG_Agreement_Revision_Outcome`.
+- `AAREG_Admin_Operations` grants Read/Edit (no Create or Delete) on the four target objects and edit access only on the fields above. `AAREG_Admin_Viewer` reads `AAREG_Admin_Action__c`. A criteria sharing rule shares `AAREG_Admin_Action__c` Read to `AAREG_Admin_Read`.
+
+Follow-up, not delivered in AK7:
+
+- Skip P360 job with `Manual_Release_*`: `P360_ArchiveJobClaimService` does not yet skip jobs based on these fields ([#1368](https://github.com/navikt/crm-arbeidsforhold/issues/1368)).
+- Start agreement revision: only the screen flow has this logic today. The `Terminated` outcome needs the termination flow.
+- Change case handler does not set status, send e-mail or create the task that the case handler flow does, and nested group membership is not supported.
+- Retry from a list filtered by error type (bulk retry with dry run).
+
 ## Acceptance criteria
 
 - Given the AK0 ADR, the team can state the exact permission and org setting needed, with scratch evidence.

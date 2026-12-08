@@ -1,0 +1,100 @@
+<template>
+    <template lwc:if={visible}>
+        <section class="slds-box slds-m-vertical_small" data-id="operative-actions">
+            <h2 class="slds-text-heading_small slds-m-bottom_x-small">{labels.title}</h2>
+            <template lwc:if={message}>
+                <div class={messageClass} role="status" data-id="message">{message.text}</div>
+            </template>
+
+            <template lwc:if={context.canChangeCaseHandler}>
+                <div class="slds-grid slds-grid_vertical-align-center slds-m-bottom_small">
+                    <p class="slds-col">{labels.caseHandler}: <strong>{caseHandlerName}</strong></p>
+                    <lightning-button
+                        data-id="change-case-handler"
+                        label={labels.changeCaseHandler}
+                        onclick={handleChangeCaseHandler}
+                    ></lightning-button>
+                </div>
+            </template>
+
+            <template lwc:if={hasDecisions}>
+                <h3 class="slds-text-title_caps slds-m-bottom_xx-small">{labels.decisions}</h3>
+                <ul class="slds-m-bottom_small">
+                    <template for:each={decisions} for:item="decision">
+                        <li
+                            key={decision.id}
+                            class="slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small"
+                        >
+                            <span class="slds-col">{decision.name}</span>
+                            <template lwc:if={decision.released}>
+                                <lightning-badge label={labels.released}></lightning-badge>
+                            </template>
+                            <template lwc:else>
+                                <lightning-button
+                                    data-id={decision.id}
+                                    data-action="release"
+                                    label={labels.releaseDecision}
+                                    onclick={handleRelease}
+                                ></lightning-button>
+                            </template>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+
+            <template lwc:if={hasAgreements}>
+                <h3 class="slds-text-title_caps slds-m-bottom_xx-small">{labels.agreementsUnderRevision}</h3>
+                <ul>
+                    <template for:each={agreements} for:item="agreement">
+                        <li
+                            key={agreement.id}
+                            class="slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small"
+                        >
+                            <span class="slds-col">{agreement.name}</span>
+                            <lightning-button
+                                data-id={agreement.id}
+                                data-action="end-revision"
+                                label={labels.endRevision}
+                                onclick={handleEndRevision}
+                            ></lightning-button>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+        </section>
+
+        <template lwc:if={dialog}>
+            <c-aareg-admin-action-dialog
+                heading={dialogHeading}
+                help={dialogHelp}
+                disabled={dialogDisabled}
+                busy={busy}
+                oncancel={handleCancel}
+                onconfirm={handleConfirm}
+            >
+                <template lwc:if={isCaseHandlerDialog}>
+                    <lightning-combobox
+                        data-id="case-handler"
+                        class="slds-m-bottom_small"
+                        label={labels.newCaseHandler}
+                        options={caseHandlerOptions}
+                        value={selectedCaseHandler}
+                        required
+                        onchange={handleCaseHandlerSelect}
+                    ></lightning-combobox>
+                </template>
+                <template lwc:if={isRevisionDialog}>
+                    <lightning-radio-group
+                        data-id="outcome"
+                        class="slds-m-bottom_small"
+                        label={labels.revisionOutcome}
+                        options={outcomeOptions}
+                        value={selectedOutcome}
+                        required
+                        onchange={handleOutcomeSelect}
+                    ></lightning-radio-group>
+                </template>
+            </c-aareg-admin-action-dialog>
+        </template>
+    </template>
+</template>

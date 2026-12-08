@@ -1,0 +1,175 @@
+import { createElement } from 'lwc';
+import AaregAdminOperativeActions from 'c/aaregAdminOperativeActions';
+import getApplicationActions from '@salesforce/apex/AAREG_AdminActionController.getApplicationActions';
+import getCaseHandlers from '@salesforce/apex/AAREG_AdminActionController.getCaseHandlers';
+import changeCaseHandler from '@salesforce/apex/AAREG_AdminActionController.changeCaseHandler';
+import releaseDecisions from '@salesforce/apex/AAREG_AdminActionController.releaseDecisions';
+import endAgreementRevision from '@salesforce/apex/AAREG_AdminActionController.endAgreementRevision';
+
+jest.mock('@salesforce/apex/AAREG_AdminActionController.getApplicationActions', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminActionController.getCaseHandlers', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminActionController.changeCaseHandler', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminActionController.releaseDecisions', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminActionController.endAgreementRevision', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/label/c.AAREG_AdminAction_Summary', () => ({ default: '{0} ok, {1} failed, {2} denied.' }), {
+    virtual: true
+});
+jest.mock('@salesforce/label/c.AAREG_AdminAction_FailureCodes', () => ({ default: 'Reasons: {0}' }), {
+    virtual: true
+});
+jest.mock('@salesforce/label/c.AAREG_AdminAction_Error', () => ({ default: 'Not performed: {0}' }), {
+    virtual: true
+});
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const ENABLED = {
+    enabled: true,
+    canRetryJobs: true,
+    canReleaseDecisions: true,
+    canChangeCaseHandler: true,
+    canEndRevision: true,
+    maxRecords: 200
+};
+
+function actions(context = ENABLED) {
+    return {
+        context,
+        caseHandlerId: '005A',
+        caseHandlerName: 'Kari',
+        decisions: [
+            { id: 'a0D1', name: 'VED-1', released: false },
+            { id: 'a0D2', name: 'VED-2', released: true }
+        ],
+        agreementsUnderRevision: [{ id: 'a0A1', name: 'AVT-1', lastModified: '2026-01-01T10:00:00.000Z' }]
+    };
+}
+
+async function mount() {
+    const element = createElement('c-aareg-admin-operative-actions', { is: AaregAdminOperativeActions });
+    element.applicationId = 'a0P1';
+    document.body.appendChild(element);
+    await flush();
+    return element;
+}
+
+async function confirm(element, justification = 'Ticket 7') {
+    const dialog = element.shadowRoot.querySelector('c-aareg-admin-action-dialog');
+    dialog.dispatchEvent(new CustomEvent('confirm', { detail: { justification } }));
+    await flush();
+}
+
+const query = (element, selector) => element.shadowRoot.querySelector(selector);
+
+describe('c-aareg-admin-operative-actions', () => {
+    afterEach(() => {
+        while (document.body.firstChild) {
+            document.body.removeChild(document.body.firstChild);
+        }
+        jest.clearAllMocks();
+    });
+
+    it('renders nothing when the feature flag is off', async () => {
+        getApplicationActions.mockResolvedValue(actions({ ...ENABLED, enabled: false }));
+        const element = await mount();
+        expect(getApplicationActions).toHaveBeenCalledWith({ applicationId: 'a0P1' });
+        expect(query(element, '[data-id="operative-actions"]')).toBeNull();
+        expect(element.shadowRoot.querySelectorAll('lightning-button')).toHaveLength(0);
+    });
+
+    it('renders nothing when the user has no action permission', async () => {
+        getApplicationActions.mockResolvedValue(
+            actions({ enabled: true, canChangeCaseHandler: false, canReleaseDecisions: false, canEndRevision: false })
+        );
+        const element = await mount();
+        expect(query(element, '[data-id="operative-actions"]')).toBeNull();
+    });
+
+    it('only shows buttons for permitted actions and unreleased decisions', async () => {
+        getApplicationActions.mockResolvedValue(
+            actions({ ...ENABLED, canChangeCaseHandler: false, canEndRevision: false })
+        );
+        const element = await mount();
+        expect(query(element, '[data-id="change-case-handler"]')).toBeNull();
+        expect(query(element, '[data-action="end-revision"]')).toBeNull();
+        const release = element.shadowRoot.querySelectorAll('[data-action="release"]');
+        expect(release).toHaveLength(1);
+        expect(release[0].dataset.id).toBe('a0D1');
+    });
+
+    it('changes the case handler with the chosen user and justification', async () => {
+        getApplicationActions.mockResolvedValue(actions());
+        getCaseHandlers.mockResolvedValue([{ label: 'Ola', value: '005B' }]);
+        changeCaseHandler.mockResolvedValue({ targetId: 'a0P1', outcome: 'Succeeded' });
+        const element = await mount();
+        query(element, '[data-id="change-case-handler"]').click();
+        await flush();
+        const combobox = query(element, 'lightning-combobox[data-id="case-handler"]');
+        expect(combobox.options).toEqual([{ label: 'Ola', value: '005B' }]);
+        expect(query(element, 'c-aareg-admin-action-dialog').disabled).toBe(true);
+        combobox.dispatchEvent(new CustomEvent('change', { detail: { value: '005B' } }));
+        await flush();
+        expect(query(element, 'c-aareg-admin-action-dialog').disabled).toBe(false);
+
+        await confirm(element);
+        expect(changeCaseHandler).toHaveBeenCalledWith({
+            applicationId: 'a0P1',
+            caseHandlerId: '005B',
+            justification: 'Ticket 7'
+        });
+        expect(query(element, 'c-aareg-admin-action-dialog')).toBeNull();
+        expect(query(element, '[data-id="message"]').textContent).toBe('1 ok, 0 failed, 0 denied.');
+        expect(getApplicationActions).toHaveBeenCalledTimes(2);
+    });
+
+    it('releases one decision and reports failure codes', async () => {
+        getApplicationActions.mockResolvedValue(actions());
+        releaseDecisions.mockResolvedValue([{ targetId: 'a0D1', outcome: 'Failed', code: 'ALREADY_RELEASED' }]);
+        const element = await mount();
+        query(element, '[data-action="release"]').click();
+        await flush();
+        await confirm(element);
+        expect(releaseDecisions).toHaveBeenCalledWith({ decisionIds: ['a0D1'], justification: 'Ticket 7' });
+        expect(query(element, '[data-id="message"]').textContent).toBe(
+            '0 ok, 1 failed, 0 denied. Reasons: ALREADY_RELEASED'
+        );
+    });
+
+    it('ends a revision with the chosen outcome and the loaded timestamp', async () => {
+        getApplicationActions.mockResolvedValue(actions());
+        endAgreementRevision.mockResolvedValue({ targetId: 'a0A1', outcome: 'Succeeded' });
+        const element = await mount();
+        query(element, '[data-action="end-revision"]').click();
+        await flush();
+        const outcome = query(element, 'lightning-radio-group[data-id="outcome"]');
+        expect(outcome.options.map((option) => option.value)).toEqual(['Continued', 'Changed']);
+        outcome.dispatchEvent(new CustomEvent('change', { detail: { value: 'Changed' } }));
+        await confirm(element);
+        expect(endAgreementRevision).toHaveBeenCalledWith({
+            agreementId: 'a0A1',
+            outcome: 'Changed',
+            expectedLastModified: '2026-01-01T10:00:00.000Z',
+            justification: 'Ticket 7'
+        });
+    });
+
+    it('shows the error code when the server refuses the action', async () => {
+        getApplicationActions.mockResolvedValue(actions());
+        releaseDecisions.mockRejectedValue({ body: { message: 'FEATURE_OFF' } });
+        const element = await mount();
+        query(element, '[data-action="release"]').click();
+        await flush();
+        await confirm(element);
+        expect(query(element, '[data-id="message"]').textContent).toBe('Not performed: FEATURE_OFF');
+    });
+});

@@ -93,6 +93,7 @@ export default class AaregAdminJourney extends LightningElement {
     loading = false;
     selectedSource = 'ALL';
     selectedPhase = 'ALL';
+    actionApplicationId;
 
     @api
     get recordId() {
@@ -221,7 +222,9 @@ export default class AaregAdminJourney extends LightningElement {
     }
 
     loadApplication(applicationId) {
-        return this.loadJourney(() => getJourney({ applicationId }));
+        const request = this.loadJourney(() => getJourney({ applicationId }));
+        this.actionApplicationId = applicationId;
+        return request;
     }
 
     loadAccessRequest(accessRequestId) {
@@ -231,6 +234,7 @@ export default class AaregAdminJourney extends LightningElement {
     clearJourney() {
         this.requestVersion += 1;
         this.journey = undefined;
+        this.actionApplicationId = undefined;
         this.entries = [];
         this.continuations = [];
         this.loadingSources = [];

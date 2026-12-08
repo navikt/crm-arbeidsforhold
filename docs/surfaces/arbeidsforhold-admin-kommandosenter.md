@@ -104,6 +104,8 @@ flowchart LR
 
 AK8, AK9 og AK11 kan byggjast parallelt med AK0 og AK1.
 
+AK7 er levert bak brytaren `AAREG_Admin_Operative_Actions`, som er av som standard: prøv P360-jobb på nytt, frigje vedtak, byte saksbehandlar og avslutt avtalerevisjon. Status og oppfølging står i [aareg-admin-editable-configuration](../../.github/specs/aareg-admin-editable-configuration.md#ak7-delivery-status).
+
 ## 7. Forslag: det ultimate senteret
 
 Desse forslaga er ikkje vedtekne. Dei er samla i ei eiga sak for prioritering.

@@ -18,6 +18,11 @@
             </template>
             <template lwc:if={journey}>
                 <h2 class="slds-text-heading_small slds-m-vertical_small">{journeyTitle}</h2>
+                <template lwc:if={actionApplicationId}>
+                    <c-aareg-admin-operative-actions
+                        application-id={actionApplicationId}
+                    ></c-aareg-admin-operative-actions>
+                </template>
                 <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_small">
                     <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
                         <lightning-combobox

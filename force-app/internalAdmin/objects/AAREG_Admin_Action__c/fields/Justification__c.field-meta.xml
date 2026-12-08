@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Justification__c</fullName>
+    <description>Reason the user gave for an operative action. Required by AAREG_AdminActionService. Must not contain personal data.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Why the action was performed. Do not enter personal data.</inlineHelpText>
+    <label>Justification</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

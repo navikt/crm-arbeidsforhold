@@ -17,6 +17,20 @@
             <template lwc:if={jobsUnavailable}>
                 <div class="slds-text-color_error" role="alert">{monitor.jobsMessage}</div>
             </template>
+            <template lwc:if={actionMessage}>
+                <div class={actionMessageClass} role="status" data-id="action-message">{actionMessage.text}</div>
+            </template>
+            <template lwc:if={canRetryJobs}>
+                <div class="slds-grid slds-grid_vertical-align-center slds-m-bottom_x-small">
+                    <p class="slds-col slds-text-body_small">{retryHelp}</p>
+                    <lightning-button
+                        data-id="retry-jobs"
+                        label={retryJobsLabel}
+                        disabled={retryDisabled}
+                        onclick={handleRetryOpen}
+                    ></lightning-button>
+                </div>
+            </template>
             <template lwc:if={noJobs}>
                 <p>Ingen P360-jobbar enno.</p>
             </template>
@@ -26,7 +40,10 @@
                     key-field="id"
                     data={jobs}
                     columns={jobColumns}
-                    hide-checkbox-column
+                    hide-checkbox-column={hideJobCheckboxColumn}
+                    max-row-selection={maxRetrySelection}
+                    selected-rows={selectedJobIds}
+                    onrowselection={handleJobSelection}
                 ></lightning-datatable>
             </template>
 
@@ -53,5 +70,14 @@
                 ></lightning-datatable>
             </template>
         </div>
+        <template lwc:if={retryDialogOpen}>
+            <c-aareg-admin-action-dialog
+                heading={retryJobsLabel}
+                help={retryHelp}
+                busy={retrying}
+                oncancel={handleRetryCancel}
+                onconfirm={handleRetryConfirm}
+            ></c-aareg-admin-action-dialog>
+        </template>
     </lightning-card>
 </template>

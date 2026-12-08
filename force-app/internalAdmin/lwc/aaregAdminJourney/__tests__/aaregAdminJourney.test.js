@@ -69,6 +69,7 @@ describe('c-aareg-admin-journey', () => {
         expect(element.shadowRoot.textContent).toContain('Alt som har skjedd med éin søknad');
         expect(element.shadowRoot.textContent).toContain('Ikkje registrert: Arkivert i P360');
         expect(element.shadowRoot.textContent).toContain('2 postar er skjulte');
+        expect(element.shadowRoot.querySelector('c-aareg-admin-operative-actions').applicationId).toBe('a0A1');
     });
 
     it('loads the full journey for an Access Request record page', async () => {
@@ -83,6 +84,7 @@ describe('c-aareg-admin-journey', () => {
         expect(getAccessRequestJourney).toHaveBeenCalledWith({ accessRequestId: 'a0R1' });
         expect(element.shadowRoot.textContent).toContain('AAREG-0001');
         expect(element.shadowRoot.textContent).toContain('søknadene under tilgangsførespurnaden');
+        expect(element.shadowRoot.querySelector('c-aareg-admin-operative-actions')).toBeNull();
     });
 
     it('reports no duplicate list keys for distinct history rows at the same timestamp', async () => {

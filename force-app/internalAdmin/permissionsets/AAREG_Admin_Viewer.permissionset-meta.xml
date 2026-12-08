@@ -36,6 +36,10 @@
         <apexClass>AAREG_AdminMetadataCleanupController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>AAREG_AdminActionController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customMetadataTypeAccesses>
         <enabled>true</enabled>
         <name>AAREG_Permission_Guide__mdt</name>
@@ -57,6 +61,41 @@
         <name>AAREG_Cleanup_Verification__mdt</name>
     </customMetadataTypeAccesses>
     <description>Read-only access to the Arbeidsforhold Admin app. Grants no View All or Modify All; record visibility follows sharing.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>AAREG_Admin_Action__c.Action__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>AAREG_Admin_Action__c.Detail__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>AAREG_Admin_Action__c.Justification__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>AAREG_Admin_Action__c.Outcome__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>AAREG_Admin_Action__c.Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>AAREG_Admin_Action__c.Reference__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>AAREG_Admin_Action__c.Target_Record_Id__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Access_Request__c.P360_Case_Id__c</field>
@@ -229,6 +268,15 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>AAREG Admin Viewer</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>AAREG_Admin_Action__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
     <objectPermissions>
         <allowCreate>false</allowCreate>
         <allowDelete>false</allowDelete>

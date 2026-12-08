@@ -1,8 +1,19 @@
 import { createElement } from 'lwc';
 import AaregAdminIntegrationMonitor from 'c/aaregAdminIntegrationMonitor';
 import getMonitor from '@salesforce/apex/AAREG_AdminMonitorController.getMonitor';
+import getActionContext from '@salesforce/apex/AAREG_AdminActionController.getActionContext';
+import retryP360Jobs from '@salesforce/apex/AAREG_AdminActionController.retryP360Jobs';
 
 jest.mock('@salesforce/apex/AAREG_AdminMonitorController.getMonitor', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminActionController.getActionContext', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/apex/AAREG_AdminActionController.retryP360Jobs', () => ({ default: jest.fn() }), {
+    virtual: true
+});
+jest.mock('@salesforce/label/c.AAREG_AdminAction_Summary', () => ({ default: '{0} ok, {1} failed, {2} denied.' }), {
     virtual: true
 });
 
@@ -84,5 +95,66 @@ describe('c-aareg-admin-integration-monitor', () => {
 
         expect(element.shadowRoot.textContent).toContain('lesetilgang til P360_Archive_Job__c');
         expect(element.shadowRoot.textContent).toContain('lesetilgang til Application_Log__c');
+    });
+
+    describe('retry of P360 jobs', () => {
+        const monitor = {
+            jobsAvailable: true,
+            jobs: [{ id: 'a02', name: 'JOB-2', status: 'Failed', attempts: 3 }],
+            logsAvailable: false,
+            sources: []
+        };
+
+        it('keeps the table read-only and shows no button when the actions are off', async () => {
+            getMonitor.mockResolvedValue(monitor);
+            getActionContext.mockResolvedValue({ enabled: false, canRetryJobs: false, maxRecords: 200 });
+            const element = mount();
+            await flush();
+            expect(element.shadowRoot.querySelector('lightning-datatable[data-id="jobs"]').hideCheckboxColumn).toBe(
+                true
+            );
+            expect(element.shadowRoot.querySelector('[data-id="retry-jobs"]')).toBeNull();
+        });
+
+        it('keeps the table read-only when the action context cannot be loaded', async () => {
+            getMonitor.mockResolvedValue(monitor);
+            getActionContext.mockRejectedValue(new Error('denied'));
+            const element = mount();
+            await flush();
+            expect(element.shadowRoot.querySelector('lightning-datatable[data-id="jobs"]').hideCheckboxColumn).toBe(
+                true
+            );
+            expect(element.shadowRoot.querySelector('[data-id="retry-jobs"]')).toBeNull();
+        });
+
+        it('retries the selected jobs with a justification and reloads', async () => {
+            getMonitor.mockResolvedValue(monitor);
+            getActionContext.mockResolvedValue({ enabled: true, canRetryJobs: true, maxRecords: 200 });
+            retryP360Jobs.mockResolvedValue([{ targetId: 'a02', outcome: 'Succeeded' }]);
+            const element = mount();
+            await flush();
+            const table = element.shadowRoot.querySelector('lightning-datatable[data-id="jobs"]');
+            expect(table.hideCheckboxColumn).toBe(false);
+            expect(table.maxRowSelection).toBe(200);
+            const button = element.shadowRoot.querySelector('[data-id="retry-jobs"]');
+            expect(button.disabled).toBe(true);
+
+            table.dispatchEvent(new CustomEvent('rowselection', { detail: { selectedRows: [{ id: 'a02' }] } }));
+            await flush();
+            expect(button.disabled).toBe(false);
+            button.click();
+            await flush();
+            element.shadowRoot
+                .querySelector('c-aareg-admin-action-dialog')
+                .dispatchEvent(new CustomEvent('confirm', { detail: { justification: 'Ticket 9' } }));
+            await flush();
+
+            expect(retryP360Jobs).toHaveBeenCalledWith({ jobIds: ['a02'], justification: 'Ticket 9' });
+            expect(element.shadowRoot.querySelector('[data-id="action-message"]').textContent).toBe(
+                '1 ok, 0 failed, 0 denied.'
+            );
+            expect(element.shadowRoot.querySelector('c-aareg-admin-action-dialog')).toBeNull();
+            expect(getMonitor).toHaveBeenCalledTimes(2);
+        });
     });
 });

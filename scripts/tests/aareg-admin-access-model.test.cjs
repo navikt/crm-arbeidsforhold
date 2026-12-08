@@ -43,7 +43,23 @@ const GROUPS = { AAREG_Admin_Read: 'Read', AAREG_Admin_Edit: 'Edit' };
 const SHARED_OBJECTS = {
     Application__c: ['AAREG_Admin_Read', 'AAREG_Admin_Edit'],
     Agreement__c: ['AAREG_Admin_Read', 'AAREG_Admin_Edit'],
-    Inquiry__c: ['AAREG_Admin_Read']
+    Inquiry__c: ['AAREG_Admin_Read'],
+    AAREG_Admin_Action__c: ['AAREG_Admin_Read']
+};
+const OPERATIVE_EDIT = {
+    objects: ['Agreement__c', 'Application_Decision__c', 'Application__c', 'P360_Archive_Job__c'],
+    fields: [
+        'Agreement__c.LastRevisionOutcome__c',
+        'Agreement__c.LastRevisionReason__c',
+        'Agreement__c.Status__c',
+        'Agreement__c.isRevision__c',
+        'Agreement__c.lastRevisionDate__c',
+        'Application_Decision__c.Ready_For_P360_Archive__c',
+        'Application__c.CasehandlerOwner__c',
+        'Application__c.applicationOwner__c',
+        'P360_Archive_Job__c.Lease_Expires_Date__c',
+        'P360_Archive_Job__c.Next_Attempt_Date__c'
+    ]
 };
 const FORBIDDEN_USER_PERMISSIONS = [
     'ViewAllData',
@@ -195,5 +211,61 @@ test('every new admin permission set and group has a permission guide record', (
         });
     for (const name of [...Object.keys(COMPONENTS), ...ALL_TIERS]) {
         assert.ok(guides.includes(name), `permission guide for ${name} is missing`);
+    }
+});
+
+function writeGrants(xml) {
+    const objects = blocks(xml, 'objectPermissions')
+        .filter((block) =>
+            ['allowCreate', 'allowEdit', 'allowDelete'].some((flag) => tagValues(block, flag)[0] === 'true')
+        )
+        .map((block) => tagValues(block, 'object')[0])
+        .sort();
+    const fields = blocks(xml, 'fieldPermissions')
+        .filter((block) => tagValues(block, 'editable')[0] === 'true')
+        .map((block) => tagValues(block, 'field')[0])
+        .sort();
+    return { objects, fields };
+}
+
+test('only the Operations component may write, and only the fields its operative actions update', () => {
+    for (const [name, xml] of permissionSets) {
+        if (!name.startsWith('AAREG_Admin_')) continue;
+        const grants = writeGrants(xml);
+        if (name === 'AAREG_Admin_Operations') {
+            assert.deepEqual(grants.objects, [...OPERATIVE_EDIT.objects].sort(), `${name} object edit`);
+            assert.deepEqual(grants.fields, [...OPERATIVE_EDIT.fields].sort(), `${name} field edit`);
+            for (const block of blocks(xml, 'objectPermissions')) {
+                for (const flag of ['allowCreate', 'allowDelete']) {
+                    assert.notEqual(tagValues(block, flag)[0], 'true', `${name} sets ${flag}`);
+                }
+            }
+        } else {
+            assert.deepEqual(grants, { objects: [], fields: [] }, `${name} must be read-only`);
+        }
+    }
+});
+
+test('the admin audit trail is readable for every admin user and writable by no permission set', () => {
+    const viewer = permissionSets.get('AAREG_Admin_Viewer');
+    const access = blocks(viewer, 'objectPermissions').find(
+        (block) => tagValues(block, 'object')[0] === 'AAREG_Admin_Action__c'
+    );
+    assert.ok(access, 'AAREG_Admin_Viewer must read AAREG_Admin_Action__c');
+    assert.equal(tagValues(access, 'allowRead')[0], 'true');
+    for (const field of ['Action__c', 'Justification__c', 'Outcome__c', 'Reason__c', 'Target_Record_Id__c']) {
+        const block = blocks(viewer, 'fieldPermissions').find(
+            (candidate) => tagValues(candidate, 'field')[0] === `AAREG_Admin_Action__c.${field}`
+        );
+        assert.ok(block, `AAREG_Admin_Viewer must read AAREG_Admin_Action__c.${field}`);
+        assert.equal(tagValues(block, 'readable')[0], 'true');
+    }
+    for (const [name, xml] of permissionSets) {
+        const grants = writeGrants(xml);
+        assert.ok(!grants.objects.includes('AAREG_Admin_Action__c'), `${name} may write the audit trail`);
+        assert.ok(
+            !grants.fields.some((field) => field.startsWith('AAREG_Admin_Action__c.')),
+            `${name} may edit audit fields`
+        );
     }
 });
