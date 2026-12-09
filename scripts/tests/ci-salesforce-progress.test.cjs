@@ -232,6 +232,36 @@ test('redacts semicolons and following text in unquoted credentials', async () =
     );
 });
 
+for (const [description, message] of [
+    ['unquoted token', 'token=expired;password= PASSWORD_MARKER'],
+    ['bracketed token', 'token=[expired];password= PASSWORD_MARKER'],
+    ['chained assignments', 'token=expired;password= PASSWORD_MARKER;secret= SECOND_MARKER']
+]) {
+    test(`redacts a spaced password following ${description}`, async () => {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: 'unused-deploy.json',
+                progressFile: 'unused-progress.json',
+                run: async () => ({
+                    status: 1,
+                    json: {
+                        status: 1,
+                        message: `${message} failure`,
+                        result: {}
+                    }
+                })
+            }),
+            (error) => {
+                const summary = JSON.parse(error.message.split('Salesforce CLI response summary: ')[1]);
+                assert.equal(summary.message, 'token="[redacted]" failure');
+                assert.doesNotMatch(error.message, /PASSWORD_MARKER|SECOND_MARKER/);
+                return true;
+            }
+        );
+    });
+}
+
 test('redacts nested credentials in object-valued token fields', async () => {
     const response = {
         status: 1,

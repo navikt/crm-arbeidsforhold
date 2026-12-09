@@ -174,10 +174,20 @@ function redactCredentialAssignments(value) {
         }
 
         const valueStart = pattern.lastIndex;
-        const end = credentialValueEnd(value, valueStart);
+        let end = credentialValueEnd(value, valueStart);
         if (end <= valueStart) {
             scanCursor = prefixEnd;
             continue;
+        }
+        if (value[valueStart] !== '"' && value[valueStart] !== "'") {
+            // A consumed assignment prefix must also consume its value, including any chained assignments.
+            pattern.lastIndex = valueStart;
+            let nested;
+            while ((nested = pattern.exec(value)) !== null && nested.index < end) {
+                if (pattern.lastIndex >= end) {
+                    end = Math.max(end, credentialValueEnd(value, pattern.lastIndex));
+                }
+            }
         }
         result += `${value.slice(cursor, match.index)}${match[1]}"[redacted]"`;
         cursor = end;
