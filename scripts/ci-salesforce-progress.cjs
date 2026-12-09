@@ -303,7 +303,14 @@ async function runDeployValidation(options) {
     const resultsDir = optionValue(args, '--results-dir');
     if (!targetOrg) throw new Error('A target org is required for deploy validation.');
     const started = now();
-    const startArgs = ['project', 'deploy', 'start', ...withoutOption(args, '--wait'), '--async', '--json'];
+    const startArgs = [
+        'project',
+        'deploy',
+        'start',
+        ...withoutOption(withoutOption(args, '--wait'), '--results-dir'),
+        '--async',
+        '--json'
+    ];
     const start = await run(startArgs);
     const jobId = requireDeployJobId(start);
     log('Salesforce validation submitted.');

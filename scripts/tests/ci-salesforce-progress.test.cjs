@@ -68,6 +68,14 @@ test('streams check-only deploy progress and preserves the terminal result', asy
     assert.equal(outcome.status, 0);
     assert.ok(calls[0].includes('--async'));
     assert.equal(calls[0].includes('--wait'), false);
+    assert.equal(calls[0].includes('--results-dir'), false);
+    assert.equal(calls[0].includes(path.join(directory, 'results')), false);
+    for (const report of calls.slice(1)) {
+        assert.deepEqual(report.slice(0, 3), ['project', 'deploy', 'report']);
+        assert.equal(report[report.indexOf('--results-dir') + 1], path.join(directory, 'results'));
+        assert.equal(report[report.indexOf('--coverage-formatters') + 1], 'json');
+        assert.ok(report.includes('--junit'));
+    }
     assert.equal(
         messages.some((message) => /0Af000000000001/.test(message)),
         false
