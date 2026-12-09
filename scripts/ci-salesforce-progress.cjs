@@ -82,21 +82,25 @@ function requireIdentifier(value, description) {
     return value;
 }
 
-function redactStructuredCredentialValues(value) {
-    const pattern =
-        /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)([\[{])/gi;
-    let result = '';
-    let cursor = 0;
-    let match;
+function credentialValueEnd(value, start) {
+    const first = value[start];
+    if (first === '"' || first === "'") {
+        let escaped = false;
+        for (let index = start + 1; index < value.length; index++) {
+            if (escaped) escaped = false;
+            else if (value[index] === '\\') escaped = true;
+            else if (value[index] === first) return index + 1;
+        }
+        return value.length;
+    }
 
-    while ((match = pattern.exec(value)) !== null) {
-        const openingIndex = pattern.lastIndex - 1;
-        const stack = [match[2] === '{' ? '}' : ']'];
+    if (first === '{' || first === '[') {
+        const stack = [first === '{' ? '}' : ']'];
         let quote;
         let escaped = false;
         let end = -1;
 
-        for (let index = openingIndex + 1; index < value.length; index++) {
+        for (let index = start + 1; index < value.length; index++) {
             const character = value[index];
             if (quote) {
                 if (escaped) escaped = false;
@@ -108,7 +112,7 @@ function redactStructuredCredentialValues(value) {
             else if (character === '{') stack.push('}');
             else if (character === '[') stack.push(']');
             else if (character === '}' || character === ']') {
-                if (stack.pop() !== character) break;
+                if (stack.pop() !== character) return value.length;
                 if (stack.length === 0) {
                     end = index + 1;
                     break;
@@ -116,10 +120,29 @@ function redactStructuredCredentialValues(value) {
             }
         }
 
-        if (end < 0) end = value.length;
-        else {
-            while (end < value.length && !/[\s,}\]]/.test(value[end])) end++;
+        if (end < 0) return value.length;
+        while (end < value.length && !/[\s,}\]]/.test(value[end]) && value[end] !== '"' && value[end] !== "'") {
+            end++;
         }
+        return end;
+    }
+
+    const scheme = /^(?:Bearer|Basic)\s+/i.exec(value.slice(start));
+    let end = start + (scheme?.[0].length ?? 0);
+    while (end < value.length && !/[\s,}\]]/.test(value[end])) end++;
+    return end;
+}
+
+function redactCredentialAssignments(value) {
+    const pattern =
+        /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)/gi;
+    let result = '';
+    let cursor = 0;
+    let match;
+
+    while ((match = pattern.exec(value)) !== null) {
+        const end = credentialValueEnd(value, pattern.lastIndex);
+        if (end <= pattern.lastIndex) continue;
         result += `${value.slice(cursor, match.index)}${match[1]}"[redacted]"`;
         cursor = end;
         pattern.lastIndex = end;
@@ -130,13 +153,9 @@ function redactStructuredCredentialValues(value) {
 
 function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
-    const scalarRedacted = value.replace(
-        /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?(?![\[{])[^\s,]+)/gi,
-        '$1"[redacted]"'
-    );
-    return redactStructuredCredentialValues(scalarRedacted)
+    const authUrlRedacted = value.replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, '[redacted Salesforce auth URL]');
+    return redactCredentialAssignments(authUrlRedacted)
         .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
-        .replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, '[redacted Salesforce auth URL]')
         .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]')
         .slice(0, 500);
 }

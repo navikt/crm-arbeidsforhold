@@ -315,6 +315,61 @@ test('redacts bracketed credentials and attached suffixes', async () => {
     );
 });
 
+test('redacts full Salesforce auth URLs before credential assignments', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'Failed force://client:password=first,AUTH_URL_MARKER@instance',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'Failed [redacted Salesforce auth URL]');
+            assert.doesNotMatch(error.message, /AUTH_URL_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts enclosing credential containers before scanning nested assignments', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message:
+                '{"token":{"label":"password=x","value":"} NESTED_OBJECT_MARKER"},"secret":[{"label":"clientSecret=y","value":"] NESTED_ARRAY_MARKER"}]}',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, '{"token":"[redacted]","secret":"[redacted]"}');
+            assert.doesNotMatch(error.message, /NESTED_(?:OBJECT|ARRAY)_MARKER/);
+            return true;
+        }
+    );
+});
+
 test('redacts a complete JWT before truncating the diagnostic message', async () => {
     const jwt = `${'headerSegmentMarker1234567890'}.${'payloadSegmentMarker1234567890'}.${'signatureSegmentMarker1234567890'}`;
     const response = {
