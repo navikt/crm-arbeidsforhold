@@ -82,11 +82,15 @@ private with sharing class AAREG_RequestOverviewControllerTest {
         setOverviewFlag(true);
         User caseHandler = P360_TestDataFactory.grantPermissionSetToRunningUser(CASE_HANDLER_PERMISSION_SET);
         Access_Request__c accessRequest = insertAccessRequest();
-        Application__c olderApplication = new Application__c(Access_Request__c = accessRequest.Id);
+        Application__c olderApplication = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            Account__c = accessRequest.Account__c
+        );
         insert as system olderApplication;
         System.Test.setCreatedDate(olderApplication.Id, System.now().addDays(-1));
         Application__c application = new Application__c(
             Access_Request__c = accessRequest.Id,
+            Account__c = accessRequest.Account__c,
             Status__c = 'Approved',
             ApplicationSubmittedDate__c = Date.newInstance(2026, 11, 2),
             ApplicationDeadlineForReply__c = Date.newInstance(2026, 11, 20),
