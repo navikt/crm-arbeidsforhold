@@ -614,4 +614,252 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <shortDescription>Access Request tab group</shortDescription>
         <value>Access Request sections</value>
     </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Title</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Operative actions title</shortDescription>
+        <value>Operative actions</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Audited</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Audit notice for operative actions</shortDescription>
+        <value>Every attempt is logged with your user, the justification and the outcome.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Justification</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Justification field label</shortDescription>
+        <value>Justification</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_JustificationHelp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Justification help text</shortDescription>
+        <value>Required. Stored in the audit trail. Do not enter personal data.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_NoPersonalData</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Personal data warning for justifications</shortDescription>
+        <value>Do not enter personal data in the justification. Refer to a ticket or case number instead.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Confirm</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Confirm button</shortDescription>
+        <value>Confirm</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Cancel</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Cancel button</shortDescription>
+        <value>Cancel</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_ReasonHelp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Predefined justification help</shortDescription>
+        <value>Select a predefined reason. Free text is not stored.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Reason_OperationalFollowUp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Operational follow-up justification</shortDescription>
+        <value>Operational follow-up</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Reason_TechnicalCorrection</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Technical correction justification</shortDescription>
+        <value>Technical correction</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Reason_CaseHandling</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Case-handling justification</shortDescription>
+        <value>Case-handling need</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_RetryJobs</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Retry selected P360 jobs button</shortDescription>
+        <value>Retry selected jobs</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_RetryJobsHelp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Retry selected P360 jobs help</shortDescription>
+        <value>Only failed jobs and jobs in manual review are put back in the queue. At most {0} at a time.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_CaseHandler</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Case handler label</shortDescription>
+        <value>Case handler</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_NoCaseHandler</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>No case handler</shortDescription>
+        <value>None</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_ChangeCaseHandler</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Change case handler button</shortDescription>
+        <value>Change case handler</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_NewCaseHandler</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>New case handler field</shortDescription>
+        <value>New case handler</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_CaseHandlerHelp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Change case handler help</shortDescription>
+        <value>Only the case handler is changed. Status, email and task are not changed; use the case handler flow on the application for that.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Decisions</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Decisions heading</shortDescription>
+        <value>Decisions</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_ReleaseDecision</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Release decision button</shortDescription>
+        <value>Release for archiving</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Released</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Decision released</shortDescription>
+        <value>Released</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_ReleaseHelp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Release decision help</shortDescription>
+        <value>The decision is archived in P360 as if it was released from the decision record.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_AgreementsUnderRevision</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Agreements under revision heading</shortDescription>
+        <value>Agreements under revision</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_EndRevision</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>End revision button</shortDescription>
+        <value>End revision</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_RevisionOutcome</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Revision outcome field</shortDescription>
+        <value>Outcome</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_RevisionContinued</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Revision outcome Continued</shortDescription>
+        <value>Continued</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_RevisionChanged</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Revision outcome Changed</shortDescription>
+        <value>Changed</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_RevisionHelp</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>End revision help</shortDescription>
+        <value>The justification is stored as the revision reason. Terminate the agreement on the agreement record.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Summary</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Operative action summary</shortDescription>
+        <value>{0} succeeded, {1} failed, {2} denied.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_FailureCodes</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Operative action failure codes</shortDescription>
+        <value>Reasons: {0}</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminAction_Error</fullName>
+        <categories>Arbeidsforhold Admin actions</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Operative action error</shortDescription>
+        <value>The action was not performed: {0}</value>
+    </labels>
 </CustomLabels>

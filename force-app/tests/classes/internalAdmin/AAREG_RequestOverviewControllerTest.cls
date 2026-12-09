@@ -119,7 +119,13 @@ private with sharing class AAREG_RequestOverviewControllerTest {
             System.Test.stopTest();
         }
 
-        Account organisation = AAREG_TestDataFactory.getAccount();
+        Account organisation = [
+            SELECT Name, INT_OrganizationNumber__c
+            FROM Account
+            WHERE Id = :accessRequest.Account__c
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
         System.Assert.areEqual(organisation.Name, overview.organizationName, 'Organisation name is shown');
         System.Assert.areEqual(
             organisation.INT_OrganizationNumber__c,

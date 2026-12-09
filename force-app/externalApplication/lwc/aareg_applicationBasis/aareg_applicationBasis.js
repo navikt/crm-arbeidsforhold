@@ -6,8 +6,8 @@ export default class Aareg_applicationBasis extends LightningElement {
     @api record;
     @api readOnly;
     @api organizationType;
-    @track purposeOptions;
-    @track legalBasisOptions;
+    @track purposeOptions = [];
+    @track legalBasisOptions = [];
     purposeFieldName;
     legalBasisFieldName;
     applicationBasis;
