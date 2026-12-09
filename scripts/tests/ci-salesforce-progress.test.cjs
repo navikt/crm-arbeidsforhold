@@ -151,6 +151,33 @@ test('redacts quoted credential keys and complete quoted values', async () => {
     );
 });
 
+test('redacts unquoted bearer credentials in Authorization headers', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'Authorization: Bearer opaque-token',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'Authorization: "[redacted]"');
+            assert.doesNotMatch(error.message, /opaque-token/);
+            return true;
+        }
+    );
+});
+
 test('redacts a complete JWT before truncating the diagnostic message', async () => {
     const jwt = `${'headerSegmentMarker1234567890'}.${'payloadSegmentMarker1234567890'}.${'signatureSegmentMarker1234567890'}`;
     const response = {
