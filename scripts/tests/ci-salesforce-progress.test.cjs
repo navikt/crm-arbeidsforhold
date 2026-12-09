@@ -68,6 +68,14 @@ test('streams check-only deploy progress and preserves the terminal result', asy
     assert.equal(outcome.status, 0);
     assert.ok(calls[0].includes('--async'));
     assert.equal(calls[0].includes('--wait'), false);
+    assert.equal(calls[0].includes('--results-dir'), false);
+    assert.equal(calls[0].includes(path.join(directory, 'results')), false);
+    for (const report of calls.slice(1)) {
+        assert.deepEqual(report.slice(0, 3), ['project', 'deploy', 'report']);
+        assert.equal(report[report.indexOf('--results-dir') + 1], path.join(directory, 'results'));
+        assert.equal(report[report.indexOf('--coverage-formatters') + 1], 'json');
+        assert.ok(report.includes('--junit'));
+    }
     assert.equal(
         messages.some((message) => /0Af000000000001/.test(message)),
         false
@@ -109,12 +117,487 @@ test('reports sanitized Salesforce CLI details when deploy submission has no job
             assert.equal(summary.processStatus, 1);
             assert.equal(summary.cliStatus, 1);
             assert.equal(summary.name, 'DeployStartError');
-            assert.equal(summary.message, 'Request failed with Bearer [redacted] and accessToken=[redacted]');
+            assert.equal(summary.message, 'Request failed with Bearer [redacted] and accessToken="[redacted]"');
             assert.deepEqual(summary.resultKeys, ['errors', 'message', 'status']);
             assert.equal(summary.resultStatus, 'Failed');
             assert.equal(summary.resultMessage, 'Authentication failed at [redacted Salesforce auth URL]');
             assert.deepEqual(summary.errors, ['Deployment validation was rejected.']);
             assert.doesNotMatch(error.message, /secret-token|username:secret|embedded-secret/);
+            return true;
+        }
+    );
+});
+
+test('redacts quoted credential keys and complete quoted values', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message:
+                '{"accessToken":"json-secret"} password="first secret-tail" clientSecret="first \\"quoted\\" secret-tail"',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(
+                summary.message,
+                '{"accessToken":"[redacted]"} password="[redacted]" clientSecret="[redacted]"'
+            );
+            assert.doesNotMatch(error.message, /json-secret|secret-tail|quoted/);
+            return true;
+        }
+    );
+});
+
+test('redacts unquoted bearer credentials in Authorization headers', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'Authorization: Bearer opaque-token',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'Authorization: "[redacted]"');
+            assert.doesNotMatch(error.message, /opaque-token/);
+            return true;
+        }
+    );
+});
+
+test('redacts unquoted Basic credentials in Authorization headers', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'Authorization: Basic dXNlcjpwYXNz',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'Authorization: "[redacted]"');
+            assert.doesNotMatch(error.message, /dXNlcjpwYXNz/);
+            return true;
+        }
+    );
+});
+
+test('redacts semicolons and following text in unquoted credentials', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password=first;secret-tail clientSecret=first;secret-tail',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" clientSecret="[redacted]"');
+            assert.doesNotMatch(error.message, /secret-tail/);
+            return true;
+        }
+    );
+});
+
+for (const [description, message] of [
+    ['unquoted token', 'token=expired;password= PASSWORD_MARKER'],
+    ['bracketed token', 'token=[expired];password= PASSWORD_MARKER'],
+    ['chained assignments', 'token=expired;password= PASSWORD_MARKER;secret= SECOND_MARKER']
+]) {
+    test(`redacts a spaced password following ${description}`, async () => {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: 'unused-deploy.json',
+                progressFile: 'unused-progress.json',
+                run: async () => ({
+                    status: 1,
+                    json: {
+                        status: 1,
+                        message: `${message} failure`,
+                        result: {}
+                    }
+                })
+            }),
+            (error) => {
+                const summary = JSON.parse(error.message.split('Salesforce CLI response summary: ')[1]);
+                assert.equal(summary.message, 'token="[redacted]" failure');
+                assert.doesNotMatch(error.message, /PASSWORD_MARKER|SECOND_MARKER/);
+                return true;
+            }
+        );
+    });
+}
+
+for (const [description, message] of [
+    ['double-quoted value', 'token=expired;password="first QUOTED_MARKER"'],
+    ['single-quoted value', "token=expired;password='first QUOTED_MARKER'"],
+    ['object value', 'token=expired;secret={"value": "OBJECT_MARKER"}'],
+    ['array value', 'token=expired;secret=["first ARRAY_MARKER"]'],
+    ['multiple assignments', 'token=expired;password="first QUOTED_MARKER";secret={"value": "OBJECT_MARKER"}']
+]) {
+    test(`redacts a chained ${description} completely`, async () => {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: 'unused-deploy.json',
+                progressFile: 'unused-progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message: `${message} failure`, result: {} } })
+            }),
+            (error) => {
+                const summary = JSON.parse(error.message.split('Salesforce CLI response summary: ')[1]);
+                assert.equal(summary.message, 'token="[redacted]" failure');
+                assert.doesNotMatch(error.message, /(?:QUOTED|OBJECT|ARRAY)_MARKER/);
+                return true;
+            }
+        );
+    });
+}
+
+for (const [description, message] of [
+    ['quoted prose with an apostrophe', "Server said: 'Couldn't authenticate.' password='SECRET_MARKER'"],
+    ['assignment inside a quoted note', 'token=expired;note="password= " password="SECRET_MARKER"'],
+    ['chained quoted password', 'token=expired;password="first CHAIN_SECRET_MARKER" failure'],
+    ['chained object', 'token=expired;secret={"value": "CHAIN_SECRET_MARKER"} failure'],
+    ['chained bearer authorization', 'token=expired;Authorization=Bearer CHAIN_SECRET_MARKER'],
+    ['chained quoted key', 'token=expired;"password"= "CHAIN_SECRET_MARKER" failure'],
+    ['quoted key after a container', 'token=[expired];"password"= "CHAIN_SECRET_MARKER" failure'],
+    ['quoted auth URL', 'note="force://client:SECRET_MARKER@instance" failure']
+]) {
+    test(`does not expose credentials after ${description}`, async () => {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: 'unused-deploy.json',
+                progressFile: 'unused-progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message, result: {} } })
+            }),
+            (error) => {
+                assert.doesNotMatch(error.message, /SECRET_MARKER/);
+                if (description === 'assignment inside a quoted note') {
+                    const summary = JSON.parse(error.message.split('Salesforce CLI response summary: ')[1]);
+                    assert.equal(summary.message, 'token="[redacted]" password="[redacted]"');
+                }
+                return true;
+            }
+        );
+    });
+}
+
+test('redacts nested credentials in object-valued token fields', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message:
+                '{"token": {"accessToken": "nested-secret-marker"}, "secret": [{"password": "nested-array-secret"}], "status":"Failed"}',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, '{"token": "[redacted]", "secret": "[redacted]", "status":"Failed"}');
+            assert.doesNotMatch(error.message, /nested-(?:secret|array-secret)-marker/);
+            assert.doesNotMatch(error.message, /nested-array-secret/);
+            return true;
+        }
+    );
+});
+
+test('redacts quoted credential values before scanning their contents', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password="token={internal}QUOTED_SUFFIX_MARKER"',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]"');
+            assert.doesNotMatch(error.message, /QUOTED_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts bracketed credentials and attached suffixes', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password=[internal]BRACKET_SUFFIX_MARKER clientSecret={internal}BRACE_SUFFIX_MARKER',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" clientSecret="[redacted]"');
+            assert.doesNotMatch(error.message, /(?:BRACKET|BRACE)_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts unquoted credentials containing closing delimiters', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password=prefix]PASSWORD_SUFFIX_MARKER clientSecret=prefix}CLIENT_SECRET_SUFFIX_MARKER',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" clientSecret="[redacted]"');
+            assert.doesNotMatch(error.message, /(?:PASSWORD|CLIENT_SECRET)_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('does not let assignments inside quoted notes consume later credentials', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: "{ note: 'token=', password: 'REGRESSION_MARKER' }",
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, '{ note: "[redacted]", password: "[redacted]" }');
+            assert.doesNotMatch(error.message, /REGRESSION_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts quoted credentials after contractions and possessives', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: "Couldn't authenticate: password='QUOTE_SECRET_MARKER'; User's password='PASSWORD_LEAK_MARKER'",
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, `Couldn't authenticate: password="[redacted]"; User's password="[redacted]"`);
+            assert.doesNotMatch(error.message, /(?:QUOTE_SECRET|PASSWORD_LEAK)_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts full Salesforce auth URLs before credential assignments', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'Failed force://client:password=first,AUTH_URL_MARKER@instance',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'Failed [redacted Salesforce auth URL]');
+            assert.doesNotMatch(error.message, /AUTH_URL_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('preserves escaped quotes while redacting auth URLs in credentials', async () => {
+    const quotedCredential = 'password="force://client:prefix\\"QUOTED_CREDENTIAL_SUFFIX_MARKER"';
+    const nestedCredential = JSON.stringify({
+        token: { value: 'force://client:prefix\\"NESTED_CREDENTIAL_SUFFIX_MARKER' }
+    });
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: `${quotedCredential} ${nestedCredential}`,
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" {"token":"[redacted]"}');
+            assert.doesNotMatch(error.message, /(?:QUOTED|NESTED)_CREDENTIAL_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts enclosing credential containers before scanning nested assignments', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message:
+                '{"token":{"label":"password=x","value":"} NESTED_OBJECT_MARKER"},"secret":[{"label":"clientSecret=y","value":"] NESTED_ARRAY_MARKER"}]}',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, '{"token":"[redacted]","secret":"[redacted]"}');
+            assert.doesNotMatch(error.message, /NESTED_(?:OBJECT|ARRAY)_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts a complete JWT before truncating the diagnostic message', async () => {
+    const jwt = `${'headerSegmentMarker1234567890'}.${'payloadSegmentMarker1234567890'}.${'signatureSegmentMarker1234567890'}`;
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: `${'x'.repeat(480)}!${jwt}`,
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, `${'x'.repeat(480)}![redacted token]`);
+            assert.doesNotMatch(error.message, /headerSegmentMarker|payloadSegmentMarker|signatureSegmentMarker/);
             return true;
         }
     );
