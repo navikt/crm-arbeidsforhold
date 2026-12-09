@@ -155,7 +155,7 @@ function redactCredentialAssignments(value) {
                     quote = undefined;
                     quoteStart = -1;
                 }
-            } else if (character === '"' || character === "'") {
+            } else if (character === '"' || (character === "'" && !/[a-z0-9_]/i.test(value[index - 1] ?? ''))) {
                 quote = character;
                 quoteStart = index;
             }

@@ -369,6 +369,33 @@ test('does not let assignments inside quoted notes consume later credentials', a
     );
 });
 
+test('redacts quoted credentials after contractions and possessives', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: "Couldn't authenticate: password='QUOTE_SECRET_MARKER'; User's password='PASSWORD_LEAK_MARKER'",
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, `Couldn't authenticate: password="[redacted]"; User's password="[redacted]"`);
+            assert.doesNotMatch(error.message, /(?:QUOTE_SECRET|PASSWORD_LEAK)_MARKER/);
+            return true;
+        }
+    );
+});
+
 test('redacts full Salesforce auth URLs before credential assignments', async () => {
     const response = {
         status: 1,
