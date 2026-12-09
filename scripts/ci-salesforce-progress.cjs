@@ -82,9 +82,52 @@ function requireIdentifier(value, description) {
     return value;
 }
 
+function redactStructuredCredentialValues(value) {
+    const pattern =
+        /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)([\[{])/gi;
+    let result = '';
+    let cursor = 0;
+    let match;
+
+    while ((match = pattern.exec(value)) !== null) {
+        const openingIndex = pattern.lastIndex - 1;
+        const stack = [match[2] === '{' ? '}' : ']'];
+        let quote;
+        let escaped = false;
+        let end = -1;
+
+        for (let index = openingIndex + 1; index < value.length; index++) {
+            const character = value[index];
+            if (quote) {
+                if (escaped) escaped = false;
+                else if (character === '\\') escaped = true;
+                else if (character === quote) quote = undefined;
+                continue;
+            }
+            if (character === '"' || character === "'") quote = character;
+            else if (character === '{') stack.push('}');
+            else if (character === '[') stack.push(']');
+            else if (character === '}' || character === ']') {
+                if (stack.pop() !== character) break;
+                if (stack.length === 0) {
+                    end = index + 1;
+                    break;
+                }
+            }
+        }
+
+        if (end < 0) end = value.length;
+        result += `${value.slice(cursor, match.index)}${match[1]}"[redacted]"`;
+        cursor = end;
+        pattern.lastIndex = end;
+    }
+
+    return result + value.slice(cursor);
+}
+
 function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
-    return value
+    return redactStructuredCredentialValues(value)
         .replace(
             /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?[^\s,]+)/gi,
             '$1"[redacted]"'

@@ -232,6 +232,35 @@ test('redacts semicolons and following text in unquoted credentials', async () =
     );
 });
 
+test('redacts nested credentials in object-valued token fields', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message:
+                '{"token": {"accessToken": "nested-secret-marker"}, "secret": [{"password": "nested-array-secret"}], "status":"Failed"}',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, '{"token": "[redacted]", "secret": "[redacted]", "status":"Failed"}');
+            assert.doesNotMatch(error.message, /nested-(?:secret|array-secret)-marker/);
+            assert.doesNotMatch(error.message, /nested-array-secret/);
+            return true;
+        }
+    );
+});
+
 test('redacts a complete JWT before truncating the diagnostic message', async () => {
     const jwt = `${'headerSegmentMarker1234567890'}.${'payloadSegmentMarker1234567890'}.${'signatureSegmentMarker1234567890'}`;
     const response = {
