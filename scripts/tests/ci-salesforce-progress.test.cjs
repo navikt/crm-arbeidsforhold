@@ -342,6 +342,33 @@ test('redacts unquoted credentials containing closing delimiters', async () => {
     );
 });
 
+test('does not let assignments inside quoted notes consume later credentials', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: "{ note: 'token=', password: 'REGRESSION_MARKER' }",
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, '{ note: "[redacted]", password: "[redacted]" }');
+            assert.doesNotMatch(error.message, /REGRESSION_MARKER/);
+            return true;
+        }
+    );
+});
+
 test('redacts full Salesforce auth URLs before credential assignments', async () => {
     const response = {
         status: 1,

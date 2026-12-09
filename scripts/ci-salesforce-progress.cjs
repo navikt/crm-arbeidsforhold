@@ -138,13 +138,50 @@ function redactCredentialAssignments(value) {
         /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)/gi;
     let result = '';
     let cursor = 0;
+    let scanCursor = 0;
+    let quote;
+    let quoteStart = -1;
+    let escaped = false;
     let match;
 
     while ((match = pattern.exec(value)) !== null) {
-        const end = credentialValueEnd(value, pattern.lastIndex);
-        if (end <= pattern.lastIndex) continue;
+        const prefixEnd = match.index + match[1].length;
+        for (let index = scanCursor; index < prefixEnd; index++) {
+            const character = value[index];
+            if (quote) {
+                if (escaped) escaped = false;
+                else if (character === '\\') escaped = true;
+                else if (character === quote) {
+                    quote = undefined;
+                    quoteStart = -1;
+                }
+            } else if (character === '"' || character === "'") {
+                quote = character;
+                quoteStart = index;
+            }
+        }
+
+        if (quote) {
+            const end = credentialValueEnd(value, quoteStart);
+            result += `${value.slice(cursor, quoteStart)}"[redacted]"`;
+            cursor = end;
+            scanCursor = end;
+            pattern.lastIndex = end;
+            quote = undefined;
+            quoteStart = -1;
+            escaped = false;
+            continue;
+        }
+
+        const valueStart = pattern.lastIndex;
+        const end = credentialValueEnd(value, valueStart);
+        if (end <= valueStart) {
+            scanCursor = prefixEnd;
+            continue;
+        }
         result += `${value.slice(cursor, match.index)}${match[1]}"[redacted]"`;
         cursor = end;
+        scanCursor = end;
         pattern.lastIndex = end;
     }
 
