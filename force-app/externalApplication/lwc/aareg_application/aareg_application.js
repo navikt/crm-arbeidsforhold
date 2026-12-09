@@ -9,6 +9,7 @@ import deleteDraftRecord from '@salesforce/apex/AAREG_ApplicationController.dele
 import saveAsDraft from '@salesforce/apex/AAREG_ApplicationController.saveAsDraft';
 import getUserRights from '@salesforce/apex/AAREG_CommunityUtils.getUserRights';
 import { validateEmail } from 'c/aareg_helperClass';
+import { createApplicationPayload } from './aareg_applicationPayload';
 
 export default class Aareg_application extends NavigationMixin(LightningElement) {
     @api recordId;
@@ -20,9 +21,11 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
     @track contactRows = [];
     @track applicationBasisRows = [];
     currentUser = Id;
+    currentPageReference;
     hasAccess = false;
     isReadOnly = false;
     applicationSubmitted = false;
+    requestError = '';
     lastUsedOrganization;
     organizationType;
     isLoaded = false;
@@ -45,11 +48,15 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
     ];
 
     @wire(CurrentPageReference)
-    currentPageReference;
+    wiredCurrentPageReference(pageReference) {
+        this.currentPageReference = pageReference;
+        if (pageReference?.state) {
+            this.setBreadcrumbs(pageReference);
+        }
+    }
 
     connectedCallback() {
         this.init();
-        this.setBreadcrumbs();
     }
 
     get isEditForCheckbox() {
@@ -57,11 +64,13 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
     }
     isEdit = false;
     isDraft = false;
-    setBreadcrumbs() {
-        if (
-            this.currentPageReference.state.c__applicationType !== 'view' &&
-            this.currentPageReference.state.c__applicationType !== 'edit'
-        ) {
+    setBreadcrumbs(pageReference = this.currentPageReference) {
+        const state = pageReference?.state;
+        if (!state) {
+            return;
+        }
+
+        if (state.c__applicationType !== 'view' && state.c__applicationType !== 'edit') {
             this.isEdit = false;
             this.breadcrumbs = [
                 {
@@ -73,10 +82,10 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
                     href: 'soknad'
                 }
             ];
-            this.currentPageReference.state.c__applicationType === 'default' ? (this.numPops = 3) : (this.numPops = 1);
+            state.c__applicationType === 'default' ? (this.numPops = 3) : (this.numPops = 1);
         }
-        if (this.currentPageReference.state.c__applicationType === 'edit') {
-            this.isDraft = this.currentPageReference.state.c__isDraft == 'true';
+        if (state.c__applicationType === 'edit') {
+            this.isDraft = state.c__isDraft == 'true';
             this.isEdit = true;
             this.breadcrumbs = [
                 {
@@ -180,7 +189,7 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
     }
 
     async checkAccessToApplication() {
-        getUserRights({
+        return getUserRights({
             userId: this.currentUser,
             organizationNumber: this.lastUsedOrganization,
             resourceName: 'nav_arbeidsforhold_aa-registeret-sok-tilgang'
@@ -278,12 +287,11 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
     handleSaveAsDraft(event) {
         event.preventDefault();
         this.isLoaded = false;
-        let draftContacts = this.contactRows.filter((el) => el.Name !== null && el.Name !== '');
+        this.requestError = '';
         const { base64, filename } = this.fileData;
+        const payload = createApplicationPayload(this.application, this.applicationBasisRows, this.contactRows);
         saveAsDraft({
-            application: this.application,
-            basisCode: this.applicationBasisRows,
-            relatedContacts: draftContacts,
+            ...payload,
             base64: base64,
             filename: filename
         })
@@ -295,8 +303,9 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
                     this.navigateToApplication(result, 'default', ''); // Edit new Application
                 }
             })
-            .catch((error) => {
-                console.error(error);
+            .catch(() => {
+                console.error('Unable to save application draft.');
+                this.requestError = 'Søknaden kunne ikke lagres som utkast. Prøv igjen.';
             })
             .finally(() => {
                 this.isLoaded = true;
@@ -315,13 +324,13 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
         }
         window.scrollTo(0, 0);
         this.isLoaded = false;
+        this.requestError = '';
         const { base64, filename } = this.fileData;
         this.application.AA_changesInApplication__c =
             this.application.Status__c === 'Additional Information Required' ? true : false;
+        const payload = createApplicationPayload(this.application, this.applicationBasisRows, this.contactRows);
         processApplication({
-            application: this.application,
-            basisCode: this.applicationBasisRows,
-            relatedContacts: this.contactRows,
+            ...payload,
             base64: base64,
             fileName: filename
         })
@@ -331,8 +340,9 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
                 }
                 this.applicationSubmitted = true;
             })
-            .catch((error) => {
-                console.error(error);
+            .catch(() => {
+                console.error('Unable to submit application.');
+                this.requestError = 'Søknaden kunne ikke sendes inn. Prøv igjen.';
             })
             .finally(() => {
                 this.isLoaded = true;
@@ -496,6 +506,9 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
         this.termsOfUse = this.template.querySelector('[data-id="terms"]');
         this.termsOfUseInput = this.template.querySelector('[data-id="TermsOfUse__c"]');
         this.dataProcess = this.template.querySelector('[data-id="data-processor"]');
+        if (!this.currentPageReference?.state) {
+            return;
+        }
         if (
             this.isLoaded === true &&
             this.template.querySelector('c-alertdialog') !== undefined &&
