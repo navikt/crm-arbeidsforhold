@@ -342,6 +342,37 @@ test('redacts full Salesforce auth URLs before credential assignments', async ()
     );
 });
 
+test('preserves escaped quotes while redacting auth URLs in credentials', async () => {
+    const quotedCredential = 'password="force://client:prefix\\"QUOTED_CREDENTIAL_SUFFIX_MARKER"';
+    const nestedCredential = JSON.stringify({
+        token: { value: 'force://client:prefix\\"NESTED_CREDENTIAL_SUFFIX_MARKER' }
+    });
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: `${quotedCredential} ${nestedCredential}`,
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" {"token":"[redacted]"}');
+            assert.doesNotMatch(error.message, /(?:QUOTED|NESTED)_CREDENTIAL_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
 test('redacts enclosing credential containers before scanning nested assignments', async () => {
     const response = {
         status: 1,

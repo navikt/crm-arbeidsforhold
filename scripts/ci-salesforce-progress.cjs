@@ -153,7 +153,10 @@ function redactCredentialAssignments(value) {
 
 function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
-    const authUrlRedacted = value.replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, '[redacted Salesforce auth URL]');
+    const authUrlRedacted = value.replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, (match) => {
+        const trailingEscapes = match.match(/\\+$/)?.[0] ?? '';
+        return `[redacted Salesforce auth URL]${trailingEscapes}`;
+    });
     return redactCredentialAssignments(authUrlRedacted)
         .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
         .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]')
