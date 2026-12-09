@@ -315,6 +315,33 @@ test('redacts bracketed credentials and attached suffixes', async () => {
     );
 });
 
+test('redacts unquoted credentials containing closing delimiters', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password=prefix]PASSWORD_SUFFIX_MARKER clientSecret=prefix}CLIENT_SECRET_SUFFIX_MARKER',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" clientSecret="[redacted]"');
+            assert.doesNotMatch(error.message, /(?:PASSWORD|CLIENT_SECRET)_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
 test('redacts full Salesforce auth URLs before credential assignments', async () => {
     const response = {
         status: 1,

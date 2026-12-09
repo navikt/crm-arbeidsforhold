@@ -129,7 +129,7 @@ function credentialValueEnd(value, start) {
 
     const scheme = /^(?:Bearer|Basic)\s+/i.exec(value.slice(start));
     let end = start + (scheme?.[0].length ?? 0);
-    while (end < value.length && !/[\s,}\]]/.test(value[end])) end++;
+    while (end < value.length && !/[\s,]/.test(value[end])) end++;
     return end;
 }
 
