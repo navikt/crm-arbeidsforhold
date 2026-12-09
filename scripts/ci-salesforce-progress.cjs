@@ -86,7 +86,7 @@ function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
     return value
         .replace(
-            /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:Bearer\s+)?[^\s,;]+)/gi,
+            /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?[^\s,]+)/gi,
             '$1"[redacted]"'
         )
         .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')

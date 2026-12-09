@@ -178,6 +178,60 @@ test('redacts unquoted bearer credentials in Authorization headers', async () =>
     );
 });
 
+test('redacts unquoted Basic credentials in Authorization headers', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'Authorization: Basic dXNlcjpwYXNz',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'Authorization: "[redacted]"');
+            assert.doesNotMatch(error.message, /dXNlcjpwYXNz/);
+            return true;
+        }
+    );
+});
+
+test('redacts semicolons and following text in unquoted credentials', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password=first;secret-tail clientSecret=first;secret-tail',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" clientSecret="[redacted]"');
+            assert.doesNotMatch(error.message, /secret-tail/);
+            return true;
+        }
+    );
+});
+
 test('redacts a complete JWT before truncating the diagnostic message', async () => {
     const jwt = `${'headerSegmentMarker1234567890'}.${'payloadSegmentMarker1234567890'}.${'signatureSegmentMarker1234567890'}`;
     const response = {
