@@ -80,6 +80,46 @@ test('streams check-only deploy progress and preserves the terminal result', asy
     assert.equal(progress.final.status, 'Succeeded');
 });
 
+test('reports sanitized Salesforce CLI details when deploy submission has no job ID', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            name: 'DeployStartError',
+            message: 'Request failed with Bearer secret-token and accessToken=embedded-secret',
+            result: {
+                status: 'Failed',
+                message: 'Authentication failed at force://username:secret@instance',
+                errors: [{ message: 'Deployment validation was rejected.' }]
+            }
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            assert.ok(error.message.includes(prefix));
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.processStatus, 1);
+            assert.equal(summary.cliStatus, 1);
+            assert.equal(summary.name, 'DeployStartError');
+            assert.equal(summary.message, 'Request failed with Bearer [redacted] and accessToken=[redacted]');
+            assert.deepEqual(summary.resultKeys, ['errors', 'message', 'status']);
+            assert.equal(summary.resultStatus, 'Failed');
+            assert.equal(summary.resultMessage, 'Authentication failed at [redacted Salesforce auth URL]');
+            assert.deepEqual(summary.errors, ['Deployment validation was rejected.']);
+            assert.doesNotMatch(error.message, /secret-token|username:secret|embedded-secret/);
+            return true;
+        }
+    );
+});
+
 test('polls Apex Tooling API progress and reports class and method counts', async (context) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-apex-progress-'));
     context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
