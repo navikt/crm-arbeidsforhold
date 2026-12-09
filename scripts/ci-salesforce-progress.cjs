@@ -184,8 +184,10 @@ function redactCredentialAssignments(value) {
             pattern.lastIndex = valueStart;
             let nested;
             while ((nested = pattern.exec(value)) !== null && nested.index < end) {
-                if (pattern.lastIndex >= end) {
-                    end = Math.max(end, credentialValueEnd(value, pattern.lastIndex));
+                const nestedEnd = credentialValueEnd(value, pattern.lastIndex);
+                if (nestedEnd > end) {
+                    end = nestedEnd;
+                    if (value[end] === ';') end = credentialValueEnd(value, end);
                 }
             }
         }

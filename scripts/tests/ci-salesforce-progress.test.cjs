@@ -262,6 +262,31 @@ for (const [description, message] of [
     });
 }
 
+for (const [description, message] of [
+    ['double-quoted value', 'token=expired;password="first QUOTED_MARKER"'],
+    ['single-quoted value', "token=expired;password='first QUOTED_MARKER'"],
+    ['object value', 'token=expired;secret={"value": "OBJECT_MARKER"}'],
+    ['array value', 'token=expired;secret=["first ARRAY_MARKER"]'],
+    ['multiple assignments', 'token=expired;password="first QUOTED_MARKER";secret={"value": "OBJECT_MARKER"}']
+]) {
+    test(`redacts a chained ${description} completely`, async () => {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: 'unused-deploy.json',
+                progressFile: 'unused-progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message: `${message} failure`, result: {} } })
+            }),
+            (error) => {
+                const summary = JSON.parse(error.message.split('Salesforce CLI response summary: ')[1]);
+                assert.equal(summary.message, 'token="[redacted]" failure');
+                assert.doesNotMatch(error.message, /(?:QUOTED|OBJECT|ARRAY)_MARKER/);
+                return true;
+            }
+        );
+    });
+}
+
 test('redacts nested credentials in object-valued token fields', async () => {
     const response = {
         status: 1,
