@@ -3,6 +3,9 @@
         <template if:true={organization}>
             <template if:false={applicationSubmitted}>
                 <div class="container" if:true={isLoaded}>
+                    <template if:true={requestError}>
+                        <div class="submission-error" role="alert">{requestError}</div>
+                    </template>
                     <c-alertdialog
                         header={header}
                         content={content}
