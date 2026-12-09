@@ -287,6 +287,36 @@ for (const [description, message] of [
     });
 }
 
+for (const [description, message] of [
+    ['quoted prose with an apostrophe', "Server said: 'Couldn't authenticate.' password='SECRET_MARKER'"],
+    ['assignment inside a quoted note', 'token=expired;note="password= " password="SECRET_MARKER"'],
+    ['chained quoted password', 'token=expired;password="first CHAIN_SECRET_MARKER" failure'],
+    ['chained object', 'token=expired;secret={"value": "CHAIN_SECRET_MARKER"} failure'],
+    ['chained bearer authorization', 'token=expired;Authorization=Bearer CHAIN_SECRET_MARKER'],
+    ['chained quoted key', 'token=expired;"password"= "CHAIN_SECRET_MARKER" failure'],
+    ['quoted key after a container', 'token=[expired];"password"= "CHAIN_SECRET_MARKER" failure'],
+    ['quoted auth URL', 'note="force://client:SECRET_MARKER@instance" failure']
+]) {
+    test(`does not expose credentials after ${description}`, async () => {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: 'unused-deploy.json',
+                progressFile: 'unused-progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message, result: {} } })
+            }),
+            (error) => {
+                assert.doesNotMatch(error.message, /SECRET_MARKER/);
+                if (description === 'assignment inside a quoted note') {
+                    const summary = JSON.parse(error.message.split('Salesforce CLI response summary: ')[1]);
+                    assert.equal(summary.message, 'token="[redacted]" password="[redacted]"');
+                }
+                return true;
+            }
+        );
+    });
+}
+
 test('redacts nested credentials in object-valued token fields', async () => {
     const response = {
         status: 1,

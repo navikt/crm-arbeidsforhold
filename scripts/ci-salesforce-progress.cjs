@@ -82,131 +82,122 @@ function requireIdentifier(value, description) {
     return value;
 }
 
+const credentialKey = String.raw`(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)`;
+const credentialAssignment = String.raw`(?:(["'])\b${credentialKey}\b\1|\b${credentialKey}\b)\s*[:=]`;
+const credentialPrefix = new RegExp(`${credentialAssignment}\\s*`, 'iy');
+const credentialInText = new RegExp(credentialAssignment, 'i');
+const authUrl = /\b(?:force|sfdx):\/\/[^\s"'<>]+/iy;
+const authUrlInText = /\b(?:force|sfdx):\/\//i;
+
+function quotedEnd(value, start) {
+    const quote = value[start];
+    let escaped = false;
+    for (let index = start + 1; index < value.length; index++) {
+        if (escaped) escaped = false;
+        else if (value[index] === '\\') escaped = true;
+        else if (
+            value[index] === quote &&
+            !(quote === "'" && /[a-z0-9_]/i.test(value[index - 1]) && /[a-z0-9_]/i.test(value[index + 1] ?? ''))
+        )
+            return index + 1;
+    }
+    return value.length;
+}
+
+function containerEnd(value, start) {
+    const stack = [value[start] === '{' ? '}' : ']'];
+    let index = start + 1;
+    while (index < value.length) {
+        const character = value[index];
+        if (character === '"' || character === "'") {
+            index = quotedEnd(value, index);
+            continue;
+        }
+        if (character === '{' || character === '[') stack.push(character === '{' ? '}' : ']');
+        else if (character === '}' || character === ']') {
+            if (stack.pop() !== character) return value.length;
+            if (stack.length === 0) return index + 1;
+        }
+        index++;
+    }
+    return value.length;
+}
+
 function credentialValueEnd(value, start) {
-    const first = value[start];
-    if (first === '"' || first === "'") {
-        let escaped = false;
-        for (let index = start + 1; index < value.length; index++) {
-            if (escaped) escaped = false;
-            else if (value[index] === '\\') escaped = true;
-            else if (value[index] === first) return index + 1;
+    if (value[start] === '"' || value[start] === "'") return quotedEnd(value, start);
+    let structured = value[start] === '{' || value[start] === '[';
+    let index = start;
+    let schemeAllowed = true;
+    while (index < value.length) {
+        if (schemeAllowed) {
+            const scheme = /^(?:Bearer|Basic)\s+/i.exec(value.slice(index));
+            if (scheme) index += scheme[0].length;
+            schemeAllowed = false;
         }
-        return value.length;
+        const character = value[index];
+        credentialPrefix.lastIndex = index;
+        const nested = credentialPrefix.exec(value);
+        if (nested) {
+            index = credentialPrefix.lastIndex;
+            schemeAllowed = true;
+            structured = false;
+            continue;
+        }
+        if (structured && index > start && /[}\]"']/.test(character)) break;
+        if (character === '"' || character === "'") {
+            index = quotedEnd(value, index);
+        } else if (character === '{' || character === '[') {
+            index = containerEnd(value, index);
+        } else if (/[\s,]/.test(character)) {
+            break;
+        } else index++;
     }
-
-    if (first === '{' || first === '[') {
-        const stack = [first === '{' ? '}' : ']'];
-        let quote;
-        let escaped = false;
-        let end = -1;
-
-        for (let index = start + 1; index < value.length; index++) {
-            const character = value[index];
-            if (quote) {
-                if (escaped) escaped = false;
-                else if (character === '\\') escaped = true;
-                else if (character === quote) quote = undefined;
-                continue;
-            }
-            if (character === '"' || character === "'") quote = character;
-            else if (character === '{') stack.push('}');
-            else if (character === '[') stack.push(']');
-            else if (character === '}' || character === ']') {
-                if (stack.pop() !== character) return value.length;
-                if (stack.length === 0) {
-                    end = index + 1;
-                    break;
-                }
-            }
-        }
-
-        if (end < 0) return value.length;
-        while (end < value.length && !/[\s,}\]]/.test(value[end]) && value[end] !== '"' && value[end] !== "'") {
-            end++;
-        }
-        return end;
-    }
-
-    const scheme = /^(?:Bearer|Basic)\s+/i.exec(value.slice(start));
-    let end = start + (scheme?.[0].length ?? 0);
-    while (end < value.length && !/[\s,]/.test(value[end])) end++;
-    return end;
+    return index;
 }
 
 function redactCredentialAssignments(value) {
-    const pattern =
-        /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)/gi;
     let result = '';
     let cursor = 0;
-    let scanCursor = 0;
-    let quote;
-    let quoteStart = -1;
-    let escaped = false;
-    let match;
+    let index = 0;
 
-    while ((match = pattern.exec(value)) !== null) {
-        const prefixEnd = match.index + match[1].length;
-        for (let index = scanCursor; index < prefixEnd; index++) {
-            const character = value[index];
-            if (quote) {
-                if (escaped) escaped = false;
-                else if (character === '\\') escaped = true;
-                else if (character === quote) {
-                    quote = undefined;
-                    quoteStart = -1;
-                }
-            } else if (character === '"' || (character === "'" && !/[a-z0-9_]/i.test(value[index - 1] ?? ''))) {
-                quote = character;
-                quoteStart = index;
-            }
-        }
-
-        if (quote) {
-            const end = credentialValueEnd(value, quoteStart);
-            result += `${value.slice(cursor, quoteStart)}"[redacted]"`;
-            cursor = end;
-            scanCursor = end;
-            pattern.lastIndex = end;
-            quote = undefined;
-            quoteStart = -1;
-            escaped = false;
+    while (index < value.length) {
+        authUrl.lastIndex = index;
+        const url = authUrl.exec(value);
+        if (url) {
+            result += `${value.slice(cursor, index)}[redacted Salesforce auth URL]`;
+            cursor = authUrl.lastIndex;
+            index = cursor;
             continue;
         }
-
-        const valueStart = pattern.lastIndex;
-        let end = credentialValueEnd(value, valueStart);
-        if (end <= valueStart) {
-            scanCursor = prefixEnd;
-            continue;
-        }
-        if (value[valueStart] !== '"' && value[valueStart] !== "'") {
-            // A consumed assignment prefix must also consume its value, including any chained assignments.
-            pattern.lastIndex = valueStart;
-            let nested;
-            while ((nested = pattern.exec(value)) !== null && nested.index < end) {
-                const nestedEnd = credentialValueEnd(value, pattern.lastIndex);
-                if (nestedEnd > end) {
-                    end = nestedEnd;
-                    if (value[end] === ';') end = credentialValueEnd(value, end);
-                }
+        credentialPrefix.lastIndex = index;
+        const match = credentialPrefix.exec(value);
+        if (match) {
+            const start = credentialPrefix.lastIndex;
+            const end = credentialValueEnd(value, start);
+            if (end > start) {
+                result += `${value.slice(cursor, index)}${match[0]}"[redacted]"`;
+                cursor = end;
+                index = end;
+                continue;
             }
         }
-        result += `${value.slice(cursor, match.index)}${match[1]}"[redacted]"`;
-        cursor = end;
-        scanCursor = end;
-        pattern.lastIndex = end;
+        const character = value[index];
+        if (character === '"' || (character === "'" && !/[a-z0-9_]/i.test(value[index - 1] ?? ''))) {
+            const end = quotedEnd(value, index);
+            const quoted = value.slice(index, end);
+            if (credentialInText.test(quoted) || authUrlInText.test(quoted)) {
+                result += `${value.slice(cursor, index)}"[redacted]"`;
+                cursor = end;
+            }
+            index = end;
+        } else index++;
     }
-
     return result + value.slice(cursor);
 }
 
 function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
-    const authUrlRedacted = value.replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, (match) => {
-        const trailingEscapes = match.match(/\\+$/)?.[0] ?? '';
-        return `[redacted Salesforce auth URL]${trailingEscapes}`;
-    });
-    return redactCredentialAssignments(authUrlRedacted)
+    return redactCredentialAssignments(value)
         .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
         .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]')
         .slice(0, 500);
