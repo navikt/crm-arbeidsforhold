@@ -148,6 +148,38 @@ describe('P360 centre', () => {
         expect(trigger.getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('moves focus to the migration result after confirmation succeeds', async () => {
+        const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
+        startMigration.mockResolvedValue('synthetic-job');
+        await flush();
+
+        root.querySelector('[data-action="prepare-migration"]').click();
+        await flush();
+        root.querySelector('[data-action="confirm-migration"]').click();
+        await flush();
+
+        const result = root.querySelector('[data-migration-result]');
+        expect(result).not.toBeNull();
+        expect(result.getAttribute('tabindex')).toBe('-1');
+        expect(root.activeElement).toBe(result);
+    });
+
+    it('moves focus to the migration error after confirmation fails', async () => {
+        const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
+        startMigration.mockRejectedValue({ body: { message: 'Kunne ikkje leggje migreringa i kø.' } });
+        await flush();
+
+        root.querySelector('[data-action="prepare-migration"]').click();
+        await flush();
+        root.querySelector('[data-action="confirm-migration"]').click();
+        await flush();
+
+        const error = root.querySelector('[role="alert"]');
+        expect(error).not.toBeNull();
+        expect(error.getAttribute('tabindex')).toBe('-1');
+        expect(root.activeElement).toBe(error);
+    });
+
     it('allows another migration request after refreshing a completed enqueue', async () => {
         const root = mount({ enabled: true, canStartMigration: true, migrationCutoff: '2026-01-01' });
         const center = document.body.firstElementChild;

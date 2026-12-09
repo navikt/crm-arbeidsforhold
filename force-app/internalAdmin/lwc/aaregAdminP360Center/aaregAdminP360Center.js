@@ -140,6 +140,8 @@ export default class AaregAdminP360Center extends LightningElement {
             this.migrationError = error?.body?.message ?? 'Kunne ikkje leggje P360-migreringa i kø.';
         } finally {
             this.isStartingMigration = false;
+            await Promise.resolve();
+            this.template.querySelector('[data-migration-result], [data-migration-error]')?.focus();
         }
     }
 

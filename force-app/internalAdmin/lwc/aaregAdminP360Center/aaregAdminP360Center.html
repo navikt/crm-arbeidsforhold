@@ -47,10 +47,10 @@
                         ></lightning-button>
                     </div>
                     <p lwc:if={isStartingMigration} role="status">Legg migrering i kø …</p>
-                    <p lwc:if={migrationJobId} role="status" data-migration-result>
+                    <p lwc:if={migrationJobId} role="status" data-migration-result tabindex="-1">
                         Batch lagd i kø: {migrationJobId}. Følg køyringa i Apex Jobs.
                     </p>
-                    <p lwc:if={migrationError} role="alert">{migrationError}</p>
+                    <p lwc:if={migrationError} role="alert" data-migration-error tabindex="-1">{migrationError}</p>
                     <p lwc:if={migrationUnavailable}>
                         Migreringsgrensa manglar, eller migreringa er markert som fullført.
                     </p>

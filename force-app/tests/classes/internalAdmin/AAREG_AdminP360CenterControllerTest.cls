@@ -444,6 +444,36 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
     }
 
     @IsTest
+    static void standaloneMigrationPermissionDoesNotAuthoriseMigration() {
+        enableCenter();
+        User operatorWithPermissionOnly = createCenterUser(false);
+        PermissionSet migrationPermission = [
+            SELECT Id
+            FROM PermissionSet
+            WHERE Name = 'AAREG_Admin_P360_Migration'
+            LIMIT 1
+        ];
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system new PermissionSetAssignment(
+                AssigneeId = operatorWithPermissionOnly.Id,
+                PermissionSetId = migrationPermission.Id
+            );
+        }
+
+        System.runAs(operatorWithPermissionOnly) {
+            System.Assert.isTrue(
+                FeatureManagement.checkPermission('AAREG_Migration_Run'),
+                'The user has the standalone migration permission'
+            );
+            System.Assert.isFalse(
+                P360_MigrationEnqueueBatch.hasAdminPermission(),
+                'The migration permission does not replace Full admin group membership'
+            );
+            assertMigrationRejected(Date.newInstance(2026, 1, 1), 'Du har ikkje tilgang');
+        }
+    }
+
+    @IsTest
     static void evenFullAdminCannotStartWithTheCentreOff() {
         setFlags(false, null, false);
         User fullAdmin = createMigrationOperator();
