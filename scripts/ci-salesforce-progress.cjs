@@ -85,14 +85,14 @@ function requireIdentifier(value, description) {
 function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
     return value
-        .slice(0, 500)
-        .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
         .replace(
-            /\b(access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url)\s*[:=]\s*["']?[^,\s"'<>]+/gi,
-            '$1=[redacted]'
+            /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;]+)/gi,
+            '$1"[redacted]"'
         )
+        .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
         .replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, '[redacted Salesforce auth URL]')
-        .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]');
+        .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]')
+        .slice(0, 500);
 }
 
 function deployStartDiagnostic(response) {

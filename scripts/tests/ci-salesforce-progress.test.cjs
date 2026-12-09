@@ -109,12 +109,71 @@ test('reports sanitized Salesforce CLI details when deploy submission has no job
             assert.equal(summary.processStatus, 1);
             assert.equal(summary.cliStatus, 1);
             assert.equal(summary.name, 'DeployStartError');
-            assert.equal(summary.message, 'Request failed with Bearer [redacted] and accessToken=[redacted]');
+            assert.equal(summary.message, 'Request failed with Bearer [redacted] and accessToken="[redacted]"');
             assert.deepEqual(summary.resultKeys, ['errors', 'message', 'status']);
             assert.equal(summary.resultStatus, 'Failed');
             assert.equal(summary.resultMessage, 'Authentication failed at [redacted Salesforce auth URL]');
             assert.deepEqual(summary.errors, ['Deployment validation was rejected.']);
             assert.doesNotMatch(error.message, /secret-token|username:secret|embedded-secret/);
+            return true;
+        }
+    );
+});
+
+test('redacts quoted credential keys and complete quoted values', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message:
+                '{"accessToken":"json-secret"} password="first secret-tail" clientSecret="first \\"quoted\\" secret-tail"',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(
+                summary.message,
+                '{"accessToken":"[redacted]"} password="[redacted]" clientSecret="[redacted]"'
+            );
+            assert.doesNotMatch(error.message, /json-secret|secret-tail|quoted/);
+            return true;
+        }
+    );
+});
+
+test('redacts a complete JWT before truncating the diagnostic message', async () => {
+    const jwt = `${'headerSegmentMarker1234567890'}.${'payloadSegmentMarker1234567890'}.${'signatureSegmentMarker1234567890'}`;
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: `${'x'.repeat(480)}!${jwt}`,
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, `${'x'.repeat(480)}![redacted token]`);
+            assert.doesNotMatch(error.message, /headerSegmentMarker|payloadSegmentMarker|signatureSegmentMarker/);
             return true;
         }
     );
