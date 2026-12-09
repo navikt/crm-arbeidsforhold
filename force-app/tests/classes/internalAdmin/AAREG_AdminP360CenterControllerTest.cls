@@ -581,7 +581,11 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
             LIMIT 1
         ];
         System.Assert.isTrue(cutoffRejectionSurfaced, 'The changed cutoff rejection is surfaced at batch execution');
-        System.Assert.areEqual('Failed', batchJob.Status, batchJob.ExtendedStatus);
+        System.Assert.areEqual(
+            'Failed',
+            batchJob.Status,
+            batchJob.ExtendedStatus == null ? 'The stale cutoff batch failed' : batchJob.ExtendedStatus
+        );
         System.Assert.isTrue(batchJob.NumberOfErrors > 0, 'The stale cutoff must fail the queued batch');
         System.Assert.areEqual(
             0,
