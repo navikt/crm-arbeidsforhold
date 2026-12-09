@@ -82,6 +82,52 @@ function requireIdentifier(value, description) {
     return value;
 }
 
+function safeDiagnosticText(value) {
+    if (typeof value !== 'string') return undefined;
+    return value
+        .slice(0, 500)
+        .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+        .replace(
+            /\b(access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url)\s*[:=]\s*["']?[^,\s"'<>]+/gi,
+            '$1=[redacted]'
+        )
+        .replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, '[redacted Salesforce auth URL]')
+        .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]');
+}
+
+function deployStartDiagnostic(response) {
+    const json = response?.json;
+    const result = json?.result;
+    const errors = [
+        ...(Array.isArray(json?.errors) ? json.errors : []),
+        ...(Array.isArray(result?.errors) ? result.errors : [])
+    ]
+        .map((error) => safeDiagnosticText(typeof error === 'string' ? error : (error?.message ?? error?.name)))
+        .filter(Boolean)
+        .slice(0, 3);
+    return {
+        processStatus: response?.status,
+        cliStatus: json?.status,
+        name: safeDiagnosticText(json?.name),
+        message: safeDiagnosticText(json?.message),
+        resultKeys: result && typeof result === 'object' ? Object.keys(result).sort() : [],
+        resultStatus: safeDiagnosticText(result?.status),
+        resultMessage: safeDiagnosticText(result?.message),
+        errors
+    };
+}
+
+function requireDeployJobId(response) {
+    const jobId = response?.json?.result?.id;
+    if (!identifierPattern.test(jobId ?? '')) {
+        const summary = deployStartDiagnostic(response);
+        throw new Error(
+            `Salesforce did not return a valid deployment job ID. Salesforce CLI response summary: ${JSON.stringify(summary)}`
+        );
+    }
+    return jobId;
+}
+
 function deployProgress(result) {
     return {
         status: result?.status ?? 'Unknown',
@@ -151,7 +197,7 @@ async function runDeployValidation(options) {
     const started = now();
     const startArgs = ['project', 'deploy', 'start', ...withoutOption(args, '--wait'), '--async', '--json'];
     const start = await run(startArgs);
-    const jobId = requireIdentifier(start.json?.result?.id, 'deployment job ID');
+    const jobId = requireDeployJobId(start);
     log('Salesforce validation submitted.');
     let latest = start;
     for (;;) {
