@@ -46,6 +46,7 @@ const SHARED_OBJECTS = {
     Agreement__c: ['AAREG_Admin_Read', 'AAREG_Admin_Edit'],
     Inquiry__c: ['AAREG_Admin_Read']
 };
+const OPERATIVE_ACTIONS = ['P360 job retry', 'Decision release', 'Case handler change', 'Agreement revision end'];
 const FORBIDDEN_USER_PERMISSIONS = [
     'ViewAllData',
     'ModifyAllData',
@@ -213,4 +214,64 @@ test('every new admin permission set and group has a permission guide record', (
     for (const name of [...Object.keys(COMPONENTS), ...ALL_TIERS]) {
         assert.ok(guides.includes(name), `permission guide for ${name} is missing`);
     }
+});
+
+function writeGrants(xml) {
+    const objects = blocks(xml, 'objectPermissions')
+        .filter((block) =>
+            ['allowCreate', 'allowEdit', 'allowDelete'].some((flag) => tagValues(block, flag)[0] === 'true')
+        )
+        .map((block) => tagValues(block, 'object')[0])
+        .sort();
+    const fields = blocks(xml, 'fieldPermissions')
+        .filter((block) => tagValues(block, 'editable')[0] === 'true')
+        .map((block) => tagValues(block, 'field')[0])
+        .sort();
+    return { objects, fields };
+}
+
+test('no admin permission set writes records; the operative actions write through Apex only', () => {
+    for (const [name, xml] of permissionSets) {
+        if (!name.startsWith('AAREG_Admin_')) continue;
+        assert.deepEqual(writeGrants(xml), { objects: [], fields: [] }, `${name} must be read-only`);
+    }
+});
+
+test('the admin audit trail is readable for every admin user and writable by no permission set', () => {
+    const viewer = permissionSets.get('AAREG_Admin_Viewer');
+    const access = blocks(viewer, 'objectPermissions').find(
+        (block) => tagValues(block, 'object')[0] === 'AAREG_Admin_Action__c'
+    );
+    assert.ok(access, 'AAREG_Admin_Viewer must read AAREG_Admin_Action__c');
+    assert.equal(tagValues(access, 'allowRead')[0], 'true');
+    for (const field of ['Action__c', 'Justification__c', 'Outcome__c', 'Reason__c', 'Target_Record_Id__c']) {
+        const block = blocks(viewer, 'fieldPermissions').find(
+            (candidate) => tagValues(candidate, 'field')[0] === `AAREG_Admin_Action__c.${field}`
+        );
+        assert.ok(block, `AAREG_Admin_Viewer must read AAREG_Admin_Action__c.${field}`);
+        assert.equal(tagValues(block, 'readable')[0], 'true');
+    }
+    for (const [name, xml] of permissionSets) {
+        const grants = writeGrants(xml);
+        assert.ok(!grants.objects.includes('AAREG_Admin_Action__c'), `${name} may write the audit trail`);
+        assert.ok(
+            !grants.fields.some((field) => field.startsWith('AAREG_Admin_Action__c.')),
+            `${name} may edit audit fields`
+        );
+    }
+});
+
+test('the audit sharing rule shares only operative action records, read-only, to the admin read group', () => {
+    const xml = sharingRules.get('AAREG_Admin_Action__c');
+    assert.ok(xml, 'AAREG_Admin_Action__c sharing rules are missing');
+    assert.equal(blocks(xml, 'sharingOwnerRules').length, 0);
+    const rules = blocks(xml, 'sharingCriteriaRules');
+    assert.equal(rules.length, 1);
+    assert.equal(tagValues(rules[0], 'group')[0], 'AAREG_Admin_Read');
+    assert.equal(tagValues(rules[0], 'accessLevel')[0], 'Read');
+    const criteria = blocks(rules[0], 'criteriaItems');
+    assert.equal(criteria.length, 1);
+    assert.equal(tagValues(criteria[0], 'field')[0], 'Action__c');
+    assert.equal(tagValues(criteria[0], 'operation')[0], 'equals');
+    assert.deepEqual(tagValues(criteria[0], 'value')[0].split(',').sort(), [...OPERATIVE_ACTIONS].sort());
 });

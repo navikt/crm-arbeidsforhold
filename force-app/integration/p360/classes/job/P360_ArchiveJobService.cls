@@ -139,16 +139,7 @@ public with sharing class P360_ArchiveJobService {
             return existingJob;
         }
 
-        P360_Archive_Job__c archiveJob = new P360_Archive_Job__c(
-            Access_Request__c = accessRequestId,
-            Application_Decision__c = applicationDecisionId,
-            Archive_Event_Type__c = DECISION_DOCUMENT_EVENT,
-            Attempt_Count__c = 0,
-            Correlation_Id__c = correlationId,
-            Idempotency_Key__c = idempotencyKey,
-            Queued_Date__c = System.now(),
-            Status__c = PENDING_STATUS
-        );
+        P360_Archive_Job__c archiveJob = newDecisionDocumentJob(accessRequestId, applicationDecisionId, correlationId);
 
         try {
             insert as system archiveJob;
@@ -159,6 +150,49 @@ public with sharing class P360_ArchiveJobService {
             }
             throw error;
         }
+    }
+
+    /**
+     * Queues archive jobs for decisions already authorized for release by the archive guard.
+     * The unique idempotency key preserves existing jobs, including jobs not visible to the releasing user.
+     * Job creation runs in system mode; an unexpected insert failure must not leave a decision released without its job.
+     *
+     * @param decisions Released decisions with their applications' access request loaded.
+     * @throws P360_ContractException If a job cannot be created for a reason other than an existing idempotency key.
+     */
+    public static void requestDecisionDocumentArchive(List<Application_Decision__c> decisions) {
+        List<P360_Archive_Job__c> jobs = new List<P360_Archive_Job__c>();
+        for (Application_Decision__c decision : decisions) {
+            Id accessRequestId = decision.Application__r?.Access_Request__c;
+            if (accessRequestId != null) {
+                jobs.add(
+                    newDecisionDocumentJob(accessRequestId, decision.Id, DECISION_DOCUMENT_EVENT + ':' + decision.Id)
+                );
+            }
+        }
+        if (jobs.isEmpty()) {
+            return;
+        }
+        for (Database.SaveResult result : Database.insert(jobs, false, AccessLevel.SYSTEM_MODE)) {
+            for (Database.Error error : result.getErrors()) {
+                if (error.getStatusCode() != StatusCode.DUPLICATE_VALUE) {
+                    throw new P360_ContractException('Unable to queue decision document archive job.');
+                }
+            }
+        }
+    }
+
+    private static P360_Archive_Job__c newDecisionDocumentJob(Id accessRequestId, Id decisionId, String correlationId) {
+        return new P360_Archive_Job__c(
+            Access_Request__c = accessRequestId,
+            Application_Decision__c = decisionId,
+            Archive_Event_Type__c = DECISION_DOCUMENT_EVENT,
+            Attempt_Count__c = 0,
+            Correlation_Id__c = correlationId,
+            Idempotency_Key__c = P360_IdempotencyKey.forDecisionDocument(decisionId),
+            Queued_Date__c = System.now(),
+            Status__c = PENDING_STATUS
+        );
     }
 
     /**
