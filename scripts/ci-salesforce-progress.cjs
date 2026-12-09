@@ -117,6 +117,9 @@ function redactStructuredCredentialValues(value) {
         }
 
         if (end < 0) end = value.length;
+        else {
+            while (end < value.length && !/[\s,}\]]/.test(value[end])) end++;
+        }
         result += `${value.slice(cursor, match.index)}${match[1]}"[redacted]"`;
         cursor = end;
         pattern.lastIndex = end;
@@ -127,11 +130,11 @@ function redactStructuredCredentialValues(value) {
 
 function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
-    return redactStructuredCredentialValues(value)
-        .replace(
-            /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?[^\s,]+)/gi,
-            '$1"[redacted]"'
-        )
+    const scalarRedacted = value.replace(
+        /(["']?\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|consumer[_-]?secret|password|(?:sfdx[_-]?)?auth[_-]?url|authorization|token|secret)\b["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?(?![\[{])[^\s,]+)/gi,
+        '$1"[redacted]"'
+    );
+    return redactStructuredCredentialValues(scalarRedacted)
         .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
         .replace(/\b(?:force|sfdx):\/\/[^\s"'<>]+/gi, '[redacted Salesforce auth URL]')
         .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]')

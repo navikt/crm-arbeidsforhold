@@ -261,6 +261,60 @@ test('redacts nested credentials in object-valued token fields', async () => {
     );
 });
 
+test('redacts quoted credential values before scanning their contents', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password="token={internal}QUOTED_SUFFIX_MARKER"',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]"');
+            assert.doesNotMatch(error.message, /QUOTED_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
+test('redacts bracketed credentials and attached suffixes', async () => {
+    const response = {
+        status: 1,
+        json: {
+            status: 1,
+            message: 'password=[internal]BRACKET_SUFFIX_MARKER clientSecret={internal}BRACE_SUFFIX_MARKER',
+            result: {}
+        }
+    };
+
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => response
+        }),
+        (error) => {
+            const prefix = 'Salesforce CLI response summary: ';
+            const summary = JSON.parse(error.message.split(prefix)[1]);
+            assert.equal(summary.message, 'password="[redacted]" clientSecret="[redacted]"');
+            assert.doesNotMatch(error.message, /(?:BRACKET|BRACE)_SUFFIX_MARKER/);
+            return true;
+        }
+    );
+});
+
 test('redacts a complete JWT before truncating the diagnostic message', async () => {
     const jwt = `${'headerSegmentMarker1234567890'}.${'payloadSegmentMarker1234567890'}.${'signatureSegmentMarker1234567890'}`;
     const response = {
