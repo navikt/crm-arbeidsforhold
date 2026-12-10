@@ -152,3 +152,15 @@ Desse forslaga er ikkje vedtekne. Dei er samla i ei eiga sak for prioritering.
 | AK10    | [#1356](https://github.com/navikt/crm-arbeidsforhold/issues/1356) Access Request-fane og postside         |
 | AK11    | [#1357](https://github.com/navikt/crm-arbeidsforhold/issues/1357) Revisjon av avtale                      |
 | Forslag | [#1358](https://github.com/navikt/crm-arbeidsforhold/issues/1358) Det ultimate senteret                   |
+
+### AK10: Tilgangsførespurnad i søknadsappen
+
+Access Request ligg rett etter Søknad i «Aa-registeret – Søknad» for brukarar med
+`AAREG_Arbeidsforhold_Saksbehandling`. Postsida er delt med støtteappen, men rekkjefølgja i støtteappen er uendra.
+Relatert er standardfana og beheld dei eksisterande listene, filene og oppgåvene.
+
+`AAREG_Admin_Access_Request_Overview` er avslått i kjeldekoden. Når flagget blir slått på, viser Oversikt
+samandrag for dei nyaste lesbare postane til saksbehandlarar. Skjerminga byggjer på deling, objekt- og felttilgang.
+P360 krev i tillegg den eksisterande P360-tilgangen. Frigitt for arkivering er ikkje det same som ferdig arkivert.
+Historikk er framleis styrt av AK8-flagget `AAREG_Admin_Access_Request_Journey` og AK8-tilgangane.
+Å slå av AK10-flagget stengjer samandragsdata og P360 frå denne sida utan å stengje Relatert eller Historikk.
