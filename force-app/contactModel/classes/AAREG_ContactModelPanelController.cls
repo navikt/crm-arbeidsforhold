@@ -78,11 +78,21 @@ public with sharing class AAREG_ContactModelPanelController {
     /**
      * Returns the panel for a record.
      *
+     * Reads with the caller's sharing and field permissions. The result is not client-cached; callers must reload
+     * an open panel to pick up later changes to shielding or access.
+     *
      * @param recordId Contact, Account or Application__c Id.
      * @return Panel content; a summary only when the record type is not supported.
+     * @throws AuraHandledException When the caller lacks pilot and migration permission.
      */
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static Panel getPanel(Id recordId) {
+        if (
+            !FeatureManagement.checkPermission('AAREG_ContactModelPilot') &&
+            !FeatureManagement.checkPermission('AAREG_ContactModelMigrate')
+        ) {
+            throw new AuraHandledException('Funksjonen er ikkje tilgjengeleg for deg.');
+        }
         Panel panel = new Panel();
         if (recordId == null) {
             panel.summary = 'Ingen post.';
@@ -99,6 +109,35 @@ public with sharing class AAREG_ContactModelPanelController {
             return applicationPanel(recordId);
         }
         panel.summary = 'Kontaktmodellen har ingen visning for denne posttypen.';
+        return panel;
+    }
+
+    /**
+     * Returns only direct application and inquiry links for a readable contact.
+     *
+     * Shielded domain contacts have no sections. Queries respect the caller's sharing and field permissions.
+     * Results are not client-cached; callers must reload to pick up later changes.
+     *
+     * @param contactId Contact Id.
+     * @return Direct links or a shielding summary.
+     * @throws AuraHandledException When the contact is missing, invalid or not visible.
+     */
+    @AuraEnabled
+    public static Panel getDirectContactLinks(Id contactId) {
+        if (contactId == null || contactId.getSObjectType() != Contact.SObjectType) {
+            throw new AuraHandledException('Kontakten er ikkje tilgjengeleg.');
+        }
+        List<Contact> contacts = [SELECT Id FROM Contact WHERE Id = :contactId WITH USER_MODE LIMIT 1];
+        if (contacts.isEmpty()) {
+            throw new AuraHandledException('Kontakten er ikkje tilgjengeleg.');
+        }
+        Panel panel = new Panel();
+        if (!AAREG_ContactModelShielding.shieldedContactIds(new Set<Id>{ contactId }).isEmpty()) {
+            panel.summary = SHIELDED_SUMMARY;
+            return panel;
+        }
+        panel.sections.add(directApplicationsSection(contactId));
+        panel.sections.add(directInquiriesSection(contactId));
         return panel;
     }
 
@@ -150,7 +189,69 @@ public with sharing class AAREG_ContactModelPanelController {
         panel.sections.add(
             participationSection(participations('Contact__c', contactId, 'CreatedDate DESC'), true, none)
         );
+        panel.sections.add(directApplicationsSection(contactId));
+        panel.sections.add(directInquiriesSection(contactId));
         return panel;
+    }
+
+    private static Section directApplicationsSection(Id contactId) {
+        Section applications = new Section('applications', 'Søknader', 'Ingen direkte kopla søknader.')
+            .link('applicationUrl', 'Søknad', 'applicationName');
+        if (
+            !Schema.SObjectType.Application__c.isAccessible() ||
+            !Schema.SObjectType.Application__c.fields.Contact__c.isAccessible() ||
+            !Schema.SObjectType.Application__c.fields.Name.isAccessible()
+        ) {
+            applications.emptyText = 'Du har ikkje tilgang til søknadene.';
+            return applications;
+        }
+        for (Application__c application : [
+            SELECT Id, Name
+            FROM Application__c
+            WHERE Contact__c = :contactId
+            WITH USER_MODE
+            ORDER BY CreatedDate DESC
+            LIMIT :ROW_LIMIT
+        ]) {
+            applications.rows.add(
+                new Map<String, Object>{
+                    'id' => application.Id,
+                    'applicationUrl' => '/' + application.Id,
+                    'applicationName' => application.Name
+                }
+            );
+        }
+        return applications;
+    }
+
+    private static Section directInquiriesSection(Id contactId) {
+        Section inquiries = new Section('inquiries', 'Førespurnader', 'Ingen direkte kopla førespurnader.')
+            .link('inquiryUrl', 'Førespurnad', 'inquiryName');
+        if (
+            !Schema.SObjectType.Inquiry__c.isAccessible() ||
+            !Schema.SObjectType.Inquiry__c.fields.ContactId__c.isAccessible() ||
+            !Schema.SObjectType.Inquiry__c.fields.Name.isAccessible()
+        ) {
+            inquiries.emptyText = 'Du har ikkje tilgang til førespurnadene.';
+            return inquiries;
+        }
+        for (Inquiry__c inquiry : [
+            SELECT Id, Name
+            FROM Inquiry__c
+            WHERE ContactId__c = :contactId
+            WITH USER_MODE
+            ORDER BY CreatedDate DESC
+            LIMIT :ROW_LIMIT
+        ]) {
+            inquiries.rows.add(
+                new Map<String, Object>{
+                    'id' => inquiry.Id,
+                    'inquiryUrl' => '/' + inquiry.Id,
+                    'inquiryName' => inquiry.Name
+                }
+            );
+        }
+        return inquiries;
     }
 
     private static Panel accountPanel(Id accountId) {

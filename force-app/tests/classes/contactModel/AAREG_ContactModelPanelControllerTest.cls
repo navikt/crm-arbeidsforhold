@@ -49,21 +49,169 @@ private class AAREG_ContactModelPanelControllerTest {
         );
     }
 
+    /**
+     * Direct application links appear separately from application roles.
+     * @since 2026-12
+     */
     @IsTest
-    static void unsupportedOrMissingRecordGivesSummaryOnly() {
-        System.Assert.areEqual('Ingen post.', AAREG_ContactModelPanelController.getPanel(null).summary, 'Null');
-        AAREG_ContactModelPanelController.Panel panel = AAREG_ContactModelPanelController.getPanel(
-            UserInfo.getUserId()
-        );
-        System.Assert.isTrue(panel.sections.isEmpty(), 'No sections for users');
+    static void contactShowsOnlyDirectlyLinkedApplications() {
+        Contact contact = new Contact(LastName = 'Synthetic Contact');
+        insert as system contact;
+        Contact otherContact = new Contact(LastName = 'Other Contact');
+        insert as system otherContact;
+        Application__c linked = new Application__c(Contact__c = contact.Id);
+        insert as system linked;
+        insert as system new Application__c(Contact__c = otherContact.Id);
+        AAREG_ContactModelTestDataFactory.assignToCurrentUser('AAREG_ContactModel_Admin');
+
+        AAREG_ContactModelPanelController.Panel panel;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            System.Test.startTest();
+            panel = AAREG_ContactModelPanelController.getPanel(contact.Id);
+            System.Test.stopTest();
+        }
+
+        List<Map<String, Object>> rows = section(panel, 'applications').rows;
+        System.Assert.areEqual(1, rows.size(), 'Only applications linked to this contact are shown');
+        System.Assert.areEqual(linked.Id, rows[0].get('id'), 'The directly linked application is shown');
     }
 
+    /**
+     * Direct inquiries are limited to the selected contact.
+     * @since 2026-12
+     */
     @IsTest
-    static void caseHandlerWithoutContactPointAccessSeesNoAddresses() {
+    static void contactShowsOnlyDirectlyLinkedInquiries() {
+        Contact contact = new Contact(LastName = 'Synthetic Contact');
+        insert as system contact;
+        Contact otherContact = new Contact(LastName = 'Other Contact');
+        insert as system otherContact;
+        Inquiry__c linked = new Inquiry__c(ContactId__c = contact.Id, Subject__c = 'Synthetic inquiry');
+        insert as system linked;
+        insert as system new Inquiry__c(ContactId__c = otherContact.Id, Subject__c = 'Other inquiry');
+        AAREG_ContactModelTestDataFactory.assignToCurrentUser('AAREG_ContactModel_Admin');
+
+        AAREG_ContactModelPanelController.Panel panel;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            System.Test.startTest();
+            panel = AAREG_ContactModelPanelController.getPanel(contact.Id);
+            System.Test.stopTest();
+        }
+
+        List<Map<String, Object>> rows = section(panel, 'inquiries').rows;
+        System.Assert.areEqual(1, rows.size(), 'Only inquiries linked to this contact are shown');
+        System.Assert.areEqual(linked.Id, rows[0].get('id'), 'The directly linked inquiry is shown');
+    }
+
+    /**
+     * Direct application links respect record sharing and missing inquiry access.
+     * @since 2026-12
+     */
+    @IsTest
+    static void directLinksRespectSharingAndObjectAccess() {
+        User caseHandler = createPilotCaseHandler();
+        Contact contact = new Contact(LastName = 'Synthetic Contact', OwnerId = caseHandler.Id);
+        insert as system contact;
+        Application__c visible = new Application__c(Contact__c = contact.Id, OwnerId = caseHandler.Id);
+        insert as system visible;
+        Application__c privateApplication = new Application__c(Contact__c = contact.Id);
+        insert as system privateApplication;
+        insert as system new Inquiry__c(ContactId__c = contact.Id, Subject__c = 'Synthetic inquiry');
+
+        AAREG_ContactModelPanelController.Panel panel;
+        System.runAs(caseHandler) {
+            System.Test.startTest();
+            panel = AAREG_ContactModelPanelController.getPanel(contact.Id);
+            System.Test.stopTest();
+        }
+
+        List<Map<String, Object>> applications = section(panel, 'applications').rows;
+        System.Assert.areEqual(1, applications.size(), 'Only shared applications are shown');
+        System.Assert.areEqual(visible.Id, applications[0].get('id'), 'The owned application is shown');
+        AAREG_ContactModelPanelController.Section inquiries = section(panel, 'inquiries');
+        System.Assert.isTrue(inquiries.rows.isEmpty(), 'Inquiries are not shown without object access');
+        System.Assert.isTrue(inquiries.emptyText.contains('ikkje tilgang'), inquiries.emptyText);
+    }
+
+    /**
+     * The limited view respects record sharing and object access.
+     * @since 2026-12
+     */
+    @IsTest
+    static void limitedViewShowsOnlyReadableDirectLinks() {
         User caseHandler = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
             'Saksbehandler',
             'AAREG_Arbeidsforhold_Saksbehandling'
         );
+        Contact contact = new Contact(LastName = 'Synthetic Contact', OwnerId = caseHandler.Id);
+        insert as system contact;
+        Application__c visible = new Application__c(Contact__c = contact.Id, OwnerId = caseHandler.Id);
+        insert as system visible;
+        insert as system new Application__c(Contact__c = contact.Id);
+        insert as system new Inquiry__c(ContactId__c = contact.Id, Subject__c = 'Synthetic inquiry');
+
+        System.runAs(caseHandler) {
+            System.Test.startTest();
+            AAREG_ContactModelPanelController.Panel panel = AAREG_ContactModelPanelController.getDirectContactLinks(
+                contact.Id
+            );
+            System.Test.stopTest();
+            System.Assert.areEqual(2, panel.sections.size(), 'Only direct links are returned');
+            System.Assert.areEqual(1, section(panel, 'applications').rows.size(), 'Only shared applications are shown');
+            System.Assert.areEqual(visible.Id, section(panel, 'applications').rows[0].get('id'));
+            System.Assert.isTrue(section(panel, 'inquiries').rows.isEmpty(), 'No inquiry object access');
+            System.Assert.isTrue(section(panel, 'inquiries').emptyText.contains('ikkje tilgang'));
+        }
+    }
+
+    /**
+     * The full panel rejects callers without pilot or migration permission.
+     * @since 2026-12
+     */
+    @IsTest
+    static void fullPanelRejectsCaseHandlerWithoutContactModelPermission() {
+        User caseHandler = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
+            'Saksbehandler',
+            'AAREG_Arbeidsforhold_Saksbehandling'
+        );
+        Contact contact = new Contact(LastName = 'Synthetic Contact', OwnerId = caseHandler.Id);
+        Account account = new Account(Name = 'Synthetic Account', OwnerId = caseHandler.Id);
+        Application__c application = new Application__c(OwnerId = caseHandler.Id);
+        insert as system contact;
+        insert as system account;
+        insert as system application;
+
+        System.runAs(caseHandler) {
+            System.Assert.isFalse(FeatureManagement.checkPermission('AAREG_ContactModelPilot'));
+            System.Assert.isFalse(FeatureManagement.checkPermission('AAREG_ContactModelMigrate'));
+            System.Test.startTest();
+            for (Id recordId : new List<Id>{ contact.Id, account.Id, application.Id }) {
+                try {
+                    AAREG_ContactModelPanelController.getPanel(recordId);
+                    System.Assert.fail('The full panel must reject a caller without contact model permission');
+                } catch (AuraHandledException expected) {
+                    System.Assert.isNotNull(expected);
+                }
+            }
+            System.Test.stopTest();
+        }
+    }
+
+    @IsTest
+    static void unsupportedOrMissingRecordGivesSummaryOnly() {
+        AAREG_ContactModelTestDataFactory.assignToCurrentUser('AAREG_ContactModel_Admin');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            System.Assert.areEqual('Ingen post.', AAREG_ContactModelPanelController.getPanel(null).summary, 'Null');
+            AAREG_ContactModelPanelController.Panel panel = AAREG_ContactModelPanelController.getPanel(
+                UserInfo.getUserId()
+            );
+            System.Assert.isTrue(panel.sections.isEmpty(), 'No sections for users');
+        }
+    }
+
+    @IsTest
+    static void caseHandlerWithoutContactPointAccessSeesNoAddresses() {
+        User caseHandler = createPilotCaseHandler();
         Contact contact = new Contact(LastName = 'Nordmann');
         insert contact;
 
@@ -75,6 +223,18 @@ private class AAREG_ContactModelPanelControllerTest {
         AAREG_ContactModelPanelController.Section points = section(panel, 'contactPoints');
         System.Assert.isTrue(points.rows.isEmpty(), 'No contact points without object access');
         System.Assert.isTrue(points.emptyText.contains('ikkje tilgang'), points.emptyText);
+    }
+
+    private static User createPilotCaseHandler() {
+        User caseHandler = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
+            'Saksbehandler',
+            'AAREG_Arbeidsforhold_Saksbehandling'
+        );
+        PermissionSet pilot = [SELECT Id FROM PermissionSet WHERE Name = 'AAREG_ContactModel_Pilot' LIMIT 1];
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system new PermissionSetAssignment(AssigneeId = caseHandler.Id, PermissionSetId = pilot.Id);
+        }
+        return caseHandler;
     }
 
     private static AAREG_ContactModelPanelController.Section section(

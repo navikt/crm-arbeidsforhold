@@ -206,3 +206,106 @@ test('authenticated Playwright suite disables tracing and keeps screenshots enab
     assert.equal(screenshotSettings.length, 1, 'The authenticated suite must declare one screenshot setting');
     assert.match(screenshotSettings[0], /^(['"])on\1$/, 'Existing screenshot evidence must remain enabled');
 });
+
+function assertProtectedContactModelPanel(page) {
+    const components = [...page.matchAll(/<componentInstance>([\s\S]*?)<\/componentInstance>/g)].map(
+        (match) => match[1]
+    );
+    const panel = components.find((component) =>
+        component.includes('<componentName>aaregContactModelPanel</componentName>')
+    );
+    assert.ok(panel, 'The contact model panel must be present');
+    assert.match(panel, /<booleanFilter>1 OR 2<\/booleanFilter>/);
+    for (const permission of ['AAREG_ContactModelPilot', 'AAREG_ContactModelMigrate']) {
+        assert.match(
+            panel,
+            new RegExp(
+                `<leftValue>\\{!\\$Permission\\.CustomPermission\\.${permission}\\}</leftValue>\\s*` +
+                    '<operator>EQUAL</operator>\\s*<rightValue>true</rightValue>'
+            )
+        );
+    }
+}
+
+test('the application app opens the tailored Account and Contact pages', () => {
+    const app = fs.readFileSync(
+        path.join(__dirname, '../../force-app/main/default/applications/AAREG_application.app-meta.xml'),
+        'utf8'
+    );
+    assert.match(app, /<tabs>standard-Account<\/tabs>/);
+    assert.match(app, /<tabs>standard-Contact<\/tabs>/);
+    assert.match(app, /<tabs>Application__c<\/tabs>\s*<tabs>Access_Request__c<\/tabs>/);
+    const overrides = [...app.matchAll(/<actionOverrides>([\s\S]*?)<\/actionOverrides>/g)].map((match) => match[1]);
+    for (const formFactor of ['Large', 'Small']) {
+        assert.ok(
+            overrides.some(
+                (override) =>
+                    override.includes('<actionName>View</actionName>') &&
+                    override.includes('<content>AAREG_Contact_Record_Page</content>') &&
+                    override.includes(`<formFactor>${formFactor}</formFactor>`) &&
+                    override.includes('<pageOrSobjectType>Contact</pageOrSobjectType>')
+            )
+        );
+    }
+});
+
+test('the Account page shows access requests without removing its protected contact model panel', () => {
+    const page = fs.readFileSync(
+        path.join(
+            __dirname,
+            '../../force-app/main/default/flexipages/AAREG_Account_Record_Page_Layout.flexipage-meta.xml'
+        ),
+        'utf8'
+    );
+    assert.match(page, /<name>relatedListApiName<\/name>\s*<value>Access_Requests__r<\/value>/);
+    assert.match(page, /<name>sortFieldAlias<\/name>\s*<value>__DEFAULT__<\/value>/);
+    assert.match(page, /<name>sortFieldOrder<\/name>\s*<value>Default<\/value>/);
+    assertProtectedContactModelPanel(page);
+});
+
+test('the Contact page shows contact model data only through the protected panel', () => {
+    const page = fs.readFileSync(
+        path.join(__dirname, '../../force-app/main/default/flexipages/AAREG_Contact_Record_Page.flexipage-meta.xml'),
+        'utf8'
+    );
+    assert.match(page, /<sobjectType>Contact<\/sobjectType>/);
+    assertProtectedContactModelPanel(page);
+    assert.doesNotMatch(page, /<value>(AAREG_Contact_Points__r|AAREG_Participations__r|RelatedAccountList)<\/value>/);
+    assert.doesNotMatch(page, /<componentName>force:relatedListContainer<\/componentName>/);
+    const relatedLists = [...page.matchAll(/<name>relatedListApiName<\/name>\s*<value>([^<]+)<\/value>/g)].map(
+        (match) => match[1]
+    );
+    assert.deepEqual(relatedLists.sort(), [
+        'ActivityHistories',
+        'CampaignMembers',
+        'Cases',
+        'CombinedAttachments',
+        'OpenActivities',
+        'Opportunities'
+    ]);
+});
+
+test('the Contact page offers a limited direct-links panel only without pilot or migration access', () => {
+    const page = fs.readFileSync(
+        path.join(__dirname, '../../force-app/main/default/flexipages/AAREG_Contact_Record_Page.flexipage-meta.xml'),
+        'utf8'
+    );
+    const components = [...page.matchAll(/<componentInstance>([\s\S]*?)<\/componentInstance>/g)].map(
+        (match) => match[1]
+    );
+    const panel = components.find((component) =>
+        /<name>directLinksOnly<\/name>\s*<value>true<\/value>/.test(component)
+    );
+    assert.ok(panel, 'The limited panel must be present');
+    assert.match(panel, /<componentName>aaregContactModelPanel<\/componentName>/);
+    assert.match(panel, /<booleanFilter>1 AND 2<\/booleanFilter>/);
+    for (const permission of ['AAREG_ContactModelPilot', 'AAREG_ContactModelMigrate']) {
+        assert.match(
+            panel,
+            new RegExp(
+                `<leftValue>\\{!\\$Permission\\.CustomPermission\\.${permission}\\}</leftValue>\\s*` +
+                    '<operator>EQUAL</operator>\\s*<rightValue>false</rightValue>'
+            )
+        );
+    }
+});

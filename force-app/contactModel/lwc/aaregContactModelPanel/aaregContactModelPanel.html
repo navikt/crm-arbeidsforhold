@@ -1,6 +1,9 @@
 <template>
-    <lightning-card title="Kontaktmodell" icon-name="standard:contact_list">
+    <lightning-card title={title} icon-name="standard:contact_list">
         <div class="slds-p-horizontal_medium">
+            <template lwc:if={loading}>
+                <lightning-spinner alternative-text="Hentar kontaktmodellen" size="small"></lightning-spinner>
+            </template>
             <template lwc:if={error}>
                 <div class="slds-text-color_error" role="alert" data-id="error">{error}</div>
             </template>
