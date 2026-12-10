@@ -28,7 +28,7 @@
         "e2e:contact-model": "playwright test --config e2e/contact-model/playwright.config.ts"
     },
     "devDependencies": {
-        "@playwright/test": "^1.65.1",
+        "@playwright/test": "^1.65.2",
         "@prettier/plugin-xml": "^3.4.2",
         "@sa11y/jest": "^8.4.0",
         "@salesforce/sfdx-lwc-jest": "^8.0.0",
