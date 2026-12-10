@@ -62,7 +62,11 @@ private with sharing class AAREG_RequestOverviewControllerTest {
             P360_Case_Number__c = 'synthetic-case-number'
         );
         insert as system accessRequest;
-        Application__c application = new Application__c(Access_Request__c = accessRequest.Id, OwnerId = ownerId);
+        Application__c application = new Application__c(
+            Access_Request__c = accessRequest.Id,
+            AccountId__c = String.valueOf(organisation.Id),
+            OwnerId = ownerId
+        );
         insert as system application;
         insert as system new Application_Decision__c(Application__c = application.Id);
         insert as system new Agreement__c(
@@ -84,13 +88,15 @@ private with sharing class AAREG_RequestOverviewControllerTest {
         Access_Request__c accessRequest = insertAccessRequest();
         Application__c olderApplication = new Application__c(
             Access_Request__c = accessRequest.Id,
-            Account__c = accessRequest.Account__c
+            Account__c = accessRequest.Account__c,
+            AccountId__c = String.valueOf(accessRequest.Account__c)
         );
         insert as system olderApplication;
         System.Test.setCreatedDate(olderApplication.Id, System.now().addDays(-1));
         Application__c application = new Application__c(
             Access_Request__c = accessRequest.Id,
             Account__c = accessRequest.Account__c,
+            AccountId__c = String.valueOf(accessRequest.Account__c),
             Status__c = 'Approved',
             ApplicationSubmittedDate__c = Date.newInstance(2026, 11, 2),
             ApplicationDeadlineForReply__c = Date.newInstance(2026, 11, 20),
@@ -111,6 +117,15 @@ private with sharing class AAREG_RequestOverviewControllerTest {
             RevisionStartDate__c = Date.newInstance(2026, 12, 1)
         );
         insert as system agreement;
+
+        Access_Request__c storedRequest = [
+            SELECT Account__c
+            FROM Access_Request__c
+            WHERE Id = :accessRequest.Id
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.areEqual(accessRequest.Account__c, storedRequest.Account__c, 'The organisation link is retained');
 
         AAREG_RequestOverview overview;
         System.runAs(caseHandler) {
@@ -314,6 +329,18 @@ private with sharing class AAREG_RequestOverviewControllerTest {
             System.Test.stopTest();
         }
 
+        Account organisation = [
+            SELECT Name
+            FROM Account
+            WHERE Id = :accessRequest.Account__c
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.areEqual(
+            organisation.Name,
+            overview.organizationName,
+            'The case handler can see the organisation'
+        );
         System.Assert.isNull(overview.p360CaseNumber, 'Unreadable header fields return null');
         System.Assert.isNotNull(overview.application, 'The application card still loads');
         System.Assert.isNotNull(overview.decision, 'The decision card still loads');
