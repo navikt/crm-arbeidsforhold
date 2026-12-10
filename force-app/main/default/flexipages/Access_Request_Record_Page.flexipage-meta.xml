@@ -40,6 +40,40 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>aaregAccessRequestOverview</componentName>
+                <identifier>c_aaregAccessRequestOverview</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-RequestOverview</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>aaregAdminJourney</componentName>
+                <identifier>c_aaregAdminJourney</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-RequestHistory</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>section</name>
+                    <value>p360</value>
+                </componentInstanceProperties>
+                <componentName>aaregAccessRequestOverview</componentName>
+                <identifier>c_aaregAccessRequestP360</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-RequestP360</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
                 <componentInstanceProperties>
                     <name>actionNames</name>
                     <valueList>
@@ -212,10 +246,86 @@
                 <identifier>c_aareg_accessRequestTasks</identifier>
             </componentInstance>
         </itemInstances>
+        <name>Facet-RequestRelated</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
         <itemInstances>
             <componentInstance>
-                <componentName>aaregAdminJourney</componentName>
-                <identifier>c_aaregAdminJourney</identifier>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>Facet-RequestOverview</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>title</name>
+                    <value>{!$Label.AAREG_RequestOverview_OverviewTab}</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tab</componentName>
+                <identifier>flexipage_requestOverviewTab</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>Facet-RequestHistory</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>title</name>
+                    <value>{!$Label.AAREG_RequestOverview_HistoryTab}</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tab</componentName>
+                <identifier>flexipage_requestHistoryTab</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>Facet-RequestP360</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>title</name>
+                    <value>{!$Label.AAREG_RequestOverview_P360Tab}</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tab</componentName>
+                <identifier>flexipage_requestP360Tab</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>active</name>
+                    <value>true</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>Facet-RequestRelated</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>title</name>
+                    <value>{!$Label.AAREG_RequestOverview_RelatedTab}</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tab</componentName>
+                <identifier>flexipage_requestRelatedTab</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-RequestTabs</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>label</name>
+                    <value>{!$Label.AAREG_RequestOverview_Tabset}</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>tabs</name>
+                    <value>Facet-RequestTabs</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tabset</componentName>
+                <identifier>flexipage_requestTabs</identifier>
             </componentInstance>
         </itemInstances>
         <name>main</name>

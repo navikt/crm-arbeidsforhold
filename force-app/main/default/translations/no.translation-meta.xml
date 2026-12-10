@@ -453,6 +453,162 @@
         <name>AAREG_AdminJourney_RelatedScopeLimited</name>
     </customLabels>
     <customLabels>
+        <label>Verksemd</label>
+        <name>AAREG_RequestOverview_Organisation</name>
+    </customLabels>
+    <customLabels>
+        <label>Organisasjonsnummer</label>
+        <name>AAREG_RequestOverview_OrganisationNumber</name>
+    </customLabels>
+    <customLabels>
+        <label>Saksbehandlar</label>
+        <name>AAREG_RequestOverview_CaseHandler</name>
+    </customLabels>
+    <customLabels>
+        <label>Saksnummer i P360</label>
+        <name>AAREG_RequestOverview_P360CaseNumber</name>
+    </customLabels>
+    <customLabels>
+        <label>Søknad</label>
+        <name>AAREG_RequestOverview_Application</name>
+    </customLabels>
+    <customLabels>
+        <label>Vedtak</label>
+        <name>AAREG_RequestOverview_Decision</name>
+    </customLabels>
+    <customLabels>
+        <label>Avtale</label>
+        <name>AAREG_RequestOverview_Agreement</name>
+    </customLabels>
+    <customLabels>
+        <label>Ingen søknad enno.</label>
+        <name>AAREG_RequestOverview_NoApplication</name>
+    </customLabels>
+    <customLabels>
+        <label>Ingen vedtak enno.</label>
+        <name>AAREG_RequestOverview_NoDecision</name>
+    </customLabels>
+    <customLabels>
+        <label>Ingen avtale enno.</label>
+        <name>AAREG_RequestOverview_NoAgreement</name>
+    </customLabels>
+    <customLabels>
+        <label>Status</label>
+        <name>AAREG_RequestOverview_Status</name>
+    </customLabels>
+    <customLabels>
+        <label>Sendt inn</label>
+        <name>AAREG_RequestOverview_Submitted</name>
+    </customLabels>
+    <customLabels>
+        <label>Svarfrist</label>
+        <name>AAREG_RequestOverview_Deadline</name>
+    </customLabels>
+    <customLabels>
+        <label>Heimel</label>
+        <name>AAREG_RequestOverview_LegalBasis</name>
+    </customLabels>
+    <customLabels>
+        <label>Resultat</label>
+        <name>AAREG_RequestOverview_Result</name>
+    </customLabels>
+    <customLabels>
+        <label>Vedtaksdato</label>
+        <name>AAREG_RequestOverview_DecisionDate</name>
+    </customLabels>
+    <customLabels>
+        <label>Frigitt for arkivering i P360</label>
+        <name>AAREG_RequestOverview_Released</name>
+    </customLabels>
+    <customLabels>
+        <label>Tilgangstypar</label>
+        <name>AAREG_RequestOverview_AccessTypes</name>
+    </customLabels>
+    <customLabels>
+        <label>API</label>
+        <name>AAREG_RequestOverview_ApiAccess</name>
+    </customLabels>
+    <customLabels>
+        <label>Filuttrekk</label>
+        <name>AAREG_RequestOverview_ExtractionAccess</name>
+    </customLabels>
+    <customLabels>
+        <label>Enkeltoppslag</label>
+        <name>AAREG_RequestOverview_OnlineAccess</name>
+    </customLabels>
+    <customLabels>
+        <label>Revisjon pågår</label>
+        <name>AAREG_RequestOverview_Revision</name>
+    </customLabels>
+    <customLabels>
+        <label>Starta revisjon</label>
+        <name>AAREG_RequestOverview_RevisionStart</name>
+    </customLabels>
+    <customLabels>
+        <label>Avslutta førre revisjon</label>
+        <name>AAREG_RequestOverview_RevisionEnd</name>
+    </customLabels>
+    <customLabels>
+        <label>Resultat av førre revisjon</label>
+        <name>AAREG_RequestOverview_RevisionOutcome</name>
+    </customLabels>
+    <customLabels>
+        <label>Avslutta</label>
+        <name>AAREG_RequestOverview_Terminated</name>
+    </customLabels>
+    <customLabels>
+        <label>Ja</label>
+        <name>AAREG_RequestOverview_Yes</name>
+    </customLabels>
+    <customLabels>
+        <label>Nei</label>
+        <name>AAREG_RequestOverview_No</name>
+    </customLabels>
+    <customLabels>
+        <label>Ikkje tilgjengeleg</label>
+        <name>AAREG_RequestOverview_Unknown</name>
+    </customLabels>
+    <customLabels>
+        <label>Du har ikkje tilgang til denne informasjonen.</label>
+        <name>AAREG_RequestOverview_Hidden</name>
+    </customLabels>
+    <customLabels>
+        <label>Denne delen av postsida er ikkje slått på.</label>
+        <name>AAREG_RequestOverview_Disabled</name>
+    </customLabels>
+    <customLabels>
+        <label>Du har ikkje tilgang til denne tilgangsførespurnaden.</label>
+        <name>AAREG_RequestOverview_NoAccess</name>
+    </customLabels>
+    <customLabels>
+        <label>Lastar</label>
+        <name>AAREG_RequestOverview_Loading</name>
+    </customLabels>
+    <customLabels>
+        <label>Kunne ikkje laste denne delen av postsida.</label>
+        <name>AAREG_RequestOverview_Unavailable</name>
+    </customLabels>
+    <customLabels>
+        <label>Oversikt</label>
+        <name>AAREG_RequestOverview_OverviewTab</name>
+    </customLabels>
+    <customLabels>
+        <label>Historikk</label>
+        <name>AAREG_RequestOverview_HistoryTab</name>
+    </customLabels>
+    <customLabels>
+        <label>P360</label>
+        <name>AAREG_RequestOverview_P360Tab</name>
+    </customLabels>
+    <customLabels>
+        <label>Relatert</label>
+        <name>AAREG_RequestOverview_RelatedTab</name>
+    </customLabels>
+    <customLabels>
+        <label>Faner for tilgangsførespurnaden</label>
+        <name>AAREG_RequestOverview_Tabset</name>
+    </customLabels>
+    <customLabels>
         <label><!-- Error when selecting a cross-object fieldsset is not allowed and attempted. --></label>
         <name>fflib_QueryFactory_crossobject_fieldsets_not_allowed_error</name>
     </customLabels>
