@@ -512,6 +512,130 @@
         <label><!-- fflib_security_error_object_not_updateable --></label>
         <name>fflib_security_error_object_not_updateable</name>
     </customLabels>
+    <customLabels>
+        <label>Operative handlingar</label>
+        <name>AAREG_AdminAction_Title</name>
+    </customLabels>
+    <customLabels>
+        <label>Kvart forsøk blir logga med brukaren din, grunngjevinga og utfallet.</label>
+        <name>AAREG_AdminAction_Audited</name>
+    </customLabels>
+    <customLabels>
+        <label>Grunngjeving</label>
+        <name>AAREG_AdminAction_Justification</name>
+    </customLabels>
+    <customLabels>
+        <label>Påkravd. Blir lagra i revisjonssporet. Ikkje skriv personopplysningar.</label>
+        <name>AAREG_AdminAction_JustificationHelp</name>
+    </customLabels>
+    <customLabels>
+        <label>Ikkje skriv personopplysningar i grunngjevinga. Vis heller til ein sak eller eit saksnummer.</label>
+        <name>AAREG_AdminAction_NoPersonalData</name>
+    </customLabels>
+    <customLabels>
+        <label>Stadfest</label>
+        <name>AAREG_AdminAction_Confirm</name>
+    </customLabels>
+    <customLabels>
+        <label>Avbryt</label>
+        <name>AAREG_AdminAction_Cancel</name>
+    </customLabels>
+    <customLabels>
+        <label>Vel ei førehandsdefinert grunngjeving. Fritekst blir ikkje lagra.</label>
+        <name>AAREG_AdminAction_ReasonHelp</name>
+    </customLabels>
+    <customLabels>
+        <label>Operativ oppfølging</label>
+        <name>AAREG_AdminAction_Reason_OperationalFollowUp</name>
+    </customLabels>
+    <customLabels>
+        <label>Teknisk feilretting</label>
+        <name>AAREG_AdminAction_Reason_TechnicalCorrection</name>
+    </customLabels>
+    <customLabels>
+        <label>Saksbehandlingsbehov</label>
+        <name>AAREG_AdminAction_Reason_CaseHandling</name>
+    </customLabels>
+    <customLabels>
+        <label>Prøv valde jobbar på nytt</label>
+        <name>AAREG_AdminAction_RetryJobs</name>
+    </customLabels>
+    <customLabels>
+        <label>Berre feila jobbar og jobbar til manuell vurdering blir sette tilbake i køa. Maks {0} om gongen.</label>
+        <name>AAREG_AdminAction_RetryJobsHelp</name>
+    </customLabels>
+    <customLabels>
+        <label>Saksbehandlar</label>
+        <name>AAREG_AdminAction_CaseHandler</name>
+    </customLabels>
+    <customLabels>
+        <label>Ingen</label>
+        <name>AAREG_AdminAction_NoCaseHandler</name>
+    </customLabels>
+    <customLabels>
+        <label>Byt saksbehandlar</label>
+        <name>AAREG_AdminAction_ChangeCaseHandler</name>
+    </customLabels>
+    <customLabels>
+        <label>Ny saksbehandlar</label>
+        <name>AAREG_AdminAction_NewCaseHandler</name>
+    </customLabels>
+    <customLabels>
+        <label>Berre saksbehandlaren blir endra. Status, e-post og oppgåve blir ikkje endra; bruk flyten for saksbehandlar på søknaden til det.</label>
+        <name>AAREG_AdminAction_CaseHandlerHelp</name>
+    </customLabels>
+    <customLabels>
+        <label>Vedtak</label>
+        <name>AAREG_AdminAction_Decisions</name>
+    </customLabels>
+    <customLabels>
+        <label>Frigje for arkivering</label>
+        <name>AAREG_AdminAction_ReleaseDecision</name>
+    </customLabels>
+    <customLabels>
+        <label>Frigjeve</label>
+        <name>AAREG_AdminAction_Released</name>
+    </customLabels>
+    <customLabels>
+        <label>Vedtaket blir arkivert i P360 som om det vart frigjeve frå vedtaksposten.</label>
+        <name>AAREG_AdminAction_ReleaseHelp</name>
+    </customLabels>
+    <customLabels>
+        <label>Avtalar under revisjon</label>
+        <name>AAREG_AdminAction_AgreementsUnderRevision</name>
+    </customLabels>
+    <customLabels>
+        <label>Avslutt revisjon</label>
+        <name>AAREG_AdminAction_EndRevision</name>
+    </customLabels>
+    <customLabels>
+        <label>Utfall</label>
+        <name>AAREG_AdminAction_RevisionOutcome</name>
+    </customLabels>
+    <customLabels>
+        <label>Vidareført</label>
+        <name>AAREG_AdminAction_RevisionContinued</name>
+    </customLabels>
+    <customLabels>
+        <label>Endra</label>
+        <name>AAREG_AdminAction_RevisionChanged</name>
+    </customLabels>
+    <customLabels>
+        <label>Grunngjevinga blir lagra som grunn for revisjonen. Sei opp avtalen på avtaleposten.</label>
+        <name>AAREG_AdminAction_RevisionHelp</name>
+    </customLabels>
+    <customLabels>
+        <label>{0} lukkast, {1} feila, {2} avvist.</label>
+        <name>AAREG_AdminAction_Summary</name>
+    </customLabels>
+    <customLabels>
+        <label>Årsaker: {0}</label>
+        <name>AAREG_AdminAction_FailureCodes</name>
+    </customLabels>
+    <customLabels>
+        <label>Handlinga vart ikkje utført: {0}</label>
+        <name>AAREG_AdminAction_Error</name>
+    </customLabels>
     <customTabs>
         <label><!-- Errors --></label>
         <name>EmailQueueErrors</name>

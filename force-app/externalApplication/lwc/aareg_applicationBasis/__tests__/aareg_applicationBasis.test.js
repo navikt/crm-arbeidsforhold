@@ -1,5 +1,8 @@
 import { createElement } from 'lwc';
 import Aareg_applicationBasis from 'c/aareg_applicationBasis';
+import { getObjectInfo, getPicklistValuesByRecordType } from 'lightning/uiObjectInfoApi';
+
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('c-aareg-application-basis', () => {
     afterEach(() => {
@@ -23,8 +26,6 @@ describe('c-aareg-application-basis', () => {
         };
         element.readOnly = true;
         element.organizationType = 'Municipality';
-        element.legalBasisOptions = [];
-        element.purposeData = { values: [], controllerValues: {} };
 
         document.body.appendChild(element);
 
@@ -33,5 +34,42 @@ describe('c-aareg-application-basis', () => {
 
         expect(apiCheckbox.disabled).toBe(true);
         expect(onlineCheckbox.disabled).toBe(true);
+    });
+
+    it('renders picklist labels and values from Salesforce picklist metadata', async () => {
+        const element = createElement('c-aareg-application-basis', {
+            is: Aareg_applicationBasis
+        });
+
+        element.record = {
+            uuid: 'test-uuid',
+            LegalBasisMunicipality__c: 'legal-basis-value',
+            PurposeMunicipality__c: 'purpose-value'
+        };
+        element.organizationType = 'Municipality';
+        document.body.appendChild(element);
+
+        getObjectInfo.emit({ defaultRecordTypeId: '012000000000000AAA' });
+        await flushPromises();
+        getPicklistValuesByRecordType.emit({
+            picklistFieldValues: {
+                LegalBasisMunicipality__c: {
+                    values: [{ label: 'Legal basis label', value: 'legal-basis-value' }]
+                },
+                PurposeMunicipality__c: {
+                    controllerValues: { 'legal-basis-value': 0 },
+                    values: [{ label: 'Purpose label', value: 'purpose-value', validFor: [0] }]
+                }
+            }
+        });
+        await flushPromises();
+
+        const legalBasis = element.shadowRoot.querySelector('[data-id="legal-basis"]');
+        const purpose = element.shadowRoot.querySelector('[data-id="purpose"]');
+
+        expect(legalBasis.options[0].value).toBe('legal-basis-value');
+        expect(legalBasis.options[0].textContent).toBe('Legal basis label');
+        expect(purpose.options[0].value).toBe('purpose-value');
+        expect(purpose.options[0].textContent).toBe('Purpose label');
     });
 });
