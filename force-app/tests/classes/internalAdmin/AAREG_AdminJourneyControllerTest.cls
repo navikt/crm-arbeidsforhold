@@ -558,7 +558,7 @@ private with sharing class AAREG_AdminJourneyControllerTest {
         insertJourneySms(dialogueId, ownerId);
 
         UserRecordAccess dialogueAccess = [
-            SELECT HasReadAccess
+            SELECT RecordId, HasReadAccess
             FROM UserRecordAccess
             WHERE UserId = :reader.Id AND RecordId = :dialogueId
             WITH SYSTEM_MODE
