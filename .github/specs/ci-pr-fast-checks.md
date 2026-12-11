@@ -40,12 +40,17 @@ GitHub Actions runner summary.
   or add Apex execution to the fast-check job.
 - **FAST-5:** Run the regression test and the wider Node contract suite in CI
   on the supported runners that execute `npm run test:node`.
+- **FAST-6:** Publish a readable job summary for setup, classification, Node
+  contracts, dependency-report Jest, LWC Jest, and Prettier. Use actual test
+  counts and distinguish failed, skipped, and unnecessary checks.
+- **FAST-7:** Publish the summary even when a check fails; do not mask the
+  original failure or show unavailable test results as successful.
 
 ## Scope
 
-The immediate fix is limited to the test harness and its regression test.
-Changes to CI job composition, Jest coverage policy, Salesforce validation,
-or branch protection are out of scope.
+The immediate fix covers isolated workflow simulations and reporting for the PR
+fast-check job. Changes to Jest coverage policy, Salesforce validation, or
+branch protection are out of scope.
 
 ## Verification
 
@@ -56,7 +61,5 @@ or branch protection are out of scope.
 
 ## Status
 
-The summary-isolation regression is implemented on the current working branch.
-The red run reproduced the leak and the focused green run confirmed the
-runner-summary file stays unchanged. Full Node validation remains part of the
-current task.
+Summary isolation and real fast-check reporting are implemented in the PR.
+Validation includes both regression tests and the broader Node and Jest suites.

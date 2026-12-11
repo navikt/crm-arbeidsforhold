@@ -165,6 +165,20 @@ test('offline CI runs cross-platform for script changes while every PR runs the 
     assert.match(readWorkflow('pull_request-lwc-validation.yml'), /run: npm run test:node/);
 });
 
+test('fast checks always report real outcomes and preserve test failure exits', () => {
+    const source = readWorkflow('pull_request-lwc-validation.yml');
+    assert.match(source, /id: node-tests[\s\S]*?shell: bash[\s\S]*?npm run test:node.*tee/);
+    assert.match(source, /id: dependency-tests[\s\S]*?npm run test:dependency-report -- --json --outputFile=/);
+    assert.match(source, /id: lwc-tests[\s\S]*?npm run test:unit -- -- --json --outputFile=/);
+    assert.match(source, /id: formatting/);
+    assert.match(source, /name: Summarize fast checks\n\s+if: always\(\)/);
+    for (const id of ['node-tests', 'dependency-tests', 'lwc-tests', 'formatting']) {
+        assert.ok(source.includes(`steps.${id}.outcome`), id);
+    }
+    assert.match(source, /node scripts\/ci-fast-check-summary\.cjs/);
+    assert.doesNotMatch(source, /continue-on-error/);
+});
+
 const workflowNames = () => fs.readdirSync(directory).filter((name) => name.endsWith('.yml'));
 const runnerJobs = (source) => {
     const jobs = source.slice(source.indexOf('\njobs:\n') + '\njobs:\n'.length);

@@ -20,6 +20,7 @@ jobs:
             contents: read
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              id: checkout
               with:
                   fetch-depth: 0
                   persist-credentials: false
@@ -39,24 +40,53 @@ jobs:
                     node "$RUNNER_TEMP/ci-changes.cjs" "$BASE_SHA" "$HEAD_SHA"
                   fi
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+              id: node-setup
               with:
                   node-version: '22'
                   cache: 'npm'
-            - run: npm ci
-            - run: npm run test:node
+            - name: Install dependencies
+              id: install
+              run: npm ci
+            - name: Node contract tests
+              id: node-tests
+              shell: bash
+              run: npm run test:node 2>&1 | tee "$RUNNER_TEMP/ci-node-tests.log"
             - name: Dependency report tests
+              id: dependency-tests
               if: steps.changes.outputs.dependency_report != 'false'
-              run: npm run test:dependency-report
+              run: npm run test:dependency-report -- --json --outputFile="$RUNNER_TEMP/ci-dependency-jest.json"
             - name: LWC Jest tests
+              id: lwc-tests
               if: steps.changes.outputs.lwc == 'true'
-              run: npm run test:unit
+              run: npm run test:unit -- -- --json --outputFile="$RUNNER_TEMP/ci-lwc-jest.json"
             - name: Report unnecessary LWC tests
               if: steps.changes.outputs.lwc == 'false'
               run: echo "No package or LWC test configuration changes; LWC tests are not required."
             - name: Prettier check changed files (newline-aware)
+              id: formatting
               env:
                   BASE_REF: ${{ github.base_ref }}
               run: |
                   git diff --name-only --diff-filter=ACMR -z "origin/${BASE_REF}...HEAD" -- \
                     '*.cls' '*.cmp' '*.component' '*.css' '*.html' '*.js' '*.json' '*.md' '*.page' '*.trigger' '*.xml' '*.yaml' '*.yml' \
                     | xargs -0 -r node scripts/prettier-staged.cjs --check
+            - name: Summarize fast checks
+              if: always()
+              env:
+                  CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+                  CHANGES_OUTCOME: ${{ steps.changes.outcome }}
+                  NODE_SETUP_OUTCOME: ${{ steps.node-setup.outcome }}
+                  INSTALL_OUTCOME: ${{ steps.install.outcome }}
+                  NODE_OUTCOME: ${{ steps.node-tests.outcome }}
+                  DEPENDENCY_OUTCOME: ${{ steps.dependency-tests.outcome }}
+                  DEPENDENCY_REQUIRED: ${{ steps.changes.outputs.dependency_report }}
+                  LWC_OUTCOME: ${{ steps.lwc-tests.outcome }}
+                  LWC_REQUIRED: ${{ steps.changes.outputs.lwc }}
+                  FORMAT_OUTCOME: ${{ steps.formatting.outcome }}
+              run: |
+                  if [ -f scripts/ci-fast-check-summary.cjs ]; then
+                    node scripts/ci-fast-check-summary.cjs
+                  else
+                    printf '## PR fast checks\n\nSummary unavailable because the repository could not be checked out. See the job log.\n' >> "$GITHUB_STEP_SUMMARY"
+                    exit 1
+                  fi
