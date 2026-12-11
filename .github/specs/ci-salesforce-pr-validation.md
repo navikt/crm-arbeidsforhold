@@ -32,8 +32,9 @@ status-check names.
 
 - **SFPR-1:** Unsupported PRs and draft PRs cannot reach Salesforce secrets or
   org-authentication steps.
-- **SFPR-2:** Change classification uses trusted base-commit code and fails
-  closed if the classifier is missing or fails.
+- **SFPR-2:** Change classification uses trusted base-commit code. If the
+  classifier is absent, run full validation; if classification fails, fail
+  the validation gate.
 - **SFPR-3:** No-Salesforce-change PRs pass required gates without org
   creation; Salesforce changes on supported PRs require successful validation.
 - **SFPR-4:** Preserve the externally required gate names and the 85% aggregate

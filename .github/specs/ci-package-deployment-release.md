@@ -33,8 +33,10 @@ to an externally owned reusable workflow.
 ## Requirements
 
 - **REL-1:** Keep package creation, package promotion, GitHub release creation,
-  and deployment as distinct operations with explicit manual triggers and
-  protected production approval.
+  and deployment as distinct operations. Preserve automatic package creation
+  for relevant pushes to `main` and its manual trigger. Preserve manual
+  promotion and deployment triggers, release creation following promotion,
+  and protected production approval.
 - **REL-2:** Keep production deployment restricted to `main`; preserve the
   non-cancelling serialized production queue.
 - **REL-3:** UAT installation remains independent of production promotion and
