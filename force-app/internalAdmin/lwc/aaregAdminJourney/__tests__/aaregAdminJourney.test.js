@@ -258,6 +258,33 @@ describe('c-aareg-admin-journey', () => {
         expect(element.shadowRoot.querySelector('lightning-button[data-source="Task"]')).toBeNull();
     });
 
+    it('shows SMS as a case-handling event with its own source label', async () => {
+        getAccessRequestJourney.mockResolvedValue({
+            accessRequestId: 'a0R1',
+            accessRequestName: 'AAREG-0001',
+            entries: [
+                {
+                    timestamp: '2026-11-03T10:00:00Z',
+                    source: 'SMS__c',
+                    title: 'SMS',
+                    detail: 'Status: Sent, type: Security Alert',
+                    recordId: 'a0S1'
+                }
+            ],
+            missingSteps: [],
+            hiddenCount: 0,
+            notes: [],
+            continuations: []
+        });
+        const element = mount('a0R1', 'Access_Request__c');
+        await flush();
+
+        const [item] = element.shadowRoot.querySelectorAll('li[data-source="SMS__c"]');
+        expect(item.dataset.phase).toBe('CASE_HANDLING');
+        const badges = [...item.querySelectorAll('.slds-badge')].map((badge) => badge.textContent);
+        expect(badges).toContain('SMS');
+    });
+
     it('filters agreement-linked files under the agreement phase', async () => {
         getAccessRequestJourney.mockResolvedValue({
             accessRequestId: 'a0R1',
@@ -287,7 +314,7 @@ describe('c-aareg-admin-journey', () => {
         expect(items[0].dataset.phase).toBe('AGREEMENT');
     });
 
-    it('deduplicates a file found on a later page and keeps its more specific phase', async () => {
+    it('deduplicates a file on a later page using the more specific link phase and time', async () => {
         getAccessRequestJourney.mockResolvedValue({
             accessRequestId: 'a0R1',
             accessRequestName: 'AAREG-0001',
@@ -313,7 +340,7 @@ describe('c-aareg-admin-journey', () => {
         getMoreAccessRequestJourneyEvents.mockResolvedValue({
             entries: [
                 {
-                    timestamp: '2026-11-04T10:00:00Z',
+                    timestamp: '2026-11-05T10:00:00Z',
                     source: 'ContentDocument',
                     phase: 'AGREEMENT',
                     recordId: '0691',
@@ -336,6 +363,7 @@ describe('c-aareg-admin-journey', () => {
         const files = element.shadowRoot.querySelectorAll('li[data-source="ContentDocument"]');
         expect(files).toHaveLength(1);
         expect(files[0].dataset.phase).toBe('AGREEMENT');
+        expect(files[0].querySelector('lightning-formatted-date-time').value).toBe('2026-11-05T10:00:00Z');
     });
 
     it.each(['success', 'error'])('ignores an older %s after switching a late record context', async (outcome) => {
