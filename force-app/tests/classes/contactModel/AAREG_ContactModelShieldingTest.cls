@@ -132,6 +132,22 @@ private class AAREG_ContactModelShieldingTest {
      */
     @IsTest
     static void directLinksDisappearWhenPersonBecomesShielded() {
+        User reader = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
+            'Reader',
+            'AAREG_Arbeidsforhold_Saksbehandling'
+        );
+        List<PermissionSetAssignment> assignments = new List<PermissionSetAssignment>();
+        for (PermissionSet permissionSet : [
+            SELECT Id
+            FROM PermissionSet
+            WHERE Name IN ('AAREG_ContactModel_Admin', 'AAREG_Arbeidsforhold_Support')
+        ]) {
+            assignments.add(new PermissionSetAssignment(AssigneeId = reader.Id, PermissionSetId = permissionSet.Id));
+        }
+        System.Assert.areEqual(2, assignments.size(), 'Both permission sets must exist');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system assignments;
+        }
         User submitter = portalUser('Shielded');
         Application__c application = AAREG_ContactModelTestDataFactory.createSubmittedApplication(
             submitter,
@@ -140,13 +156,17 @@ private class AAREG_ContactModelShieldingTest {
         );
         AAREG_ContactModelService.recordSubmissions(new Map<Id, Id>{ application.Id => submitter.Id });
         Contact contact = AAREG_ContactModelService.findContactForUser(submitter.Id);
-        update as system new Application__c(Id = application.Id, Contact__c = contact.Id);
-        Inquiry__c inquiry = new Inquiry__c(ContactId__c = contact.Id, Subject__c = 'Synthetic inquiry');
+        update as system new Contact(Id = contact.Id, OwnerId = reader.Id);
+        update as system new Application__c(Id = application.Id, Contact__c = contact.Id, OwnerId = reader.Id);
+        Inquiry__c inquiry = new Inquiry__c(
+            ContactId__c = contact.Id,
+            Subject__c = 'Synthetic inquiry',
+            OwnerId = reader.Id
+        );
         insert as system inquiry;
-        AAREG_ContactModelTestDataFactory.assignToCurrentUser('AAREG_ContactModel_Admin');
 
-        System.runAs(new User(Id = UserInfo.getUserId())) {
-            System.Test.startTest();
+        System.Test.startTest();
+        System.runAs(reader) {
             String visiblePanel = JSON.serialize(AAREG_ContactModelPanelController.getPanel(contact.Id));
             System.Assert.isTrue(
                 visiblePanel.contains(String.valueOf(application.Id)),
@@ -156,17 +176,19 @@ private class AAREG_ContactModelShieldingTest {
                 visiblePanel.contains(String.valueOf(inquiry.Id)),
                 'The direct inquiry is visible first'
             );
-            AAREG_ContactModelTestDataFactory.shieldPerson(submitter);
+        }
+        AAREG_ContactModelTestDataFactory.shieldPerson(submitter);
+        System.runAs(reader) {
             AAREG_ContactModelPanelController.Panel shieldedPanel = AAREG_ContactModelPanelController.getPanel(
                 contact.Id
             );
             AAREG_ContactModelPanelController.Panel limitedPanel = AAREG_ContactModelPanelController.getDirectContactLinks(
                 contact.Id
             );
-            System.Test.stopTest();
             System.Assert.isTrue(shieldedPanel.sections.isEmpty(), 'No direct links remain in the shielded panel');
             System.Assert.isTrue(limitedPanel.sections.isEmpty(), 'No direct links remain in the limited view');
         }
+        System.Test.stopTest();
     }
 
     @IsTest

@@ -55,17 +55,17 @@ private class AAREG_ContactModelPanelControllerTest {
      */
     @IsTest
     static void contactShowsOnlyDirectlyLinkedApplications() {
-        Contact contact = new Contact(LastName = 'Synthetic Contact');
+        User reader = createPilotCaseHandler();
+        Contact contact = new Contact(LastName = 'Synthetic Contact', OwnerId = reader.Id);
         insert as system contact;
-        Contact otherContact = new Contact(LastName = 'Other Contact');
+        Contact otherContact = new Contact(LastName = 'Other Contact', OwnerId = reader.Id);
         insert as system otherContact;
-        Application__c linked = new Application__c(Contact__c = contact.Id);
+        Application__c linked = new Application__c(Contact__c = contact.Id, OwnerId = reader.Id);
         insert as system linked;
-        insert as system new Application__c(Contact__c = otherContact.Id);
-        AAREG_ContactModelTestDataFactory.assignToCurrentUser('AAREG_ContactModel_Admin');
+        insert as system new Application__c(Contact__c = otherContact.Id, OwnerId = reader.Id);
 
         AAREG_ContactModelPanelController.Panel panel;
-        System.runAs(new User(Id = UserInfo.getUserId())) {
+        System.runAs(reader) {
             System.Test.startTest();
             panel = AAREG_ContactModelPanelController.getPanel(contact.Id);
             System.Test.stopTest();
@@ -82,17 +82,26 @@ private class AAREG_ContactModelPanelControllerTest {
      */
     @IsTest
     static void contactShowsOnlyDirectlyLinkedInquiries() {
-        Contact contact = new Contact(LastName = 'Synthetic Contact');
+        User reader = createPilotCaseHandler();
+        assignPermissionSet(reader, 'AAREG_Arbeidsforhold_Support');
+        Contact contact = new Contact(LastName = 'Synthetic Contact', OwnerId = reader.Id);
         insert as system contact;
-        Contact otherContact = new Contact(LastName = 'Other Contact');
+        Contact otherContact = new Contact(LastName = 'Other Contact', OwnerId = reader.Id);
         insert as system otherContact;
-        Inquiry__c linked = new Inquiry__c(ContactId__c = contact.Id, Subject__c = 'Synthetic inquiry');
+        Inquiry__c linked = new Inquiry__c(
+            ContactId__c = contact.Id,
+            Subject__c = 'Synthetic inquiry',
+            OwnerId = reader.Id
+        );
         insert as system linked;
-        insert as system new Inquiry__c(ContactId__c = otherContact.Id, Subject__c = 'Other inquiry');
-        AAREG_ContactModelTestDataFactory.assignToCurrentUser('AAREG_ContactModel_Admin');
+        insert as system new Inquiry__c(
+            ContactId__c = otherContact.Id,
+            Subject__c = 'Other inquiry',
+            OwnerId = reader.Id
+        );
 
         AAREG_ContactModelPanelController.Panel panel;
-        System.runAs(new User(Id = UserInfo.getUserId())) {
+        System.runAs(reader) {
             System.Test.startTest();
             panel = AAREG_ContactModelPanelController.getPanel(contact.Id);
             System.Test.stopTest();
@@ -230,11 +239,15 @@ private class AAREG_ContactModelPanelControllerTest {
             'Saksbehandler',
             'AAREG_Arbeidsforhold_Saksbehandling'
         );
-        PermissionSet pilot = [SELECT Id FROM PermissionSet WHERE Name = 'AAREG_ContactModel_Pilot' LIMIT 1];
-        System.runAs(new User(Id = UserInfo.getUserId())) {
-            insert as system new PermissionSetAssignment(AssigneeId = caseHandler.Id, PermissionSetId = pilot.Id);
-        }
+        assignPermissionSet(caseHandler, 'AAREG_ContactModel_Pilot');
         return caseHandler;
+    }
+
+    private static void assignPermissionSet(User user, String permissionSetName) {
+        PermissionSet permissionSet = [SELECT Id FROM PermissionSet WHERE Name = :permissionSetName LIMIT 1];
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system new PermissionSetAssignment(AssigneeId = user.Id, PermissionSetId = permissionSet.Id);
+        }
     }
 
     private static AAREG_ContactModelPanelController.Section section(
