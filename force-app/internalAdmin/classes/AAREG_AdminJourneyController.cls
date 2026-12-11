@@ -2,10 +2,10 @@
  * Application journey for the Arbeidsforhold Admin app.
  *
  * Combines the application, tracked field changes, decisions, agreements, files, P360 jobs,
- * logs, email and threads into one chronological timeline. Displayed records and values are read
- * in user mode with sharing. A dedicated with-sharing counter uses aggregate system mode to count
- * only rows visible through record sharing; it returns counts rather than record data. Payloads
- * are never read.
+ * logs, email, threads and SMS sent through those threads into one chronological timeline. Displayed
+ * records and values are read in user mode with sharing. A dedicated with-sharing counter uses aggregate
+ * system mode to count only rows visible through record sharing; it returns counts rather than record
+ * data. Payloads, message text and recipients are never read.
  *
  * @author Kenneth Sørensen
  * @since 2026-11
@@ -336,11 +336,13 @@ public with sharing class AAREG_AdminJourneyController {
         addRequestTasks(journey, relatedIds, pageRequest);
         addRequestEmails(journey, relatedIds, pageRequest);
         addRequestThreads(journey, relatedIds, pageRequest);
+        addRequestSms(journey, relatedIds, pageRequest);
         addRequestLogs(journey, relatedIds, pageRequest);
 
         if (pageRequest.source == null) {
-            journey.notes.add('SMS blir knytt til henvendingar, ikkje til søknader, og er derfor ikkje med her.');
+            journey.notes.add(System.Label.AAREG_AdminJourney_SmsThroughDialogueOnly);
             journey.notes.add('Val av vedlegg for innsending er ikkje lagra som historikk i Salesforce.');
+            journey.notes.add(System.Label.AAREG_AdminJourney_OrganizationChangeNotRecorded);
         }
         journey.entries.sort();
         return journey;
@@ -373,6 +375,7 @@ public with sharing class AAREG_AdminJourneyController {
         'Task',
         'EmailMessage',
         'Thread__c',
+        'SMS__c',
         'Application_Log__c',
         'Access_Request__History',
         'Application__History',
@@ -871,15 +874,15 @@ public with sharing class AAREG_AdminJourneyController {
         List<ContentDocumentLink> links;
         try {
             links = [
-                SELECT Id, ContentDocumentId, LinkedEntityId, ContentDocument.CreatedDate
+                SELECT Id, ContentDocumentId, LinkedEntityId, SystemModstamp
                 FROM ContentDocumentLink
                 WHERE
                     LinkedEntityId IN :relatedIds
-                    AND (ContentDocument.CreatedDate > :pageRequest.afterTimestamp
-                    OR (ContentDocument.CreatedDate = :pageRequest.afterTimestamp
+                    AND (SystemModstamp > :pageRequest.afterTimestamp
+                    OR (SystemModstamp = :pageRequest.afterTimestamp
                     AND Id > :pageRequest.afterRecordId))
                 WITH USER_MODE
-                ORDER BY ContentDocument.CreatedDate, Id
+                ORDER BY SystemModstamp, Id
                 LIMIT :QUERY_LIMIT
             ];
         } catch (QueryException error) {
@@ -888,13 +891,24 @@ public with sharing class AAREG_AdminJourneyController {
             return;
         }
         limitVisibleRecords(journey, 'ContentDocumentLink', scope, binds, links, 'ContentDocumentLink', pageRequest);
+        collectRequestFileEntries(journey, links, phaseById);
+    }
+
+    /** Allows a deterministic page test because Salesforce manages link timestamps. */
+    @TestVisible
+    private static void collectRequestFileEntries(
+        Journey journey,
+        List<ContentDocumentLink> links,
+        Map<Id, String> phaseById
+    ) {
         Map<Id, Entry> entriesByDocumentId = new Map<Id, Entry>();
         for (ContentDocumentLink link : links) {
             String phase = phaseById.get(link.LinkedEntityId);
             Entry existing = entriesByDocumentId.get(link.ContentDocumentId);
             if (existing == null) {
+                // A link is not edited after it is created, so SystemModstamp is the time the file was linked.
                 existing = new Entry(
-                    link.ContentDocument.CreatedDate,
+                    link.SystemModstamp,
                     'ContentDocument',
                     'Vedlegg lagt til',
                     null,
@@ -907,6 +921,7 @@ public with sharing class AAREG_AdminJourneyController {
             } else if (phaseRank(phase) > phaseRank(existing.phase)) {
                 existing.phase = phase;
                 existing.sourceRecordId = link.Id;
+                existing.timestamp = link.SystemModstamp;
             }
         }
     }
@@ -1056,6 +1071,51 @@ public with sharing class AAREG_AdminJourneyController {
         }
     }
 
+    // SMS are linked to applications only through a dialogue. Message text and recipient are never read.
+    private static void addRequestSms(Journey journey, Set<Id> relatedIds, PageRequest pageRequest) {
+        if (!shouldReadSource(pageRequest, 'SMS__c')) {
+            return;
+        }
+        if (!Schema.SObjectType.SMS__c.isAccessible()) {
+            journey.notes.add(System.Label.AAREG_AdminJourney_SmsHidden);
+            return;
+        }
+        if (!Schema.SObjectType.Thread__c.isAccessible()) {
+            journey.notes.add(System.Label.AAREG_AdminJourney_SmsUnreadable);
+            return;
+        }
+        List<SMS__c> messages;
+        try {
+            messages = [
+                SELECT Id, CreatedDate, Status__c, Type__c
+                FROM SMS__c
+                WHERE
+                    Thread__c IN (SELECT Id FROM Thread__c WHERE CRM_Related_Object__c IN :relatedIds)
+                    AND (CreatedDate > :pageRequest.afterTimestamp
+                    OR (CreatedDate = :pageRequest.afterTimestamp
+                    AND Id > :pageRequest.afterRecordId))
+                WITH USER_MODE
+                ORDER BY CreatedDate, Id
+                LIMIT :QUERY_LIMIT
+            ];
+        } catch (QueryException error) {
+            journey.notes.add(System.Label.AAREG_AdminJourney_SmsUnreadable);
+            return;
+        }
+        trimToSourcePage(journey, messages, 'SMS__c');
+        for (SMS__c message : messages) {
+            journey.entries.add(
+                new Entry(
+                    message.CreatedDate,
+                    'SMS__c',
+                    'SMS',
+                    'Status: ' + message.Status__c + ', type: ' + message.Type__c,
+                    message.Id
+                )
+            );
+        }
+    }
+
     private static void addRequestLogs(Journey journey, Set<Id> relatedIds, PageRequest pageRequest) {
         if (!shouldReadSource(pageRequest, 'Application_Log__c')) {
             return;
@@ -1189,6 +1249,12 @@ public with sharing class AAREG_AdminJourneyController {
         String source,
         PageRequest pageRequest
     ) {
+        if (!trimToSourcePage(journey, records, source) && pageRequest.source == null) {
+            addHiddenRecords(journey, objectName, whereClause, binds, records.size());
+        }
+    }
+
+    private static Boolean trimToSourcePage(Journey journey, List<SObject> records, String source) {
         if (records.size() > MAX_PER_SOURCE) {
             while (records.size() > MAX_PER_SOURCE) {
                 records.remove(records.size() - 1);
@@ -1197,16 +1263,14 @@ public with sharing class AAREG_AdminJourneyController {
             journey.continuations.add(
                 new SourceContinuation(source, sourceTimestamp(lastRecord, source), (Id) lastRecord.get('Id'))
             );
-            return;
+            return true;
         }
-        if (pageRequest.source == null) {
-            addHiddenRecords(journey, objectName, whereClause, binds, records.size());
-        }
+        return false;
     }
 
     private static Datetime sourceTimestamp(SObject record, String source) {
         if (source == 'ContentDocumentLink') {
-            return (Datetime) record.getSObject('ContentDocument').get('CreatedDate');
+            return (Datetime) record.get('SystemModstamp');
         }
         return (Datetime) record.get('CreatedDate');
     }
