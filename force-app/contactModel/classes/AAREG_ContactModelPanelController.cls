@@ -12,9 +12,6 @@
 public with sharing class AAREG_ContactModelPanelController {
     private static final Integer ROW_LIMIT = 200;
     private static final String HIDDEN = 'Skjult';
-    private static final String SHIELDED_NAME = 'Skjerma person';
-    private static final String SHIELDED_VALUE = 'Skjult (skjerma)';
-    private static final String SHIELDED_SUMMARY = 'Skjerma person. Kontaktmodellen viser ingen opplysningar om personen.';
 
     /**
      * Panel content.
@@ -115,11 +112,12 @@ public with sharing class AAREG_ContactModelPanelController {
     /**
      * Returns only direct application and inquiry links for a readable contact.
      *
-     * Shielded domain contacts have no sections. Queries respect the caller's sharing and field permissions.
+     * Shielded contacts return empty link sections without disclosing their shielding status.
+     * Queries respect the caller's sharing and field permissions.
      * Results are not client-cached; callers must reload to pick up later changes.
      *
      * @param contactId Contact Id.
-     * @return Direct links or a shielding summary.
+     * @return Direct links, or empty sections for a shielded contact.
      * @throws AuraHandledException When the contact is missing, invalid or not visible.
      */
     @AuraEnabled
@@ -132,46 +130,48 @@ public with sharing class AAREG_ContactModelPanelController {
             throw new AuraHandledException('Kontakten er ikkje tilgjengeleg.');
         }
         Panel panel = new Panel();
-        if (!AAREG_ContactModelShielding.shieldedContactIds(new Set<Id>{ contactId }).isEmpty()) {
-            panel.summary = SHIELDED_SUMMARY;
-            return panel;
-        }
-        panel.sections.add(directApplicationsSection(contactId));
-        panel.sections.add(directInquiriesSection(contactId));
+        Boolean includeLinks = AAREG_ContactModelShielding.shieldedContactIds(new Set<Id>{ contactId }).isEmpty();
+        panel.sections.add(directApplicationsSection(contactId, includeLinks));
+        panel.sections.add(directInquiriesSection(contactId, includeLinks));
         return panel;
     }
 
     private static Panel contactPanel(Id contactId) {
         Panel panel = new Panel();
         List<Contact> contacts = [SELECT Id, AAREG_Identity_Key__c FROM Contact WHERE Id = :contactId WITH USER_MODE];
-        if (!AAREG_ContactModelShielding.shieldedContactIds(new Set<Id>{ contactId }).isEmpty()) {
-            panel.summary = SHIELDED_SUMMARY;
-            return panel;
-        }
+        Boolean includeLinks = AAREG_ContactModelShielding.shieldedContactIds(new Set<Id>{ contactId }).isEmpty();
         Boolean isDomainContact = !contacts.isEmpty() && String.isNotBlank(contacts[0].AAREG_Identity_Key__c);
         panel.summary = isDomainContact
             ? 'Domenekontakt i Aa-registeret. Organisasjonar, adresser og roller står under.'
             : 'Dette er ikkje ein domenekontakt. Han kan vere ein eldre kontakt per e-postadresse.';
 
-        Section organizations = new Section('organizations', 'Organisasjonar (ACR)', 'Ingen organisasjonstilknytingar.')
+        Section organizations = new Section(
+                'organizations',
+                'Organisasjonar (ACR)',
+                'Ingen tilgjengelege organisasjonstilknytingar.'
+            )
             .link('accountUrl', 'Organisasjon', 'accountName')
             .text('organizationNumber', 'Org.nr.')
             .text('managed', 'Forvalta av kontaktmodellen')
             .text('verifiedAt', 'Sist kontrollert i Altinn');
-        for (AccountContactRelation relation : [
-            SELECT
-                AccountId,
-                Account.Name,
-                Account.INT_OrganizationNumber__c,
-                AAREG_Managed__c,
-                AAREG_Altinn_Verified_At__c,
-                IsDirect
-            FROM AccountContactRelation
-            WHERE ContactId = :contactId AND IsDirect = FALSE
-            WITH USER_MODE
-            ORDER BY Account.Name
-            LIMIT :ROW_LIMIT
-        ]) {
+        List<AccountContactRelation> relations = new List<AccountContactRelation>();
+        if (includeLinks) {
+            relations = [
+                SELECT
+                    AccountId,
+                    Account.Name,
+                    Account.INT_OrganizationNumber__c,
+                    AAREG_Managed__c,
+                    AAREG_Altinn_Verified_At__c,
+                    IsDirect
+                FROM AccountContactRelation
+                WHERE ContactId = :contactId AND IsDirect = FALSE
+                WITH USER_MODE
+                ORDER BY Account.Name
+                LIMIT :ROW_LIMIT
+            ];
+        }
+        for (AccountContactRelation relation : relations) {
             organizations.rows.add(
                 new Map<String, Object>{
                     'id' => relation.AccountId,
@@ -185,17 +185,21 @@ public with sharing class AAREG_ContactModelPanelController {
         }
         panel.sections.add(organizations);
         Set<Id> none = new Set<Id>();
-        panel.sections.add(contactPointSection(contactPointsFor(contactId, null), true, none));
-        panel.sections.add(
-            participationSection(participations('Contact__c', contactId, 'CreatedDate DESC'), true, none)
-        );
-        panel.sections.add(directApplicationsSection(contactId));
-        panel.sections.add(directInquiriesSection(contactId));
+        List<AAREG_Contact_Point__c> points = includeLinks
+            ? contactPointsFor(contactId, null)
+            : new List<AAREG_Contact_Point__c>();
+        panel.sections.add(contactPointSection(points, true, none));
+        List<RelatedContact__c> relatedContacts = includeLinks
+            ? participations('Contact__c', contactId, 'CreatedDate DESC')
+            : new List<RelatedContact__c>();
+        panel.sections.add(participationSection(relatedContacts, true, none));
+        panel.sections.add(directApplicationsSection(contactId, includeLinks));
+        panel.sections.add(directInquiriesSection(contactId, includeLinks));
         return panel;
     }
 
-    private static Section directApplicationsSection(Id contactId) {
-        Section applications = new Section('applications', 'Søknader', 'Ingen direkte kopla søknader.')
+    private static Section directApplicationsSection(Id contactId, Boolean includeLinks) {
+        Section applications = new Section('applications', 'Søknader', 'Ingen tilgjengelege direkte kopla søknader.')
             .link('applicationUrl', 'Søknad', 'applicationName');
         if (
             !Schema.SObjectType.Application__c.isAccessible() ||
@@ -203,6 +207,9 @@ public with sharing class AAREG_ContactModelPanelController {
             !Schema.SObjectType.Application__c.fields.Name.isAccessible()
         ) {
             applications.emptyText = 'Du har ikkje tilgang til søknadene.';
+            return applications;
+        }
+        if (!includeLinks) {
             return applications;
         }
         for (Application__c application : [
@@ -224,8 +231,12 @@ public with sharing class AAREG_ContactModelPanelController {
         return applications;
     }
 
-    private static Section directInquiriesSection(Id contactId) {
-        Section inquiries = new Section('inquiries', 'Førespurnader', 'Ingen direkte kopla førespurnader.')
+    private static Section directInquiriesSection(Id contactId, Boolean includeLinks) {
+        Section inquiries = new Section(
+                'inquiries',
+                'Førespurnader',
+                'Ingen tilgjengelege direkte kopla førespurnader.'
+            )
             .link('inquiryUrl', 'Førespurnad', 'inquiryName');
         if (
             !Schema.SObjectType.Inquiry__c.isAccessible() ||
@@ -233,6 +244,9 @@ public with sharing class AAREG_ContactModelPanelController {
             !Schema.SObjectType.Inquiry__c.fields.Name.isAccessible()
         ) {
             inquiries.emptyText = 'Du har ikkje tilgang til førespurnadene.';
+            return inquiries;
+        }
+        if (!includeLinks) {
             return inquiries;
         }
         for (Inquiry__c inquiry : [
@@ -259,7 +273,7 @@ public with sharing class AAREG_ContactModelPanelController {
         Section people = new Section(
                 'people',
                 'Personar med tilknyting (ACR)',
-                'Ingen personar er kopla til organisasjonen.'
+                'Ingen tilgjengelege personar er kopla til organisasjonen.'
             )
             .link('contactUrl', 'Person', 'contactName')
             .text('managed', 'Forvalta av kontaktmodellen')
@@ -282,18 +296,20 @@ public with sharing class AAREG_ContactModelPanelController {
         }
         Set<Id> shielded = AAREG_ContactModelShielding.shieldedContactIds(contactIds);
         for (AccountContactRelation relation : relations) {
-            Boolean isShielded = shielded.contains(relation.ContactId);
+            if (shielded.contains(relation.ContactId)) {
+                continue;
+            }
             people.rows.add(
                 new Map<String, Object>{
                     'id' => relation.ContactId,
-                    'contactUrl' => isShielded ? null : '/' + relation.ContactId,
-                    'contactName' => isShielded ? SHIELDED_NAME : relation.Contact.Name,
+                    'contactUrl' => '/' + relation.ContactId,
+                    'contactName' => relation.Contact.Name,
                     'managed' => relation.AAREG_Managed__c == true ? 'Ja' : 'Nei',
                     'verifiedAt' => relation.AAREG_Altinn_Verified_At__c?.format()
                 }
             );
         }
-        panel.summary = people.rows.size() + ' personar er kopla til organisasjonen.';
+        panel.summary = people.rows.size() + ' tilgjengelege personar er kopla til organisasjonen.';
         panel.sections.add(people);
         panel.sections.add(contactPointSection(points, false, shielded));
         return panel;
@@ -306,14 +322,26 @@ public with sharing class AAREG_ContactModelPanelController {
         Set<Id> contactIds = new Set<Id>();
         for (RelatedContact__c participation : participations) {
             if (participation.Contact__c != null) {
-                linked++;
                 contactIds.add(participation.Contact__c);
             }
         }
-        panel.summary = linked + ' av ' + participations.size() + ' deltakingar er kopla til ein domenekontakt.';
-        panel.sections.add(
-            participationSection(participations, false, AAREG_ContactModelShielding.shieldedContactIds(contactIds))
-        );
+        Set<Id> shielded = AAREG_ContactModelShielding.shieldedContactIds(contactIds);
+        List<RelatedContact__c> visibleParticipations = new List<RelatedContact__c>();
+        for (RelatedContact__c participation : participations) {
+            if (shielded.contains(participation.Contact__c)) {
+                continue;
+            }
+            visibleParticipations.add(participation);
+            if (participation.Contact__c != null) {
+                linked++;
+            }
+        }
+        panel.summary =
+            linked +
+            ' av ' +
+            visibleParticipations.size() +
+            ' tilgjengelege deltakingar er kopla til ein domenekontakt.';
+        panel.sections.add(participationSection(visibleParticipations, false, shielded));
         return panel;
     }
 
@@ -344,7 +372,7 @@ public with sharing class AAREG_ContactModelPanelController {
             'contactPoints',
             'Kontaktpunkt (adresser per kontekst)',
             Schema.SObjectType.AAREG_Contact_Point__c.isAccessible()
-                ? 'Ingen kontaktpunkt.'
+                ? 'Ingen tilgjengelege kontaktpunkt.'
                 : 'Du har ikkje tilgang til kontaktpunkt. Adresser blir viste for administratorar.'
         );
         section.link('pointUrl', 'Kontaktpunkt', 'pointName').text('context', 'Kontekst');
@@ -356,20 +384,22 @@ public with sharing class AAREG_ContactModelPanelController {
         section.text('email', 'E-post').text('phone', 'Telefon');
         Boolean readable = canReadAddresses();
         for (AAREG_Contact_Point__c point : points) {
-            Boolean isShielded = shielded.contains(point.Contact__c);
+            if (shielded.contains(point.Contact__c)) {
+                continue;
+            }
             section.rows.add(
                 new Map<String, Object>{
                     'id' => point.Id,
-                    'pointUrl' => isShielded ? null : '/' + point.Id,
+                    'pointUrl' => '/' + point.Id,
                     'pointName' => point.Name,
                     'context' => point.Context__c == AAREG_ContactModelService.CONTEXT_PRIVATE
                         ? 'Privat'
                         : 'Organisasjon',
                     'organizationName' => point.Organization__r?.Name,
-                    'contactUrl' => isShielded ? null : '/' + point.Contact__c,
-                    'contactName' => isShielded ? SHIELDED_NAME : point.Contact__r?.Name,
-                    'email' => isShielded ? SHIELDED_VALUE : readable ? point.Email__c : HIDDEN,
-                    'phone' => isShielded ? SHIELDED_VALUE : readable ? point.Phone__c : HIDDEN
+                    'contactUrl' => '/' + point.Contact__c,
+                    'contactName' => point.Contact__r?.Name,
+                    'email' => readable ? point.Email__c : HIDDEN,
+                    'phone' => readable ? point.Phone__c : HIDDEN
                 }
             );
         }
@@ -381,7 +411,7 @@ public with sharing class AAREG_ContactModelPanelController {
         Boolean byApplication,
         Set<Id> shielded
     ) {
-        Section section = new Section('participations', 'Roller på søknader', 'Ingen roller.');
+        Section section = new Section('participations', 'Roller på søknader', 'Ingen tilgjengelege roller.');
         if (byApplication) {
             section.link('applicationUrl', 'Søknad', 'applicationName').text('status', 'Status');
         } else {
@@ -389,21 +419,19 @@ public with sharing class AAREG_ContactModelPanelController {
         }
         section.text('role', 'Rolle').text('linked', 'Kontaktpunkt kopla');
         for (RelatedContact__c participation : participations) {
-            Boolean isShielded = shielded.contains(participation.Contact__c);
+            if (shielded.contains(participation.Contact__c)) {
+                continue;
+            }
             section.rows.add(
                 new Map<String, Object>{
                     'id' => participation.Id,
                     'applicationUrl' => '/' + participation.Application__c,
                     'applicationName' => participation.Application__r?.Name,
                     'status' => participation.Application__r?.Casehandler_Status__c,
-                    'contactUrl' => participation.Contact__c == null || isShielded
-                        ? null
-                        : '/' + participation.Contact__c,
-                    'contactName' => isShielded
-                        ? SHIELDED_NAME
-                        : participation.Contact__c == null
-                              ? participation.Name + ' (ikkje kopla)'
-                              : participation.Contact__r.Name,
+                    'contactUrl' => participation.Contact__c == null ? null : '/' + participation.Contact__c,
+                    'contactName' => participation.Contact__c == null
+                        ? participation.Name + ' (ikkje kopla)'
+                        : participation.Contact__r.Name,
                     'role' => participation.Role__c,
                     'linked' => !canReadContactPoints() ? HIDDEN : participation.Contact_Point__c == null ? 'Nei' : 'Ja'
                 }

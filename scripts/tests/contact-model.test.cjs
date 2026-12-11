@@ -236,17 +236,14 @@ test('the application app opens the tailored Account and Contact pages', () => {
     assert.match(app, /<tabs>standard-Contact<\/tabs>/);
     assert.match(app, /<tabs>Application__c<\/tabs>\s*<tabs>Access_Request__c<\/tabs>/);
     const overrides = [...app.matchAll(/<actionOverrides>([\s\S]*?)<\/actionOverrides>/g)].map((match) => match[1]);
-    for (const formFactor of ['Large', 'Small']) {
-        assert.ok(
-            overrides.some(
-                (override) =>
-                    override.includes('<actionName>View</actionName>') &&
-                    override.includes('<content>AAREG_Contact_Record_Page</content>') &&
-                    override.includes(`<formFactor>${formFactor}</formFactor>`) &&
-                    override.includes('<pageOrSobjectType>Contact</pageOrSobjectType>')
-            )
-        );
-    }
+    const contactOverrides = overrides.filter(
+        (override) =>
+            override.includes('<actionName>View</actionName>') &&
+            override.includes('<content>AAREG_Contact_Record_Page</content>') &&
+            override.includes('<pageOrSobjectType>Contact</pageOrSobjectType>')
+    );
+    assert.ok(contactOverrides.some((override) => override.includes('<formFactor>Large</formFactor>')));
+    assert.ok(!contactOverrides.some((override) => override.includes('<formFactor>Small</formFactor>')));
 });
 
 test('the Account page shows access requests without removing its protected contact model panel', () => {

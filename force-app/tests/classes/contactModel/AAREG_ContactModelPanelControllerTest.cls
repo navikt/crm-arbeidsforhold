@@ -43,7 +43,7 @@ private class AAREG_ContactModelPanelControllerTest {
 
         System.Assert.areEqual(1, section(accountPanel, 'people').rows.size(), 'One person at the organization');
         System.Assert.areEqual(
-            '1 av 1 deltakingar er kopla til ein domenekontakt.',
+            '1 av 1 tilgjengelege deltakingar er kopla til ein domenekontakt.',
             applicationPanel.summary,
             'Submitter is linked'
         );
