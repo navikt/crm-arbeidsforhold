@@ -8,6 +8,7 @@
     <permissionSets>AAREG_Admin_Letter_Edit</permissionSets>
     <permissionSets>AAREG_Admin_Operations</permissionSets>
     <permissionSets>AAREG_Admin_P360_File_Download</permissionSets>
+    <permissionSets>AAREG_Admin_P360_Migration</permissionSets>
     <permissionSets>AAREG_Admin_P360_Read</permissionSets>
     <permissionSets>AAREG_Admin_Role_Manage</permissionSets>
     <permissionSets>AAREG_Admin_Settings_Edit</permissionSets>

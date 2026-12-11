@@ -40,6 +40,10 @@
         <apexClass>AAREG_AdminActionController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>AAREG_AdminP360CenterController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customMetadataTypeAccesses>
         <enabled>true</enabled>
         <name>AAREG_Permission_Guide__mdt</name>
@@ -59,6 +63,10 @@
     <customMetadataTypeAccesses>
         <enabled>true</enabled>
         <name>AAREG_Cleanup_Verification__mdt</name>
+    </customMetadataTypeAccesses>
+    <customMetadataTypeAccesses>
+        <enabled>true</enabled>
+        <name>P360_Code_Table_Value__mdt</name>
     </customMetadataTypeAccesses>
     <description>Read-only access to the Arbeidsforhold Admin app. Grants no View All or Modify All; record visibility follows sharing.</description>
     <fieldPermissions>
@@ -248,6 +256,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>P360_Archive_Job__c.Is_Migration__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>P360_Archive_Job__c.Last_Error_Code__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -264,6 +277,16 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>P360_Archive_Job__c.Next_Attempt_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>P360_Archive_Job__c.Queued_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>P360_Archive_Job__c.Sequence_Key__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>

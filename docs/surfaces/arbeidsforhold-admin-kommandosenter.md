@@ -88,6 +88,20 @@ Detaljane står i [aareg-admin-access-model](../../.github/specs/aareg-admin-acc
 
 ## 6. Rekkjefølgje
 
+P360-senteret ligg under **Konfigurasjon** og er av som standard (`AAREG_Admin_P360_Center`). Når senteret er på,
+viser det brytarar, migreringsframdrift, feilkodar for stoppa kjeder, arkivjobbar og kodeverk. Jobblista viser dei
+100 nyaste jobbane for vald status. Ved meir enn 2 000 uferdige migreringsjobbar markerer sida at oversikta over
+kjedehovud er avgrensa.
+
+Full admin og Team Platforce kan teste den faktiske tilkoplinga med `AAREG_P360_Ping` og eksisterande tilgang til
+External Credential-prinsipalen. Testen brukar ikkje arkivtransportens mock-modus. Loggen inneheld berre resultat
+og eventuell HTTP-status; korkje credentials, svarinnhald eller fritekstfeil blir viste.
+
+Berre Full admin kan leggje migreringa i kø frå senteret. Handlinga krev `AAREG_Migration_Run`, ei aktiv tildeling
+av Full admin-gruppa og stadfesting av den faste migreringsgrensa. Ho brukar den eksisterande køyringa på tvers
+av deling utan å gi direkte opprettingsrett til arkivjobbar. Sjå [migreringsprosedyren](../integrations/p360/migrering.md).
+Retry, skip og frigjeving må koplast til dei endelege, auditerte handlingane frå AK7.
+
 ```mermaid
 flowchart LR
     AK1[AK1 Tilgangsmodell] --> AK2[AK2 Tilgangsstyring]

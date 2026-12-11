@@ -6,10 +6,19 @@
  * @group P360 Archive Job
  */
 public with sharing class P360_ArchiveJobWorker implements Queueable, Database.AllowsCallouts {
-    @TestVisible
-    private static final Integer MAX_ATTEMPTS = 5;
+    /** Attempts before a retryable failure goes to Manual Review; shown read-only in Arbeidsforhold Admin. */
+    public static final Integer MAX_ATTEMPTS = 5;
     @TestVisible
     private static final List<Integer> BACKOFF_MINUTES_SCHEDULE = new List<Integer>{ 1, 5, 15, 60, 360 };
+
+    /**
+     * Returns the retry delays for the read-only Arbeidsforhold Admin view.
+     *
+     * @return A copy of the delay schedule in minutes.
+     */
+    public static List<Integer> getBackoffMinutes() {
+        return BACKOFF_MINUTES_SCHEDULE.clone();
+    }
 
     private static final String APPLICATION_DOCUMENT_EVENT = 'ApplicationDocument';
     private static final String DECISION_DOCUMENT_EVENT = 'DecisionDocument';
