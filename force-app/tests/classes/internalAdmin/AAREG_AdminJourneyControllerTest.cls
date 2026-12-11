@@ -282,6 +282,444 @@ private with sharing class AAREG_AdminJourneyControllerTest {
     }
 
     /**
+     * A file uploaded earlier and linked to the application later is placed at the time it was linked.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void fileIsPlacedWhenItWasLinkedToTheApplication() {
+        enableAccessRequestJourney();
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        ContentVersion version = new ContentVersion(
+            Title = 'Synthetic earlier file',
+            PathOnClient = 'earlier-file.txt',
+            VersionData = Blob.valueOf('Synthetic test content')
+        );
+        insert as system version;
+        Id documentId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :version.Id WITH SYSTEM_MODE]
+        .ContentDocumentId;
+        System.Test.setCreatedDate(documentId, Datetime.now().addDays(-3));
+        insert as system new ContentDocumentLink(
+            LinkedEntityId = application.Id,
+            ContentDocumentId = documentId,
+            ShareType = 'I'
+        );
+        Datetime linkedAt = [
+            SELECT SystemModstamp
+            FROM ContentDocumentLink
+            WHERE LinkedEntityId = :application.Id AND ContentDocumentId = :documentId
+            WITH SYSTEM_MODE
+        ]
+        .SystemModstamp;
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        AAREG_AdminJourneyController.Entry fileEntry;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'ContentDocument' && entry.recordId == documentId) {
+                fileEntry = entry;
+            }
+        }
+        System.Assert.isNotNull(fileEntry, 'The linked file must be included');
+        System.Assert.areEqual(linkedAt, fileEntry.timestamp, 'The file event uses the time it was linked');
+    }
+
+    /**
+     * Both links on one page resolve to the timestamp and phase of the agreement link.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void agreementLinkSuppliesPhaseAndTimeForTheSameFileOnOnePage() {
+        Application__c application = insertApplication(null);
+        Agreement__c agreement = new Agreement__c(Application__c = application.Id, Status__c = 'Active');
+        insert as system agreement;
+        ContentVersion version = new ContentVersion(
+            Title = 'Synthetic file linked twice',
+            PathOnClient = 'linked-twice.txt',
+            VersionData = Blob.valueOf('Synthetic test content'),
+            FirstPublishLocationId = application.Id
+        );
+        insert as system version;
+        Id documentId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :version.Id WITH SYSTEM_MODE]
+        .ContentDocumentId;
+        ContentDocumentLink agreementLink = new ContentDocumentLink(
+            LinkedEntityId = agreement.Id,
+            ContentDocumentId = documentId,
+            ShareType = 'I'
+        );
+        insert as system agreementLink;
+        ContentDocumentLink applicationLink = [
+            SELECT Id
+            FROM ContentDocumentLink
+            WHERE LinkedEntityId = :application.Id AND ContentDocumentId = :documentId
+            WITH SYSTEM_MODE
+        ];
+        Datetime earlier = Datetime.newInstanceGmt(2026, 11, 4, 10, 0, 0);
+        Datetime later = earlier.addDays(1);
+        List<ContentDocumentLink> page = (List<ContentDocumentLink>) JSON.deserialize(
+            JSON.serialize(
+                new List<Map<String, Object>>{
+                    new Map<String, Object>{
+                        'Id' => applicationLink.Id,
+                        'ContentDocumentId' => documentId,
+                        'LinkedEntityId' => application.Id,
+                        'SystemModstamp' => earlier
+                    },
+                    new Map<String, Object>{
+                        'Id' => agreementLink.Id,
+                        'ContentDocumentId' => documentId,
+                        'LinkedEntityId' => agreement.Id,
+                        'SystemModstamp' => later
+                    }
+                }
+            ),
+            List<ContentDocumentLink>.class
+        );
+        AAREG_AdminJourneyController.Journey journey = new AAREG_AdminJourneyController.Journey();
+
+        AAREG_AdminJourneyController.collectRequestFileEntries(
+            journey,
+            page,
+            new Map<Id, String>{ application.Id => 'DRAFT', agreement.Id => 'AGREEMENT' }
+        );
+
+        System.Assert.areEqual(1, journey.entries.size());
+        System.Assert.areEqual('AGREEMENT', journey.entries[0].phase);
+        System.Assert.areEqual(later, journey.entries[0].timestamp);
+        System.Assert.areEqual(agreementLink.Id, journey.entries[0].sourceRecordId);
+    }
+
+    /**
+     * An SMS sent through a dialogue on the application appears without its content or recipient.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void smsSentThroughApplicationDialogueAppearsWithoutContent() {
+        enableAccessRequestJourney();
+        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser('AAREG_Admin_Viewer');
+        Application__c application = insertApplication(System.today());
+        Thread__c applicationThread = new Thread__c(CRM_Related_Object__c = application.Id);
+        Thread__c unrelatedThread = new Thread__c();
+        insert as system new List<Thread__c>{ applicationThread, unrelatedThread };
+        SMS__c applicationSms = new SMS__c(
+            Thread__c = applicationThread.Id,
+            Domain__c = 'AAREG',
+            Type__c = 'Security Alert',
+            Status__c = 'Sent',
+            Message__c = 'Synthetic message text'
+        );
+        SMS__c unrelatedSms = new SMS__c(
+            Thread__c = unrelatedThread.Id,
+            Domain__c = 'AAREG',
+            Type__c = 'Security Alert',
+            Status__c = 'Sent'
+        );
+        insert as system new List<SMS__c>{ applicationSms, unrelatedSms };
+
+        AAREG_AdminJourneyController.Journey journey;
+        System.runAs(admin) {
+            System.Test.startTest();
+            journey = AAREG_AdminJourneyController.getAccessRequestJourney(application.Access_Request__c);
+            System.Test.stopTest();
+        }
+
+        AAREG_AdminJourneyController.Entry smsEntry;
+        for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+            if (entry.source == 'SMS__c') {
+                System.Assert.areNotEqual(unrelatedSms.Id, entry.recordId, 'SMS on other dialogues are excluded');
+                smsEntry = entry;
+            }
+        }
+        System.Assert.isNotNull(smsEntry, 'SMS on the application dialogue must be included');
+        System.Assert.areEqual(applicationSms.Id, smsEntry.recordId, 'The entry links to the SMS record');
+        System.Assert.isFalse(
+            smsEntry.detail.contains('Synthetic message text'),
+            'SMS content is never shown in the timeline'
+        );
+        System.Assert.areEqual(
+            'Status: Sent, type: Security Alert',
+            smsEntry.detail,
+            'Only structured SMS values are shown'
+        );
+    }
+
+    /**
+     * Denied SMS and dialogue access only explains the missing source without revealing related message counts.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void smsDenialDoesNotRevealEntriesOrCounts() {
+        enableAccessRequestJourney();
+        User reader = P360_TestDataFactory.createMinimumAccessUser();
+        grantJourneySmsPermissions(reader, false, false, false);
+        Access_Request__c request = new Access_Request__c();
+        insert as system request;
+        Id ownerId = UserInfo.getUserId();
+        Id dialogueId = insertJourneyDialogue(request.Id, ownerId);
+        Integer hiddenBeforeSms = readHiddenCount(reader, request.Id);
+        insertJourneySms(dialogueId, ownerId);
+
+        System.runAs(reader) {
+            System.Assert.isFalse(Schema.SObjectType.SMS__c.isAccessible(), 'The reader must lack SMS object access');
+            System.Test.startTest();
+            AAREG_AdminJourneyController.Journey journey = AAREG_AdminJourneyController.getAccessRequestJourney(
+                request.Id
+            );
+            System.Test.stopTest();
+            System.Assert.isFalse(sources(journey).contains('SMS__c'));
+            System.Assert.isTrue(journey.notes.contains(System.Label.AAREG_AdminJourney_SmsHidden));
+            System.Assert.areEqual(hiddenBeforeSms, journey.hiddenCount, 'Unreadable messages are not counted');
+        }
+    }
+
+    /**
+     * A reader with just the SMS summary fields can read the event but cannot read its text or recipient.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void smsSummaryDoesNotRequireMessageOrRecipientAccess() {
+        enableAccessRequestJourney();
+        User reader = P360_TestDataFactory.createMinimumAccessUser();
+        grantJourneySmsPermissions(reader, true, true, true);
+        Access_Request__c request = new Access_Request__c();
+        insert as system request;
+        SMS__c message = insertJourneySms(insertJourneyDialogue(request.Id, reader.Id), reader.Id);
+        Datetime sentAt = [SELECT CreatedDate FROM SMS__c WHERE Id = :message.Id WITH SYSTEM_MODE].CreatedDate;
+
+        System.runAs(reader) {
+            System.Assert.isFalse(SMS__c.Message__c.getDescribe().isAccessible());
+            System.Assert.isFalse(SMS__c.Recipient__c.getDescribe().isAccessible());
+            System.Test.startTest();
+            AAREG_AdminJourneyController.Journey journey = AAREG_AdminJourneyController.getAccessRequestJourney(
+                request.Id
+            );
+            System.Test.stopTest();
+            List<AAREG_AdminJourneyController.Entry> smsEntries = new List<AAREG_AdminJourneyController.Entry>();
+            for (AAREG_AdminJourneyController.Entry entry : journey.entries) {
+                if (entry.source == 'SMS__c') {
+                    smsEntries.add(entry);
+                }
+            }
+            System.Assert.areEqual(1, smsEntries.size());
+            System.Assert.areEqual(message.Id, smsEntries[0].recordId);
+            System.Assert.areEqual(sentAt, smsEntries[0].timestamp);
+            System.Assert.areEqual('Status: Sent, type: Security Alert', smsEntries[0].detail);
+        }
+    }
+
+    private static void assertUnreadableSmsDoesNotRevealMessages(Boolean readThread, Boolean readStatus) {
+        enableAccessRequestJourney();
+        User reader = P360_TestDataFactory.createMinimumAccessUser();
+        grantJourneySmsPermissions(reader, true, readThread, readStatus);
+        Access_Request__c request = new Access_Request__c();
+        insert as system request;
+        Id dialogueId = insertJourneyDialogue(request.Id, reader.Id);
+        Integer hiddenBeforeSms = readHiddenCount(reader, request.Id);
+        insertJourneySms(dialogueId, reader.Id);
+
+        System.runAs(reader) {
+            System.Assert.isTrue(Schema.SObjectType.SMS__c.isAccessible());
+            System.Assert.areEqual(readThread, Schema.SObjectType.Thread__c.isAccessible());
+            System.Assert.areEqual(readStatus, SMS__c.Status__c.getDescribe().isAccessible());
+            System.Test.startTest();
+            AAREG_AdminJourneyController.Journey journey = AAREG_AdminJourneyController.getAccessRequestJourney(
+                request.Id
+            );
+            System.Test.stopTest();
+            System.Assert.isFalse(sources(journey).contains('SMS__c'));
+            System.Assert.isTrue(journey.notes.contains(System.Label.AAREG_AdminJourney_SmsUnreadable));
+            System.Assert.areEqual(
+                hiddenBeforeSms,
+                journey.hiddenCount,
+                'An unreadable SMS must not affect the count even if the dialogue itself is counted'
+            );
+        }
+    }
+
+    /**
+     * SMS linked to a thread hidden by record sharing contributes no journey entries or hidden-record count.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void smsOnUnsharedThreadDoesNotRevealEntriesOrCounts() {
+        enableAccessRequestJourney();
+        User reader = P360_TestDataFactory.createMinimumAccessUser();
+        grantJourneySmsPermissions(reader, true, true, true);
+        Access_Request__c request = new Access_Request__c();
+        insert as system request;
+        Id ownerId = UserInfo.getUserId();
+        Id dialogueId = insertJourneyDialogue(request.Id, ownerId);
+        Integer hiddenBeforeSms = readHiddenCount(reader, request.Id);
+        insertJourneySms(dialogueId, ownerId);
+
+        UserRecordAccess dialogueAccess = [
+            SELECT RecordId, HasReadAccess
+            FROM UserRecordAccess
+            WHERE UserId = :reader.Id AND RecordId = :dialogueId
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.Assert.isFalse(dialogueAccess.HasReadAccess, 'The fixture must hide the owning thread by sharing');
+
+        System.runAs(reader) {
+            System.Assert.isTrue(Schema.SObjectType.Thread__c.isAccessible(), 'The user can read thread objects');
+            System.Assert.isTrue(Schema.SObjectType.SMS__c.isAccessible(), 'The user can read SMS objects');
+            System.Test.startTest();
+            AAREG_AdminJourneyController.Journey journey = AAREG_AdminJourneyController.getAccessRequestJourney(
+                request.Id
+            );
+            System.Test.stopTest();
+            System.Assert.isFalse(sources(journey).contains('Thread__c'), 'A shared-away thread is not returned');
+            System.Assert.isFalse(sources(journey).contains('SMS__c'), 'SMS on the hidden thread is not returned');
+            System.Assert.areEqual(
+                hiddenBeforeSms,
+                journey.hiddenCount,
+                'Records hidden by sharing do not change the hidden-record count'
+            );
+        }
+    }
+
+    /**
+     * SMS object access alone does not reveal messages when their status cannot be read.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void unreadableSmsStatusDoesNotRevealMessages() {
+        assertUnreadableSmsDoesNotRevealMessages(true, false);
+    }
+
+    /**
+     * SMS summary access does not reveal messages when the dialogue object cannot be read.
+     * @since 2026-12-08
+     */
+    @IsTest
+    static void unreadableDialogueDoesNotRevealMessages() {
+        assertUnreadableSmsDoesNotRevealMessages(false, true);
+    }
+
+    private static Integer readHiddenCount(User reader, Id requestId) {
+        Integer hiddenCount;
+        System.runAs(reader) {
+            hiddenCount = AAREG_AdminJourneyController.getAccessRequestJourney(requestId).hiddenCount;
+        }
+        return hiddenCount;
+    }
+
+    private static Id insertJourneyDialogue(Id requestId, Id ownerId) {
+        Thread__c dialogue = new Thread__c(CRM_Related_Object__c = requestId);
+        System.runAs(new User(Id = ownerId)) {
+            insert as system dialogue;
+        }
+        return dialogue.Id;
+    }
+
+    private static SMS__c insertJourneySms(Id dialogueId, Id ownerId) {
+        SMS__c message = new SMS__c(
+            Thread__c = dialogueId,
+            Domain__c = 'AAREG',
+            Type__c = 'Security Alert',
+            Status__c = 'Sent',
+            Message__c = 'Synthetic message text'
+        );
+        System.runAs(new User(Id = ownerId)) {
+            insert as system message;
+        }
+        return message;
+    }
+
+    private static void grantJourneySmsPermissions(
+        User reader,
+        Boolean readSms,
+        Boolean readThread,
+        Boolean readStatus
+    ) {
+        User runningUser = new User(Id = UserInfo.getUserId());
+        PermissionSet viewer = [
+            SELECT Id
+            FROM PermissionSet
+            WHERE Name = 'AAREG_Admin_Viewer'
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        System.runAs(runningUser) {
+            insert as system new PermissionSetAssignment(AssigneeId = reader.Id, PermissionSetId = viewer.Id);
+            if (!readSms) {
+                return;
+            }
+            PermissionSet summary = new PermissionSet(
+                Name = 'AAREG_Test_Sms_Summary',
+                Label = 'AAREG Test SMS Summary'
+            );
+            insert as system summary;
+            List<ObjectPermissions> objects = new List<ObjectPermissions>{
+                new ObjectPermissions(ParentId = summary.Id, SobjectType = 'SMS__c', PermissionsRead = true)
+            };
+            List<FieldPermissions> fields = new List<FieldPermissions>{
+                new FieldPermissions(
+                    ParentId = summary.Id,
+                    SobjectType = 'SMS__c',
+                    Field = 'SMS__c.Type__c',
+                    PermissionsRead = true
+                )
+            };
+            if (readThread) {
+                objects.add(
+                    new ObjectPermissions(ParentId = summary.Id, SobjectType = 'Thread__c', PermissionsRead = true)
+                );
+                fields.add(
+                    new FieldPermissions(
+                        ParentId = summary.Id,
+                        SobjectType = 'Thread__c',
+                        Field = 'Thread__c.CRM_Related_Object__c',
+                        PermissionsRead = true
+                    )
+                );
+                fields.add(
+                    new FieldPermissions(
+                        ParentId = summary.Id,
+                        SobjectType = 'SMS__c',
+                        Field = 'SMS__c.Thread__c',
+                        PermissionsRead = true
+                    )
+                );
+            }
+            if (readStatus) {
+                fields.add(
+                    new FieldPermissions(
+                        ParentId = summary.Id,
+                        SobjectType = 'SMS__c',
+                        Field = 'SMS__c.Status__c',
+                        PermissionsRead = true
+                    )
+                );
+            }
+            insert as system objects;
+            List<FieldPermissions> permissionableFields = new List<FieldPermissions>();
+            for (FieldPermissions field : fields) {
+                String fieldApiName = field.Field.substringAfter('.');
+                if (
+                    Schema.getGlobalDescribe()
+                        .get(field.SobjectType)
+                        .getDescribe()
+                        .fields.getMap()
+                        .get(fieldApiName)
+                        .getDescribe()
+                        .isPermissionable()
+                ) {
+                    permissionableFields.add(field);
+                }
+            }
+            insert as system permissionableFields;
+            insert as system new PermissionSetAssignment(AssigneeId = reader.Id, PermissionSetId = summary.Id);
+        }
+    }
+
+    /**
      * An Admin Viewer can read the structured outcome used by the agreement history timeline.
      * @since 2026-12-08
      */

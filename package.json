@@ -28,14 +28,14 @@
         "e2e:contact-model": "playwright test --config e2e/contact-model/playwright.config.ts"
     },
     "devDependencies": {
-        "@playwright/test": "^1.65.1",
+        "@playwright/test": "^1.65.2",
         "@prettier/plugin-xml": "^3.4.2",
-        "@sa11y/jest": "^8.4.0",
-        "@salesforce/sfdx-lwc-jest": "^8.0.0",
+        "@sa11y/jest": "^8.4.1",
+        "@salesforce/sfdx-lwc-jest": "^8.0.2",
         "husky": "^9.1.7",
         "jest-canvas-mock": "^2.5.8",
-        "lint-staged": "^17.6.3",
-        "prettier": "^3.10.1",
+        "lint-staged": "^17.7.0",
+        "prettier": "^3.10.2",
         "prettier-plugin-apex": "^2.4.0"
     },
     "lint-staged": {

@@ -342,6 +342,38 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <value>Related events are shown for the {0} newest applications, decisions and agreements of each kind. Older ones are not included.</value>
     </labels>
     <labels>
+        <fullName>AAREG_AdminJourney_SmsThroughDialogueOnly</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>SMS are shown only through dialogues</shortDescription>
+        <value>SMS are shown when they are linked to a dialogue on the request, an application, a decision or an agreement. SMS linked only to inquiries are not included.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminJourney_OrganizationChangeNotRecorded</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Organisation change is not recorded</shortDescription>
+        <value>Organisation changes in the portal are not recorded as history in Salesforce.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminJourney_SmsHidden</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>SMS hidden without read access</shortDescription>
+        <value>SMS are hidden because you do not have read access.</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_AdminJourney_SmsUnreadable</fullName>
+        <categories>Arbeidsforhold Admin journey</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>SMS could not be read</shortDescription>
+        <value>SMS could not be read.</value>
+    </labels>
+    <labels>
         <fullName>AAREG_RequestOverview_Organisation</fullName>
         <language>en_US</language>
         <protected>false</protected>
