@@ -143,7 +143,8 @@ test('Salesforce validation calls the local workflow only for same-repository Sa
                 BASE_REF: 'main',
                 HEAD_REPOSITORY: 'example/repository',
                 REPOSITORY: 'example/repository',
-                ...values
+                ...values,
+                GITHUB_STEP_SUMMARY: ''
             }
         });
     if (process.platform !== 'win32') {
@@ -290,7 +291,8 @@ test(
                     LAST_SUCCESSFUL_SHA: previous,
                     GITHUB_OUTPUT: output,
                     GITHUB_REPOSITORY: 'example/repository',
-                    HEAD_SHA: head
+                    HEAD_SHA: head,
+                    GITHUB_STEP_SUMMARY: ''
                 }
             });
         };
@@ -761,12 +763,15 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
         const script = stepScript(jobSection(source, 'reuse'), 'Validate reusable org with tests and coverage');
         const freshScript = stepScript(jobSection(source, 'fresh'), 'Run repository Apex tests in fresh org');
         const freshBashAvailable = spawnSync('bash', ['-c', 'type mapfile >/dev/null 2>&1']).status === 0;
+        const runnerSummary = path.join(directory, 'runner-summary.md');
+        fs.writeFileSync(runnerSummary, 'existing runner summary\n');
         const env = {
             ...process.env,
             PATH: directory + path.delimiter + process.env.PATH,
             RUNNER_TEMP: directory,
             TRUSTED_ROOT: path.resolve(__dirname, '../..'),
-            TEST_TRACE: trace
+            TEST_TRACE: trace,
+            GITHUB_STEP_SUMMARY: runnerSummary
         };
         const run = (coverage = [{ name: 'Service', numLocations: 100, numLocationsNotCovered: 10 }], changed) => {
             fs.writeFileSync(trace, '');
@@ -777,6 +782,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
                 encoding: 'utf8',
                 env: {
                     ...env,
+                    GITHUB_STEP_SUMMARY: '',
                     TEST_RESPONSE: JSON.stringify({
                         result: { details: { runTestResult: { codeCoverage: coverage } } }
                     })
@@ -789,7 +795,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
             const result = spawnSync('bash', ['-c', freshScript], {
                 cwd: directory,
                 encoding: 'utf8',
-                env: { ...env, TEST_RESPONSE: '{}' }
+                env: { ...env, GITHUB_STEP_SUMMARY: '', TEST_RESPONSE: '{}' }
             });
             return { result, args: fs.readFileSync(trace, 'utf8').trim().split('\n') };
         };
@@ -801,6 +807,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
         assert.equal(selected.args[selected.args.indexOf('--test-level') + 1], 'RunSpecifiedTests');
         assert.deepEqual(namesFromArgs(selected.args), ['RepoAlphaTest', 'RepoBetaTest']);
         assert.ok(selected.args.includes('--dry-run'));
+        assert.equal(fs.readFileSync(runnerSummary, 'utf8'), 'existing runner summary\n');
         await context.test(
             'the new-org route receives the same repository classes',
             { skip: freshBashAvailable ? false : 'The Ubuntu workflow requires Bash 4 or newer.' },
@@ -917,6 +924,7 @@ test(
                 RUNNER_TEMP: directory,
                 TRUSTED_ROOT: trusted,
                 TEST_TRACE: trace,
+                GITHUB_STEP_SUMMARY: '',
                 TEST_RESPONSE: JSON.stringify({
                     status: 0,
                     result: {
@@ -1014,6 +1022,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
                     PATH: directory + path.delimiter + process.env.PATH,
                     RUNNER_TEMP: directory,
                     TRUSTED_ROOT: path.resolve(__dirname, '../..'),
+                    GITHUB_STEP_SUMMARY: '',
                     TEST_RESPONSE: JSON.stringify({ result: { details: diagnostic } })
                 }
             });
