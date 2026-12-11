@@ -21,7 +21,7 @@ Five permission set groups give role-based access to Arbeidsforhold Admin. No gr
 | `AAREG_Admin_Full` | Arbeidsforhold Admin – Full admin | Team Arbeidsforhold developers | Setup only |
 | `AAREG_Admin_Platforce` | Arbeidsforhold Admin – Team Platforce | Team Platforce | Setup only |
 
-`AAREG_Admin_Platforce` has the same component permission sets as `AAREG_Admin_Full`. It exists so audits can tell platform access from product access.
+`AAREG_Admin_Platforce` shares the Full admin components except `AAREG_Admin_P360_Migration`. It exists so audits can tell platform access from product access.
 
 ## Component permission sets
 
@@ -38,7 +38,8 @@ Each component has one responsibility. Actions are gated by custom permissions t
 | `AAREG_Admin_Letter_Edit` | Custom permissions `AAREG_Letter_Propose`, `AAREG_Letter_Approve` | | ✓ | ✓ | ✓ | ✓ |
 | `AAREG_Admin_Settings_Edit` | Custom permission `AAREG_Settings_Edit` | | | ✓ | ✓ | ✓ |
 | `AAREG_Admin_Role_Manage` | Custom permission `AAREG_Manage_Admin_Roles` | | | | ✓ | ✓ |
-| `AAREG_Admin_Full_Tools` | Custom permissions `AAREG_Migration_Run`, `AAREG_P360_Ping`; access to diagnostics | | | | ✓ | ✓ |
+| `AAREG_Admin_Full_Tools` | Custom permission `AAREG_P360_Ping`; access to diagnostics | | | | ✓ | ✓ |
+| `AAREG_Admin_P360_Migration` | Custom permission `AAREG_Migration_Run`; app start also requires an active Full admin group assignment | | | | ✓ | |
 
 Existing P360 runtime permission sets (`P360_Archive_Job_Processing`, `P360_RPC_Callout_Access` and so on) remain for the integration user and are not added to these groups.
 

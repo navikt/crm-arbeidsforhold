@@ -6,8 +6,8 @@
  * @group P360 Archive Job
  */
 public with sharing class P360_ArchiveJobScheduler implements Schedulable {
-    @TestVisible
-    private static final Integer DEFAULT_BATCH_SIZE = 10;
+    /** Jobs claimed per scheduler run; shown read-only in Arbeidsforhold Admin. */
+    public static final Integer DEFAULT_BATCH_SIZE = 10;
 
     /**
      * Claims eligible archive jobs and queues one worker for the claimed batch.
