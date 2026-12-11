@@ -174,6 +174,55 @@ private class AAREG_ContactModelPanelControllerTest {
     }
 
     /**
+     * The limited view rejects invalid or unreadable contacts even when a linked application is readable.
+     * @since 2026-12
+     */
+    @IsTest
+    static void limitedViewRejectsInvalidOrUnreadableContacts() {
+        User caseHandler = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
+            'Saksbehandler',
+            'AAREG_Arbeidsforhold_Saksbehandling'
+        );
+        Account wrongType = new Account(Name = 'Synthetic Account', OwnerId = caseHandler.Id);
+        insert as system wrongType;
+        Contact deletedContact = new Contact(LastName = 'Deleted Contact', OwnerId = caseHandler.Id);
+        insert as system deletedContact;
+        delete as system deletedContact;
+        Contact privateContact = new Contact(LastName = 'Private Contact');
+        insert as system privateContact;
+        Application__c visibleApplication = new Application__c(
+            Contact__c = privateContact.Id,
+            OwnerId = caseHandler.Id
+        );
+        insert as system visibleApplication;
+
+        System.runAs(caseHandler) {
+            System.Assert.isFalse(FeatureManagement.checkPermission('AAREG_ContactModelPilot'));
+            System.Assert.isFalse(FeatureManagement.checkPermission('AAREG_ContactModelMigrate'));
+            System.Assert.areEqual(
+                1,
+                [SELECT COUNT() FROM Application__c WHERE Id = :visibleApplication.Id WITH USER_MODE],
+                'The linked application is readable'
+            );
+            System.Assert.areEqual(
+                0,
+                [SELECT COUNT() FROM Contact WHERE Id = :privateContact.Id WITH USER_MODE],
+                'The contact is not readable'
+            );
+            System.Test.startTest();
+            for (Id contactId : new List<Id>{ null, wrongType.Id, deletedContact.Id, privateContact.Id }) {
+                try {
+                    AAREG_ContactModelPanelController.getDirectContactLinks(contactId);
+                    System.Assert.fail('Invalid or unreadable contacts must be rejected');
+                } catch (AuraHandledException expected) {
+                    System.Assert.isNotNull(expected);
+                }
+            }
+            System.Test.stopTest();
+        }
+    }
+
+    /**
      * The full panel rejects callers without pilot or migration permission.
      * @since 2026-12
      */
