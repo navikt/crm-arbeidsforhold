@@ -23,6 +23,26 @@ private class AAREG_ContactModelShieldingTest {
         return [SELECT Id FROM Account WHERE Name = 'Bedrift AS' LIMIT 1];
     }
 
+    private static User createContactModelReader() {
+        User reader = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
+            'Reader',
+            'AAREG_Arbeidsforhold_Saksbehandling'
+        );
+        List<PermissionSetAssignment> assignments = new List<PermissionSetAssignment>();
+        for (PermissionSet permissionSet : [
+            SELECT Id
+            FROM PermissionSet
+            WHERE Name IN ('AAREG_ContactModel_Admin', 'AAREG_Arbeidsforhold_Support')
+        ]) {
+            assignments.add(new PermissionSetAssignment(AssigneeId = reader.Id, PermissionSetId = permissionSet.Id));
+        }
+        System.Assert.areEqual(2, assignments.size(), 'Both permission sets must exist');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system assignments;
+        }
+        return reader;
+    }
+
     @IsTest
     static void confidentialAddressAndNavEmployeesAreShielded() {
         User open = portalUser('Open');
@@ -92,6 +112,7 @@ private class AAREG_ContactModelShieldingTest {
 
     @IsTest
     static void panelMasksPersonsShieldedAfterTheirDataWasCreated() {
+        User reader = createContactModelReader();
         User shielded = portalUser('Shielded');
         Account organization = organization();
         Application__c application = AAREG_ContactModelTestDataFactory.createSubmittedApplication(
@@ -101,13 +122,35 @@ private class AAREG_ContactModelShieldingTest {
         );
         AAREG_ContactModelService.recordSubmissions(new Map<Id, Id>{ application.Id => shielded.Id });
         Contact contact = AAREG_ContactModelService.findContactForUser(shielded.Id);
+        update as system new Account(Id = organization.Id, OwnerId = reader.Id);
+        update as system new Contact(Id = contact.Id, OwnerId = reader.Id);
+        update as system new Application__c(Id = application.Id, OwnerId = reader.Id);
+        List<AAREG_Contact_Point__c> points = [
+            SELECT Id
+            FROM AAREG_Contact_Point__c
+            WHERE Contact__c = :contact.Id
+            WITH SYSTEM_MODE
+        ];
+        for (AAREG_Contact_Point__c point : points) {
+            point.OwnerId = reader.Id;
+        }
+        update as system points;
+        List<RelatedContact__c> participations = [
+            SELECT Id
+            FROM RelatedContact__c
+            WHERE Application__c = :application.Id
+            WITH SYSTEM_MODE
+        ];
+        for (RelatedContact__c participation : participations) {
+            participation.OwnerId = reader.Id;
+        }
+        update as system participations;
         AAREG_ContactModelTestDataFactory.shieldPerson(shielded);
-        AAREG_ContactModelTestDataFactory.assignToCurrentUser('AAREG_ContactModel_Admin');
 
         AAREG_ContactModelPanelController.Panel contactPanel;
         AAREG_ContactModelPanelController.Panel accountPanel;
         AAREG_ContactModelPanelController.Panel applicationPanel;
-        System.runAs(new User(Id = UserInfo.getUserId())) {
+        System.runAs(reader) {
             System.Test.startTest();
             contactPanel = AAREG_ContactModelPanelController.getPanel(contact.Id);
             accountPanel = AAREG_ContactModelPanelController.getPanel(organization.Id);
@@ -132,22 +175,7 @@ private class AAREG_ContactModelShieldingTest {
      */
     @IsTest
     static void directLinksDisappearWhenPersonBecomesShielded() {
-        User reader = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
-            'Reader',
-            'AAREG_Arbeidsforhold_Saksbehandling'
-        );
-        List<PermissionSetAssignment> assignments = new List<PermissionSetAssignment>();
-        for (PermissionSet permissionSet : [
-            SELECT Id
-            FROM PermissionSet
-            WHERE Name IN ('AAREG_ContactModel_Admin', 'AAREG_Arbeidsforhold_Support')
-        ]) {
-            assignments.add(new PermissionSetAssignment(AssigneeId = reader.Id, PermissionSetId = permissionSet.Id));
-        }
-        System.Assert.areEqual(2, assignments.size(), 'Both permission sets must exist');
-        System.runAs(new User(Id = UserInfo.getUserId())) {
-            insert as system assignments;
-        }
+        User reader = createContactModelReader();
         User submitter = portalUser('Shielded');
         Application__c application = AAREG_ContactModelTestDataFactory.createSubmittedApplication(
             submitter,
