@@ -283,6 +283,14 @@ class PagesWorkflowTest(unittest.TestCase):
             {"contents": "read", "pages": "write", "id-token": "write"},
         )
 
+    def test_only_deploy_can_write_pages_or_request_oidc_tokens(self):
+        for name, job in self.workflow["jobs"].items():
+            if name == "deploy":
+                continue
+            permissions = job.get("permissions", self.workflow["permissions"])
+            self.assertNotEqual(permissions.get("pages"), "write", name)
+            self.assertNotEqual(permissions.get("id-token"), "write", name)
+
     def test_deploy_checks_latest_main_before_publishing(self):
         steps = self.workflow["jobs"]["deploy"]["steps"]
         guard = next(step for step in steps if "git/ref/heads/main" in step.get("run", ""))
