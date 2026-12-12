@@ -182,6 +182,61 @@ test('redacts sensitive values and escapes markup in failure details', (t) => {
     assert.match(summary, /&lt;script&gt;/);
 });
 
+test('redacts percent-encoded email addresses and HTTP URLs in failure output', (t) => {
+    const f = fixture(t);
+    f.write(
+        'ci-prettier.log',
+        'Contact: fixture-person%40example.invalid\n' +
+            'Endpoint: https%3a%2f%2ffixture-user%3afixture-pass%40example.invalid\n' +
+            'Unexpected spacing%20near line 4\n'
+    );
+    const result = f.run({
+        NODE_OUTCOME: 'skipped',
+        DEPENDENCY_OUTCOME: 'skipped',
+        LWC_OUTCOME: 'skipped',
+        FORMAT_OUTCOME: 'failure'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /fixture-person|fixture-user|fixture-pass|example\.invalid|https%3a/i);
+    assert.match(summary, /Unexpected spacing%20near line 4/);
+});
+
+test('redacts a whole URL even when it contains an independently redacted token', (t) => {
+    const f = fixture(t);
+    const jwt = `eyJ${'a'.repeat(27)}.e30.${'c'.repeat(30)}`;
+    f.write('ci-prettier.log', `Endpoint: https://example.invalid/?value=${jwt}&note=fixture-private\n`);
+    const result = f.run({
+        NODE_OUTCOME: 'skipped',
+        DEPENDENCY_OUTCOME: 'skipped',
+        LWC_OUTCOME: 'skipped',
+        FORMAT_OUTCOME: 'failure'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /Endpoint: \[REDACTED URL\]/);
+    assert.doesNotMatch(summary, /fixture-private|a{27}|c{30}/);
+});
+
+test('redacts wrapped JWTs crossing the former Node failure line limit', (t) => {
+    const f = fixture(t);
+    const header = `eyJ${'a'.repeat(27)}`;
+    const payload = 'b'.repeat(30);
+    const signature = 'c'.repeat(30);
+    f.write(
+        'ci-node-tests.log',
+        `not ok 1 - rejects invalid output\n${'    diagnostic line\n'.repeat(33)}` +
+            `    Received: ${header}.\n    ${payload}.\n    ${signature}\n` +
+            '  ...\n# tests 1\n# pass 0\n# fail 1\n# skipped 0\n'
+    );
+    const result = f.run({ NODE_OUTCOME: 'failure', DEPENDENCY_OUTCOME: 'skipped', LWC_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /rejects invalid output/);
+    assert.match(summary, /redacted multiline token diagnostic/);
+    assert.doesNotMatch(summary, /a{27}|b{30}|c{30}/);
+});
+
 test('includes actionable Node and Prettier failures in the summary', (t) => {
     const f = fixture(t);
     f.write(

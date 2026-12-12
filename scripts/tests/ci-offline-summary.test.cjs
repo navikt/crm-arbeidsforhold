@@ -99,6 +99,67 @@ test('redacts auth URLs and compound credential values in failure diagnostics', 
     assert.match(summary, /redacted/i);
 });
 
+test('redacts percent-encoded email addresses and HTTP URLs in offline failures', (t) => {
+    const f = fixture(t);
+    f.write(
+        'offline-shell.log',
+        'FAIL: unexpected output\n' +
+            '  Contact: fixture-person%2540example.invalid\n' +
+            '  Endpoint: http:%2F%2Ffixture-user%3Afixture-pass%40example.invalid\n' +
+            '  Expected a valid result\n'
+    );
+    const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /fixture-person|fixture-user|fixture-pass|example\.invalid|http:%2f/i);
+    assert.match(summary, /Expected a valid result/);
+});
+
+test('redacts wrapped JWTs crossing the former offline failure line limit', (t) => {
+    const f = fixture(t);
+    const header = `eyJ${'a'.repeat(27)}`;
+    const payload = 'b'.repeat(30);
+    const signature = 'c'.repeat(30);
+    f.write(
+        'offline-shell.log',
+        `FAIL: rejects invalid output\n${'  diagnostic line\n'.repeat(28)}` +
+            `  Received: ${header}.\n  ${payload}.\n  ${signature}\nPassed: 0; failed: 1\n`
+    );
+    const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /redacted multiline token diagnostic/);
+    assert.doesNotMatch(summary, /a{27}|b{30}|c{30}/);
+});
+
+test('redacts wrapped encoded addresses and URL continuations', (t) => {
+    const f = fixture(t);
+    f.write(
+        'offline-shell.log',
+        'FAIL: unexpected output\n' +
+            '  Contact: fixture-person%\n  40example.invalid\n' +
+            '  Endpoint: https%3A%2F%2Fexample.invalid%2F\n  fixture-private%3Fid%3D7\n' +
+            '  Expected a valid result\n'
+    );
+    const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /fixture-person|fixture-private|example\.invalid|https%3a/i);
+    assert.match(summary, /Expected a valid result/);
+});
+
+test('redacts a wrapped JWT with a short payload starting on its own line', (t) => {
+    const f = fixture(t);
+    const header = `eyJ${'a'.repeat(27)}`;
+    const signature = 'c'.repeat(30);
+    f.write('offline-shell.log', `FAIL: malformed output\n  Received value\n  ${header}.\n  e30.\n  ${signature}\n`);
+    const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /redacted multiline token diagnostic/);
+    assert.doesNotMatch(summary, /a{27}|e30|c{30}/);
+});
+
 test('redacts unlabelled JWTs in offline failure diagnostics', (t) => {
     const f = fixture(t);
     const jwt = `${'a'.repeat(30)}.${'b'.repeat(30)}.${'c'.repeat(30)}`;

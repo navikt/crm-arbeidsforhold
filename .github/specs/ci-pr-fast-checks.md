@@ -48,8 +48,9 @@ GitHub Actions runner summary.
 - **FAST-8:** Show Jest suite results, failed test diagnostics, skipped tests,
   and the slowest tests directly in the summary. Include actionable Node,
   dependency-installation, and formatting failures when available.
-- **FAST-9:** Escape untrusted report content and redact sensitive values;
-  limit report size and make any omitted details explicit.
+- **FAST-9:** Escape untrusted report content and redact sensitive values,
+  including encoded email addresses and URLs. Sanitize complete diagnostics
+  before truncating them and make any omitted details explicit.
 
 ## Scope
 

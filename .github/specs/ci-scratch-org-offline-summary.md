@@ -77,8 +77,9 @@ untrusted test text.
   PRs because the separate fast-check job runs them.
 - **REQ-006:** Preserve test exits, platform requirements, trigger conditions,
   summary isolation, permissions and existing CI gates.
-- **REQ-007:** Escape untrusted markup and redact sensitive values before
-  publishing diagnostic text.
+- **REQ-007:** Escape untrusted markup and redact sensitive values, including
+  encoded email addresses and URLs. Sanitize complete diagnostics before
+  truncating or publishing them.
 - **REQ-008:** If a successful test result is missing or invalid, report the
   reporting error and do not present it as a valid success.
 - **REQ-009:** If checkout prevents reporting, publish a minimal explicit

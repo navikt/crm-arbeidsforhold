@@ -41,7 +41,7 @@ function failureDetails(name, log) {
     for (let index = 0; index < lines.length; index += 1) {
         if (!/^FAIL(?::|\s*\[)/.test(lines[index])) continue;
         const diagnostic = [lines[index]];
-        for (let next = index + 1; next < lines.length && next <= index + 30; next += 1) {
+        for (let next = index + 1; next < lines.length; next += 1) {
             if (/^(?:PASS:|FAIL(?::|\s*\[)|SKIP|Passed:|Passed assertions:|Failed assertions:)/.test(lines[next]))
                 break;
             diagnostic.push(lines[next]);

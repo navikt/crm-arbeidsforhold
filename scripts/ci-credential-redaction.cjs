@@ -112,11 +112,28 @@ function redactPlainCredentialAssignments(value) {
 }
 
 function redactStandaloneTokens(value) {
-    const token =
-        /(?<![A-Za-z0-9_-])(?:eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{2,}|[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})\.[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])/g;
+    const jwt = String.raw`eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{2,}`;
+    const signature = String.raw`\.[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])`;
+    const token = new RegExp(
+        String.raw`(?<![A-Za-z0-9_-])(?:${jwt}|[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})${signature}`,
+        'g'
+    );
     const redacted = value.replace(token, '[redacted token]');
-    const joined = redacted.replace(/\r?\n[ \t]*/g, '');
-    return token.test(joined) ? '[redacted multiline token diagnostic]' : redacted;
+    const lines = redacted.split(/\r?\n[ \t]*/);
+    if (lines.length === 1) return redacted;
+
+    const joined = lines.join('');
+    const marker = '[redacted multiline token diagnostic]';
+    if (token.test(joined)) return marker;
+
+    const jwtAtLineStart = new RegExp(`${jwt}${signature}`, 'y');
+    let offset = 0;
+    for (const line of lines.slice(0, -1)) {
+        offset += line.length;
+        jwtAtLineStart.lastIndex = offset;
+        if (jwtAtLineStart.test(joined)) return marker;
+    }
+    return redacted;
 }
 
 function decodePercentBytes(value) {
@@ -271,4 +288,4 @@ function redactKnownSecrets(value) {
         .join('\n');
 }
 
-module.exports = { redactCredentialAssignments, redactKnownSecrets, redactStandaloneTokens };
+module.exports = { decodeDiagnostic, redactCredentialAssignments, redactKnownSecrets, redactStandaloneTokens };
