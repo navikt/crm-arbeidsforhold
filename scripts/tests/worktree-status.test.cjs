@@ -45,22 +45,18 @@ test('reports merged clean worktrees as review candidates but excludes the curre
     t.after(() => fs.rmSync(featurePath, { recursive: true, force: true }));
     git('worktree', 'add', '--quiet', '--detach', featurePath, 'main');
     git('-C', featurePath, 'switch', '--quiet', '-c', 'feature/merged');
-    const resolvedFeaturePath = fs.realpathSync(featurePath);
 
     let report = getWorktreeReport(root);
-    let feature = report.worktrees.find((worktree) => fs.realpathSync(worktree.path) === resolvedFeaturePath);
+    let feature = report.worktrees.find((worktree) => worktree.branch === 'feature/merged');
     assert.ok(feature, JSON.stringify(report));
     assert.equal(feature.clean, true);
     assert.equal(feature.merged, true);
     assert.equal(feature.cleanupCandidate, true);
-    assert.equal(
-        report.worktrees.find((worktree) => fs.realpathSync(worktree.path) === fs.realpathSync(root)).cleanupCandidate,
-        false
-    );
+    assert.equal(report.worktrees.find((worktree) => worktree.current).cleanupCandidate, false);
 
     fs.writeFileSync(path.join(featurePath, 'untracked.txt'), 'preserve');
     report = getWorktreeReport(root);
-    feature = report.worktrees.find((worktree) => fs.realpathSync(worktree.path) === resolvedFeaturePath);
+    feature = report.worktrees.find((worktree) => worktree.branch === 'feature/merged');
     assert.equal(feature.clean, false);
     assert.equal(feature.cleanupCandidate, false);
 });
