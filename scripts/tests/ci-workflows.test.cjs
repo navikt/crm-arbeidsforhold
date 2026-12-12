@@ -362,6 +362,33 @@ test('production deployment waits for local main-only approval and never cancels
     assert.doesNotMatch(source, /sf org|sf package|sf project/);
 });
 
+test(
+    'production deployment rejects malformed package IDs before the shared workflow',
+    { skip: process.platform === 'win32' ? 'The workflow runs on Ubuntu with Bash.' : false },
+    () => {
+        const source = readWorkflow('helper_deploy_to_production.yml');
+        const step = source.slice(source.indexOf('- name: Validate package ID format'));
+        const script = step.match(/\n {8}run: \|\n((?: {10}.+\n)+)/)?.[1].replace(/^ {10}/gm, '');
+        assert.ok(script, 'Missing package ID validation step');
+
+        for (const [packageId, valid] of [
+            ['a'.repeat(15), true],
+            ['a'.repeat(18), true],
+            ['', false],
+            ['a'.repeat(14), false],
+            ['a'.repeat(16), false],
+            ['a'.repeat(19), false],
+            ['a'.repeat(14) + ';', false]
+        ]) {
+            const result = spawnSync('/bin/bash', ['-e', '-c', script], {
+                encoding: 'utf8',
+                env: { ...process.env, PACKAGE_ID: packageId }
+            });
+            assert.equal(result.status, valid ? 0 : 1, JSON.stringify(packageId));
+        }
+    }
+);
+
 const reusableWorkflow = () => readWorkflow('ci-reusable-scratch-org.yml');
 const jobSection = (workflow, job) => {
     const start = workflow.indexOf(`\n    ${job}:\n`);

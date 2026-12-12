@@ -1,46 +1,47 @@
 # [HELPER] Deployment
 
-|               |                 |
-| ------------- | --------------- |
-| **Initiator** | Manual          |
-| **Type**      | Package Install |
+This manually triggered workflow installs a package in a selected sandbox. It
+does not offer production as an input. Production deployment uses the separate
+`[HELPER] Deploy to Production` workflow.
 
-# Intro
+## Sandbox deployment
 
-This workflows' only goal is to deploy packages to sandboxes or production. Literally any package can be deployed (regardless of which repository it's being executed from).
+The local workflow accepts a package ID and one of `preprod`, `sit`, `crm-uat`,
+`uat` or `dev`. It passes these inputs to the pinned
+`navikt/crm-workflows-base` `deployPackage.yml` workflow, along with
+`./force-app/unpackagable-with-auto-deploy` and the `SFDX_ENV` values for
+`"Dev"` and `DEPLOY_DESTINATION=DEV`.
 
-## Input
+The local caller has `contents: read` and uses `secrets: inherit`. It does not
+itself validate the package ID format; the shared workflow owns the delegated
+installation. Criteria-based sharing rules remain in
+`unpackagable-with-auto-deploy` because unlocked package creation does not
+support them. See
+[Aa-registeret-nettstaden og Nav-dekoratøren](../../surfaces/aaregisteret-nettstad.md)
+for the source-deployment replacements.
 
-- Package ID
-    - 18 digit Unlocked Package ID (or even managed packages)
-    - Can be found from the Release page on each GitHub repository
-- Org name
-    - Every repo have `prod`, `preprod` & `sit`
-    - Every repo can also include a voluntary `dev` or `uat` sandbox to deploy to (see Environments part below)
+## Production deployment
 
-## Output
+The separate production helper is manually started from `main`. Its local
+approval job uses the `production` environment and validates that the package
+ID consists of 15 or 18 alphanumeric characters before invoking the pinned
+shared deployment workflow. Production deployments share a non-cancelling
+queue. The caller passes `org: prod`, the same unpackagable source directory,
+and production replacement values; it also uses `secrets: inherit`.
 
-After the deployment, the package submitted will be installed if the workflow succeeds.
+The repository defines the environment reference, but local tests cannot
+verify its GitHub protection settings or approvers. GitHub approval does not
+replace the required Team Platforce approval for production metadata changes.
 
-## Jobs
+## Ownership and verification
 
-- Deploy Package (`deploy-package`)
-    - Basic `sfdx force:package:install`
-    - Will also deploy metadata as source (`sfdx force:source:deploy`) from folder `./force-app/unpackagable-with-auto-deploy` (if it exists)
-    - Criteria-based `SharingRules` remain in this folder because unlocked package creation does not support them; this source deployment applies them after package installation.
-    - In this repo, `SFDX_ENV` sets `HEADER_ENV_REPLACER='"Dev"' DEPLOY_DESTINATION=DEV` for the `replacements` in `sfdx-project.json`. The production helper sets `"Prod"`, `DEPLOY_DESTINATION=PROD` and `DEV_TRUSTED_SITE_ACTIVE=false`. See [Aa-registeret-nettstaden og Nav-dekoratøren](../../surfaces/aaregisteret-nettstad.md).
+Team Arbeidsforhold owns the local callers. The shared workflow is maintained
+in `navikt/crm-workflows-base`; its internal implementation, transitive actions,
+secret requirements and environment protections are outside this repository's
+local verification. The local SHA pins the referenced version but does not by
+itself verify those dependencies.
 
-## Secrets
-
-- Environment secrets (corresponds with the input variables)
-    - `secrets.CRM_PROD_SFDX_URL`
-    - `secrets.CRM_PREPROD_SFDX_URL`
-    - `secrets.DEV_SFDX_URL`
-    - `secrets.CRM_UAT_SFDX_URL`
-    - `secrets.CRM_SIT_SFDX_URL`
-    - `secrets.CRM_PACKAGE_KEY`
-        - Needed to install dependant packages
-
-## Environments
-
-Every repo must have `CRM_PROD_SFDX_URL`, `CRM_PREPROD_SFDX_URL` & `CRM_SIT_SFDX_URL` secrets to work. Thus, these environments are always available to deploy to. However, for this workflow, `DEV_SFDX_URL` & `CRM_UAT_SFDX_URL` are voluntary secrets that can be changed for each repository. This way, you can have separate dev environments for each team or repo and deploy to them manually. A repo does not explicitly need them, though.
+Changes to the shared interface or secret pass-through require coordination
+with its owners. Local contract tests do not deploy packages, access an org or
+verify live GitHub settings. See [Workflower og leveranse](../workflows.md) for
+the wider package and release boundaries.
