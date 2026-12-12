@@ -503,6 +503,48 @@ test('only the reusable org job is locked and protected; the new-org job runs wi
     );
 });
 
+test(
+    'one-time scratch org creation and cleanup surface CLI failures',
+    { skip: process.platform === 'win32' ? 'The workflow runs on Ubuntu with Bash.' : false },
+    (context) => {
+        const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-scratch-cleanup-'));
+        context.after(() => fs.rmSync(temporaryDirectory, { recursive: true, force: true }));
+        const trace = path.join(temporaryDirectory, 'calls');
+        fs.writeFileSync(
+            path.join(temporaryDirectory, 'sf'),
+            '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_TRACE"\nexit "$TEST_EXIT"\n',
+            { mode: 0o755 }
+        );
+        const fresh = jobSection(reusableWorkflow(), 'fresh');
+        const create = stepScript(fresh, 'Create one-time scratch org');
+        const cleanup = stepScript(fresh, 'Delete one-time scratch org');
+        const output = path.join(temporaryDirectory, 'output');
+
+        for (const status of [0, 17]) {
+            fs.writeFileSync(trace, '');
+            fs.writeFileSync(output, '');
+            const env = {
+                ...process.env,
+                PATH: temporaryDirectory + path.delimiter + process.env.PATH,
+                GITHUB_OUTPUT: output,
+                TEST_TRACE: trace,
+                TEST_EXIT: String(status)
+            };
+            const creation = spawnSync('/bin/bash', ['-c', create], { encoding: 'utf8', env });
+            assert.equal(creation.status, status, creation.stderr);
+            assert.equal(fs.readFileSync(output, 'utf8'), status === 0 ? 'created=true\n' : '');
+
+            fs.writeFileSync(trace, '');
+            const result = spawnSync('/bin/bash', ['-c', cleanup], {
+                encoding: 'utf8',
+                env
+            });
+            assert.equal(result.status, status, result.stderr);
+            assert.equal(fs.readFileSync(trace, 'utf8'), 'org delete scratch --target-org ci-fresh --no-prompt\n');
+        }
+    }
+);
+
 test('scheduled scratch-org maintenance keeps the validation lock and only notifies owners when replacement is needed', () => {
     const source = readWorkflow('ci-maintain-scratch-org.yml');
     assert.match(source, /schedule:\n {8}- cron: '0 5 \* \* \*'/);
