@@ -31,9 +31,10 @@ test('collects staged, unstaged, and untracked paths without splitting unusual f
     fs.writeFileSync(path.join(root, 'staged.md'), 'staged');
     git('add', 'staged.md');
     fs.writeFileSync(path.join(root, 'unstaged.md'), 'unstaged');
-    fs.writeFileSync(path.join(root, 'new file\nname.md'), 'new');
+    const unusualFile = process.platform === 'win32' ? 'new file name.md' : 'new file\nname.md';
+    fs.writeFileSync(path.join(root, unusualFile), 'new');
 
-    assert.deepEqual(getChangedFiles(root).sort(), ['new file\nname.md', 'staged.md', 'unstaged.md'].sort());
+    assert.deepEqual(getChangedFiles(root).sort(), [unusualFile, 'staged.md', 'unstaged.md'].sort());
 });
 
 test('includes committed changes since an explicit base while retaining worktree changes', (t) => {
@@ -63,14 +64,7 @@ test('accepts only documented CLI options', () => {
 });
 
 test('summarizes successful Node test output with pass, fail, and skipped counts', () => {
-    const output = [
-        '# tests 548',
-        '# suites 0',
-        '# pass 548',
-        '# fail 0',
-        '# cancelled 0',
-        '# skipped 0'
-    ].join('\n');
+    const output = ['# tests 548', '# suites 0', '# pass 548', '# fail 0', '# cancelled 0', '# skipped 0'].join('\n');
 
     assert.equal(summarizeSuccessfulTestOutput(output), 'Node tests: 548 passed, 0 failed, 0 skipped (548 total).');
 });
