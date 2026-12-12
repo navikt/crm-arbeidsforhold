@@ -1,0 +1,128 @@
+# KI og agentar i repoet
+
+Denne sida forklarer kva som faktisk er versjonsstyrt i repoet, kva rolle kvar
+filtype har, og korleis ein utviklar skal bruke oppsettet. Ho er ei
+nykommarrettleiing; dei operative instruksane i `AGENTS.md` og fila ho lenkjer
+til, er framleis fasit.
+
+## Kort forklart
+
+| Del                           | Plassering                                                                                     | Kva ho gjer                                                                                                                |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Prosjektreglar                | [`AGENTS.md`](../../AGENTS.md)                                                                 | Overordna eigarskap, Salesforce-tryggleik, kjeldegrenser og arbeidsmåte.                                                   |
+| Copilot-inngang               | [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md)                     | Peikar Copilot til repo- og filspesifikke reglar.                                                                          |
+| Arbeidsinstruksar             | [`.github/instructions/`](../../.github/instructions/)                                         | Reglar som gjeld bestemte filtypar og oppgåver, som Apex, LWC, metadata, testar og Actions.                                |
+| Skills                        | [`.github/skills/`](../../.github/skills/)                                                     | Gjenbrukbare, repo-eigde arbeidsmetodar som Copilot kan aktivere når oppgåva passar.                                       |
+| Slash-kommandoar              | [`.github/prompts/`](../../.github/prompts/)                                                   | Brukarkalla arbeidsflytar; skriv `/namn` i Copilot Chat.                                                                   |
+| Domene- og testkontekst       | [`CONTEXT.md`](../../CONTEXT.md)                                                               | Stabilt fagspråk, arkitekturgrenser og kva ulike verifikasjonar faktisk beviser.                                           |
+| Agentmiljø for GitHub Copilot | [`.github/workflows/copilot-setup-steps.yml`](../../.github/workflows/copilot-setup-steps.yml) | Installerer Node 22 og npm-avhengigheiter for Copilot coding agent. Det autentiserer ikkje Salesforce eller køyrer deploy. |
+
+Repoet har ikkje eigne agentprofilar under `.github/agents/`. Skills og
+prompts er ikkje det same som ein spesialisert agent: dei gir instruksar til
+den Copilot- eller VS Code-agenten som allereie er vald.
+
+## Kva bør eg bruke?
+
+| Behov                                        | Bruk                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Ny Salesforce-åtferd eller feilretting       | `tdd-salesforce` eller `tdd-salesforce-slice`; følg raud–grøn-flyten.                       |
+| Starte frå ei GitHub-sak                     | `/start-issue <issue>`; les først issue, spec, instruksar og næraste test.                  |
+| Forma eit uklart behov som spec              | `to-spec`, eventuelt `grill-with-docs` for avklaringar.                                     |
+| Dele ei godkjend spec i arbeid               | `to-tickets`.                                                                               |
+| Implementere godkjend spec/arbeidspakke      | `implement`.                                                                                |
+| Feilsøkje ein konkret Salesforce/LWC-feil    | `diagnosing-bugs`.                                                                          |
+| Review før PR eller merge                    | `/review-pr <PR>` eller `code-review-two-axis`; hald standard- og spec-vurderinga separate. |
+| Handsame reviewkommentarar                   | `/address-pr-comments`.                                                                     |
+| Undersøkje ein Actions-run utan å endre noko | `/triage-ci <run>`.                                                                         |
+| Rette ein stadfesta repo-feil i CI           | `/fix-ci <run eller PR>`.                                                                   |
+| Finne neste handterbare issue                | `/next-issue`.                                                                              |
+| Vurdere metadataopprydding                   | `/metadata-cleanup-check <manifest>`; dette gir ikkje løyve til sletting.                   |
+
+### Repo-eigde skills
+
+| Skill                      | Føremål                                                         |
+| -------------------------- | --------------------------------------------------------------- |
+| `tdd-salesforce`           | Red–green-refactor for Apex og LWC, inkludert org-avgrensingar. |
+| `tdd-salesforce-slice`     | Start éi avgrensa Salesforce-åtferdsskive.                      |
+| `code-review-two-axis`     | Review mot både repo-standard og opphavleg spesifikasjon.       |
+| `review-salesforce-change` | Nav-, Platforce-, Well-Architected- og spec-review.             |
+| `diagnosing-bugs`          | Reproduserbar, hypotesestyrt feilsøking før produksjonsendring. |
+| `implement`                | Implementer godkjend spec/ticket med fokuserte testar.          |
+| `to-spec`                  | Lag ei kort, repo-eigd feature-spesifikasjon.                   |
+| `to-tickets`               | Del ei godkjend spec i issues med eksplisitte avhengigheiter.   |
+| `grill-with-docs`          | Avklar uklare krav i avhengigheitsrekkjefølgje.                 |
+| `codebase-design`          | Samanlikn små designval for modulgrenser og testseam.           |
+| `retro`                    | Gjer retrospektiv på agentarbeid og forbetringar.               |
+| `setup-matt-pocock-skills` | Kontroller repo-tilpassinga av engineering-skills.              |
+
+Detaljane og utløysarane ligg i kvar `SKILL.md` under
+[`.github/skills/`](../../.github/skills/); ikkje kopier dei hit som ein ny
+fasit.
+
+### Repo-eigde slash-kommandoar
+
+| Kommando                             | Føremål                                                                     |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| `/start-issue <issue>`               | Kartlegg og start arbeid på ei issue.                                       |
+| `/update-issue <issue>`              | Oppdater issue/spec berre mot verifisert evidens.                           |
+| `/next-issue`                        | Vis rangerte, handterbare kandidatar utan å endre dei.                      |
+| `/review-pr <PR>`                    | To-aksa, read-only PR-review.                                               |
+| `/address-pr-comments`               | Handsam opne reviewkommentarar med fokuserte endringar.                     |
+| `/create-pr`                         | Bruk PR-malen og krev faktisk test-/commit-evidens.                         |
+| `/fix-ci <run eller PR>`             | Diagnostiser og rett ein stadfesta feil, avgrensa til repoet.               |
+| `/triage-ci <run>`                   | Read-only diagnose av første reelle Actions-feil.                           |
+| `/post-merge <PR>`                   | Kontroller merge, relaterte statusar og trygg opprydding.                   |
+| `/cleanup-merged-worktrees`          | Gå gjennom potensielle worktrees; krev eigen stadfesting før kvar sletting. |
+| `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og oppryddingskrav.                        |
+| `/security-review <scope>`           | Defensiv, read-only sikkerheitsreview.                                      |
+
+Prompt-filene under `.github/prompts/` definerer kommandoane. Sjå òg
+[kommandooversikta](../operations/kommandoar.md) for lokale npm- og Git-
+kommandoar; dei er ikkje Copilot-prompts.
+
+## Instruksar som gjeld koden
+
+- [Agentisk utvikling](../../.github/instructions/agentic-development.instructions.md)
+  beskriv TDD, raud/ grøn sone, menneskeleg kontroll og verifikasjonskrav.
+- `salesforce-apex.instructions.md`, `salesforce-lwc.instructions.md`,
+  `salesforce-metadata.instructions.md` og
+  `salesforce-testing.instructions.md` gjeld filtypane dei nemner.
+- `github-actions.instructions.md` gjeld workflow-filer.
+- Hovudpakken har dessutan eigne reglar i
+  [`force-app/main/default/AGENTS.md`](../../force-app/main/default/AGENTS.md).
+
+Når reglar overlappar, følg det mest spesifikke Salesforce-kravet og
+standardhierarkiet i repoets rot-`AGENTS.md`.
+
+## Tryggleik og grenser
+
+- Ein agent må lese `git status` og bevare eksisterande endringar. Han skal
+  ikkje opprette ny branch/worktree dersom det kan blande arbeid.
+- Salesforce-kommandoar må aldri rettast mot produksjon. Verifiser det
+  eksplisitte målet; eit aliasnamn åleine er ikkje bevis.
+- I dette repoet skal autentiserte Salesforce CLI-operasjonar køyrast gjennom
+  den godkjende VS Code-verts-terminalen, ikkje frå sandboxen.
+- Andre ikkje-produksjonsorgar enn den autoriserte
+  `crm-arbeidsforhold`-scratch-orgen krev fersk stadfesting av mål og handling.
+- Ikkje legg secrets, installasjonsnøklar, tokens, auth-URL-ar, persondata eller
+  session-/browser-state i kode, loggar, dokumentasjon eller fixtures.
+- Ein lokal test er ikkje prov på deploy, Apex-kompilering, org-tilgang eller
+  ekstern levering. Rapporter blokkert validering tydeleg.
+- Menneskeleg review står ved lag. Copilot-godkjenning erstattar ikkje
+  produkteigarskap, tilgangseigar eller Team Platforce sine godkjenningar.
+
+`AI-SETUP-TODO.md` er oppsettshistorikk/backlog. Den gjeldande konfigurasjonen
+er filene som finst i repoet no; les dei direkte før du endrar oppsettet.
+
+## Repo-scope og brukar-scope
+
+Denne rettleiinga dekkjer berre det som er versjonsstyrt i repoet. Ein
+utviklar kan òg ha personlege Copilot-extensions, MCP-serverar, agentprofilar
+eller skills i VS Code-brukarprofilen. Dei blir ikkje installerte av `npm ci`,
+er ikkje ein føresetnad for bygg/test, og kan ikkje reknast som tilgjengelege
+for alle i teamet.
+
+I oppsettshistorikken er Nav sine generelle verktøy og sandbox omtala som
+brukar-scope. Repoet held Salesforce-/Aa-registeret-reglane lokalt slik at
+arbeidsflyten ikkje er avhengig av ei ekstern collection. Ikkje kopier lokale
+tokens, auth-state eller brukarinnstillingar inn i repoet.

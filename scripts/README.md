@@ -11,8 +11,12 @@ endrar org-data eller innstillingar, og røykprøva brukar eit fast org-alias.
 | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | [`pre-commit.cjs`](pre-commit.cjs)                                                   | Kontrollerer staged filer mot pakkemappene i `sfdx-project.json`, og køyrer deretter lokalt installert `lint-staged`. | Nei                                        |
 | [`prettier-staged.cjs`](prettier-staged.cjs)                                         | Formaterer filer frå `lint-staged`, eller kontrollerer dei med `--check`.                                             | Nei                                        |
+| [`verify-changed.cjs`](verify-changed.cjs)                                           | Vel og køyrer relevante lokale kontrollar for staged, unstaged og untracked filer; rapporterer org/E2E-blokkar.       | Nei                                        |
+| [`worktree-status.cjs`](worktree-status.cjs)                                         | Viser Git worktrees, rein/urein status og moglege oppryddingskandidatar.                                              | Nei                                        |
 | [`ci-changes.cjs`](ci-changes.cjs)                                                   | Klassifiserer Git-diffen for behovsstyrt Salesforce-/LWC-validering og skriv GitHub Actions-output.                   | Nei                                        |
 | [`tests/ci-changes.test.cjs`](tests/ci-changes.test.cjs)                             | Testar endringsfilter, base-konfigurasjon, filnamn, slettingar og omdøypingar.                                        | Nei                                        |
+| [`tests/verify-changed.test.cjs`](tests/verify-changed.test.cjs)                     | Testar filinnsamling, kontrollmapping, LWC-testval og fail-closed for ukjende filer.                                  | Nei                                        |
+| [`tests/worktree-status.test.cjs`](tests/worktree-status.test.cjs)                   | Testar NUL-output frå Git, base-ancestry og vern av skitne/current worktrees.                                         | Nei                                        |
 | [`tests/pre-commit.test.cjs`](tests/pre-commit.test.cjs)                             | Node-testar for pre-commit-kontrollen og Husky-hooken.                                                                | Nei                                        |
 | [`tests/prettier-staged.test.cjs`](tests/prettier-staged.test.cjs)                   | Node-testar for `prettier-staged.cjs`; blir hoppa over utan `npm ci`, men køyrer i PR-LWC-workflowen.                 | Nei                                        |
 | [`p360-mock-smoke.sh`](p360-mock-smoke.sh)                                           | Konfigurerer mock-transport for ein P360-røykprøve og kontrollerer oppretta arkivjobbar.                              | Ja; aliaset er fast                        |
@@ -24,6 +28,66 @@ endrar org-data eller innstillingar, og røykprøva brukar eit fast org-alias.
 Det finst ikkje eitt felles grensesnitt for alle filene: Node-verktøya tek
 kommandolinjeargument, shell-røykprøva har eit fast målorg, medan Apex-filene blir
 køyrde som anonym Apex gjennom Salesforce CLI.
+
+## Endra filer og Git worktrees
+
+### `verify-changed.cjs`
+
+Køyr frå prosjektroten:
+
+```sh
+npm run verify:changed
+npm run verify:changed -- --base origin/main
+```
+
+Skriptet samlar staged og unstaged endringar mot `HEAD` og untracked filer.
+`--base <git-ref>` tek i tillegg med commits sidan referansen; referansen må
+vere tilgjengeleg lokalt, og skriptet hentar ikkje refs frå nettverket.
+Det formaterer berre eksisterande endra filer, køyrer Node-kontraktstestane for
+script-/workflowendringar, finn dei colocated Jest-testane for endra LWC-bundles
+og brukar full Jest-suite når ein endra bundle ikkje har ein colocated test.
+Dokumentasjonsendringar utløyser dokumentasjonstestar, bygg og lenkjesjekk når
+det låste `.venv-docs`-miljøet finst.
+
+Skriptet køyrer aldri Salesforce CLI eller Playwright mot ein org. Salesforce-,
+metadata- og E2E-endringar blir markerte som org-avhengige og kjem ut som
+ufullstendig validering. Ukjende filtypar får heller ikkje ein falsk
+«bestått»-status.
+
+- Exitkode `0`: alle relevante lokale kontroller bestod.
+- Exitkode `1`: ein lokal test, bygg eller formateringskontroll feila.
+- Exitkode `2`: validering står att på grunn av org/E2E-krav, manglande
+  dokumentasjonsmiljø eller umappa filtype.
+
+Skriptet køyrer `npm run test:node`, Jest, lokal Prettier og
+`.venv-docs/bin/python` delprosessar. Det kan ta lengre tid enn éin fokustest;
+bruk fokuserte Node-/Jest-kommandoar under utvikling og skriptet som lokal
+samla preflight.
+
+Test:
+
+```sh
+node --test scripts/tests/verify-changed.test.cjs
+```
+
+### `worktree-status.cjs`
+
+```sh
+npm run worktree:status
+npm run worktree:status -- --base origin/main
+```
+
+Skriptet les `git worktree list`, statusen til kvar eksisterande worktree og
+om worktree-committen er ancestor til vald base-ref. Det viser berre om det er
+potensiell oppryddingskandidat: han verifiserer ikkje GitHub PR-tilstand,
+eigarskap eller om arbeidet er forlate. Kandidat må kontrollerast manuelt.
+Skriptet fjernar aldri worktrees eller branch-ar og køyrer ikkje `git prune`.
+
+Test:
+
+```sh
+node --test scripts/tests/worktree-status.test.cjs
+```
 
 ## Pre-commit og formatering
 

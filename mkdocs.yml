@@ -19,6 +19,15 @@ theme:
         - content.code.copy
 nav:
     - Start: README.md
+    - Utviklarhandbok:
+          - Start her: development/README.md
+          - Kom i gang: kom-i-gang.md
+          - Arbeidsflyt og dokumentasjon: arbeidsflyt-og-dokumentasjon.md
+          - Utviklingsstandardar: utviklingsstandarder.md
+          - Kommandoar: operations/kommandoar.md
+          - Testing og E2E: development/testing-og-e2e.md
+    - KI og agentar:
+          - Oversikt: development/ki-og-agentar.md
     - Produkt og arkitektur:
           - Oversikt: architecture/README.md
           - Handbok: architecture/aaregisteret-handbok.md
@@ -133,11 +142,8 @@ nav:
           - Scenario og testplan: testing/aaregisteret-scenario-testplan.md
           - Testdata: testing/aaregisteret-testdata-strategi.md
           - Kontaktkopling i SIT og PROD: testing/kontaktkopling-verifisering-sit-prod.md
-    - Utvikling og drift:
+    - Drift og leveranse:
           - 'Scratch-org: steg for steg': scratch-org-steg-for-steg.md
-          - Kom i gang: kom-i-gang.md
-          - Arbeidsflyt og dokumentasjon: arbeidsflyt-og-dokumentasjon.md
-          - Utviklingsstandardar: utviklingsstandarder.md
           - Workflowar:
                 - Oversikt: operations/workflows.md
                 - PR-validering: operations/workflows/pull_request-validation.md
