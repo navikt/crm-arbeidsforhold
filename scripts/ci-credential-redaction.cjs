@@ -119,14 +119,45 @@ function redactStandaloneTokens(value) {
     return token.test(joined) ? '[redacted multiline token diagnostic]' : redacted;
 }
 
+function decodePercentBytes(value) {
+    let result = '';
+    for (let index = 0; index < value.length;) {
+        const first = Number.parseInt(value.slice(index + 1, index + 3), 16);
+        const length =
+            first < 0x80
+                ? 1
+                : first >= 0xc2 && first <= 0xdf
+                  ? 2
+                  : first >= 0xe0 && first <= 0xef
+                    ? 3
+                    : first >= 0xf0 && first <= 0xf4
+                      ? 4
+                      : 0;
+        const encoded = value.slice(index, index + length * 3);
+        if (length > 0 && encoded.length === length * 3) {
+            const bytes = Buffer.from(encoded.replace(/%/g, ''), 'hex');
+            const text = bytes.toString('utf8');
+            if (Buffer.from(text, 'utf8').equals(bytes)) {
+                result += text;
+                index += length * 3;
+                continue;
+            }
+        }
+        result += value.slice(index, index + 3);
+        index += 3;
+    }
+    return result;
+}
+
 function decodeDiagnostic(value) {
     let decoded = value;
     for (let pass = 0; pass < 16; pass++) {
-        const next = decoded.replace(
-            /\\(?:u([0-9a-f]{4})|x([0-9a-f]{2})|(["'\\/]))|%([0-9a-f]{2})/gi,
-            (match, unicode, hex, escaped, percent) =>
-                escaped || String.fromCharCode(parseInt(unicode || hex || percent, 16))
-        );
+        const next = decoded
+            .replace(
+                /\\(?:u([0-9a-f]{4})|x([0-9a-f]{2})|(["'\\/]))/gi,
+                (match, unicode, hex, escaped) => escaped || String.fromCharCode(parseInt(unicode || hex, 16))
+            )
+            .replace(/(?:%[0-9a-f]{2})+/gi, decodePercentBytes);
         if (next === decoded) return { decoded, exhausted: false };
         decoded = next;
     }
@@ -201,28 +232,41 @@ function redactKnownSecrets(value) {
                 /(?:SECRET|TOKEN|PASSWORD|AUTH_URL|(?:API|PACKAGE|INSTALLATION)_?KEY|CREDENTIAL)/i.test(name) &&
                 secret?.length >= 8
         )
-        .map(([, secret]) => secret);
+        .flatMap(([, secret]) => [
+            secret,
+            ...(secret.includes('\n') ? secret.split(/\r?\n/).filter((line) => line.length >= 8) : [])
+        ])
+        .sort((left, right) => right.length - left.length);
+    if (secrets.length === 0) return value;
     let text = value;
     for (const secret of secrets) {
+        if (!secret.includes('\n')) continue;
         text = text.split(secret).join('[REDACTED]');
+        text = text.split(secret.replace(/\r\n/g, '\n')).join('[REDACTED]');
     }
-    if (secrets.length === 0) return text;
     const { decoded } = decodeDiagnostic(text);
-    const remaining = decoded
-        .split(/\r?\n/)
-        .map((line, index) =>
-            secrets.reduce((part, secret) => part.split(secret).join('[redacted]'), index ? line.trimStart() : line)
-        )
-        .join('');
-    const joined = decodeDiagnostic(remaining).decoded;
-    if (secrets.some((secret) => joined.includes(secret))) return '[REDACTED MULTILINE DIAGNOSTIC]';
+    const lines = decoded.split(/\r?\n/);
+    if (
+        secrets.some((secret) => {
+            const remaining = lines
+                .map((line, index) => (index ? line.trimStart() : line).split(secret).join('[redacted]'))
+                .join('');
+            return decodeDiagnostic(remaining).decoded.includes(secret);
+        })
+    ) {
+        return '[REDACTED MULTILINE DIAGNOSTIC]';
+    }
     return text
         .split('\n')
         .map((line) => {
             const result = decodeDiagnostic(line);
-            return result.exhausted || secrets.some((secret) => result.decoded.includes(secret))
-                ? '[redacted encoded diagnostic]'
-                : line;
+            if (
+                result.exhausted ||
+                (result.decoded !== line && secrets.some((secret) => result.decoded.includes(secret)))
+            ) {
+                return '[redacted encoded diagnostic]';
+            }
+            return secrets.reduce((text, secret) => text.split(secret).join('[REDACTED]'), line);
         })
         .join('\n');
 }

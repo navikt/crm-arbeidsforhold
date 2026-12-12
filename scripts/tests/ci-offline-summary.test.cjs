@@ -111,6 +111,81 @@ test('redacts unlabelled JWTs in offline failure diagnostics', (t) => {
     assert.match(summary, /Received:/);
 });
 
+test('redacts multiline environment secrets in offline output', (t) => {
+    for (const newline of ['\n', '\r\n']) {
+        const secret = `fixture-multiline-first${newline}fixture-multiline-last`;
+        const f = fixture(t);
+        f.write('offline-shell.log', `FAIL: diagnostic\n  Received: ${secret}`);
+        const result = f.run({
+            SHELL_OUTCOME: 'failure',
+            LEGACY_OUTCOME: 'skipped',
+            NODE_OUTCOME: 'skipped',
+            FAKE_REVIEW_SECRET: secret
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, /fixture-multiline-first|fixture-multiline-last/);
+        assert.match(summary, /redacted/i);
+    }
+});
+
+for (const [description, secret, diagnostic] of [
+    ['CRLF log lines', 'fixture-first-line\nfixture-second-line', 'fixture-first-line\r\nfixture-second-line'],
+    ['indented continuation', 'fixture-first-line\nfixture-second-line', 'fixture-first-line\n  fixture-second-line'],
+    ['a single secret line', 'fixture-first-line\nfixture-second-line', 'fixture-second-line'],
+    ['a trailing newline', 'fixture-first-line\nfixture-second-line\n', 'fixture-second-line']
+]) {
+    test(`redacts multiline secret fragments in offline output with ${description}`, (t) => {
+        const f = fixture(t);
+        f.write('offline-shell.log', `FAIL: diagnostic\n  Received: ${diagnostic}`);
+        const result = f.run({
+            SHELL_OUTCOME: 'failure',
+            LEGACY_OUTCOME: 'skipped',
+            NODE_OUTCOME: 'skipped',
+            FAKE_REVIEW_SECRET: secret
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, /fixture-first-line|fixture-second-line/);
+        assert.match(summary, /redacted/i);
+    });
+}
+
+test('redacts UTF-8 encoded environment secrets in offline output', (t) => {
+    const cases = [
+        ['fixture-private-ø-value', 'Received: fixture-private-%C3%B8-value', /fixture-private-%C3%B8-value/i],
+        ['fixture-private-ø-value', 'Received: fixture-private-%C3\n  %B8-value', /fixture-private-%C3|%B8-value/i]
+    ];
+    for (const [secret, message, leaked] of cases) {
+        const f = fixture(t);
+        f.write('offline-shell.log', `FAIL: diagnostic\n  ${message}`);
+        const result = f.run({
+            SHELL_OUTCOME: 'failure',
+            LEGACY_OUTCOME: 'skipped',
+            NODE_OUTCOME: 'skipped',
+            FAKE_REVIEW_SECRET: secret
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, leaked);
+        assert.match(summary, /redacted/i);
+    }
+});
+
+test('redacts overlapping environment secrets in offline output', (t) => {
+    const f = fixture(t);
+    f.write('offline-shell.log', 'FAIL: diagnostic\n  Received: fixture-prefix-private-suffix');
+    const result = f.run({
+        SHELL_OUTCOME: 'failure',
+        LEGACY_OUTCOME: 'skipped',
+        NODE_OUTCOME: 'skipped',
+        FAKE_REVIEW_SECRET: 'fixture-prefix',
+        FAKE_REVIEW_TOKEN: 'fixture-prefix-private-suffix'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(fs.readFileSync(f.summary, 'utf8'), /fixture-prefix|private-suffix/);
+});
+
 test('redacts labelled and encoded environment secrets split across lines', (t) => {
     const cases = [
         ['fake/known+value', 'Received: fake%2Fkn\n  own%2Bvalue', /fake%2Fkn|own%2Bvalue/],

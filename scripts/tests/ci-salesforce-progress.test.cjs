@@ -664,6 +664,43 @@ test('redacts known environment secrets in preserved Salesforce diagnostic prefi
     );
 });
 
+test('redacts UTF-8 encoded and overlapping environment secrets in Salesforce diagnostics', async (context) => {
+    const previousSecret = process.env.FAKE_REVIEW_SECRET;
+    const previousToken = process.env.FAKE_REVIEW_TOKEN;
+    context.after(() => {
+        if (previousSecret === undefined) delete process.env.FAKE_REVIEW_SECRET;
+        else process.env.FAKE_REVIEW_SECRET = previousSecret;
+        if (previousToken === undefined) delete process.env.FAKE_REVIEW_TOKEN;
+        else process.env.FAKE_REVIEW_TOKEN = previousToken;
+    });
+    const cases = [
+        ['fixture-private-ø-value', '', 'Received: fixture-private-%C3%B8-value', /fixture-private-%C3%B8-value/i],
+        [
+            'fixture-prefix',
+            'fixture-prefix-private-suffix',
+            'Received: fixture-prefix-private-suffix',
+            /fixture-prefix|private-suffix/
+        ]
+    ];
+    for (const [secret, token, message, leaked] of cases) {
+        process.env.FAKE_REVIEW_SECRET = secret;
+        process.env.FAKE_REVIEW_TOKEN = token;
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: '/tmp/deploy.json',
+                progressFile: '/tmp/progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message, result: {} } })
+            }),
+            (error) => {
+                assert.doesNotMatch(error.message, leaked);
+                assert.match(error.message, /redacted/i);
+                return true;
+            }
+        );
+    }
+});
+
 test('polls Apex Tooling API progress and reports class and method counts', async (context) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-apex-progress-'));
     context.after(() => fs.rmSync(directory, { recursive: true, force: true }));

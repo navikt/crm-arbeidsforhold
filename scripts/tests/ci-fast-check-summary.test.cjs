@@ -382,6 +382,91 @@ test('redacts encoded environment secrets without hiding unrelated encoded diagn
     assert.match(summary, /Expected 80%25 coverage/);
 });
 
+test('redacts multiline environment secrets in Jest output', (t) => {
+    for (const newline of ['\n', '\r\n']) {
+        const secret = `fixture-multiline-first${newline}fixture-multiline-last`;
+        const f = fixture(t);
+        f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-lwc-jest.log', `Received: ${secret}`);
+        const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: secret });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, /fixture-multiline-first|fixture-multiline-last/);
+        assert.match(summary, /redacted/i);
+    }
+});
+
+for (const [description, secret, diagnostic] of [
+    ['CRLF log lines', 'fixture-first-line\nfixture-second-line', 'fixture-first-line\r\nfixture-second-line'],
+    ['indented continuation', 'fixture-first-line\nfixture-second-line', 'fixture-first-line\n  fixture-second-line'],
+    ['a single secret line', 'fixture-first-line\nfixture-second-line', 'fixture-second-line'],
+    ['a trailing newline', 'fixture-first-line\nfixture-second-line\n', 'fixture-second-line']
+]) {
+    test(`redacts multiline secret fragments in Jest output with ${description}`, (t) => {
+        const f = fixture(t);
+        f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-lwc-jest.log', `Received: ${diagnostic}`);
+        const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: secret });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, /fixture-first-line|fixture-second-line/);
+        assert.match(summary, /redacted/i);
+    });
+}
+
+test('only redacts multiline secret fragments of at least eight characters', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-lwc-jest.log', 'Received: 12345678 and short');
+    const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: '12345678\nshort' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /12345678/);
+    assert.match(summary, /short/);
+});
+
+test('redacts UTF-8 encoded environment secrets in Jest output', (t) => {
+    const cases = [
+        ['fixture-private-ø-value', 'Received: fixture-private-%C3%B8-value', /fixture-private-%C3%B8-value/i],
+        ['fixture-private-ø-value', 'Received: fixture-private-%C3\n  %B8-value', /fixture-private-%C3|%B8-value/i],
+        ['fixture-private-ø-value', 'Received: %FFfixture-private-%C3%B8-value', /fixture-private-%C3%B8-value/i]
+    ];
+    for (const [secret, message, leaked] of cases) {
+        const f = fixture(t);
+        f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-lwc-jest.log', message);
+        const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: secret });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, leaked);
+        assert.match(summary, /redacted/i);
+    }
+});
+
+test('redacts overlapping environment secrets in Jest output', (t) => {
+    for (const message of [
+        'Received: fixture-prefix-private-suffix',
+        'Received: fixture-prefix%2Dprivate-suffix',
+        'Received: fixture-prefix-\n  private-suffix'
+    ]) {
+        const f = fixture(t);
+        f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-lwc-jest.log', message);
+        const result = f.run({
+            LWC_OUTCOME: 'failure',
+            FAKE_REVIEW_SECRET: 'fixture-prefix',
+            FAKE_REVIEW_TOKEN: 'fixture-prefix-private-suffix'
+        });
+        assert.equal(result.status, 0, result.stderr);
+        assert.doesNotMatch(fs.readFileSync(f.summary, 'utf8'), /fixture-prefix|private-suffix/);
+    }
+});
+
 test('redacts environment secrets split across lines', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
