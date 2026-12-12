@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { cell, block, nodeTestResults } = require('./ci-summary-format.cjs');
+const { cell, block, nodeTestFailures, nodeTestResults } = require('./ci-summary-format.cjs');
 
 const directory = process.env.RUNNER_TEMP;
 const summary = process.env.GITHUB_STEP_SUMMARY;
@@ -42,10 +42,12 @@ function readResult(name, file, outcome, parse, fallbackLog) {
     } catch (error) {
         if (!(error instanceof SyntaxError) && !(error instanceof TypeError)) throw error;
         const message = `${name} result unavailable or invalid.`;
+        const failures = name === 'Node' ? nodeTestFailures(data) : [];
+        addNodeFailures(failures);
         if (outcome === 'success') errors.push(message);
         else {
             warnings.push(message);
-            if (fallbackLog) failureLog(name, fallbackLog, outcome);
+            if (fallbackLog && failures.length === 0) failureLog(name, fallbackLog, outcome);
         }
         return message;
     }
@@ -56,10 +58,14 @@ function count(value) {
     return value;
 }
 
-function nodeResults(log) {
-    const { counts, failures } = nodeTestResults(log);
+function addNodeFailures(failures) {
     if (failures.length > 0) details.push(`## Failed Node contract tests\n\n${failures.slice(0, 20).join('\n\n')}`);
     if (failures.length > 20) details.push(`Additional Node failures omitted: ${failures.length - 20}.`);
+}
+
+function nodeResults(log) {
+    const { counts, failures } = nodeTestResults(log);
+    addNodeFailures(failures);
     return counts;
 }
 

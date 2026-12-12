@@ -259,3 +259,57 @@ test('uses portable separators for Windows-style suite paths', (t) => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(fs.readFileSync(f.summary, 'utf8'), /force-app\/example\/example\.test\.js/);
 });
+
+test('redacts Salesforce auth URLs and compound credential values in test diagnostics', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(0, 1, 0, 0, [
+            {
+                name: 'example.test.js',
+                status: 'failed',
+                assertionResults: [
+                    {
+                        fullName: 'credential diagnostics',
+                        status: 'failed',
+                        duration: 1,
+                        failureMessages: [
+                            'force://fake-user:fake-pass@fake-host sfdx://fake-other:fake-private@fake-host',
+                            '{"access_token":"fake-access-a","accessToken":"fake-access-b","clientSecret":"fake-first \\"quoted\\" fake-tail","api_key":"fake-api-key"}',
+                            'refresh-token=fake-refresh consumer_secret=fake-consumer password="fake one \\"quoted\\" fake end"'
+                        ]
+                    }
+                ]
+            }
+        ])
+    );
+    const result = f.run({ LWC_OUTCOME: 'failure' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(
+        summary,
+        /fake-user|fake-pass|fake-other|fake-private|fake-access|fake-first|fake-tail|fake-api-key|fake-refresh|fake-consumer|fake one|fake end/
+    );
+    assert.match(summary, /redacted/i);
+});
+
+test('reports late Node test failures when final totals are missing', (t) => {
+    const f = fixture(t);
+    f.write(
+        'ci-node-tests.log',
+        `${'successful test output\n'.repeat(300)}not ok 8 - failure after many passes\n  ---\n  error: |\n    Important failure reason\n  ...\n`
+    );
+    const result = f.run({
+        NODE_OUTCOME: 'failure',
+        DEPENDENCY_OUTCOME: 'skipped',
+        LWC_OUTCOME: 'skipped',
+        FORMAT_OUTCOME: 'skipped'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /result unavailable/i);
+    assert.match(summary, /failure after many passes/);
+    assert.match(summary, /Important failure reason/);
+});

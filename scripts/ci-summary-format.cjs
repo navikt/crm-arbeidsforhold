@@ -1,4 +1,5 @@
 const path = require('node:path');
+const { redactCredentialAssignments } = require('./ci-credential-redaction.cjs');
 
 function sanitize(value) {
     let text = String(value ?? '')
@@ -11,14 +12,10 @@ function sanitize(value) {
     }
     const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
     text = text.split(`${workspace}${path.sep}`).join('');
-    return text
+    return redactCredentialAssignments(text)
         .replace(/https?:\/\/[^\s<>"']+/gi, '[REDACTED URL]')
         .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED EMAIL]')
         .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '[REDACTED TOKEN]')
-        .replace(
-            /\b(authorization|password|token|secret|api[_-]?key)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|(?:Bearer\s+)?[^\s,'"}]+)/gi,
-            '$1=[REDACTED]'
-        )
         .replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]+/gi, 'Bearer [REDACTED]')
         .replace(/\b\d{11}\b/g, '[REDACTED NUMBER]')
         .replace(/\/(?:Users|home|private|tmp|var)\/[^\s:()]+/g, '[REDACTED PATH]');

@@ -83,6 +83,22 @@ test('includes failed tests and safe diagnostics even without final counts', (t)
     assert.match(summary, /unavailable/i);
 });
 
+test('redacts auth URLs and compound credential values in failure diagnostics', (t) => {
+    const f = fixture(t);
+    f.write(
+        'offline-shell.log',
+        'FAIL: credential diagnostics\n  force://fake-user:fake-pass@fake-host sfdx://fake-other:fake-private@fake-host\n  {"access_token":"fake-access-a","accessToken":"fake-access-b","clientSecret":"fake-first \\"quoted\\" fake-tail","api_key":"fake-api-key"}\n'
+    );
+    const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(
+        summary,
+        /fake-user|fake-pass|fake-other|fake-private|fake-access|fake-first|fake-tail|fake-api-key/
+    );
+    assert.match(summary, /redacted/i);
+});
+
 test('does not present missing successful test results as a success', (t) => {
     const f = fixture(t);
     const result = f.run({ LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });

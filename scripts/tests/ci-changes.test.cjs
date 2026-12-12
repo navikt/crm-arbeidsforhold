@@ -26,6 +26,8 @@ for (const file of [
     'scripts/ci-pr-guard.cjs',
     'scripts/ci-scratch-plan.cjs',
     'scripts/ci-pr-evidence.cjs',
+    'scripts/ci-salesforce-progress.cjs',
+    'scripts/ci-credential-redaction.cjs',
     'bin/package-dependencies.js',
     'scripts/ci-changes.cjs',
     'scripts/tests/ci-changes.test.cjs'
