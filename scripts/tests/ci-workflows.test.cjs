@@ -234,6 +234,74 @@ test('Linux offline PR tests do not duplicate the required Node contracts while 
     assert.ok(source.includes("'package-lock.json'"));
 });
 
+test('offline regressions retain Windows, Ubuntu and macOS shell coverage', () => {
+    const source = readWorkflow('scratch-org-offline.yml');
+    const windows = jobSection(source, 'windows');
+    const ubuntu = jobSection(source, 'bash');
+    const macos = jobSection(source, 'macos-bash32');
+    assert.match(windows, /runs-on: windows-2025/);
+    assert.match(windows, /create-scratch-org\.Tests\.ps1 -RequireWindows/);
+    assert.match(windows, /post-package-coverage-check\.Tests\.ps1 -RequireWindows/);
+    assert.match(ubuntu, /runs-on: ubuntu-24\.04/);
+    assert.match(ubuntu, /bash bin\/tests\/create-scratch-org\.test\.sh/);
+    assert.match(macos, /runs-on: macos-15/);
+    assert.match(macos, /shell: \/bin\/bash -e -o pipefail \{0\}/);
+    assert.match(macos, /\/bin\/bash bin\/tests\/create-scratch-org\.test\.sh/);
+});
+
+const assertCopilotActions = (source) =>
+    assert.deepEqual(
+        [...source.matchAll(/^[ \t]*(?:-[ \t]*)?uses:[ \t]+([^\s#]+)/gm)].map(
+            (match) => match[1].replace(/^(["'])(.*?)\1$/, '$2').split('@')[0]
+        ),
+        ['actions/checkout', 'actions/setup-node']
+    );
+
+test('Copilot setup rejects additional named and local actions', () => {
+    const source = readWorkflow('copilot-setup-steps.yml');
+    assertCopilotActions(
+        source.replace('- uses: actions/checkout@', '- name: Checkout\n        uses: actions/checkout@')
+    );
+    for (const step of [
+        '      - name: Extra action\n        uses: example/action@v1\n',
+        '      - name: Local action\n        uses: ./.github/actions/local\n',
+        '      - uses: ./.github/actions/local\n',
+        "      - name: Quoted local action\n        uses: './.github/actions/local'\n"
+    ]) {
+        assert.throws(() => assertCopilotActions(`${source}\n${step}`), assert.AssertionError, step);
+    }
+});
+
+test('Copilot setup only provides read-only dependency setup', () => {
+    const source = readWorkflow('copilot-setup-steps.yml');
+    assert.match(source, /^permissions:\n {2}contents: read$/m);
+    assert.match(source, /^  copilot-setup-steps:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30/m);
+    assert.match(source, /    permissions:\n      contents: read\n/);
+    assert.match(source, /node-version: '22'/);
+    assert.match(source, /- run: npm ci/);
+    assertCopilotActions(source);
+    assert.deepEqual(
+        [...source.matchAll(/^\s*(?:-\s*)?run: (.*)$/gm)].map((match) => match[1]),
+        ['npm ci']
+    );
+    assert.match(source, /workflow_dispatch:/);
+    assert.match(source, /push:\n {4}paths:\n {6}- \.github\/workflows\/copilot-setup-steps\.yml/);
+    assert.match(source, /pull_request:\n {4}paths:\n {6}- \.github\/workflows\/copilot-setup-steps\.yml/);
+    assert.doesNotMatch(source, /:\s*write\b|\bsecrets:|sf org|sf project|deploy/i);
+});
+
+test('post-merge review audit runs per merge with only the permissions it needs', () => {
+    const source = readWorkflow('post-merge-review-audit.yml');
+    const audit = jobSection(source, 'audit');
+    assert.match(source, /push:\n {8}branches: \[main\]/);
+    assert.match(source, /workflow_dispatch:\n {8}inputs:\n {12}sha:/);
+    assert.match(source, /^permissions:\n {4}contents: read$/m);
+    assert.match(source, /cancel-in-progress: false/);
+    assert.match(audit, /permissions:\n {12}contents: read\n {12}pull-requests: read\n {12}issues: write\n {8}steps:/);
+    assert.match(audit, /run: node scripts\/post-merge-review-audit\.cjs/);
+    assert.doesNotMatch(audit, /actions: write|contents: write|pull-requests: write|secrets: inherit/);
+});
+
 test('offline jobs always publish summaries and preserve test failures', () => {
     const source = readWorkflow('scratch-org-offline.yml');
     for (const job of ['windows', 'bash', 'macos-bash32']) {

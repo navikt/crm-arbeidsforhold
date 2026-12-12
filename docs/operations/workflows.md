@@ -116,3 +116,27 @@ Detaljer om enkeltworkflowene finnes i
 [dev-deploy](workflows/push_deploy-to-dev.md),
 [deployment](workflows/helper_deployment.md) og
 [promotering](workflows/helper_promotion.md).
+
+## Kontraktar for støtte-workflowar
+
+Team Arbeidsforhold eig dei lokale workflowane nedanfor. Tabellen gjeld
+konfigurasjonen i dette repoet; ho dokumenterer ikkje innstillingar i GitHub
+eller garanterer at ein ekstern teneste er tilgjengeleg.
+
+| Workflow                      | Utløysar og runnerar                                                                                                                                                                                                                                                                       | Rettar og grenser                                                                                                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs-pages.yml`              | Alle PR-ar, push til `main` og manuell start. Endringskontroll, bygg og publisering køyrer på Ubuntu med høvesvis 5, 15 og 10 minutt timeout.                                                                                                                                              | Endringskontrollen har `contents: read` og `actions: read`; bygget har berre `contents: read`. Berre publiseringsjobben har `pages: write` og `id-token: write`, og han krev miljøet `github-pages` og siste `main`-commit. |
+| `scratch-org-offline.yml`     | PR-ar med relevante filendringar, push til `main` etter endringskontroll og manuell start. Windows 2025 køyrer PowerShell/CMD og Node, Ubuntu køyrer Bash og Node utanom PR, og macOS 15 køyrer system-Bash 3.2. Timeout er høvesvis 20, 10 og 15 minutt; endringskontrollen har 5 minutt. | Berre lesetilgang til innhald; endringskontrollen har også `actions: read`. Testane bruker ikkje Salesforce-org. Node-kontraktane i PR-hurtigsjekken dekkjer Ubuntu når offline-jobben ikkje køyrer dei der.                |
+| `copilot-setup-steps.yml`     | Copilot-oppsett, manuell start og push/PR som endrar workflowfila. Ubuntu-jobben har 30 minutt timeout.                                                                                                                                                                                    | `contents: read`; checkout, Node 22 og `npm ci`. Ingen org- eller deploy-steg.                                                                                                                                              |
+| `post-merge-review-audit.yml` | Push til `main` og manuell start med merge-SHA. Ubuntu-jobben har 5 minutt timeout.                                                                                                                                                                                                        | `contents: read`, `pull-requests: read` og `issues: write`. Opprettar ei oppfølgingsoppgåve ved manglande review; lukking krev menneskeleg oppfølging.                                                                      |
+
+Pages og offline-regresjonane avbryt eldre køyringar i same PR eller branch.
+Review-kontrollen er gruppert etter SHA og avbryt ikkje ei aktiv køyring.
+Simulerte workflow-steg i Node-testane skal ikkje skrive til runneren sitt
+samandrag. Testar som krev Bash, blir hoppa over på Windows.
+
+Lokal verifisering omfattar `node --test scripts/tests/ci-workflows.test.cjs`,
+`node --test scripts/tests/ci-changes.test.cjs` og
+`python3 -m unittest discover -s docs-site/tests -p test_workflow.py`.
+Desse testane køyrer ikkje GitHub-workflowane og verifiserer ikkje faktiske
+GitHub-rettar, miljøgodkjenningar, secrets eller eksterne tenester.
