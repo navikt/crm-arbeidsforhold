@@ -143,7 +143,8 @@ test('Salesforce validation calls the local workflow only for same-repository Sa
                 BASE_REF: 'main',
                 HEAD_REPOSITORY: 'example/repository',
                 REPOSITORY: 'example/repository',
-                ...values
+                ...values,
+                GITHUB_STEP_SUMMARY: ''
             }
         });
     if (process.platform !== 'win32') {
@@ -162,6 +163,24 @@ test('offline CI runs cross-platform for script changes while every PR runs the 
     assert.match(source, /push:\n {8}branches: \[main\]\n {4}workflow_dispatch:/);
     assert.doesNotMatch(source, /'\.github\/workflows\/\*\*'/);
     assert.match(readWorkflow('pull_request-lwc-validation.yml'), /run: npm run test:node/);
+});
+
+test('fast checks always report real outcomes and preserve test failure exits', () => {
+    const source = readWorkflow('pull_request-lwc-validation.yml');
+    assert.match(source, /id: node-tests[\s\S]*?shell: bash[\s\S]*?npm run test:node.*tee/);
+    assert.match(source, /id: install[\s\S]*?shell: bash[\s\S]*?npm ci.*tee/);
+    assert.match(
+        source,
+        /id: dependency-tests[\s\S]*?shell: bash[\s\S]*?npm run test:dependency-report -- --json --outputFile=.*tee/
+    );
+    assert.match(source, /id: lwc-tests[\s\S]*?shell: bash[\s\S]*?npm run test:unit -- -- --json --outputFile=.*tee/);
+    assert.match(source, /id: formatting[\s\S]*?shell: bash[\s\S]*?ci-prettier\.log/);
+    assert.match(source, /name: Summarize fast checks\n\s+if: always\(\)/);
+    for (const id of ['node-tests', 'dependency-tests', 'lwc-tests', 'formatting']) {
+        assert.ok(source.includes(`steps.${id}.outcome`), id);
+    }
+    assert.match(source, /node scripts\/ci-fast-check-summary\.cjs/);
+    assert.doesNotMatch(source, /continue-on-error/);
 });
 
 const workflowNames = () => fs.readdirSync(directory).filter((name) => name.endsWith('.yml'));
@@ -209,11 +228,58 @@ test('cheap checks cancel superseded runs per PR or branch without cancelling Sa
 test('Linux offline PR tests do not duplicate the required Node contracts while push and manual runs retain them', () => {
     const source = readWorkflow('scratch-org-offline.yml');
     const linux = jobSection(source, 'bash');
-    assert.match(linux, /if: github\.event_name != 'pull_request'\n\s+run: npm run test:node/);
+    assert.match(linux, /if: github\.event_name != 'pull_request'\n\s+shell: bash\n\s+run: npm run test:node/);
     assert.match(linux, /run: bash bin\/tests\/create-scratch-org\.test\.sh/);
-    assert.match(jobSection(source, 'windows'), /run: npm run test:node/);
+    assert.match(jobSection(source, 'windows'), /npm run test:node.*Tee-Object/);
     assert.ok(source.includes("'package-lock.json'"));
 });
+
+test('offline jobs always publish summaries and preserve test failures', () => {
+    const source = readWorkflow('scratch-org-offline.yml');
+    for (const job of ['windows', 'bash', 'macos-bash32']) {
+        const section = jobSection(source, job);
+        assert.match(section, /name: Summarize offline regression\n\s+if: always\(\)/, job);
+        assert.match(section, /node scripts\/ci-offline-summary\.cjs/, job);
+        assert.match(section, /steps\.shell-tests\.outcome/, job);
+        assert.match(section, /offline-shell\.log/, job);
+    }
+    assert.match(jobSection(source, 'windows'), /if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/);
+    assert.match(jobSection(source, 'macos-bash32'), /shell: \/bin\/bash -e -o pipefail \{0\}/);
+    assert.match(jobSection(source, 'changes'), /name: Summarize offline classification\n\s+if: always\(\)/);
+});
+
+test(
+    'offline classification summary distinguishes required, unnecessary and unavailable runs',
+    { skip: process.platform === 'win32' },
+    (t) => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'offline-classification-summary-'));
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        const summary = path.join(root, 'summary.md');
+        const script = stepScript(
+            jobSection(readWorkflow('scratch-org-offline.yml'), 'changes'),
+            'Summarize offline classification'
+        );
+        for (const [required, expected] of [
+            ['true', /regression is required/i],
+            ['false', /regression jobs are not required/i],
+            ['', /classification unavailable/i]
+        ]) {
+            fs.writeFileSync(summary, '');
+            const run = spawnSync('bash', ['-e', '-c', script], {
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    GITHUB_STEP_SUMMARY: summary,
+                    CHECKOUT_OUTCOME: 'success',
+                    CLASSIFY_OUTCOME: required ? 'success' : 'failure',
+                    OFFLINE_REQUIRED: required
+                }
+            });
+            assert.equal(run.status, 0, run.stderr);
+            assert.match(fs.readFileSync(summary, 'utf8'), expected);
+        }
+    }
+);
 
 test('production deployment waits for local main-only approval and never cancels active deployments', () => {
     const source = readWorkflow('helper_deploy_to_production.yml');
@@ -290,7 +356,8 @@ test(
                     LAST_SUCCESSFUL_SHA: previous,
                     GITHUB_OUTPUT: output,
                     GITHUB_REPOSITORY: 'example/repository',
-                    HEAD_SHA: head
+                    HEAD_SHA: head,
+                    GITHUB_STEP_SUMMARY: ''
                 }
             });
         };
@@ -761,12 +828,15 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
         const script = stepScript(jobSection(source, 'reuse'), 'Validate reusable org with tests and coverage');
         const freshScript = stepScript(jobSection(source, 'fresh'), 'Run repository Apex tests in fresh org');
         const freshBashAvailable = spawnSync('bash', ['-c', 'type mapfile >/dev/null 2>&1']).status === 0;
+        const runnerSummary = path.join(directory, 'runner-summary.md');
+        fs.writeFileSync(runnerSummary, 'existing runner summary\n');
         const env = {
             ...process.env,
             PATH: directory + path.delimiter + process.env.PATH,
             RUNNER_TEMP: directory,
             TRUSTED_ROOT: path.resolve(__dirname, '../..'),
-            TEST_TRACE: trace
+            TEST_TRACE: trace,
+            GITHUB_STEP_SUMMARY: runnerSummary
         };
         const run = (coverage = [{ name: 'Service', numLocations: 100, numLocationsNotCovered: 10 }], changed) => {
             fs.writeFileSync(trace, '');
@@ -777,6 +847,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
                 encoding: 'utf8',
                 env: {
                     ...env,
+                    GITHUB_STEP_SUMMARY: '',
                     TEST_RESPONSE: JSON.stringify({
                         result: { details: { runTestResult: { codeCoverage: coverage } } }
                     })
@@ -789,7 +860,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
             const result = spawnSync('bash', ['-c', freshScript], {
                 cwd: directory,
                 encoding: 'utf8',
-                env: { ...env, TEST_RESPONSE: '{}' }
+                env: { ...env, GITHUB_STEP_SUMMARY: '', TEST_RESPONSE: '{}' }
             });
             return { result, args: fs.readFileSync(trace, 'utf8').trim().split('\n') };
         };
@@ -801,6 +872,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
         assert.equal(selected.args[selected.args.indexOf('--test-level') + 1], 'RunSpecifiedTests');
         assert.deepEqual(namesFromArgs(selected.args), ['RepoAlphaTest', 'RepoBetaTest']);
         assert.ok(selected.args.includes('--dry-run'));
+        assert.equal(fs.readFileSync(runnerSummary, 'utf8'), 'existing runner summary\n');
         await context.test(
             'the new-org route receives the same repository classes',
             { skip: freshBashAvailable ? false : 'The Ubuntu workflow requires Bash 4 or newer.' },
@@ -917,6 +989,7 @@ test(
                 RUNNER_TEMP: directory,
                 TRUSTED_ROOT: trusted,
                 TEST_TRACE: trace,
+                GITHUB_STEP_SUMMARY: '',
                 TEST_RESPONSE: JSON.stringify({
                     status: 0,
                     result: {
@@ -1014,6 +1087,7 @@ if (args[0] === 'project' && args[1] === 'deploy' && args[2] === 'start') {
                     PATH: directory + path.delimiter + process.env.PATH,
                     RUNNER_TEMP: directory,
                     TRUSTED_ROOT: path.resolve(__dirname, '../..'),
+                    GITHUB_STEP_SUMMARY: '',
                     TEST_RESPONSE: JSON.stringify({ result: { details: diagnostic } })
                 }
             });

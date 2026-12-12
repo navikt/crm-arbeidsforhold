@@ -26,6 +26,8 @@ for (const file of [
     'scripts/ci-pr-guard.cjs',
     'scripts/ci-scratch-plan.cjs',
     'scripts/ci-pr-evidence.cjs',
+    'scripts/ci-salesforce-progress.cjs',
+    'scripts/ci-credential-redaction.cjs',
     'bin/package-dependencies.js',
     'scripts/ci-changes.cjs',
     'scripts/tests/ci-changes.test.cjs'
@@ -255,11 +257,16 @@ test('CLI still requires Salesforce when npm changes accompany Salesforce metada
 test(
     'Salesforce gate accepts an unnecessary validation but fails closed',
     { skip: process.platform === 'win32' },
-    () => {
+    (t) => {
         const source = fs.readFileSync(
             path.resolve(__dirname, '../../.github/workflows/salesforce-validation.yml'),
             'utf8'
         );
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-gate-summary-'));
+        t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+        const runnerSummary = path.join(directory, 'runner-summary');
+        fs.writeFileSync(runnerSummary, 'existing runner summary\n');
+        const runnerEnv = { ...process.env, GITHUB_STEP_SUMMARY: runnerSummary };
         const gate = source.indexOf('- name: Require successful or unnecessary Salesforce validation');
         assert.notEqual(gate, -1, 'Expected a Salesforce validation gate');
         const match = source.slice(gate).match(/run: \|\n((?: {18}.*\n)+)/);
@@ -277,7 +284,8 @@ test(
             const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
                 encoding: 'utf8',
                 env: {
-                    ...process.env,
+                    ...runnerEnv,
+                    GITHUB_STEP_SUMMARY: path.join(directory, 'gate-summary'),
                     CHANGES_RESULT: changes,
                     RELEVANT: relevant,
                     VALIDATION_RESULT: validation,
@@ -292,6 +300,7 @@ test(
                 `${changes}/${relevant}/${validation}/${base}/${head}: ${result.stderr}`
             );
         }
+        assert.equal(fs.readFileSync(runnerSummary, 'utf8'), 'existing runner summary\n');
     }
 );
 

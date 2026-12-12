@@ -603,6 +603,104 @@ test('redacts a complete JWT before truncating the diagnostic message', async ()
     );
 });
 
+test('redacts encoded and multiline credentials in Salesforce diagnostics', async () => {
+    const messages = [
+        String.raw`"{\"clientSecret\":\"fake-nested-secret\"}"`,
+        String.raw`{\"clientSecret\":` + '\n' + String.raw`\"fake-multiline-secret\"}`,
+        'force%252525253A%252525252F%252525252Ffake-user%252525253Afake-pass%2525252540fake-host',
+        'Received: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLX\nVzZXIifQ.fake_signature_segment_long_enough_123456789',
+        'Authorization: Bearer fake-first-segment\n  fake-tail-segment',
+        'force://fake-user:fake-first-segment\n  fake-tail-segment@fake-host',
+        'force%3A%2F%2Ffake-user%3Afake-first-segment\n  fake-tail-segment%40fake-host',
+        'Received: force%3\n  A%2F%2Ffake-user%3Afake-first-segment%40fake-host'
+    ];
+    for (const message of messages) {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: '/tmp/deploy.json',
+                progressFile: '/tmp/progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message, result: {} } })
+            }),
+            (error) => {
+                assert.doesNotMatch(
+                    error.message,
+                    /fake-nested-secret|fake-multiline-secret|fake-user|fake-pass|fake-first-segment|fake-tail-segment|eyJhbGci|fake_signature/
+                );
+                assert.match(error.message, /redacted/i);
+                return true;
+            }
+        );
+    }
+});
+
+test('redacts known environment secrets in preserved Salesforce diagnostic prefixes', async (context) => {
+    const previous = process.env.TEST_SECRET;
+    process.env.TEST_SECRET = 'fake/known+value';
+    context.after(() => {
+        if (previous === undefined) delete process.env.TEST_SECRET;
+        else process.env.TEST_SECRET = previous;
+    });
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => ({
+                status: 1,
+                json: {
+                    status: 1,
+                    message:
+                        'Context: fake%2Fknown%2Bvalue\nAuthorization: Bearer fake-first-segment\n  fake-tail-segment',
+                    result: {}
+                }
+            })
+        }),
+        (error) => {
+            assert.doesNotMatch(error.message, /fake%2Fknown%2Bvalue|fake-first-segment|fake-tail-segment/);
+            assert.match(error.message, /redacted/i);
+            return true;
+        }
+    );
+});
+
+test('redacts UTF-8 encoded and overlapping environment secrets in Salesforce diagnostics', async (context) => {
+    const previousSecret = process.env.FAKE_REVIEW_SECRET;
+    const previousToken = process.env.FAKE_REVIEW_TOKEN;
+    context.after(() => {
+        if (previousSecret === undefined) delete process.env.FAKE_REVIEW_SECRET;
+        else process.env.FAKE_REVIEW_SECRET = previousSecret;
+        if (previousToken === undefined) delete process.env.FAKE_REVIEW_TOKEN;
+        else process.env.FAKE_REVIEW_TOKEN = previousToken;
+    });
+    const cases = [
+        ['fixture-private-ø-value', '', 'Received: fixture-private-%C3%B8-value', /fixture-private-%C3%B8-value/i],
+        [
+            'fixture-prefix',
+            'fixture-prefix-private-suffix',
+            'Received: fixture-prefix-private-suffix',
+            /fixture-prefix|private-suffix/
+        ]
+    ];
+    for (const [secret, token, message, leaked] of cases) {
+        process.env.FAKE_REVIEW_SECRET = secret;
+        process.env.FAKE_REVIEW_TOKEN = token;
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: '/tmp/deploy.json',
+                progressFile: '/tmp/progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message, result: {} } })
+            }),
+            (error) => {
+                assert.doesNotMatch(error.message, leaked);
+                assert.match(error.message, /redacted/i);
+                return true;
+            }
+        );
+    }
+});
+
 test('polls Apex Tooling API progress and reports class and method counts', async (context) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-apex-progress-'));
     context.after(() => fs.rmSync(directory, { recursive: true, force: true }));

@@ -51,6 +51,8 @@ function classifyChanges(files, packageDirectories) {
         'scripts/ci-pr-guard.cjs',
         'scripts/ci-scratch-plan.cjs',
         'scripts/ci-pr-evidence.cjs',
+        'scripts/ci-salesforce-progress.cjs',
+        'scripts/ci-credential-redaction.cjs',
         'bin/package-dependencies.js',
         '.github/workflows/pull_request-validation1.yml',
         '.github/workflows/salesforce-validation.yml',
