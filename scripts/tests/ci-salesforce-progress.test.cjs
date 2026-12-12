@@ -603,6 +603,33 @@ test('redacts a complete JWT before truncating the diagnostic message', async ()
     );
 });
 
+test('redacts encoded and multiline credentials in Salesforce diagnostics', async () => {
+    const messages = [
+        String.raw`"{\"clientSecret\":\"fake-nested-secret\"}"`,
+        String.raw`{\"clientSecret\":` + '\n' + String.raw`\"fake-multiline-secret\"}`,
+        'force%252525253A%252525252F%252525252Ffake-user%252525253Afake-pass%2525252540fake-host',
+        'Received: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLX\nVzZXIifQ.fake_signature_segment_long_enough_123456789'
+    ];
+    for (const message of messages) {
+        await assert.rejects(
+            runDeployValidation({
+                args: ['--target-org', 'ci-fresh'],
+                resultFile: '/tmp/deploy.json',
+                progressFile: '/tmp/progress.json',
+                run: async () => ({ status: 1, json: { status: 1, message, result: {} } })
+            }),
+            (error) => {
+                assert.doesNotMatch(
+                    error.message,
+                    /fake-nested-secret|fake-multiline-secret|fake-user|fake-pass|eyJhbGci|fake_signature/
+                );
+                assert.match(error.message, /redacted/i);
+                return true;
+            }
+        );
+    }
+});
+
 test('polls Apex Tooling API progress and reports class and method counts', async (context) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-apex-progress-'));
     context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
