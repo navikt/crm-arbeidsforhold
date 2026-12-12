@@ -240,3 +240,22 @@ test('reports a suite that fails before its tests can execute', (t) => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(fs.readFileSync(f.summary, 'utf8'), /SyntaxError: Unexpected token/);
 });
+
+test('uses portable separators for Windows-style suite paths', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(1, 0, 0, 1, [
+            {
+                name: 'force-app\\example\\example.test.js',
+                status: 'passed',
+                assertionResults: [{ fullName: 'works', status: 'passed', duration: 10, failureMessages: [] }]
+            }
+        ])
+    );
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(fs.readFileSync(f.summary, 'utf8'), /force-app\/example\/example\.test\.js/);
+});

@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { cell, block, nodeTestResults } = require('./ci-summary-format.cjs');
 
 const directory = process.env.RUNNER_TEMP;
 const summary = process.env.GITHUB_STEP_SUMMARY;
@@ -8,49 +9,6 @@ if (!directory || !summary) throw new Error('RUNNER_TEMP and GITHUB_STEP_SUMMARY
 const errors = [];
 const warnings = [];
 const details = [];
-
-function sanitize(value) {
-    let text = String(value ?? '')
-        .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
-        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
-    for (const [name, secret] of Object.entries(process.env)) {
-        if (/(?:SECRET|TOKEN|PASSWORD|AUTH_URL|INSTALLATION_KEY)/i.test(name) && secret && secret.length >= 8) {
-            text = text.split(secret).join('[REDACTED]');
-        }
-    }
-    const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
-    text = text.split(`${workspace}${path.sep}`).join('');
-    return text
-        .replace(/https?:\/\/[^\s<>"']+/gi, '[REDACTED URL]')
-        .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED EMAIL]')
-        .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '[REDACTED TOKEN]')
-        .replace(
-            /\b(authorization|password|token|secret|api[_-]?key)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|(?:Bearer\s+)?[^\s,'"}]+)/gi,
-            '$1=[REDACTED]'
-        )
-        .replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]+/gi, 'Bearer [REDACTED]')
-        .replace(/\b\d{11}\b/g, '[REDACTED NUMBER]')
-        .replace(/\/(?:Users|home|private|tmp|var)\/[^\s:()]+/g, '[REDACTED PATH]');
-}
-
-function html(value) {
-    return sanitize(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function cell(value) {
-    return html(value)
-        .replace(/\|/g, '&#124;')
-        .replace(/\[/g, '&#91;')
-        .replace(/\]/g, '&#93;')
-        .replace(/`/g, '&#96;')
-        .replace(/\r?\n/g, ' ');
-}
-
-function block(value) {
-    const text = sanitize(value);
-    const limited = text.length > 4000 ? `${text.slice(0, 4000)}\n[Details truncated]` : text;
-    return `<pre>${html(limited)}</pre>`;
-}
 
 function duration(milliseconds) {
     return Number.isFinite(milliseconds) && milliseconds >= 0 ? `${(milliseconds / 1000).toFixed(2)} s` : '—';
@@ -99,30 +57,10 @@ function count(value) {
 }
 
 function nodeResults(log) {
-    const values = {};
-    for (const key of ['tests', 'pass', 'fail', 'skipped']) {
-        const matches = [...log.matchAll(new RegExp(`^# ${key} (\\d+)\\s*$`, 'gm'))];
-        if (matches.length === 0) throw new TypeError('Missing Node test count.');
-        values[key] = count(Number(matches.at(-1)[1]));
-    }
-    const failures = [];
-    const lines = log.split(/\r?\n/);
-    for (let index = 0; index < lines.length; index += 1) {
-        const match = lines[index].match(/^\s*not ok \d+ - (.+)$/);
-        if (!match) continue;
-        const diagnostic = [];
-        for (let next = index + 1; next < lines.length && next <= index + 35; next += 1) {
-            if (/^\s*\.\.\.\s*$/.test(lines[next])) break;
-            if (/^\s*(?:not )?ok \d+ - /.test(lines[next])) break;
-            diagnostic.push(lines[next]);
-        }
-        failures.push(
-            `### ${cell(match[1])}\n\n${block(diagnostic.join('\n').trim() || 'Failure details unavailable.')}`
-        );
-    }
+    const { counts, failures } = nodeTestResults(log);
     if (failures.length > 0) details.push(`## Failed Node contract tests\n\n${failures.slice(0, 20).join('\n\n')}`);
     if (failures.length > 20) details.push(`Additional Node failures omitted: ${failures.length - 20}.`);
-    return `${values.pass} passed, ${values.fail} failed, ${values.skipped} skipped (${values.tests} total)`;
+    return counts;
 }
 
 function jestResults(json, name) {
@@ -146,7 +84,9 @@ function jestResults(json, name) {
             const suiteName = path.isAbsolute(suite.name)
                 ? path.relative(process.env.GITHUB_WORKSPACE || process.cwd(), suite.name)
                 : suite.name;
-            const displayName = suiteName.startsWith('..') ? `[external]/${path.basename(suite.name)}` : suiteName;
+            const displayName = (
+                suiteName.startsWith('..') ? `[external]/${path.basename(suite.name)}` : suiteName
+            ).replace(/\\/g, '/');
             const tests = suite.assertionResults;
             const counts = (state) => tests.filter((test) => test.status === state).length;
             suites.push(

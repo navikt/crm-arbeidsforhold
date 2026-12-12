@@ -35,6 +35,7 @@ jobs:
             offline: ${{ steps.changes.outputs.offline }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              id: checkout
               with:
                   fetch-depth: 0
                   persist-credentials: false
@@ -63,6 +64,25 @@ jobs:
                     fi
                     echo "offline=true" >> "$GITHUB_OUTPUT"
                   fi
+            - name: Summarize offline classification
+              if: always()
+              env:
+                  CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+                  CLASSIFY_OUTCOME: ${{ steps.changes.outcome }}
+                  OFFLINE_REQUIRED: ${{ steps.changes.outputs.offline }}
+              run: |
+                  case "$OFFLINE_REQUIRED" in
+                    true) result='Offline regression is required.' ;;
+                    false) result='No untested offline changes; regression jobs are not required.' ;;
+                    *) result='Classification unavailable; regression jobs will not run.' ;;
+                  esac
+                  {
+                    printf '## Offline change classification\n\n'
+                    printf '| Check | Outcome |\n| --- | --- |\n'
+                    printf '| Checkout | %s |\n' "$CHECKOUT_OUTCOME"
+                    printf '| Classification | %s |\n\n' "$CLASSIFY_OUTCOME"
+                    printf '%s\n' "$result"
+                  } >> "$GITHUB_STEP_SUMMARY"
     windows:
         name: Windows 2025 / PowerShell 7.6.6 LTS
         needs: changes
@@ -71,41 +91,84 @@ jobs:
         timeout-minutes: 20
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              id: checkout
               with:
                   persist-credentials: false
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+              id: node-setup
               with:
                   node-version: '22'
             - name: Prepare pinned PowerShell LTS
+              id: shell-setup
               shell: pwsh
               run: |
-                  $ErrorActionPreference = 'Stop'
-                  $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.6.6-win-x64.zip'
-                  Invoke-WebRequest 'https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.zip' -OutFile $archive
-                  if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '02FE458BE20493FBDF43F61EA20610B811EE6C738AB1676C61B9CFCD1A33C860') {
-                      throw 'PowerShell distribution checksum mismatch.'
+                  try {
+                    $ErrorActionPreference = 'Stop'
+                    $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.6.6-win-x64.zip'
+                    Invoke-WebRequest 'https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.zip' -OutFile $archive
+                    if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '02FE458BE20493FBDF43F61EA20610B811EE6C738AB1676C61B9CFCD1A33C860') {
+                        throw 'PowerShell distribution checksum mismatch.'
+                    }
+                    $directory = Join-Path $env:RUNNER_TEMP 'pwsh-7.6.6'
+                    Expand-Archive -LiteralPath $archive -DestinationPath $directory
+                    $directory | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+                  } catch {
+                    "$_" | Tee-Object -FilePath "$env:RUNNER_TEMP/offline-setup.log"
+                    throw
                   }
-                  $directory = Join-Path $env:RUNNER_TEMP 'pwsh-7.6.6'
-                  Expand-Archive -LiteralPath $archive -DestinationPath $directory
-                  $directory | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             - name: Verify runtime and record revision
+              id: runtime
               shell: pwsh
               run: |
-                  if ($PSVersionTable.PSVersion.ToString() -ne '7.6.6') { throw 'Expected PowerShell 7.6.6 LTS.' }
-                  $PSVersionTable
-                  [Runtime.InteropServices.RuntimeInformation]::OSDescription
-                  git rev-parse HEAD
-                  node --version
-                  npm --version
+                  try {
+                    if ($PSVersionTable.PSVersion.ToString() -ne '7.6.6') { throw 'Expected PowerShell 7.6.6 LTS.' }
+                    $PSVersionTable
+                    [Runtime.InteropServices.RuntimeInformation]::OSDescription
+                    git rev-parse HEAD
+                    node --version
+                    npm --version
+                  } catch {
+                    "$_" | Tee-Object -FilePath "$env:RUNNER_TEMP/offline-runtime.log"
+                    throw
+                  }
             - name: PowerShell, CMD and npm contract
+              id: shell-tests
               shell: pwsh
-              run: pwsh -NoLogo -NoProfile -File bin/tests/create-scratch-org.Tests.ps1 -RequireWindows
+              run: |
+                  pwsh -NoLogo -NoProfile -File bin/tests/create-scratch-org.Tests.ps1 -RequireWindows 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/offline-shell.log"
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             - name: Legacy coverage script contract
+              id: legacy-tests
               shell: pwsh
-              run: pwsh -NoLogo -NoProfile -File bin/tests/post-package-coverage-check.Tests.ps1 -RequireWindows
+              run: |
+                  pwsh -NoLogo -NoProfile -File bin/tests/post-package-coverage-check.Tests.ps1 -RequireWindows 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/offline-legacy.log"
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             - name: Node launcher and tooling regression
+              id: node-tests
               shell: pwsh
-              run: npm run test:node
+              run: |
+                  npm run test:node 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/offline-node.log"
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            - name: Summarize offline regression
+              if: always()
+              shell: pwsh
+              env:
+                  OFFLINE_PLATFORM: windows
+                  CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+                  NODE_SETUP_OUTCOME: ${{ steps.node-setup.outcome }}
+                  SHELL_SETUP_OUTCOME: ${{ steps.shell-setup.outcome }}
+                  RUNTIME_OUTCOME: ${{ steps.runtime.outcome }}
+                  SHELL_OUTCOME: ${{ steps.shell-tests.outcome }}
+                  LEGACY_OUTCOME: ${{ steps.legacy-tests.outcome }}
+                  NODE_OUTCOME: ${{ steps.node-tests.outcome }}
+              run: |
+                  if (Test-Path 'scripts/ci-offline-summary.cjs') {
+                    node scripts/ci-offline-summary.cjs
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  } else {
+                    Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "## Offline regression — Windows`n`nSummary unavailable because the reporting script could not be checked out."
+                    exit 1
+                  }
     bash:
         name: Bash and Node regression
         needs: changes
@@ -114,22 +177,48 @@ jobs:
         timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              id: checkout
               with:
                   persist-credentials: false
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+              id: node-setup
               with:
                   node-version: '22'
             - name: Record environment and revision
+              id: runtime
+              shell: bash
               run: |
-                  git rev-parse HEAD
-                  bash --version
-                  node --version
-                  jq --version
+                  {
+                    git rev-parse HEAD
+                    bash --version
+                    node --version
+                    jq --version
+                  } 2>&1 | tee "$RUNNER_TEMP/offline-runtime.log"
             - name: Node contracts outside pull requests
+              id: node-tests
               if: github.event_name != 'pull_request'
-              run: npm run test:node
+              shell: bash
+              run: npm run test:node 2>&1 | tee "$RUNNER_TEMP/offline-node.log"
             - name: Offline regression
-              run: bash bin/tests/create-scratch-org.test.sh
+              id: shell-tests
+              shell: bash
+              run: bash bin/tests/create-scratch-org.test.sh 2>&1 | tee "$RUNNER_TEMP/offline-shell.log"
+            - name: Summarize offline regression
+              if: always()
+              env:
+                  OFFLINE_PLATFORM: ubuntu
+                  CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+                  NODE_SETUP_OUTCOME: ${{ steps.node-setup.outcome }}
+                  RUNTIME_OUTCOME: ${{ steps.runtime.outcome }}
+                  SHELL_OUTCOME: ${{ steps.shell-tests.outcome }}
+                  NODE_OUTCOME: ${{ steps.node-tests.outcome }}
+              run: |
+                  if [ -f scripts/ci-offline-summary.cjs ]; then
+                    node scripts/ci-offline-summary.cjs
+                  else
+                    printf '## Offline regression — Ubuntu\n\nSummary unavailable because the reporting script could not be checked out.\n' >> "$GITHUB_STEP_SUMMARY"
+                    exit 1
+                  fi
     macos-bash32:
         name: macOS system Bash 3.2 regression
         needs: changes
@@ -138,23 +227,50 @@ jobs:
         timeout-minutes: 15
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              id: checkout
               with:
                   persist-credentials: false
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+              id: node-setup
               with:
                   node-version: '22'
             - name: Pin system Bash first on PATH
+              id: shell-setup
+              shell: bash
               run: |
-                  shim="$RUNNER_TEMP/system-bash"
-                  mkdir -p "$shim"
-                  ln -sf /bin/bash "$shim/bash"
-                  echo "$shim" >> "$GITHUB_PATH"
+                  {
+                    shim="$RUNNER_TEMP/system-bash"
+                    mkdir -p "$shim"
+                    ln -sf /bin/bash "$shim/bash"
+                    echo "$shim" >> "$GITHUB_PATH"
+                  } 2>&1 | tee "$RUNNER_TEMP/offline-setup.log"
             - name: Record environment and revision
+              id: runtime
+              shell: bash
               run: |
-                  git rev-parse HEAD
-                  bash --version
-                  [[ "$(bash -c 'echo "${BASH_VERSINFO[0]}"')" == "3" ]] || { echo "Expected macOS system Bash 3.2 first on PATH."; exit 1; }
-                  jq --version
+                  {
+                    git rev-parse HEAD
+                    bash --version
+                    [[ "$(bash -c 'echo "${BASH_VERSINFO[0]}"')" == "3" ]] || { echo "Expected macOS system Bash 3.2 first on PATH."; exit 1; }
+                    jq --version
+                  } 2>&1 | tee "$RUNNER_TEMP/offline-runtime.log"
             - name: Offline regression with Bash 3.2
-              shell: /bin/bash -e {0}
-              run: /bin/bash bin/tests/create-scratch-org.test.sh
+              id: shell-tests
+              shell: /bin/bash -e -o pipefail {0}
+              run: /bin/bash bin/tests/create-scratch-org.test.sh 2>&1 | tee "$RUNNER_TEMP/offline-shell.log"
+            - name: Summarize offline regression
+              if: always()
+              env:
+                  OFFLINE_PLATFORM: macos
+                  CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+                  NODE_SETUP_OUTCOME: ${{ steps.node-setup.outcome }}
+                  SHELL_SETUP_OUTCOME: ${{ steps.shell-setup.outcome }}
+                  RUNTIME_OUTCOME: ${{ steps.runtime.outcome }}
+                  SHELL_OUTCOME: ${{ steps.shell-tests.outcome }}
+              run: |
+                  if [ -f scripts/ci-offline-summary.cjs ]; then
+                    node scripts/ci-offline-summary.cjs
+                  else
+                    printf '## Offline regression — macOS\n\nSummary unavailable because the reporting script could not be checked out.\n' >> "$GITHUB_STEP_SUMMARY"
+                    exit 1
+                  fi
