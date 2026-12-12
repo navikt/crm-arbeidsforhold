@@ -260,3 +260,19 @@ brukar gjenbruksorgen.
 
 Steg 8–10 frå den avslutta piloten er tekne vare på i
 [pilotarkivet](../archive/operations/reusable-scratch-org-pilot-steg-8-10.md).
+
+## Evidens og opprydding etter eingongsorg
+
+PR-valideringa lagar rapportar og lastar opp tilgjengeleg evidens som
+Actions-artifakt med sju dagars lagring. Rapport og evidens kan mangle dersom
+køyringa feilar før dei aktuelle stega.
+
+Når opprettinga av ein eingongsorg er stadfesta, prøver workflowen å slette
+han også om seinare valideringssteg feilar. Feilar slettinga, feilar
+workflowen. Den registrerte gjenbruksorgen blir ikkje sletta.
+
+Dersom opprettingskommandoen feilar, blir opprettinga ikkje stadfesta og
+det automatiske slettesteget blir hoppa over. Ein operatør må vurdere om
+opprettinga kan ha fått eit uavklart resultat, undersøkje dette i autorisert
+Dev Hub og rydde opp ved behov. Følg gjeldande godkjenningsreglar; ikkje legg
+credentials eller org-identifikatorar i issue eller logg.
