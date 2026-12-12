@@ -4,26 +4,32 @@ Start i [handboka](architecture/aaregisteret-handbok.md) for å forstå
 produktet, brukarvegane og korleis delane heng saman. Bruk kartet nedanfor
 når du har eit konkret spørsmål.
 
+**Ny i repoet?** Start i [utviklarhandboka](development/README.md) for
+oppsett, arbeidsflyt, testar og kommandoar. KI- og agentoppsettet har ei eiga
+[rettleiing](development/ki-og-agentar.md).
+
 ## Finn fram etter behov
 
-| Eg vil                                   | Start her                                                                                                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Forstå produktet og arkitekturen         | [Handboka](architecture/aaregisteret-handbok.md), [heile løysinga](architecture/hele-loysinga.md), [domene](domain/README.md)                          |
-| Sjå kva kvar Flow gjer                   | [Flow-katalog](architecture/aareg-flow-katalog.md) og [Flow-diagram](architecture/aareg-flow-diagrammer.md)                                            |
-| Forstå P360 og dei opne kontraktane      | [P360](integrations/p360/README.md) og [datamodell](architecture/p360-data-model-og-arkiveringsjob.md)                                                 |
-| Forstå Altinn og tilgang                 | [Altinn](integrations/altinn/README.md) og [tilgangskjeda](integrations/altinn/tilgangskjede-og-scenario.md)                                           |
-| Finne andre integrasjonar                | [Integrasjonar](integrations/README.md)                                                                                                                |
-| Kartleggje avhengnader                   | [Pakkar](architecture/pakkeavhengigheiter.md) og [kallstader](architecture/aaregisteret-pakkekallsite-matrise.md)                                      |
-| Planleggje testar og syntetiske data     | [Scenario-testplan](testing/aaregisteret-scenario-testplan.md) og [testdatastrategi](testing/aaregisteret-testdata-strategi.md)                        |
-| Finne interne og eksterne flater         | [Brukarflater](surfaces/README.md) og [Admin-app: plan og status](surfaces/aareg-admin-app.md)                                                         |
-| Endre den eksterne nettstaden            | [Nettstaden og Nav-dekoratøren](surfaces/aaregisteret-nettstad.md) og [ADR-0009](adr/0009-experience-bundle-i-git-med-auto-deploy.md)                  |
-| Setje opp utviklingsmiljø                | [Utviklarguide](kom-i-gang.md), [skriptguide](../bin/README.md) og [kommandoreferanse](../bin/COMMANDS.md)                                             |
-| Finne drift og leveranse                 | [Metadataopprydding](operations/salesforce-metadata-cleanup-runbook.md), [workflowar](operations/workflows.md) og [støtteskript](../scripts/README.md) |
-| Drifte CI-orgen for PR-validering        | [Gjenbrukbar scratch-org i CI](operations/reusable-scratch-org-validation.md)                                                                          |
-| Lese tekniske val og forslag             | [ADR-register](adr/README.md) og [forbetringsforslag](architecture/forbetringsforslag-og-malmodell.md)                                                 |
-| Sjå alle arkitekturdokument              | [Arkitektur og design](architecture/README.md)                                                                                                         |
-| Finne eldre analysar og testresultat     | [Dokumentasjonsarkivet](archive/README.md)                                                                                                             |
-| Finne standardar og dokumentasjonsansvar | [Utviklingsstandardar](utviklingsstandarder.md) og [arbeidsflyt](arbeidsflyt-og-dokumentasjon.md)                                                      |
+| Eg vil                                          | Start her                                                                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Forstå produktet og arkitekturen                | [Handboka](architecture/aaregisteret-handbok.md), [heile løysinga](architecture/hele-loysinga.md), [domene](domain/README.md)                          |
+| Sjå kva kvar Flow gjer                          | [Flow-katalog](architecture/aareg-flow-katalog.md) og [Flow-diagram](architecture/aareg-flow-diagrammer.md)                                            |
+| Forstå P360 og dei opne kontraktane             | [P360](integrations/p360/README.md) og [datamodell](architecture/p360-data-model-og-arkiveringsjob.md)                                                 |
+| Forstå Altinn og tilgang                        | [Altinn](integrations/altinn/README.md) og [tilgangskjeda](integrations/altinn/tilgangskjede-og-scenario.md)                                           |
+| Finne andre integrasjonar                       | [Integrasjonar](integrations/README.md)                                                                                                                |
+| Kartleggje avhengnader                          | [Pakkar](architecture/pakkeavhengigheiter.md) og [kallstader](architecture/aaregisteret-pakkekallsite-matrise.md)                                      |
+| Planleggje testar og syntetiske data            | [Scenario-testplan](testing/aaregisteret-scenario-testplan.md) og [testdatastrategi](testing/aaregisteret-testdata-strategi.md)                        |
+| Finne interne og eksterne flater                | [Brukarflater](surfaces/README.md) og [Admin-app: plan og status](surfaces/aareg-admin-app.md)                                                         |
+| Endre den eksterne nettstaden                   | [Nettstaden og Nav-dekoratøren](surfaces/aaregisteret-nettstad.md) og [ADR-0009](adr/0009-experience-bundle-i-git-med-auto-deploy.md)                  |
+| Setje opp utviklingsmiljø                       | [Utviklarguide](kom-i-gang.md), [skriptguide](../bin/README.md) og [kommandoreferanse](../bin/COMMANDS.md)                                             |
+| Orientere seg som ny utviklar                   | [Utviklarhandbok](development/README.md), [kommandoar](operations/kommandoar.md) og [testing/E2E](development/testing-og-e2e.md)                       |
+| Forstå Copilot, repo-skills og slash-kommandoar | [KI og agentar](development/ki-og-agentar.md)                                                                                                          |
+| Finne drift og leveranse                        | [Metadataopprydding](operations/salesforce-metadata-cleanup-runbook.md), [workflowar](operations/workflows.md) og [støtteskript](../scripts/README.md) |
+| Drifte CI-orgen for PR-validering               | [Gjenbrukbar scratch-org i CI](operations/reusable-scratch-org-validation.md)                                                                          |
+| Lese tekniske val og forslag                    | [ADR-register](adr/README.md) og [forbetringsforslag](architecture/forbetringsforslag-og-malmodell.md)                                                 |
+| Sjå alle arkitekturdokument                     | [Arkitektur og design](architecture/README.md)                                                                                                         |
+| Finne eldre analysar og testresultat            | [Dokumentasjonsarkivet](archive/README.md)                                                                                                             |
+| Finne standardar og dokumentasjonsansvar        | [Utviklingsstandardar](utviklingsstandarder.md) og [arbeidsflyt](arbeidsflyt-og-dokumentasjon.md)                                                      |
 
 ## Diagramregister
 

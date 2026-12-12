@@ -62,6 +62,8 @@ pool, nøkler og feilsøking. Alle flagg og flere eksempler finnes i
 | Jeg vil …                                                     | Start her                                                                                                                                                                        |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sette opp PC/Mac og gjøre min første endring                  | [Kom i gang](docs/kom-i-gang.md)                                                                                                                                                 |
+| Orientere meg som ny utvikler, finne kommandoer og testløp    | [Utviklerhandbok](docs/development/README.md) · [kommandooversikt](docs/operations/kommandoar.md)                                                                                |
+| Forstå Copilot, repo-skills, instruksar og slash-kommandoar   | [KI og agentar](docs/development/ki-og-agentar.md)                                                                                                                               |
 | Forstå løsningen og hvor koden ligger                         | [Handboka](docs/architecture/aaregisteret-handbok.md), [arkitekturoversikt](docs/architecture/hele-loysinga.md) og [repositorystruktur](docs/architecture/repositorystruktur.md) |
 | Finne Flow-er, scenariotester og testdata                     | [Flow-katalog](docs/architecture/aareg-flow-katalog.md) og [scenario-testplan](docs/testing/aaregisteret-scenario-testplan.md)                                                   |
 | Sette opp scratch-org eller oppdatere pakker                  | [Skriptguide](bin/README.md), [kommandoer](bin/COMMANDS.md) og [plattformstøtte](bin/COMPATIBILITY.md)                                                                           |
@@ -75,13 +77,14 @@ pool, nøkler og feilsøking. Alle flagg og flere eksempler finnes i
 
 Kjør fra prosjektroten etter `npm ci`. Velg den minste kontrollen som dekker endringen:
 
-| Kommando                              | Hva den kontrollerer                                                                     |
-| ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `npm run test:node`                   | Lokale utviklerverktøy, hooks, endringsfilter og workflowkontrakter                      |
-| `npm run test:unit -- -- --runInBand` | LWC Jest-tester                                                                          |
-| `npm test -- -- --runInBand`          | Node-testene, deretter LWC Jest-testene                                                  |
-| `npm run test:dependency-report`      | Egne Jest/jsdom-tester for den interaktive avhengighetsrapporten; ikke del av `npm test` |
-| `npm run prettier:check`              | Formatering av filer som dekkes av prosjektets Prettier-oppsett                          |
+| Kommando                              | Hva den kontrollerer                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `npm run verify:changed`              | Vel lokale kontroller ut frå staged, unstaged og untracked filer; rapporterer org/E2E-blokkar utan å kontakte Salesforce |
+| `npm run test:node`                   | Lokale utviklerverktøy, hooks, endringsfilter og workflowkontrakter                                                      |
+| `npm run test:unit -- -- --runInBand` | LWC Jest-tester                                                                                                          |
+| `npm test -- -- --runInBand`          | Node-testene, deretter LWC Jest-testene                                                                                  |
+| `npm run test:dependency-report`      | Egne Jest/jsdom-tester for den interaktive avhengighetsrapporten; ikke del av `npm test`                                 |
+| `npm run prettier:check`              | Formatering av filer som dekkes av prosjektets Prettier-oppsett                                                          |
 
 Dette er lokale kontroller. Apex-kompilering, Apex-tester og metadata mot
 org-tilstand krever Salesforce-tilgang. Se [plattformspesifikke tester og feilsøking](docs/kom-i-gang.md#5-hvis-noe-stopper).
