@@ -249,6 +249,29 @@ test('offline regressions retain Windows, Ubuntu and macOS shell coverage', () =
     assert.match(macos, /\/bin\/bash bin\/tests\/create-scratch-org\.test\.sh/);
 });
 
+const assertCopilotActions = (source) =>
+    assert.deepEqual(
+        [...source.matchAll(/^[ \t]*(?:-[ \t]*)?uses:[ \t]+([^\s#]+)/gm)].map(
+            (match) => match[1].replace(/^(["'])(.*?)\1$/, '$2').split('@')[0]
+        ),
+        ['actions/checkout', 'actions/setup-node']
+    );
+
+test('Copilot setup rejects additional named and local actions', () => {
+    const source = readWorkflow('copilot-setup-steps.yml');
+    assertCopilotActions(
+        source.replace('- uses: actions/checkout@', '- name: Checkout\n        uses: actions/checkout@')
+    );
+    for (const step of [
+        '      - name: Extra action\n        uses: example/action@v1\n',
+        '      - name: Local action\n        uses: ./.github/actions/local\n',
+        '      - uses: ./.github/actions/local\n',
+        "      - name: Quoted local action\n        uses: './.github/actions/local'\n"
+    ]) {
+        assert.throws(() => assertCopilotActions(`${source}\n${step}`), assert.AssertionError, step);
+    }
+});
+
 test('Copilot setup only provides read-only dependency setup', () => {
     const source = readWorkflow('copilot-setup-steps.yml');
     assert.match(source, /^permissions:\n {2}contents: read$/m);
@@ -256,10 +279,7 @@ test('Copilot setup only provides read-only dependency setup', () => {
     assert.match(source, /    permissions:\n      contents: read\n/);
     assert.match(source, /node-version: '22'/);
     assert.match(source, /- run: npm ci/);
-    assert.deepEqual(
-        [...source.matchAll(/^\s*- uses: ([^@\s]+)@/gm)].map((match) => match[1]),
-        ['actions/checkout', 'actions/setup-node']
-    );
+    assertCopilotActions(source);
     assert.deepEqual(
         [...source.matchAll(/^\s*(?:-\s*)?run: (.*)$/gm)].map((match) => match[1]),
         ['npm ci']
