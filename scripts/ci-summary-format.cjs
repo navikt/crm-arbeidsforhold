@@ -19,7 +19,7 @@ function sanitize(value) {
     for (const secret of secrets) {
         text = text.split(secret).join('[REDACTED]');
     }
-    text = redactEncodedCredentials(redactCredentialAssignments(text), secrets);
+    text = redactEncodedCredentials(text, secrets);
     const joined = text.replace(/\r?\n[ \t]*/g, '');
     if (secrets.some((secret) => joined.includes(secret))) text = '[REDACTED MULTILINE DIAGNOSTIC]';
     const workspace = process.env.GITHUB_WORKSPACE || process.cwd();

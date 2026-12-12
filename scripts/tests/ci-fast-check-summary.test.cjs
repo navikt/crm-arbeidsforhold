@@ -394,6 +394,35 @@ test('redacts environment secrets split across lines', (t) => {
     assert.match(summary, /redacted/i);
 });
 
+test('redacts labelled and encoded environment secrets split across lines', (t) => {
+    const cases = [
+        ['fake/known+value', 'Received: fake%2Fkn\n  own%2Bvalue', /fake%2Fkn|own%2Bvalue/],
+        ['fake/known+value', 'Received: fake%2\n  Fknown%2Bvalue', /fake%2|Fknown%2Bvalue/],
+        ['fake/known+value', 'fake/known+value\nfake%2Fkn\n  own%2Bvalue', /fake\/known\+value|fake%2Fkn|own%2Bvalue/],
+        [
+            'fake/known+value',
+            'Received: fake%2Fknown%2Bvalue\r\nAgain: fake%2Fkn\r\n  own%2Bvalue',
+            /fake%2Fknown%2Bvalue|fake%2Fkn|own%2Bvalue/
+        ],
+        [
+            'fake-first-segmentfake-tail-segment',
+            'Authorization: Bearer fake-first-segment\n  fake-tail-segment',
+            /fake-first-segment|fake-tail-segment/
+        ]
+    ];
+    for (const [secret, message, leaked] of cases) {
+        const f = fixture(t);
+        f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-lwc-jest.log', message);
+        const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: secret });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, leaked);
+        assert.match(summary, /redacted/i);
+    }
+});
+
 test('redacts nested and multiline credentials even when repeatedly encoded', (t) => {
     const messages = [
         String.raw`"{\"clientSecret\":\"fake-nested-secret\"}"`,

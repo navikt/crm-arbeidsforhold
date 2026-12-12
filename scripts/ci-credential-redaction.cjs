@@ -155,11 +155,19 @@ function redactEncodedCredentials(value, secrets = []) {
         'i'
     );
     const joined = decoded.replace(/\r?\n[ \t]*/g, '');
+    const remaining = decoded
+        .split(/\r?\n/)
+        .map((line, index) =>
+            secrets.reduce((text, secret) => text.split(secret).join('[redacted]'), index ? line.trimStart() : line)
+        )
+        .join('');
+    const joinedRemaining = decodeDiagnostic(remaining).decoded;
     if (
-        decoded !== value &&
-        (multilineAssignment.test(decoded) ||
-            (credentialInText.test(joined) && !decoded.split('\n').some((line) => credentialInText.test(line))) ||
-            (authUrlInText.test(joined) && !authUrlInText.test(decoded)))
+        secrets.some((secret) => joinedRemaining.includes(secret)) ||
+        (decoded !== value &&
+            (multilineAssignment.test(decoded) ||
+                (credentialInText.test(joined) && !decoded.split('\n').some((line) => credentialInText.test(line))) ||
+                (authUrlInText.test(joined) && !authUrlInText.test(decoded))))
     ) {
         return '[redacted multiline encoded diagnostic]';
     }
