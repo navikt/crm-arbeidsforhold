@@ -168,9 +168,13 @@ test('offline CI runs cross-platform for script changes while every PR runs the 
 test('fast checks always report real outcomes and preserve test failure exits', () => {
     const source = readWorkflow('pull_request-lwc-validation.yml');
     assert.match(source, /id: node-tests[\s\S]*?shell: bash[\s\S]*?npm run test:node.*tee/);
-    assert.match(source, /id: dependency-tests[\s\S]*?npm run test:dependency-report -- --json --outputFile=/);
-    assert.match(source, /id: lwc-tests[\s\S]*?npm run test:unit -- -- --json --outputFile=/);
-    assert.match(source, /id: formatting/);
+    assert.match(source, /id: install[\s\S]*?shell: bash[\s\S]*?npm ci.*tee/);
+    assert.match(
+        source,
+        /id: dependency-tests[\s\S]*?shell: bash[\s\S]*?npm run test:dependency-report -- --json --outputFile=.*tee/
+    );
+    assert.match(source, /id: lwc-tests[\s\S]*?shell: bash[\s\S]*?npm run test:unit -- -- --json --outputFile=.*tee/);
+    assert.match(source, /id: formatting[\s\S]*?shell: bash[\s\S]*?ci-prettier\.log/);
     assert.match(source, /name: Summarize fast checks\n\s+if: always\(\)/);
     for (const id of ['node-tests', 'dependency-tests', 'lwc-tests', 'formatting']) {
         assert.ok(source.includes(`steps.${id}.outcome`), id);

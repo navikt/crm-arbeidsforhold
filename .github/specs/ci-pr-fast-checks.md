@@ -45,6 +45,11 @@ GitHub Actions runner summary.
   counts and distinguish failed, skipped, and unnecessary checks.
 - **FAST-7:** Publish the summary even when a check fails; do not mask the
   original failure or show unavailable test results as successful.
+- **FAST-8:** Show Jest suite results, failed test diagnostics, skipped tests,
+  and the slowest tests directly in the summary. Include actionable Node,
+  dependency-installation, and formatting failures when available.
+- **FAST-9:** Escape untrusted report content and redact sensitive values;
+  limit report size and make any omitted details explicit.
 
 ## Scope
 

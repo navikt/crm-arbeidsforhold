@@ -46,7 +46,8 @@ jobs:
                   cache: 'npm'
             - name: Install dependencies
               id: install
-              run: npm ci
+              shell: bash
+              run: npm ci 2>&1 | tee "$RUNNER_TEMP/ci-install.log"
             - name: Node contract tests
               id: node-tests
               shell: bash
@@ -54,22 +55,27 @@ jobs:
             - name: Dependency report tests
               id: dependency-tests
               if: steps.changes.outputs.dependency_report != 'false'
-              run: npm run test:dependency-report -- --json --outputFile="$RUNNER_TEMP/ci-dependency-jest.json"
+              shell: bash
+              run: npm run test:dependency-report -- --json --outputFile="$RUNNER_TEMP/ci-dependency-jest.json" 2>&1 | tee "$RUNNER_TEMP/ci-dependency-jest.log"
             - name: LWC Jest tests
               id: lwc-tests
               if: steps.changes.outputs.lwc == 'true'
-              run: npm run test:unit -- -- --json --outputFile="$RUNNER_TEMP/ci-lwc-jest.json"
+              shell: bash
+              run: npm run test:unit -- -- --json --outputFile="$RUNNER_TEMP/ci-lwc-jest.json" 2>&1 | tee "$RUNNER_TEMP/ci-lwc-jest.log"
             - name: Report unnecessary LWC tests
               if: steps.changes.outputs.lwc == 'false'
               run: echo "No package or LWC test configuration changes; LWC tests are not required."
             - name: Prettier check changed files (newline-aware)
               id: formatting
+              shell: bash
               env:
                   BASE_REF: ${{ github.base_ref }}
               run: |
-                  git diff --name-only --diff-filter=ACMR -z "origin/${BASE_REF}...HEAD" -- \
-                    '*.cls' '*.cmp' '*.component' '*.css' '*.html' '*.js' '*.json' '*.md' '*.page' '*.trigger' '*.xml' '*.yaml' '*.yml' \
-                    | xargs -0 -r node scripts/prettier-staged.cjs --check
+                  {
+                    git diff --name-only --diff-filter=ACMR -z "origin/${BASE_REF}...HEAD" -- \
+                      '*.cls' '*.cmp' '*.component' '*.css' '*.html' '*.js' '*.json' '*.md' '*.page' '*.trigger' '*.xml' '*.yaml' '*.yml' \
+                      | xargs -0 -r node scripts/prettier-staged.cjs --check
+                  } 2>&1 | tee "$RUNNER_TEMP/ci-prettier.log"
             - name: Summarize fast checks
               if: always()
               env:
@@ -87,6 +93,6 @@ jobs:
                   if [ -f scripts/ci-fast-check-summary.cjs ]; then
                     node scripts/ci-fast-check-summary.cjs
                   else
-                    printf '## PR fast checks\n\nSummary unavailable because the repository could not be checked out. See the job log.\n' >> "$GITHUB_STEP_SUMMARY"
+                    printf '## PR fast checks\n\nSummary unavailable because the repository could not be checked out.\n' >> "$GITHUB_STEP_SUMMARY"
                     exit 1
                   fi

@@ -32,14 +32,15 @@ function fixture(t) {
                 ...overrides
             }
         });
-    const jest = (passed, failed, skipped, suites) =>
+    const jest = (passed, failed, skipped, suites, testResults = []) =>
         JSON.stringify({
             numPassedTests: passed,
             numFailedTests: failed,
             numPendingTests: skipped,
             numPassedTestSuites: suites,
             numFailedTestSuites: 0,
-            numPendingTestSuites: 0
+            numPendingTestSuites: 0,
+            testResults
         });
     return { directory, summary, write, run, jest };
 }
@@ -108,4 +109,134 @@ test('does not present missing or invalid successful Jest results as a success',
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /LWC.*result/i);
     assert.match(fs.readFileSync(f.summary, 'utf8'), /LWC.*result unavailable/i);
+});
+
+test('summarizes Jest suites, failures and slowest tests directly in the report', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 4\n# pass 4\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(1, 1, 1, 1, [
+            {
+                name: path.join(process.cwd(), 'force-app/example/__tests__/example.test.js'),
+                status: 'failed',
+                startTime: 1000,
+                endTime: 3500,
+                assertionResults: [
+                    { fullName: 'component loads', status: 'passed', duration: 500, failureMessages: [] },
+                    {
+                        fullName: 'component shows error',
+                        status: 'failed',
+                        duration: 1500,
+                        failureMessages: ['Expected: visible\nReceived: hidden']
+                    },
+                    { fullName: 'component skipped', status: 'pending', duration: null, failureMessages: [] }
+                ]
+            }
+        ])
+    );
+    const result = f.run({ LWC_OUTCOME: 'failure', FORMAT_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /force-app\/example\/__tests__\/example\.test\.js/);
+    assert.match(summary, /component shows error/);
+    assert.match(summary, /Expected: visible/);
+    assert.match(summary, /Received: hidden/);
+    assert.match(summary, /Slowest/i);
+    assert.match(summary, /1\.50 s/);
+    assert.doesNotMatch(summary, /see the job log/i);
+});
+
+test('redacts sensitive values and escapes markup in failure details', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(0, 1, 0, 0, [
+            {
+                name: path.join(process.cwd(), 'force-app/example.test.js'),
+                status: 'failed',
+                assertionResults: [
+                    {
+                        fullName: 'renders <script> | safe',
+                        status: 'failed',
+                        duration: 4,
+                        failureMessages: [
+                            'Error: test-secret-value user@example.invalid https://example.invalid <script>\n{"token": "fixture-value", "Authorization": "Bearer fixture-bearer"}'
+                        ]
+                    }
+                ]
+            }
+        ])
+    );
+    const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: 'test-secret-value' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(
+        summary,
+        /test-secret-value|user@example\.invalid|https:\/\/example\.invalid|<script>|fixture-value|fixture-bearer/
+    );
+    assert.match(summary, /REDACTED/);
+    assert.match(summary, /&lt;script&gt;/);
+});
+
+test('includes actionable Node and Prettier failures in the summary', (t) => {
+    const f = fixture(t);
+    f.write(
+        'ci-node-tests.log',
+        'not ok 1 - rejects invalid input\n  ---\n  error: |\n    Expected an error\n  ...\n# tests 1\n# pass 0\n# fail 1\n# skipped 0\n'
+    );
+    f.write(
+        'ci-prettier.log',
+        'Would format force-app/example.js.\nPrettier failed for force-app/example.js: Incorrect formatting.\n'
+    );
+    const result = f.run({
+        NODE_OUTCOME: 'failure',
+        DEPENDENCY_OUTCOME: 'skipped',
+        LWC_OUTCOME: 'skipped',
+        FORMAT_OUTCOME: 'failure'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /rejects invalid input/);
+    assert.match(summary, /Expected an error/);
+    assert.match(summary, /force-app\/example\.js/);
+    assert.match(summary, /Incorrect formatting/);
+});
+
+test('reports Jest startup errors when no structured results were produced', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.log', 'Configuration error: Jest could not load its config.\n');
+    const result = f.run({
+        DEPENDENCY_OUTCOME: 'failure',
+        LWC_OUTCOME: 'skipped',
+        FORMAT_OUTCOME: 'skipped'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /result unavailable/i);
+    assert.match(summary, /Jest could not load its config/);
+});
+
+test('reports a suite that fails before its tests can execute', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(0, 0, 0, 0, [
+            {
+                name: path.join(process.cwd(), 'force-app/broken.test.js'),
+                status: 'failed',
+                message: 'SyntaxError: Unexpected token',
+                assertionResults: []
+            }
+        ])
+    );
+    const result = f.run({ LWC_OUTCOME: 'failure' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(fs.readFileSync(f.summary, 'utf8'), /SyntaxError: Unexpected token/);
 });
