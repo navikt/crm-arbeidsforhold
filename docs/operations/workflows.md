@@ -66,6 +66,15 @@ ikke kravet om Team Platforce-godkjenning for produksjonsmetadataendringer.
 Workflowfilene ligger i [.github/workflows/](../../.github/workflows/).
 Se også [reglene for behovsstyrt PR-validering](../../scripts/README.md#behovsstyrte-ci-sjekkar).
 
+## Rutine etter merge
+
+Køyr Copilot-kommandoen `/post-merge <PR-nummer>` for å kontrollere merge og
+CI, oppdatere berre relevante spesifikasjonar og GitHub-issues, rydde den
+ferdigmerga branchen når det er trygt, og førebu neste handterbare issue.
+Kommandoen held saker opne når akseptansekriterium, menneskelege avgjerder
+eller org-verifisering står att. Han skal ikkje slette andre branch-ar eller
+overstyre lokale endringar.
+
 ## Ekstern eier og valideringsansvar
 
 `navikt/crm-workflows-base` eier de delte Salesforce-workflowene. Den lokale
