@@ -2,7 +2,7 @@ const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { promisify } = require('node:util');
-const { redactCredentialAssignments } = require('./ci-credential-redaction.cjs');
+const { redactCredentialAssignments, redactStandaloneTokens } = require('./ci-credential-redaction.cjs');
 
 const execFileAsync = promisify(execFile);
 const terminalApexStatuses = new Set(['Completed', 'Failed', 'Aborted']);
@@ -85,9 +85,8 @@ function requireIdentifier(value, description) {
 
 function safeDiagnosticText(value) {
     if (typeof value !== 'string') return undefined;
-    return redactCredentialAssignments(value)
+    return redactStandaloneTokens(redactCredentialAssignments(value))
         .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
-        .replace(/\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g, '[redacted token]')
         .slice(0, 500);
 }
 

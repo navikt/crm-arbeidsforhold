@@ -71,7 +71,7 @@ function credentialValueEnd(value, start) {
     return index;
 }
 
-function redactCredentialAssignments(value) {
+function redactPlainCredentialAssignments(value) {
     let result = '';
     let cursor = 0;
     let index = 0;
@@ -111,4 +111,64 @@ function redactCredentialAssignments(value) {
     return result + value.slice(cursor);
 }
 
-module.exports = { redactCredentialAssignments };
+function redactStandaloneTokens(value) {
+    const token =
+        /(?<![A-Za-z0-9_-])(?:eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{2,}|[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})\.[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])/g;
+    const redacted = value.replace(token, '[redacted token]');
+    const joined = redacted.replace(/\r?\n[ \t]*/g, '');
+    return token.test(joined) ? '[redacted multiline token diagnostic]' : redacted;
+}
+
+function decodeDiagnostic(value) {
+    let decoded = value;
+    for (let pass = 0; pass < 16; pass++) {
+        const next = decoded.replace(
+            /\\(?:u([0-9a-f]{4})|x([0-9a-f]{2})|(["'\\/]))|%([0-9a-f]{2})/gi,
+            (match, unicode, hex, escaped, percent) =>
+                escaped || String.fromCharCode(parseInt(unicode || hex || percent, 16))
+        );
+        if (next === decoded) return { decoded, exhausted: false };
+        decoded = next;
+    }
+    return { decoded, exhausted: true };
+}
+
+function redactEncodedUnit(value, secrets) {
+    const { decoded, exhausted } = decodeDiagnostic(value);
+    if (
+        decoded !== value &&
+        (exhausted ||
+            credentialInText.test(decoded) ||
+            authUrlInText.test(decoded) ||
+            redactStandaloneTokens(redactPlainCredentialAssignments(decoded)) !== decoded ||
+            secrets.some((secret) => decoded.includes(secret)))
+    ) {
+        return '[redacted encoded diagnostic]';
+    }
+    return value;
+}
+
+function redactEncodedCredentials(value, secrets = []) {
+    const { decoded } = decodeDiagnostic(value);
+    const multilineAssignment = new RegExp(
+        `${credentialAssignment}[ \\t]*(?:\\r?\\n|"[^"\\r\\n]*\\r?\\n|'[^'\\r\\n]*\\r?\\n)`,
+        'i'
+    );
+    const joined = decoded.replace(/\r?\n[ \t]*/g, '');
+    if (
+        decoded !== value &&
+        (multilineAssignment.test(decoded) ||
+            (credentialInText.test(joined) && !decoded.split('\n').some((line) => credentialInText.test(line))) ||
+            (authUrlInText.test(joined) && !authUrlInText.test(decoded)))
+    ) {
+        return '[redacted multiline encoded diagnostic]';
+    }
+    const lines = value.split('\n').map((line) => redactEncodedUnit(line, secrets));
+    return redactEncodedUnit(lines.join('\n'), secrets);
+}
+
+function redactCredentialAssignments(value) {
+    return redactEncodedCredentials(redactPlainCredentialAssignments(value));
+}
+
+module.exports = { redactCredentialAssignments, redactEncodedCredentials, redactStandaloneTokens };

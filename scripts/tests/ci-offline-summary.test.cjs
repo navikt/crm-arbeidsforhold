@@ -99,6 +99,59 @@ test('redacts auth URLs and compound credential values in failure diagnostics', 
     assert.match(summary, /redacted/i);
 });
 
+test('redacts unlabelled JWTs in offline failure diagnostics', (t) => {
+    const f = fixture(t);
+    const jwt = `${'a'.repeat(30)}.${'b'.repeat(30)}.${'c'.repeat(30)}`;
+    f.write('offline-shell.log', `FAIL: assertion failed\n  Received: ${jwt}\n`);
+    const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /a{30}|b{30}|c{30}/);
+    assert.match(summary, /redacted/i);
+    assert.match(summary, /Received:/);
+});
+
+test('redacts escaped and percent-encoded credentials in offline failures', (t) => {
+    const f = fixture(t);
+    f.write(
+        'offline-shell.log',
+        String.raw`FAIL: credential diagnostics
+  Received: {\"clientSecret\":\"fake-escaped-value\"}
+  Received: force:\/\/fake-escaped-user:fake-escaped-pass@fake-host
+  Received: force%3A%2F%2Ffake-encoded-user%3Afake-encoded-pass%40fake-host` + '\n'
+    );
+    const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(
+        summary,
+        /fake-escaped-value|fake-escaped-user|fake-escaped-pass|fake-encoded-user|fake-encoded-pass/
+    );
+    assert.match(summary, /redacted/i);
+    assert.match(summary, /credential diagnostics/);
+});
+
+test('redacts nested and multiline credentials and split JWTs in offline failures', (t) => {
+    const messages = [
+        String.raw`"{\"clientSecret\":\"fake-nested-secret\"}"`,
+        String.raw`{\"clientSecret\":` + '\n' + String.raw`\"fake-multiline-secret\"}`,
+        'force%252525253A%252525252F%252525252Ffake-user%252525253Afake-pass%2525252540fake-host',
+        'Received: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLX\nVzZXIifQ.fake_signature_segment_long_enough_123456789'
+    ];
+    for (const message of messages) {
+        const f = fixture(t);
+        f.write('offline-shell.log', `FAIL: credential diagnostics\n${message}`);
+        const result = f.run({ SHELL_OUTCOME: 'failure', LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(
+            summary,
+            /fake-nested-secret|fake-multiline-secret|fake-user|fake-pass|eyJhbGci|fake_signature/
+        );
+        assert.match(summary, /redacted/i);
+    }
+});
+
 test('does not present missing successful test results as a success', (t) => {
     const f = fixture(t);
     const result = f.run({ LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });

@@ -295,6 +295,128 @@ test('redacts Salesforce auth URLs and compound credential values in test diagno
     assert.match(summary, /redacted/i);
 });
 
+test('redacts unlabelled JWTs in Jest assertion diagnostics before truncation', (t) => {
+    const f = fixture(t);
+    const jwt = `${'a'.repeat(30)}.${'b'.repeat(30)}.${'c'.repeat(30)}`;
+    const shortJwt = `eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.${'d'.repeat(20)}-`;
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(0, 1, 0, 0, [
+            {
+                name: 'example.test.js',
+                status: 'failed',
+                assertionResults: [
+                    {
+                        fullName: `unlabelled ${jwt}`,
+                        status: 'failed',
+                        failureMessages: [`Received: ${jwt}\nReceived: ${shortJwt}\n${'x'.repeat(3950)}${jwt}`]
+                    }
+                ]
+            }
+        ])
+    );
+    const result = f.run({ LWC_OUTCOME: 'failure' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, new RegExp(jwt.replace(/\./g, '\\.')));
+    assert.doesNotMatch(summary, /a{30}|b{30}|c{30}/);
+    assert.doesNotMatch(summary, /eyJhbGciOiJub25lIn0|d{20}/);
+    assert.match(summary, /redacted/i);
+    assert.match(summary, /Received:/);
+});
+
+test('redacts escaped and percent-encoded credentials in Jest diagnostics', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(0, 1, 0, 0, [
+            {
+                name: 'example.test.js',
+                status: 'failed',
+                assertionResults: [
+                    {
+                        fullName: 'escaped credential diagnostic',
+                        status: 'failed',
+                        failureMessages: [
+                            String.raw`Received: {\"clientSecret\":\"fake-escaped-value\"}`,
+                            String.raw`Received: force:\/\/fake-escaped-user:fake-escaped-pass@fake-host`,
+                            'Received: force%3A%2F%2Ffake-encoded-user%3Afake-encoded-pass%40fake-host'
+                        ]
+                    }
+                ]
+            }
+        ])
+    );
+    const result = f.run({ LWC_OUTCOME: 'failure' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(
+        summary,
+        /fake-escaped-value|fake-escaped-user|fake-escaped-pass|fake-encoded-user|fake-encoded-pass/
+    );
+    assert.match(summary, /redacted/i);
+    assert.match(summary, /escaped credential diagnostic/);
+});
+
+test('redacts encoded environment secrets without hiding unrelated encoded diagnostics', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.log',
+        'Configuration error: fake%2Fknown%2Bvalue\nAPI result: fake-second-key\nExpected 80%25 coverage\n'
+    );
+    const result = f.run({
+        LWC_OUTCOME: 'failure',
+        TEST_SECRET: 'fake/known+value',
+        API_KEY: 'fake-second-key'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /fake%2Fknown%2Bvalue|fake\/known\+value|fake-second-key/);
+    assert.match(summary, /redacted/i);
+    assert.match(summary, /Expected 80%25 coverage/);
+});
+
+test('redacts environment secrets split across lines', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-lwc-jest.log', 'Failure: fake/kn\n  own+value\n');
+    const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: 'fake/known+value' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /fake\/kn|own\+value/);
+    assert.match(summary, /redacted/i);
+});
+
+test('redacts nested and multiline credentials even when repeatedly encoded', (t) => {
+    const messages = [
+        String.raw`"{\"clientSecret\":\"fake-nested-secret\"}"`,
+        String.raw`{\"clientSecret\":` + '\n' + String.raw`\"fake-multiline-secret\"}`,
+        'force%252525253A%252525252F%252525252Ffake-user%252525253Afake-pass%2525252540fake-host',
+        'Received: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLX\nVzZXIifQ.fake_signature_segment_long_enough_123456789'
+    ];
+    for (const message of messages) {
+        const f = fixture(t);
+        f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-lwc-jest.log', message);
+        const result = f.run({ LWC_OUTCOME: 'failure' });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(
+            summary,
+            /fake-nested-secret|fake-multiline-secret|fake-user|fake-pass|eyJhbGci|fake_signature/
+        );
+        assert.match(summary, /redacted/i);
+    }
+});
+
 test('reports late Node test failures when final totals are missing', (t) => {
     const f = fixture(t);
     f.write(

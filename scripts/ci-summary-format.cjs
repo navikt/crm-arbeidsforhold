@@ -1,18 +1,30 @@
 const path = require('node:path');
-const { redactCredentialAssignments } = require('./ci-credential-redaction.cjs');
+const {
+    redactCredentialAssignments,
+    redactEncodedCredentials,
+    redactStandaloneTokens
+} = require('./ci-credential-redaction.cjs');
 
 function sanitize(value) {
     let text = String(value ?? '')
         .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
         .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
-    for (const [name, secret] of Object.entries(process.env)) {
-        if (/(?:SECRET|TOKEN|PASSWORD|AUTH_URL|INSTALLATION_KEY)/i.test(name) && secret && secret.length >= 8) {
-            text = text.split(secret).join('[REDACTED]');
-        }
+    const secrets = Object.entries(process.env)
+        .filter(
+            ([name, secret]) =>
+                /(?:SECRET|TOKEN|PASSWORD|AUTH_URL|(?:API|PACKAGE|INSTALLATION)_?KEY|CREDENTIAL)/i.test(name) &&
+                secret?.length >= 8
+        )
+        .map(([, secret]) => secret);
+    for (const secret of secrets) {
+        text = text.split(secret).join('[REDACTED]');
     }
+    text = redactEncodedCredentials(redactCredentialAssignments(text), secrets);
+    const joined = text.replace(/\r?\n[ \t]*/g, '');
+    if (secrets.some((secret) => joined.includes(secret))) text = '[REDACTED MULTILINE DIAGNOSTIC]';
     const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
     text = text.split(`${workspace}${path.sep}`).join('');
-    return redactCredentialAssignments(text)
+    return redactStandaloneTokens(redactCredentialAssignments(text))
         .replace(/https?:\/\/[^\s<>"']+/gi, '[REDACTED URL]')
         .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED EMAIL]')
         .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g, '[REDACTED TOKEN]')
