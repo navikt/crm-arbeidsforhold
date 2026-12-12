@@ -523,16 +523,20 @@ jobs:
               id: create-fresh
               run: |
                   set -euo pipefail
+                  request_name="ci-fresh-$(node -e 'console.log(require("node:crypto").randomUUID())')"
+                  echo "::notice title=Scratch org creation request::$request_name"
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
                   sf org create scratch \
                     --definition-file config/project-scratch-def.json \
                     --alias ci-fresh \
+                    --name "$request_name" \
                     --target-dev-hub ci-devhub \
                     --duration-days 1 || status=$?
                   echo "::$command_token::"
                   if ((status != 0)); then
+                    echo "::error title=Scratch org creation unconfirmed::Request $request_name failed. An authorised operator must check the Dev Hub for this request, including delayed creation, before retrying."
                     exit "$status"
                   fi
                   echo "created=true" >> "$GITHUB_OUTPUT"

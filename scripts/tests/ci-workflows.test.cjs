@@ -546,6 +546,7 @@ test(
         const create = stepScript(fresh, 'Create one-time scratch org');
         const cleanup = stepScript(fresh, 'Delete one-time scratch org');
         const output = path.join(temporaryDirectory, 'output');
+        const requestNames = new Set();
 
         for (const status of [0, 17]) {
             fs.writeFileSync(trace, '');
@@ -560,6 +561,17 @@ test(
             const creation = spawnSync('/bin/bash', ['-c', create], { encoding: 'utf8', env });
             assert.equal(creation.status, status, creation.stderr);
             assert.equal(fs.readFileSync(output, 'utf8'), status === 0 ? 'created=true\n' : '');
+            const createArguments = fs.readFileSync(trace, 'utf8');
+            const requestName = createArguments.match(/--name (ci-fresh-[a-f0-9-]{36})\b/)?.[1];
+            assert.ok(requestName, 'The creation request must have a unique name');
+            assert.ok(!requestNames.has(requestName), 'Creation attempts must use different names');
+            requestNames.add(requestName);
+            assert.ok(creation.stdout.includes(requestName), 'The request name must be visible to operators');
+            if (status !== 0) {
+                assert.match(creation.stdout, /::error title=Scratch org creation unconfirmed::/);
+                assert.match(creation.stdout, /Dev Hub.*delayed creation/i);
+                assert.match(creation.stdout, /authorised operator/i);
+            }
 
             fs.writeFileSync(trace, '');
             const result = spawnSync('/bin/bash', ['-c', cleanup], {
