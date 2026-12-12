@@ -113,6 +113,52 @@ private class AAREG_ContactModelPanelControllerTest {
     }
 
     /**
+     * The limited view shows shared inquiries for the selected contact, but not unshared or unrelated inquiries.
+     * @since 2026-12
+     */
+    @IsTest
+    static void directInquiriesRespectContactAndRecordSharing() {
+        User reader = AAREG_ContactModelTestDataFactory.createMinimumAccessUser(
+            'Saksbehandler',
+            'AAREG_Arbeidsforhold_Saksbehandling'
+        );
+        assignPermissionSet(reader, 'AAREG_Arbeidsforhold_Support_Read_Only');
+        Contact contact = new Contact(LastName = 'Synthetic Contact', OwnerId = reader.Id);
+        Contact otherContact = new Contact(LastName = 'Other Contact', OwnerId = reader.Id);
+        insert as system new List<Contact>{ contact, otherContact };
+        Inquiry__c shared = new Inquiry__c(ContactId__c = contact.Id, Subject__c = 'Shared inquiry');
+        Inquiry__c privateInquiry = new Inquiry__c(ContactId__c = contact.Id, Subject__c = 'Private inquiry');
+        Inquiry__c unrelated = new Inquiry__c(
+            ContactId__c = otherContact.Id,
+            Subject__c = 'Unrelated inquiry',
+            OwnerId = reader.Id
+        );
+        insert as system new List<Inquiry__c>{ shared, privateInquiry, unrelated };
+        insert as system new Inquiry__Share(
+            ParentId = shared.Id,
+            UserOrGroupId = reader.Id,
+            AccessLevel = 'Read',
+            RowCause = Schema.Inquiry__Share.RowCause.Manual
+        );
+
+        System.runAs(reader) {
+            System.Assert.isTrue(Schema.SObjectType.Inquiry__c.isAccessible(), 'The inquiry object is readable');
+            System.Assert.isFalse(Schema.SObjectType.Inquiry__c.isCreateable(), 'Inquiry creation is not granted');
+            System.Assert.isFalse(Schema.SObjectType.Inquiry__c.isUpdateable(), 'Inquiry editing is not granted');
+            System.Assert.isFalse(Schema.SObjectType.Inquiry__c.isDeletable(), 'Inquiry deletion is not granted');
+            System.Test.startTest();
+            AAREG_ContactModelPanelController.Panel panel = AAREG_ContactModelPanelController.getDirectContactLinks(
+                contact.Id
+            );
+            System.Test.stopTest();
+
+            List<Map<String, Object>> inquiries = section(panel, 'inquiries').rows;
+            System.Assert.areEqual(1, inquiries.size(), 'Only shared inquiries for the selected contact are shown');
+            System.Assert.areEqual(shared.Id, inquiries[0].get('id'), 'The shared inquiry is shown');
+        }
+    }
+
+    /**
      * Direct application links respect record sharing and missing inquiry access.
      * @since 2026-12
      */
