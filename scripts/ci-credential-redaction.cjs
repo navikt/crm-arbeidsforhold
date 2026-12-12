@@ -133,50 +133,98 @@ function decodeDiagnostic(value) {
     return { decoded, exhausted: true };
 }
 
-function redactEncodedUnit(value, secrets) {
+function redactWrappedCredential(value) {
+    const { decoded } = decodeDiagnostic(value);
+    const lines = decoded.split(/\r?\n/);
+    if (lines.length < 2) return undefined;
+    const hasCredential = (line) =>
+        credentialInText.test(line) || authUrlInText.test(line) || /\b(?:Bearer|Basic)\s+\S+/i.test(line);
+    for (let index = 0; index < lines.length - 1; index++) {
+        if (hasCredential(lines[index]) && lines.slice(index + 1).some((line) => line.trim())) {
+            const originalLines = value.split(/\r?\n/);
+            const prefix = originalLines.length === lines.length ? originalLines.slice(0, index).join('\n') : '';
+            return `${prefix ? `${prefix}\n` : ''}[redacted multiline credential diagnostic]`;
+        }
+    }
+    const joined = decodeDiagnostic(lines.map((line) => line.trimStart()).join('')).decoded;
+    if (!lines.some(hasCredential) && hasCredential(joined)) {
+        return '[redacted multiline credential diagnostic]';
+    }
+    return undefined;
+}
+
+function redactEncodedUnit(value) {
     const { decoded, exhausted } = decodeDiagnostic(value);
     if (
         decoded !== value &&
         (exhausted ||
             credentialInText.test(decoded) ||
             authUrlInText.test(decoded) ||
-            redactStandaloneTokens(redactPlainCredentialAssignments(decoded)) !== decoded ||
-            secrets.some((secret) => decoded.includes(secret)))
+            redactStandaloneTokens(redactPlainCredentialAssignments(decoded)) !== decoded)
     ) {
         return '[redacted encoded diagnostic]';
     }
     return value;
 }
 
-function redactEncodedCredentials(value, secrets = []) {
+function redactEncodedCredentials(value) {
+    const wrapped = redactWrappedCredential(value);
+    if (wrapped !== undefined) return redactEncodedCredentials(wrapped);
     const { decoded } = decodeDiagnostic(value);
     const multilineAssignment = new RegExp(
         `${credentialAssignment}[ \\t]*(?:\\r?\\n|"[^"\\r\\n]*\\r?\\n|'[^'\\r\\n]*\\r?\\n)`,
         'i'
     );
     const joined = decoded.replace(/\r?\n[ \t]*/g, '');
-    const remaining = decoded
-        .split(/\r?\n/)
-        .map((line, index) =>
-            secrets.reduce((text, secret) => text.split(secret).join('[redacted]'), index ? line.trimStart() : line)
-        )
-        .join('');
-    const joinedRemaining = decodeDiagnostic(remaining).decoded;
     if (
-        secrets.some((secret) => joinedRemaining.includes(secret)) ||
-        (decoded !== value &&
-            (multilineAssignment.test(decoded) ||
-                (credentialInText.test(joined) && !decoded.split('\n').some((line) => credentialInText.test(line))) ||
-                (authUrlInText.test(joined) && !authUrlInText.test(decoded))))
+        decoded !== value &&
+        (multilineAssignment.test(decoded) ||
+            (credentialInText.test(joined) && !decoded.split('\n').some((line) => credentialInText.test(line))) ||
+            (authUrlInText.test(joined) && !authUrlInText.test(decoded)))
     ) {
         return '[redacted multiline encoded diagnostic]';
     }
-    const lines = value.split('\n').map((line) => redactEncodedUnit(line, secrets));
-    return redactEncodedUnit(lines.join('\n'), secrets);
+    const lines = value.split('\n').map((line) => redactEncodedUnit(line));
+    return redactEncodedUnit(lines.join('\n'));
 }
 
 function redactCredentialAssignments(value) {
+    const wrapped = redactWrappedCredential(value);
+    if (wrapped !== undefined) return redactEncodedCredentials(redactPlainCredentialAssignments(wrapped));
     return redactEncodedCredentials(redactPlainCredentialAssignments(value));
 }
 
-module.exports = { redactCredentialAssignments, redactEncodedCredentials, redactStandaloneTokens };
+function redactKnownSecrets(value) {
+    const secrets = Object.entries(process.env)
+        .filter(
+            ([name, secret]) =>
+                /(?:SECRET|TOKEN|PASSWORD|AUTH_URL|(?:API|PACKAGE|INSTALLATION)_?KEY|CREDENTIAL)/i.test(name) &&
+                secret?.length >= 8
+        )
+        .map(([, secret]) => secret);
+    let text = value;
+    for (const secret of secrets) {
+        text = text.split(secret).join('[REDACTED]');
+    }
+    if (secrets.length === 0) return text;
+    const { decoded } = decodeDiagnostic(text);
+    const remaining = decoded
+        .split(/\r?\n/)
+        .map((line, index) =>
+            secrets.reduce((part, secret) => part.split(secret).join('[redacted]'), index ? line.trimStart() : line)
+        )
+        .join('');
+    const joined = decodeDiagnostic(remaining).decoded;
+    if (secrets.some((secret) => joined.includes(secret))) return '[REDACTED MULTILINE DIAGNOSTIC]';
+    return text
+        .split('\n')
+        .map((line) => {
+            const result = decodeDiagnostic(line);
+            return result.exhausted || secrets.some((secret) => result.decoded.includes(secret))
+                ? '[redacted encoded diagnostic]'
+                : line;
+        })
+        .join('\n');
+}
+
+module.exports = { redactCredentialAssignments, redactKnownSecrets, redactStandaloneTokens };

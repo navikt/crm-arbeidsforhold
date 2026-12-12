@@ -446,6 +446,54 @@ test('redacts nested and multiline credentials even when repeatedly encoded', (t
     }
 });
 
+test('redacts wrapped credentials absent from the environment', (t) => {
+    const messages = [
+        'Authorization: Bearer fake-first-segment\n  fake-tail-segment',
+        'force://fake-user:fake-first-segment\n  fake-tail-segment@fake-host',
+        'force%3A%2F%2Ffake-user%3Afake-first-segment\n  fake-tail-segment%40fake-host',
+        'Received: force%3\n  A%2F%2Ffake-user%3Afake-first-segment%40fake-host'
+    ];
+    for (const message of messages) {
+        const f = fixture(t);
+        f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-lwc-jest.log', message);
+        const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: '' });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, /fake-user|fake-first-segment|fake-tail-segment/);
+        assert.match(summary, /redacted/i);
+    }
+});
+
+test('redacts encoded secrets appearing before a wrapped credential', (t) => {
+    const f = fixture(t);
+    f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
+    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write(
+        'ci-lwc-jest.json',
+        f.jest(0, 1, 0, 0, [
+            {
+                name: 'example.test.js',
+                status: 'failed',
+                assertionResults: [
+                    {
+                        fullName:
+                            'Context: fake%2Fknown%2Bvalue\nAuthorization: Bearer fake-first-segment\n  fake-tail-segment',
+                        status: 'failed',
+                        failureMessages: ['failure details']
+                    }
+                ]
+            }
+        ])
+    );
+    const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: 'fake/known+value' });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.doesNotMatch(summary, /fake%2Fknown%2Bvalue|fake-first-segment|fake-tail-segment/);
+    assert.match(summary, /redacted/i);
+});
+
 test('reports late Node test failures when final totals are missing', (t) => {
     const f = fixture(t);
     f.write(

@@ -184,6 +184,29 @@ test('redacts nested and multiline credentials and split JWTs in offline failure
     }
 });
 
+test('redacts wrapped credentials absent from the environment', (t) => {
+    const messages = [
+        'Authorization: Bearer fake-first-segment\n  fake-tail-segment',
+        'force://fake-user:fake-first-segment\n  fake-tail-segment@fake-host',
+        'force%3A%2F%2Ffake-user%3Afake-first-segment\n  fake-tail-segment%40fake-host',
+        'Received: force%3\n  A%2F%2Ffake-user%3Afake-first-segment%40fake-host'
+    ];
+    for (const message of messages) {
+        const f = fixture(t);
+        f.write('offline-shell.log', `FAIL: credential diagnostics\n  ${message}`);
+        const result = f.run({
+            SHELL_OUTCOME: 'failure',
+            LEGACY_OUTCOME: 'skipped',
+            NODE_OUTCOME: 'skipped',
+            TEST_SECRET: ''
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const summary = fs.readFileSync(f.summary, 'utf8');
+        assert.doesNotMatch(summary, /fake-user|fake-first-segment|fake-tail-segment/);
+        assert.match(summary, /redacted/i);
+    }
+});
+
 test('does not present missing successful test results as a success', (t) => {
     const f = fixture(t);
     const result = f.run({ LEGACY_OUTCOME: 'skipped', NODE_OUTCOME: 'skipped' });

@@ -608,7 +608,11 @@ test('redacts encoded and multiline credentials in Salesforce diagnostics', asyn
         String.raw`"{\"clientSecret\":\"fake-nested-secret\"}"`,
         String.raw`{\"clientSecret\":` + '\n' + String.raw`\"fake-multiline-secret\"}`,
         'force%252525253A%252525252F%252525252Ffake-user%252525253Afake-pass%2525252540fake-host',
-        'Received: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLX\nVzZXIifQ.fake_signature_segment_long_enough_123456789'
+        'Received: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYWtlLX\nVzZXIifQ.fake_signature_segment_long_enough_123456789',
+        'Authorization: Bearer fake-first-segment\n  fake-tail-segment',
+        'force://fake-user:fake-first-segment\n  fake-tail-segment@fake-host',
+        'force%3A%2F%2Ffake-user%3Afake-first-segment\n  fake-tail-segment%40fake-host',
+        'Received: force%3\n  A%2F%2Ffake-user%3Afake-first-segment%40fake-host'
     ];
     for (const message of messages) {
         await assert.rejects(
@@ -621,13 +625,43 @@ test('redacts encoded and multiline credentials in Salesforce diagnostics', asyn
             (error) => {
                 assert.doesNotMatch(
                     error.message,
-                    /fake-nested-secret|fake-multiline-secret|fake-user|fake-pass|eyJhbGci|fake_signature/
+                    /fake-nested-secret|fake-multiline-secret|fake-user|fake-pass|fake-first-segment|fake-tail-segment|eyJhbGci|fake_signature/
                 );
                 assert.match(error.message, /redacted/i);
                 return true;
             }
         );
     }
+});
+
+test('redacts known environment secrets in preserved Salesforce diagnostic prefixes', async (context) => {
+    const previous = process.env.TEST_SECRET;
+    process.env.TEST_SECRET = 'fake/known+value';
+    context.after(() => {
+        if (previous === undefined) delete process.env.TEST_SECRET;
+        else process.env.TEST_SECRET = previous;
+    });
+    await assert.rejects(
+        runDeployValidation({
+            args: ['--target-org', 'ci-fresh'],
+            resultFile: '/tmp/deploy.json',
+            progressFile: '/tmp/progress.json',
+            run: async () => ({
+                status: 1,
+                json: {
+                    status: 1,
+                    message:
+                        'Context: fake%2Fknown%2Bvalue\nAuthorization: Bearer fake-first-segment\n  fake-tail-segment',
+                    result: {}
+                }
+            })
+        }),
+        (error) => {
+            assert.doesNotMatch(error.message, /fake%2Fknown%2Bvalue|fake-first-segment|fake-tail-segment/);
+            assert.match(error.message, /redacted/i);
+            return true;
+        }
+    );
 });
 
 test('polls Apex Tooling API progress and reports class and method counts', async (context) => {
