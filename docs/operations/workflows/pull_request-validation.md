@@ -84,9 +84,13 @@ fails before the relevant reporting step.
 The caller passes `CRM_PROD_SFDX_URL` for the Dev Hub,
 `CI_SCRATCH_ORG_AUTH_URL` for the registered CI org, and `CRM_PACKAGE_KEY` for
 packages that require it. These are explicitly mapped rather than inherited
-wholesale. The reusable route also uses registration variables from the
-`ci-scratch-org` environment. Do not copy secret values into logs, reports or
-issues.
+wholesale. The outer reusable workflow can also be called for unsupported
+non-draft PRs, with secrets mapped at that call boundary; GitHub's own secret
+availability rules still apply. The Salesforce job runs only for relevant
+changes from this repository targeting `main`, and its preparation checks the
+PR before org authentication. The reusable route also uses registration
+variables from the `ci-scratch-org` environment. Do not copy secret values
+into logs, reports or issues.
 
 The following local contract tests exercise classification, supported routes,
 current-PR checks, gates and sanitized reporting without accessing an org:
