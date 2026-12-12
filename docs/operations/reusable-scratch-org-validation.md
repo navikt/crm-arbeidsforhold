@@ -276,3 +276,8 @@ det automatiske slettesteget blir hoppa over. Ein operatør må vurdere om
 opprettinga kan ha fått eit uavklart resultat, undersøkje dette i autorisert
 Dev Hub og rydde opp ved behov. Følg gjeldande godkjenningsreglar; ikkje legg
 credentials eller org-identifikatorar i issue eller logg.
+
+Kvar oppretting får eit unikt førespurnadsnamn som blir vist i Actions før
+kommandoen startar. Ved feil viser jobben namnet og ber ein autorisert
+operatør kontrollere Dev Hub for førespurnaden, også ved forseinka oppretting,
+før nytt forsøk. Workflowen slettar ikkje ein org med uavklart identitet.
