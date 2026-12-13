@@ -28,6 +28,7 @@ nav:
           - Testing og E2E: development/testing-og-e2e.md
     - KI og agentar:
           - Oversikt: development/ki-og-agentar.md
+          - Full katalog: development/copilot-handbok.md
     - Produkt og arkitektur:
           - Oversikt: architecture/README.md
           - Handbok: architecture/aaregisteret-handbok.md

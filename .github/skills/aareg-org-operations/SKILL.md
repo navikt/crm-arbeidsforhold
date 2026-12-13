@@ -22,8 +22,12 @@ for an org, deployment, package release, or external integration.
    mechanism if that terminal is unavailable.
 4. For each org-access command, verify the explicit target and independently
    confirm that it is the existing authorized `crm-arbeidsforhold` scratch
-   org. Check org identity and scratch status; an alias or URL alone is not
-   proof. If the target cannot be confirmed, stop before the operation.
+   org. Use the documented
+   [`sf org display` check](../../../docs/scratch-org-steg-for-steg.md) to
+   confirm scratch status and target identity; an alias or URL alone is not
+   proof. For another explicitly authorized non-production org, verify that
+   exact target and its approval instead. If the target cannot be confirmed,
+   stop before the operation.
 
 ## Hard boundaries
 
@@ -35,6 +39,9 @@ for an org, deployment, package release, or external integration.
 - Org creation or replacement, package creation or promotion, CI/auth changes,
   and live external integrations require explicit approval and the applicable
   human process.
+- Never modify Salesforce authentication, encryption settings, Keychain
+  entries, credential files, or Salesforce CLI auth state. Never include
+  tokens, auth URLs, or credential output in prompts, logs, artifacts, or PRs.
 - Do not read or change real personal data for convenience. Use synthetic
   test data and the narrowest necessary operation.
 - Do not assume that a script, `--dry-run`, alias, or previous approval makes

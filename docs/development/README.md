@@ -13,7 +13,7 @@ erstattar ikkje Salesforce-reglane i `AGENTS.md` eller detaljdokumentasjonen.
 | Finne kommandoen for ei lokal oppgåve           | [Kommandooversikta](../operations/kommandoar.md)                                                                                                |
 | Finne ut kva testar eg skal køyre               | [Testing og E2E](testing-og-e2e.md)                                                                                                             |
 | Endre Apex, LWC eller Salesforce-metadata       | [Filspesifikke instruksar](../utviklingsstandarder.md#finn-detaljreglene) og `force-app/main/default/AGENTS.md`                                 |
-| Bruke Copilot, prompts eller skills             | [KI og agentar](ki-og-agentar.md)                                                                                                               |
+| Bruke Copilot, prompts eller skills             | [KI og agentar](ki-og-agentar.md) og [Copilot-handboka](copilot-handbok.md)                                                                     |
 | Feilsøkje scratch-org-skript                    | [Scratch-org-guiden](../../bin/README.md), [kommandoreferansen](../../bin/COMMANDS.md) og [kompatibilitetsmatrisen](../../bin/COMPATIBILITY.md) |
 | Køyre nettlesartestar for kontaktmodellen       | [Kontaktmodellens E2E-føresetnader](../architecture/kontaktmodell/testing/README.md)                                                            |
 | Forstå PR-validering eller utrulling            | [Workflowoversikta](../operations/workflows.md)                                                                                                 |

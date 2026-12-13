@@ -5,6 +5,9 @@ filtype har, og korleis ein utviklar skal bruke oppsettet. Ho er ei
 nykommarrettleiing; dei operative instruksane i `AGENTS.md` og fila ho lenkjer
 til, er framleis fasit.
 
+For ein komplett katalog med bruksområde, aktiveringsmåte og lenkjer til alle
+skills og instruksar, sjå [Copilot-handboka](copilot-handbok.md).
+
 ## Kort forklart
 
 | Del                           | Plassering                                                                                     | Kva ho gjer                                                                                                                |
@@ -14,11 +17,13 @@ til, er framleis fasit.
 | Arbeidsinstruksar             | [`.github/instructions/`](../../.github/instructions/)                                         | Reglar som gjeld bestemte filtypar og oppgåver, som Apex, LWC, metadata, testar og Actions.                                |
 | Skills                        | [`.github/skills/`](../../.github/skills/)                                                     | Gjenbrukbare, repo-eigde arbeidsmetodar som Copilot kan aktivere når oppgåva passar.                                       |
 | Slash-kommandoar              | [`.github/skills/`](../../.github/skills/)                                                     | Skills for manuell bruk; skriv `/namn` i Copilot Chat.                                                                     |
+| Agentprofilar                 | [`.github/agents/`](../../.github/agents/)                                                     | Åtte manuelt valde roller for mellom anna utvikling, QA, tryggleik, dokumentasjon og issue-arbeid.                         |
 | Domene- og testkontekst       | [`CONTEXT.md`](../../CONTEXT.md)                                                               | Stabilt fagspråk, arkitekturgrenser og kva ulike verifikasjonar faktisk beviser.                                           |
 | Agentmiljø for GitHub Copilot | [`.github/workflows/copilot-setup-steps.yml`](../../.github/workflows/copilot-setup-steps.yml) | Installerer Node 22 og npm-avhengigheiter for Copilot coding agent. Det autentiserer ikkje Salesforce eller køyrer deploy. |
 
-Repoet har ikkje eigne agentprofilar under `.github/agents/`. Ein skill gir
-instruksar til den Copilot-agenten som allereie er vald.
+Agentprofilane er manuelle roller; skills er gjenbrukbare arbeidsflytar som
+profilen kan følgje. Sjå [Copilot-handboka](copilot-handbok.md) for
+profiloversikta og når du bør velje kvar av dei.
 
 ## Kva bør eg bruke?
 

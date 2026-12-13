@@ -14,7 +14,8 @@ eller Git, ikkje manuelt.
 Slash-kommandoane i Copilot Agent Host ligg som `SKILL.md` under
 `.github/skills/` og blir kalla manuelt i Copilot Chat. Bruk `/create-skill`
 for å leggje til nye kommandoar. Sjå [KI og agentar](../development/ki-og-agentar.md)
-for repo-eigde skills, instruksar og tryggleiksgrenser.
+og [den komplette Copilot-handboka](../development/copilot-handbok.md) for
+repo-eigde skills, instruksar, aktiveringsmåtar og tryggleiksgrenser.
 
 | Kommando                             | Føremål                                                                                                     |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
