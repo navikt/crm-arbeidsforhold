@@ -191,6 +191,44 @@ private class AAREG_CustomerLetterCopyServiceTest {
     }
 
     /**
+     * An earlier fallback job cannot store a customer copy once a newer submission has a snapshot.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void earlierFallbackCannotReplaceNewerSnapshotCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'SnapshotTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Snapshot {application.name}'
+            )
+        };
+        Id snapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+        AAREG_LetterLayout.configuredElements.clear();
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, null);
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, snapshotId);
+        System.Test.stopTest();
+
+        List<ContentVersion> copies = [
+            SELECT Title
+            FROM ContentVersion
+            WHERE LetterKind__c = :APPLICATION_KIND
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(1, copies.size(), 'An older live-data fallback may not store a copy.');
+        System.Assert.areEqual('Snapshot ' + application.Name, copies[0].Title);
+    }
+
+    /**
      * Uses the customer-channel title when storing a copy from a submission snapshot.
      *
      * @since 2026-12-07

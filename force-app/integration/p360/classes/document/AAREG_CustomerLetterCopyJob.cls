@@ -18,15 +18,21 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
     private final AAREG_LetterDocuments.Kind letterKind;
     private final List<Id> recordIds;
     private final Map<Id, Id> snapshotIdsByRecordId;
+    private final String fallbackCopyKey;
+    private final Boolean generalCopy;
 
     private AAREG_CustomerLetterCopyJob(
         AAREG_LetterDocuments.Kind letterKind,
         List<Id> recordIds,
-        Map<Id, Id> snapshotIdsByRecordId
+        Map<Id, Id> snapshotIdsByRecordId,
+        String fallbackCopyKey,
+        Boolean generalCopy
     ) {
         this.letterKind = letterKind;
         this.recordIds = recordIds;
         this.snapshotIdsByRecordId = new Map<Id, Id>(snapshotIdsByRecordId);
+        this.fallbackCopyKey = fallbackCopyKey;
+        this.generalCopy = generalCopy;
     }
 
     /**
@@ -37,19 +43,58 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
      * @return True when a job was enqueued; false while customer letters are switched off.
      */
     public static Boolean enqueue(AAREG_LetterDocuments.Kind letterKind, Set<Id> recordIds) {
-        return enqueue(letterKind, recordIds, new Map<Id, Id>());
+        return enqueue(letterKind, recordIds, new Map<Id, Id>(), null, true);
+    }
+
+    /**
+     * Records the copy key and requests the customer copy when customer copies are enabled. Call only from the
+     * submission transaction after updating the application as the applicant. The internal field is written in
+     * system mode without bypassing record sharing, and is not writable by applicants. Never throws.
+     *
+     * @param applicationId Submitted Application__c id, already locked by the submission update.
+     * @param snapshotId This submission's snapshot id, or `null` when there is no snapshot.
+     */
+    public static void requestApplicationSubmissionCopy(Id applicationId, Id snapshotId) {
+        if (applicationId == null || !AAREG_CustomerLetterCopyGate.isEnabled()) {
+            return;
+        }
+        String fallbackKey = snapshotId == null ? EncodingUtil.convertToHex(Crypto.generateAesKey(128)) : null;
+        Savepoint beforeCopyRequest = null;
+        try {
+            beforeCopyRequest = Database.setSavepoint();
+            if (!enqueueApplicationSubmission(applicationId, snapshotId, fallbackKey)) {
+                Database.releaseSavepoint(beforeCopyRequest);
+                return;
+            }
+            update as system new Application__c(
+                Id = applicationId,
+                LatestSubmissionCopyKey__c = snapshotId == null ? fallbackKey : String.valueOf(snapshotId)
+            );
+            Database.releaseSavepoint(beforeCopyRequest);
+        } catch (Exception error) {
+            if (beforeCopyRequest != null) {
+                Database.rollback(beforeCopyRequest);
+                Database.releaseSavepoint(beforeCopyRequest);
+            }
+            log('Customer letter copy request could not be recorded for ' + applicationId + ': ' + error.getMessage());
+        }
     }
 
     /**
      * Enqueues the customer PDF copy of a submitted application from the immutable submission snapshot. Without a
      * snapshot, for example when it could not be created, the copy is rendered from the current application instead.
-     * A copy from a snapshot that a resubmission has superseded is skipped, so it never replaces a newer copy.
+     * Superseded jobs are skipped. New submissions should use {@link #requestApplicationSubmissionCopy} to
+     * register the copy source before enqueuing.
      *
      * @param applicationId Submitted Application__c id.
      * @param snapshotId Application_Submission_Snapshot__c id, or `null` to render the current application.
      * @return True when a job was enqueued; false when the copy gate is off or the application id is missing.
      */
     public static Boolean enqueueApplicationSubmission(Id applicationId, Id snapshotId) {
+        return enqueueApplicationSubmission(applicationId, snapshotId, null);
+    }
+
+    private static Boolean enqueueApplicationSubmission(Id applicationId, Id snapshotId, String fallbackCopyKey) {
         if (applicationId == null) {
             return false;
         }
@@ -57,13 +102,21 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
         if (snapshotId != null) {
             snapshotIdsByRecordId.put(applicationId, snapshotId);
         }
-        return enqueue(AAREG_LetterDocuments.Kind.APPLICATION, new Set<Id>{ applicationId }, snapshotIdsByRecordId);
+        return enqueue(
+            AAREG_LetterDocuments.Kind.APPLICATION,
+            new Set<Id>{ applicationId },
+            snapshotIdsByRecordId,
+            fallbackCopyKey,
+            false
+        );
     }
 
     private static Boolean enqueue(
         AAREG_LetterDocuments.Kind letterKind,
         Set<Id> recordIds,
-        Map<Id, Id> snapshotIdsByRecordId
+        Map<Id, Id> snapshotIdsByRecordId,
+        String fallbackCopyKey,
+        Boolean generalCopy
     ) {
         try {
             if (
@@ -79,7 +132,13 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
                 return false;
             }
             System.enqueueJob(
-                new AAREG_CustomerLetterCopyJob(letterKind, new List<Id>(recordIds), snapshotIdsByRecordId)
+                new AAREG_CustomerLetterCopyJob(
+                    letterKind,
+                    new List<Id>(recordIds),
+                    snapshotIdsByRecordId,
+                    fallbackCopyKey,
+                    generalCopy
+                )
             );
             return true;
         } catch (Exception error) {
@@ -115,7 +174,7 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
 
     /**
      * Renders all copies first, because rendering counts as a callout and cannot follow DML, then stores them.
-     * Copies from superseded submission snapshots are not stored. Errors are logged per record and not rethrown.
+     * Copies from superseded submissions are not stored. Errors are logged per record and not rethrown.
      *
      * @param context Queueable context.
      */
@@ -140,12 +199,28 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
                 problems.put(recordId, 'Customer letter copy failed for ' + recordId + ': ' + error.getMessage());
             }
         }
+        if (letterKind == AAREG_LetterDocuments.Kind.APPLICATION && generalCopy != true && !rendered.isEmpty()) {
+            Id applicationId = recordIds[0];
+            try {
+                if (
+                    AAREG_SubmissionSnapshotService.isSuperseded(
+                        applicationId,
+                        snapshotIdsByRecordId.get(applicationId),
+                        fallbackCopyKey
+                    )
+                ) {
+                    rendered.remove(applicationId);
+                }
+            } catch (Exception error) {
+                problems.put(
+                    applicationId,
+                    'Customer letter copy failed for ' + applicationId + ': ' + error.getMessage()
+                );
+                rendered.remove(applicationId);
+            }
+        }
         for (Id recordId : rendered.keySet()) {
             try {
-                Id snapshotId = snapshotIdsByRecordId.get(recordId);
-                if (snapshotId != null && AAREG_SubmissionSnapshotService.isSuperseded(recordId, snapshotId)) {
-                    continue;
-                }
                 if (AAREG_CustomerLetterCopyService.store(rendered.get(recordId)) == null) {
                     problems.put(recordId, 'Customer letter copy not stored for ' + recordId);
                 }
@@ -161,7 +236,7 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
                     remainingSnapshotIds.put(recordId, snapshotIdsByRecordId.get(recordId));
                 }
             }
-            enqueue(letterKind, remainingRecordIds, remainingSnapshotIds);
+            enqueue(letterKind, remainingRecordIds, remainingSnapshotIds, fallbackCopyKey, generalCopy);
         }
         for (String problem : problems.values()) {
             log(problem);

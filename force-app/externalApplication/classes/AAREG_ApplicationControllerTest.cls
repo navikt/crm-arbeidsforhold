@@ -364,6 +364,55 @@ private class AAREG_ApplicationControllerTest {
     }
 
     /**
+     * A delayed snapshot job does not replace a resubmission copy made from live data after snapshot failure.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    private static void delayedSnapshotDoesNotReplaceResubmissionFallbackCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        P360_TestDataFactory.setArchiveProcessingEnabled(false);
+        Account account = [SELECT Id FROM Account LIMIT 1];
+        User applicant = createApplicant();
+        Access_Request__c accessRequest = new Access_Request__c();
+        insert as system accessRequest;
+        Application__c application = new Application__c(
+            Account__c = account.Id,
+            AccountId__c = String.valueOf(account.Id),
+            Access_Request__c = accessRequest.Id,
+            OwnerId = applicant.Id,
+            CasehandlerOwner__c = applicant.Id,
+            Status__c = 'Additional Information Required',
+            Casehandler_Status__c = 'Additional Information Required',
+            IsConfirmationEmailSent__c = true
+        );
+        insert as system application;
+
+        System.Test.startTest();
+        Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+        AAREG_SubmissionSnapshotService.simulatedCreateFailure = new DmlException('Simulated snapshot failure');
+        AAREG_ApplicationController.processApplication(
+            application,
+            new List<ApplicationBasisCode__c>(),
+            new List<RelatedContact__c>(),
+            null,
+            null
+        );
+        System.Assert.isTrue(
+            AAREG_CustomerLetterCopyJob.enqueueApplicationSubmission(application.Id, earlierSnapshotId),
+            'The delayed snapshot job must also be queued.'
+        );
+        System.Test.stopTest();
+
+        String applicationKind = AAREG_LetterDocuments.Kind.APPLICATION.name();
+        System.Assert.areEqual(
+            1,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :applicationKind WITH SYSTEM_MODE],
+            'Only the resubmission fallback may store a customer copy.'
+        );
+    }
+
+    /**
      * Resubmitting an application requiring additional information keeps it in progress.
      *
      * @since October 2026
