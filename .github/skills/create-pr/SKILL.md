@@ -14,10 +14,13 @@ command.
    order. Replace placeholders with verified facts.
 3. Read the relevant test instructions, run feasible focused checks, and
    include each exact command and result. State clearly what was not run.
-4. Do not create commits, rewrite history, force-push, or include unrelated
-   working-tree changes. If the branch is not committed or pushed, stop and
-   report the exact prerequisite rather than doing it implicitly.
+4. Do not rewrite history or force-push. If the branch is not committed or
+   pushed, create the issue-specific commit and push it; stop rather than
+   including unrelated working-tree changes.
 5. Create the PR with `gh` only after confirming the body and target are
    accurate. Do not merge it.
 
-Report the PR link, branch, checks, and any outstanding acceptance criteria.
+Before commit, push, and PR creation, state **Tenkt**. After each step, state
+**Utført** with evidence and end with **Neste**. If the user says `neste` or
+`next`, continue from the current PR-ready state without repeating completed
+work.

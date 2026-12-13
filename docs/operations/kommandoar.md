@@ -16,24 +16,30 @@ Slash-kommandoane i Copilot Agent Host ligg som `SKILL.md` under
 for å leggje til nye kommandoar. Sjå [KI og agentar](../development/ki-og-agentar.md)
 for repo-eigde skills, instruksar og tryggleiksgrenser.
 
-| Kommando                             | Føremål                                                                                |
-| ------------------------------------ | -------------------------------------------------------------------------------------- |
-| `/start-issue <issue>`               | Les issue/spec og start avgrensa arbeid med trygg branch-/worktree-sjekk.              |
-| `/update-issue <issue>`              | Oppdater issue og spec berre når verifisert evidens støttar statusen.                  |
-| `/next-issue`                        | Ranger eit lite utval opne, handterbare issues utan å endre dei.                       |
-| `/review-pr <PR>`                    | Read-only review mot repo-standard og opphavleg spesifikasjon.                         |
-| `/aareg-address-pr-comments`         | Handsam opne reviewkommentarar og verifiser fokuserte rettingar.                       |
-| `/create-pr`                         | Bruk PR-malen og krev commit, push og valideringsevidens før PR.                       |
-| `/triage-ci <run>`                   | Read-only analyse av første reelle feil i ein Actions-run.                             |
-| `/fix-ci <run eller PR>`             | Diagnostiser og rett ein stadfesta feil i repoet; ikkje rerun/deploy utan godkjenning. |
-| `/post-merge <PR>`                   | Kontroller merge, CI, relaterte issues/specs og trygg opprydding.                      |
-| `/cleanup-merged-worktrees`          | Gå gjennom potensielle kandidatar; krev stadfesting for kvar eksakte worktree.         |
-| `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og metadataoppryddingskrav.                           |
-| `/aareg-security-review <scope>`     | Defensiv, read-only sikkerheitsreview.                                                 |
-| `/create-skill`                      | Lag eller utvid ein repo-eigd skill eller slash-kommando.                              |
+| Kommando                             | Føremål                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `/start-issue <issue>`               | Les, implementer, test, committ og lever ei avgrensa issue som PR når ho ikkje er blokkert. |
+| `/update-issue <issue>`              | Oppdater issue og spec berre når verifisert evidens støttar statusen.                       |
+| `/next-issue`                        | Vel ei klar issue, implementer og lever ho som PR; ikkje utfør blokkert arbeid.             |
+| `/review-pr <PR>`                    | Read-only review mot repo-standard og opphavleg spesifikasjon.                              |
+| `/aareg-address-pr-comments`         | Handsam opne reviewkommentarar og verifiser fokuserte rettingar.                            |
+| `/create-pr`                         | Bruk PR-malen og krev commit, push og valideringsevidens før PR.                            |
+| `/triage-ci <run>`                   | Read-only analyse av første reelle feil i ein Actions-run.                                  |
+| `/fix-ci <run eller PR>`             | Diagnostiser og rett ein stadfesta feil i repoet; ikkje rerun/deploy utan godkjenning.      |
+| `/post-merge <PR>`                   | Kontroller merge, CI, relaterte issues/specs og trygg opprydding.                           |
+| `/cleanup-merged-worktrees`          | Gå gjennom potensielle kandidatar; krev stadfesting for kvar eksakte worktree.              |
+| `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og metadataoppryddingskrav.                                |
+| `/aareg-security-review <scope>`     | Defensiv, read-only sikkerheitsreview.                                                      |
+| `/create-skill`                      | Lag eller utvid ein repo-eigd skill eller slash-kommando.                                   |
 
 Ein skill kan ikkje overstyre godkjenningar eller org-grenser. Sjå
 [arbeidsflyten etter merge](workflows.md#rutine-etter-merge).
+
+Under eit arbeidsgrep skal Copilot gi tydeleg framgangsstatus:
+`Tenkt` før ei ny fase, `Utført` med evidens etter fasegrensa, og `Neste` eller
+ein eksakt blokkering ved handoff. Når du skriv `neste` eller `next`, skal
+agenten fortsette frå den valde issue-/PR-fasen utan å gjenta tidlegare
+oppgåvesøk.
 
 ## Rask lokal validering
 
