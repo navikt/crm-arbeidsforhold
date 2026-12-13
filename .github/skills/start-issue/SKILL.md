@@ -33,3 +33,7 @@ issue is ambiguous, ask with `ask_user`.
     state **Utført** with evidence and end with **Neste**. If the user says
     `neste` or `next`, continue the existing issue/branch and do not restart
     issue discovery or ask for the issue number again.
+
+Finish with the issue status, files changed, checks run, PR link, and exact
+remaining blockers. Never report a deployment or org test as passed unless
+the command actually completed successfully.
