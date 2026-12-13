@@ -256,6 +256,33 @@ try {
     Assert-True ($Calls.Count -eq 2 -and $Calls[0].arguments[1] -eq 'deploy') 'deploy precedes tracking reset'
 
     Reset-Scenario
+    $Config.postSteps = @('deploy', 'capture')
+    $Config['customPostSteps'] = @(@{ name = 'capture'; executable = 'sf'; arguments = @('capture') })
+    Add-Rule sf @('project', 'deploy', 'start')
+    Add-Rule sf @('capture')
+    Add-Rule sf @('project', 'reset', 'tracking')
+    $result = Invoke-Scenario -Options @('-PostStepsOnly')
+    Assert-Exit $result 0 'deploy and subsequent post-step succeed'
+    Assert-True (
+        $Calls.Count -eq 3 -and
+        $Calls[0].arguments[1] -eq 'deploy' -and
+        $Calls[1].arguments[0] -eq 'capture' -and
+        $Calls[2].arguments[1] -eq 'reset'
+    ) 'tracking reset follows all successful post-steps'
+
+    Reset-Scenario
+    $Config.postSteps = @('deploy', 'capture')
+    $Config['customPostSteps'] = @(@{ name = 'capture'; executable = 'sf'; arguments = @('capture') })
+    Add-Rule sf @('project', 'deploy', 'start')
+    Add-Rule sf @('capture') '' 7 'offline capture failed'
+    $result = Invoke-Scenario -Options @('-PostStepsOnly')
+    Assert-Exit $result 1 'subsequent post-step failure propagates'
+    Assert-True (
+        $Calls.Count -eq 2 -and
+        @($Calls | Where-Object { $_.arguments[1] -eq 'reset' }).Count -eq 0
+    ) 'tracking reset is skipped after post-step failure'
+
+    Reset-Scenario
     foreach ($folder in @('force-app/main/default/classes', 'force-app/site/networks', 'force-app/site/experiences/Portal1')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $ProjectDirectory $folder) | Out-Null
     }
