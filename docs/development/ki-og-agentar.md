@@ -78,8 +78,7 @@ fasit.
 
 Copilot Agent Host lastar kommandoane frå `SKILL.md` under `.github/skills/`,
 ikkje frå `.prompt.md`-filer. Dei to kommandoane med `aareg-`-prefiks har eigne namn
-for å skilje dei frå dei installerte skills dei brukar. Dei opphavlege
-prompt-filene ligg førebels att for Local. Bruk `/create-skill` for nye
+for å skilje dei frå dei installerte skills dei brukar. Bruk `/create-skill` for nye
 Copilot-kommandoar, ikkje lag nye `.prompt.md`-filer. Sjå
 [kommandooversikta](../operations/kommandoar.md) for lokale npm- og Git-kommandoar.
 
