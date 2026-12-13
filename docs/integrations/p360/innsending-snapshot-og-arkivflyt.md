@@ -190,3 +190,32 @@ erDiagram
 Forslaget krev ei eiga avgjerd om master-objekt. `Agreement__c` har lookup til
 både søknad og tilgangsførespurnad, men det er ikkje stadfesta at alle avtalar
 har `Access_Request__c` utfylt. Det bør takast i ein eigen PR og ikkje utvide PR #1326 vidare.
+
+## Avstemming av ansvarleg saksbehandlar
+
+[Oppgåva om overlappande P360-oppdateringar](https://github.com/navikt/crm-arbeidsforhold/issues/1376)
+blir løyst med avstemming etter kallet, ikkje med serialisering av jobbane.
+Dette erstattar den historiske avgrensinga for ansvarleg saksbehandlar i
+tabellen ovanfor; snapshotforslaget for andre brev er ikkje endra.
+
+Etter alle callouts i ein batch les `P360_ArchiveJobWorker` gjeldande
+saksbehandlar for søknadene som fekk ei vellukka `CaseResponsiblePerson`-oppdatering.
+Viss sendt NAV-ident eller fjerning av ansvarleg person ikkje stemmer med
+gjeldande tildeling, ber worker-en den eksisterande jobbkøtenesta om ei ny
+oppdatering. Ein ventande jobb blir gjenbrukt; elles blir ein ny jobb oppretta.
+Den neste jobben byggjer førespurnaden frå gjeldande tildeling.
+
+Lesinga skjer i system mode utan sharing, avgrensa til søknader frå dei
+fullførte jobbane. Jobbstatus og avstemming blir lagra etter callouts, slik at
+avstemming ikkje introduserer DML før neste callout i batchen. Feila eller
+hoppa over oppdateringar får ikkje avstemmingsjobbar.
+
+Løysinga gir eventual consistency: P360 kan mellombels ha den gamle
+saksbehandlaren, men køen rettar han ved neste vellukka oppdatering. Eksisterande
+retry-, logging- og manuell-oppfølging-mønster blir vidareførte. Dette er ikkje
+ei godkjenning til å aktivere arkivbehandling i produksjon.
+
+Regresjonstesten
+`P360_ArchiveJobWorkerTest.olderCaseworkerUpdateCompletingLastQueuesCurrentCaseworker`
+simulerer at ei eldre oppdatering fullfører sist, køyrer avstemmingsjobben og
+verifiserer at P360 til slutt har gjeldande saksbehandlar.
