@@ -5,6 +5,9 @@ filtype har, og korleis ein utviklar skal bruke oppsettet. Ho er ei
 nykommarrettleiing; dei operative instruksane i `AGENTS.md` og fila ho lenkjer
 til, er framleis fasit.
 
+For ein komplett katalog med bruksområde, aktiveringsmåte og lenkjer til alle
+skills og instruksar, sjå [Copilot-handboka](copilot-handbok.md).
+
 ## Kort forklart
 
 | Del                           | Plassering                                                                                     | Kva ho gjer                                                                                                                |
