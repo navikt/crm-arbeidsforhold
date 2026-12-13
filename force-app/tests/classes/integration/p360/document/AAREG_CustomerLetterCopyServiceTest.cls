@@ -229,6 +229,55 @@ private class AAREG_CustomerLetterCopyServiceTest {
     }
 
     /**
+     * A queued snapshot copy is superseded by a later snapshot even if their copy keys match.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void queuedSnapshotCopyChecksForANewerSnapshotAfterKeyMatch() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, earlierSnapshotId);
+        AAREG_SubmissionSnapshotService.create(application.Id);
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            0,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
+            'A matching key does not make an older snapshot current.'
+        );
+    }
+
+    /**
+     * A skipped newer copy request still prevents its predecessor from storing a stale copy.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void skippedNewerCopyRequestSupersedesQueuedSnapshotCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+        Id laterSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, earlierSnapshotId);
+        AAREG_CustomerLetterCopyJob.simulateQueueableLimit = true;
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, laterSnapshotId);
+        AAREG_CustomerLetterCopyJob.simulateQueueableLimit = false;
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            0,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
+            'A skipped newer copy request still invalidates the queued older snapshot.'
+        );
+    }
+
+    /**
      * Uses the customer-channel title when storing a copy from a submission snapshot.
      *
      * @since 2026-12-07

@@ -389,7 +389,19 @@ private class AAREG_ApplicationControllerTest {
         insert as system application;
 
         System.Test.startTest();
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'EarlierCustomerFileTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Earlier snapshot {application.name}'
+            )
+        };
         Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+        AAREG_LetterLayout.configuredElements[0].Text__c = 'Fallback copy {application.name}';
         AAREG_SubmissionSnapshotService.simulatedCreateFailure = new DmlException('Simulated snapshot failure');
         AAREG_ApplicationController.processApplication(
             application,
@@ -405,11 +417,15 @@ private class AAREG_ApplicationControllerTest {
         System.Test.stopTest();
 
         String applicationKind = AAREG_LetterDocuments.Kind.APPLICATION.name();
-        System.Assert.areEqual(
-            1,
-            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :applicationKind WITH SYSTEM_MODE],
-            'Only the resubmission fallback may store a customer copy.'
-        );
+        List<ContentVersion> copies = [
+            SELECT Title
+            FROM ContentVersion
+            WHERE LetterKind__c = :applicationKind
+            WITH SYSTEM_MODE
+        ];
+        String applicationName = [SELECT Name FROM Application__c WHERE Id = :application.Id].Name;
+        System.Assert.areEqual(1, copies.size(), 'Only the resubmission fallback may store a customer copy.');
+        System.Assert.areEqual('Fallback copy ' + applicationName, copies[0].Title);
     }
 
     /**

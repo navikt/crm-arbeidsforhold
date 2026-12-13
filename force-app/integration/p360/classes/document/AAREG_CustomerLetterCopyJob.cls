@@ -13,6 +13,9 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
     /** Maximum number of copies stored by one job. */
     @TestVisible
     private static Integer copiesPerJob = 10;
+    /** Test-only switch for exercising the queueable-limit fallback. */
+    @TestVisible
+    private static Boolean simulateQueueableLimit = false;
     private static final String DEACTIVATED = 'Deactivated';
 
     private final AAREG_LetterDocuments.Kind letterKind;
@@ -62,10 +65,6 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
         Savepoint beforeCopyRequest = null;
         try {
             beforeCopyRequest = Database.setSavepoint();
-            if (!enqueueApplicationSubmission(applicationId, snapshotId, fallbackKey)) {
-                Database.releaseSavepoint(beforeCopyRequest);
-                return;
-            }
             update as system new Application__c(
                 Id = applicationId,
                 LatestSubmissionCopyKey__c = snapshotId == null ? fallbackKey : String.valueOf(snapshotId)
@@ -77,7 +76,9 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
                 Database.releaseSavepoint(beforeCopyRequest);
             }
             log('Customer letter copy request could not be recorded for ' + applicationId + ': ' + error.getMessage());
+            return;
         }
+        enqueueApplicationSubmission(applicationId, snapshotId, fallbackKey);
     }
 
     /**
@@ -127,7 +128,7 @@ public with sharing class AAREG_CustomerLetterCopyJob implements Queueable, Data
             ) {
                 return false;
             }
-            if (Limits.getQueueableJobs() >= Limits.getLimitQueueableJobs()) {
+            if (simulateQueueableLimit || Limits.getQueueableJobs() >= Limits.getLimitQueueableJobs()) {
                 log('Customer letter copies skipped: queueable limit reached for ' + recordIds);
                 return false;
             }

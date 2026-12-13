@@ -123,8 +123,9 @@ samtidig. Ein eldre jobb kan dermed ikkje overskrive ein nyare kopi (funn C).
 Rekkjefølgja gjeld òg når snapshotet feilar og kundekopien blir laga frå
 live-data. Når kundekopiar er på, lagrar innsendinga ein intern nøkkel på søknaden. Begge
 kopivegane må matche nøkkelen under radlåsen før dei lagrar ei fil.
-For eldre søknader utan nøkkel blir snapshotjobbar framleis samanlikna
-med nyaste snapshot.
+Nøkkelen blir lagra sjølv om kopijobben ikkje kan køyrast, og snapshotjobbar
+sjekkar framleis nyaste snapshot når nøkkelen passar. For eldre søknader utan
+nøkkel blir snapshotjobbar òg samanlikna med nyaste snapshot.
 
 ## Tilgang
 

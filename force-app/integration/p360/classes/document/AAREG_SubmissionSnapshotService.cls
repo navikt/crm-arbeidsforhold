@@ -312,8 +312,11 @@ public with sharing class AAREG_SubmissionSnapshotService {
                 return true;
             }
             String latestKey = locked[0].LatestSubmissionCopyKey__c;
+            String expectedKey = snapshotId == null ? fallbackCopyKey : String.valueOf(snapshotId);
             if (latestKey != null || fallbackCopyKey != null) {
-                return latestKey != (snapshotId == null ? fallbackCopyKey : String.valueOf(snapshotId));
+                if (latestKey != expectedKey) {
+                    return true;
+                }
             }
             if (snapshotId == null) {
                 return false;
