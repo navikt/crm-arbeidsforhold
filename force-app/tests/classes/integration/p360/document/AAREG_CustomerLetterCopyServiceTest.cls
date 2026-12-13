@@ -191,6 +191,130 @@ private class AAREG_CustomerLetterCopyServiceTest {
     }
 
     /**
+     * An earlier fallback job cannot store a customer copy once a newer submission has a snapshot.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void earlierFallbackCannotReplaceNewerSnapshotCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'SnapshotTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Snapshot {application.name}'
+            )
+        };
+        Id snapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+        AAREG_LetterLayout.configuredElements.clear();
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, null);
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, snapshotId);
+        System.Test.stopTest();
+
+        List<ContentVersion> copies = [
+            SELECT Title
+            FROM ContentVersion
+            WHERE LetterKind__c = :APPLICATION_KIND
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(1, copies.size(), 'An older live-data fallback may not store a copy.');
+        System.Assert.areEqual('Snapshot ' + application.Name, copies[0].Title);
+    }
+
+    /**
+     * A delayed snapshot copy cannot replace a newer copy rendered from live application data.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void delayedSnapshotCannotReplaceNewerFallbackCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        AAREG_LetterLayout.configuredElements = new List<AAREG_Letter_Element__mdt>{
+            new AAREG_Letter_Element__mdt(
+                DeveloperName = 'EarlierCustomerCopyTitle',
+                Letter_Kind__c = 'APPLICATION',
+                Channel__c = AAREG_LetterLayout.CHANNEL_CUSTOMER,
+                Element_Key__c = 'application.fileTitle',
+                Action__c = 'Override',
+                Is_Active__c = true,
+                Text__c = 'Earlier snapshot {application.name}'
+            )
+        };
+        Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+        AAREG_LetterLayout.configuredElements[0].Text__c = 'Fallback copy {application.name}';
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.enqueueApplicationSubmission(application.Id, earlierSnapshotId);
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, null);
+        System.Test.stopTest();
+
+        List<ContentVersion> copies = [
+            SELECT Title
+            FROM ContentVersion
+            WHERE LetterKind__c = :APPLICATION_KIND
+            WITH SYSTEM_MODE
+        ];
+        System.Assert.areEqual(1, copies.size(), 'The current submission stores exactly one customer copy.');
+        System.Assert.areEqual('Fallback copy ' + application.Name, copies[0].Title);
+    }
+
+    /**
+     * A queued snapshot copy is superseded by a later snapshot even if their copy keys match.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void queuedSnapshotCopyChecksForANewerSnapshotAfterKeyMatch() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, earlierSnapshotId);
+        AAREG_SubmissionSnapshotService.create(application.Id);
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            0,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
+            'A matching key does not make an older snapshot current.'
+        );
+    }
+
+    /**
+     * A skipped newer fallback copy request still prevents a queued snapshot copy from being stored.
+     *
+     * @since 2026-12
+     */
+    @IsTest
+    static void skippedNewerFallbackRequestSupersedesQueuedSnapshotCopy() {
+        P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
+        Application__c application = givenApplication();
+        Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
+
+        System.Test.startTest();
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, earlierSnapshotId);
+        AAREG_CustomerLetterCopyJob.simulateQueueableLimit = true;
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, null);
+        AAREG_CustomerLetterCopyJob.simulateQueueableLimit = false;
+        System.Test.stopTest();
+
+        System.Assert.areEqual(
+            0,
+            [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
+            'A skipped fallback request still invalidates the queued older snapshot.'
+        );
+    }
+
+    /**
      * Uses the customer-channel title when storing a copy from a submission snapshot.
      *
      * @since 2026-12-07
