@@ -13,6 +13,7 @@ private class P360_ArchiveJobWorkerTest {
 
     private static String latestCaseworkerNavIdent;
     private static String simulatedP360ResponsiblePerson;
+    private static Boolean simulatedP360ResponsiblePersonRemoved;
 
     /**
      * These tests cover archiving after the P360 migration, so the migration is marked as completed.
@@ -211,13 +212,38 @@ private class P360_ArchiveJobWorkerTest {
      */
     @IsTest
     static void olderCaseworkerUpdateCompletingLastQueuesCurrentCaseworker() {
+        verifyOutOfOrderResponsiblePersonUpdate('PREV123', 'CURR123');
+    }
+
+    /**
+     * Verifies that a stale assignment completing after removal is reconciled to no responsible person.
+     *
+     * @since 2026-12-13
+     */
+    @IsTest
+    static void olderAssignmentCompletingAfterRemovalReconcilesToUnassigned() {
+        verifyOutOfOrderResponsiblePersonUpdate('PREV123', null);
+    }
+
+    /**
+     * Verifies that a stale removal completing after assignment is reconciled to the current caseworker.
+     *
+     * @since 2026-12-13
+     */
+    @IsTest
+    static void olderRemovalCompletingAfterAssignmentReconcilesToCurrentCaseworker() {
+        verifyOutOfOrderResponsiblePersonUpdate(null, 'CURR123');
+    }
+
+    private static void verifyOutOfOrderResponsiblePersonUpdate(String previousNavIdent, String currentNavIdent) {
         P360_TestDataFactory.setArchiveProcessingEnabled(true);
-        latestCaseworkerNavIdent = 'CURR123';
+        latestCaseworkerNavIdent = currentNavIdent;
         simulatedP360ResponsiblePerson = null;
+        simulatedP360ResponsiblePersonRemoved = false;
         User previousCaseworker = P360_TestDataFactory.createMinimumAccessUser();
         User currentCaseworker = P360_TestDataFactory.createMinimumAccessUser();
         update as system new List<User>{
-            new User(Id = previousCaseworker.Id, CRM_NAV_Ident__c = 'PREV123'),
+            new User(Id = previousCaseworker.Id, CRM_NAV_Ident__c = previousNavIdent),
             new User(Id = currentCaseworker.Id, CRM_NAV_Ident__c = latestCaseworkerNavIdent)
         };
         User processingUser = createProcessingUser();
@@ -228,7 +254,12 @@ private class P360_ArchiveJobWorkerTest {
             Access_Request__c = accessRequest.Id
         );
         insert as system application;
-        update as system new Application__c(Id = application.Id, CasehandlerOwner__c = previousCaseworker.Id);
+        if (previousNavIdent != null) {
+            update as system new Application__c(Id = application.Id, CasehandlerOwner__c = previousCaseworker.Id);
+        } else {
+            P360_ArchiveJobService.requestCaseResponsiblePersonUpdate(new List<Application__c>{ application });
+        }
+        Id latestCaseworkerId = currentNavIdent == null ? null : currentCaseworker.Id;
 
         System.runAs(processingUser) {
             P360_Archive_Job__c originalJob = [
@@ -253,7 +284,7 @@ private class P360_ArchiveJobWorkerTest {
             olderWorker.adapter = new OutOfOrderResponsiblePersonAdapter(
                 application.Id,
                 accessRequest.Id,
-                currentCaseworker.Id,
+                latestCaseworkerId,
                 true
             );
             olderWorker.execute(null);
@@ -274,9 +305,14 @@ private class P360_ArchiveJobWorkerTest {
             System.Assert.areEqual('Succeeded', jobsAfterOlderCompletion[1].Status__c);
             System.Assert.areEqual('Pending', jobsAfterOlderCompletion[2].Status__c);
             System.Assert.areEqual(
-                'PREV123',
+                previousNavIdent,
                 simulatedP360ResponsiblePerson,
                 'The older external update must be the final one before reconciliation.'
+            );
+            System.Assert.areEqual(
+                previousNavIdent == null,
+                simulatedP360ResponsiblePersonRemoved,
+                'The older removal flag must be the final one before reconciliation.'
             );
 
             List<Id> reconciliationJobIds = P360_ArchiveJobClaimService.claimNextBatch(10);
@@ -285,10 +321,20 @@ private class P360_ArchiveJobWorkerTest {
             reconciliationWorker.adapter = new OutOfOrderResponsiblePersonAdapter(
                 application.Id,
                 accessRequest.Id,
-                currentCaseworker.Id,
+                latestCaseworkerId,
                 false
             );
             reconciliationWorker.execute(null);
+            List<P360_Archive_Job__c> finalJobs = [
+                SELECT Id, Status__c
+                FROM P360_Archive_Job__c
+                WHERE Application__c = :application.Id AND Archive_Event_Type__c = 'CaseResponsiblePerson'
+                WITH SYSTEM_MODE
+            ];
+            System.Assert.areEqual(3, finalJobs.size(), 'Reconciliation must not queue another update.');
+            for (P360_Archive_Job__c finalJob : finalJobs) {
+                System.Assert.areEqual('Succeeded', finalJob.Status__c, 'No unfinished update may remain.');
+            }
             System.Test.stopTest();
         }
 
@@ -296,6 +342,11 @@ private class P360_ArchiveJobWorkerTest {
             latestCaseworkerNavIdent,
             simulatedP360ResponsiblePerson,
             'P360 must end with the caseworker currently assigned to the application.'
+        );
+        System.Assert.areEqual(
+            currentNavIdent == null,
+            simulatedP360ResponsiblePersonRemoved,
+            'P360 must remove the responsible person exactly when the application is unassigned.'
         );
     }
 
@@ -1592,8 +1643,11 @@ private class P360_ArchiveJobWorkerTest {
                 ];
                 update as system new P360_Archive_Job__c(Id = newerJob.Id, Status__c = 'Succeeded');
                 P360_ArchiveJobWorkerTest.simulatedP360ResponsiblePerson = P360_ArchiveJobWorkerTest.latestCaseworkerNavIdent;
+                P360_ArchiveJobWorkerTest.simulatedP360ResponsiblePersonRemoved = currentCaseworkerId == null;
             }
             P360_ArchiveJobWorkerTest.simulatedP360ResponsiblePerson = request.updateCase.responsiblePersonIdNumber;
+            P360_ArchiveJobWorkerTest.simulatedP360ResponsiblePersonRemoved =
+                request.updateCase.removeResponsiblePerson == true;
             return P360_TestDataFactory.archiveResponse().build();
         }
     }
