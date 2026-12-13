@@ -5,7 +5,6 @@ disable-model-invocation: true
 tools:
   - read
   - search
-  - github/*
 ---
 
 # Mission
