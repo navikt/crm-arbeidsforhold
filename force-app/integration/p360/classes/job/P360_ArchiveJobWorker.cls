@@ -28,6 +28,7 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
 
     private final Set<Id> jobIds;
     private final Map<Id, String> createdCaseNumbers = new Map<Id, String>();
+    private final Map<Id, P360_UpdateCaseRequestDto> completedResponsiblePersonUpdates = new Map<Id, P360_UpdateCaseRequestDto>();
     @TestVisible
     private P360_IArchiveAdapter adapter;
 
@@ -88,6 +89,29 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
         }
         update toUpdate;
         new CreatedCaseWriter().save(createdCaseNumbers);
+        queueResponsiblePersonReconciliation();
+    }
+
+    private void queueResponsiblePersonReconciliation() {
+        if (completedResponsiblePersonUpdates.isEmpty()) {
+            return;
+        }
+
+        Map<Id, Application__c> currentApplications = new ResponsiblePersonApplicationReader()
+            .byIds(completedResponsiblePersonUpdates.keySet());
+        List<Application__c> staleApplications = new List<Application__c>();
+        for (Application__c application : currentApplications.values()) {
+            P360_UpdateCaseRequestDto sentUpdate = completedResponsiblePersonUpdates.get(application.Id);
+            Boolean currentlyUnassigned = application.CasehandlerOwner__c == null;
+            Boolean sentRemoval = sentUpdate.removeResponsiblePerson == true;
+            if (
+                currentlyUnassigned != sentRemoval ||
+                (!currentlyUnassigned && application.AA_CaseHandlerNavIdent__c != sentUpdate.responsiblePersonIdNumber)
+            ) {
+                staleApplications.add(application);
+            }
+        }
+        P360_ArchiveJobService.requestCaseResponsiblePersonUpdate(staleApplications);
     }
 
     private void restoreClaimedJobs() {
@@ -135,6 +159,8 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
             }
             if (response.responsiblePersonSkipped == true) {
                 logFailureSafely(job, 'ResponsiblePersonSkipped');
+            } else if (job.Archive_Event_Type__c == CASE_RESPONSIBLE_PERSON_EVENT) {
+                completedResponsiblePersonUpdates.put(job.Application__c, request.updateCase);
             }
             return new P360_Archive_Job__c(Id = job.Id, Status__c = 'Succeeded');
         } catch (P360_IntegrationException error) {
@@ -255,6 +281,23 @@ public with sharing class P360_ArchiveJobWorker implements Queueable, Database.A
                 );
             }
             update as system updates;
+        }
+    }
+
+    /**
+     * Reads the current assignment in system mode, limited to applications whose claimed jobs completed an update.
+     * The processing user need not have application field access; no application data is exposed to a caller.
+     */
+    private without sharing class ResponsiblePersonApplicationReader {
+        Map<Id, Application__c> byIds(Set<Id> applicationIds) {
+            return new Map<Id, Application__c>(
+                [
+                    SELECT Id, Access_Request__c, CasehandlerOwner__c, AA_CaseHandlerNavIdent__c
+                    FROM Application__c
+                    WHERE Id IN :applicationIds
+                    WITH SYSTEM_MODE
+                ]
+            );
         }
     }
 
