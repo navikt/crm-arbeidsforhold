@@ -25,6 +25,15 @@ instruksar til den Copilot-agenten som allereie er vald.
 | Behov                                        | Bruk                                                                                              |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Ny Salesforce-åtferd eller feilretting       | `tdd-salesforce` eller `tdd-salesforce-slice`; følg raud–grøn-flyten.                             |
+| Lage eller endre Apex                        | `/aareg-apex-development`; bruk TDD-skillet for åtferdsendringar.                                 |
+| Lage eller endre LWC                         | `/aareg-lwc-development`; køyr fokusert Jest-test.                                                |
+| Lage eller endre Flow                        | `/aareg-flow-development`; valider Flow-åtferd og fault paths.                                    |
+| Endre objekt, felt eller relasjon            | `/aareg-data-model-change`; kontroller eigarskap, avhengigheiter og migrasjonskrav.               |
+| Endre løyve, FLS eller record sharing        | `/aareg-access-change`; raud sone med krav om menneskeleg review.                                 |
+| Endre annan Salesforce-metadata              | `/aareg-metadata-development`; følg eigarskap, Metadata API-mønster og avhengigheiter.            |
+| Endre Salesforce-integrasjon                 | `/aareg-integration-development`; følg kontrakt, tryggleik og feilhandsaming.                     |
+| Køyr Salesforce CLI mot ein org              | `/aareg-org-operations`; verifiser scratch-målet før kvar org-operasjon.                          |
+| Endre Aura eller Visualforce                 | `/aareg-legacy-ui-development`; bevar eksisterande kontraktar og åtferd.                          |
 | Starte frå ei GitHub-sak                     | `/start-issue <issue>`; les, implementer, test, committ og lever som PR når ho ikkje er blokkert. |
 | Forma eit uklart behov som spec              | `to-spec`, eventuelt `grill-with-docs` for avklaringar.                                           |
 | Dele ei godkjend spec i arbeid               | `to-tickets`.                                                                                     |
@@ -39,20 +48,29 @@ instruksar til den Copilot-agenten som allereie er vald.
 
 ### Repo-eigde skills
 
-| Skill                      | Føremål                                                         |
-| -------------------------- | --------------------------------------------------------------- |
-| `tdd-salesforce`           | Red–green-refactor for Apex og LWC, inkludert org-avgrensingar. |
-| `tdd-salesforce-slice`     | Start éi avgrensa Salesforce-åtferdsskive.                      |
-| `code-review-two-axis`     | Review mot både repo-standard og opphavleg spesifikasjon.       |
-| `review-salesforce-change` | Nav-, Platforce-, Well-Architected- og spec-review.             |
-| `diagnosing-bugs`          | Reproduserbar, hypotesestyrt feilsøking før produksjonsendring. |
-| `implement`                | Implementer godkjend spec/ticket med fokuserte testar.          |
-| `to-spec`                  | Lag ei kort, repo-eigd feature-spesifikasjon.                   |
-| `to-tickets`               | Del ei godkjend spec i issues med eksplisitte avhengigheiter.   |
-| `grill-with-docs`          | Avklar uklare krav i avhengigheitsrekkjefølgje.                 |
-| `codebase-design`          | Samanlikn små designval for modulgrenser og testseam.           |
-| `retro`                    | Gjer retrospektiv på agentarbeid og forbetringar.               |
-| `setup-matt-pocock-skills` | Kontroller repo-tilpassinga av engineering-skills.              |
+| Skill                           | Føremål                                                            |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `tdd-salesforce`                | Red–green-refactor for Apex og LWC, inkludert org-avgrensingar.    |
+| `tdd-salesforce-slice`          | Start éi avgrensa Salesforce-åtferdsskive.                         |
+| `code-review-two-axis`          | Review mot både repo-standard og opphavleg spesifikasjon.          |
+| `review-salesforce-change`      | Nav-, Platforce-, Well-Architected- og spec-review.                |
+| `diagnosing-bugs`               | Reproduserbar, hypotesestyrt feilsøking før produksjonsendring.    |
+| `implement`                     | Implementer godkjend spec/ticket med fokuserte testar.             |
+| `to-spec`                       | Lag ei kort, repo-eigd feature-spesifikasjon.                      |
+| `to-tickets`                    | Del ei godkjend spec i issues med eksplisitte avhengigheiter.      |
+| `grill-with-docs`               | Avklar uklare krav i avhengigheitsrekkjefølgje.                    |
+| `codebase-design`               | Samanlikn små designval for modulgrenser og testseam.              |
+| `aareg-apex-development`        | Repo-tilpassa Apex-utvikling og valideringsgrenser.                |
+| `aareg-lwc-development`         | LWC-åtferd, tilgjengelegheit og fokusert Jest-validering.          |
+| `aareg-flow-development`        | Trygg utvikling og validering av Salesforce Flow.                  |
+| `aareg-data-model-change`       | Objekt-, felt-, relasjons- og custom metadata-endringar.           |
+| `aareg-access-change`           | Løyve, FLS, public groups, sharing og menneskeleg review.          |
+| `aareg-metadata-development`    | Anna Salesforce-metadata utanfor dei spesialiserte arbeidsflytane. |
+| `aareg-integration-development` | Salesforce-integrasjonar, kontraktar, transport og tryggleik.      |
+| `aareg-org-operations`          | Målverifisering og trygge Salesforce CLI-operasjonar.              |
+| `aareg-legacy-ui-development`   | Aura- og Visualforce-endringar med kontraktbevaring.               |
+| `retro`                         | Gjer retrospektiv på agentarbeid og forbetringar.                  |
+| `setup-matt-pocock-skills`      | Kontroller repo-tilpassinga av engineering-skills.                 |
 
 Detaljane og utløysarane ligg i kvar `SKILL.md` under
 [`.github/skills/`](../../.github/skills/); ikkje kopier dei hit som ein ny
@@ -94,6 +112,9 @@ allereie utført arbeid.
 - `salesforce-apex.instructions.md`, `salesforce-lwc.instructions.md`,
   `salesforce-metadata.instructions.md` og
   `salesforce-testing.instructions.md` gjeld filtypane dei nemner.
+- `salesforce-development.instructions.md` gjeld alle Salesforce-kjelder i
+  `force-app/` og samlar Well-Architected-, DORA-, anti-pattern- og
+  evidenskrav.
 - `github-actions.instructions.md` gjeld workflow-filer.
 - Hovudpakken har dessutan eigne reglar i
   [`force-app/main/default/AGENTS.md`](../../force-app/main/default/AGENTS.md).
