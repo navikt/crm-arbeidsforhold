@@ -116,11 +116,27 @@ Salesforce-grensene i `AGENTS.md` styrande.
 | [`.copilot/reference-only.instructions.md`](../../.copilot/reference-only.instructions.md)                                         | Repoet.                                                               | Peikar ut pakkeeigde/referansemapper som agentar ikkje skal endre utan eksplisitt godkjenning.            |
 | [`CONTEXT.md`](../../CONTEXT.md)                                                                                                   | Domene- og testkontekst for repoarbeid.                               | Stabilt fagspråk, arkitekturgrenser og kva ulike verifikasjonar faktisk beviser.                          |
 
-## Agentar, promptar og arbeidsmiljø
+## Agentprofilar, promptar og arbeidsmiljø
 
-- Repoet har ikkje eigne agentprofilar under `.github/agents/`. Ein agentprofil
-  er ei eiga rolle-/agentdefinisjon; ein skill er berre ein arbeidsflyt som
-  den valde agenten kan følgje.
+Repoet har fire manuelt valde agentprofilar under
+[`.github/agents/`](../../.github/agents/). Vel profilen i Copilot-agentveljaren
+når du startar oppgåva; bruk naturleg språk for sjølve førespurnaden. Sjå
+[den offisielle konfigurasjonsrettleiinga for Copilot-agentar](https://docs.github.com/copilot/reference/custom-agents-configuration)
+for støtta profilformat og verktøygrenser.
+
+| Agentprofil                                                                                  | Bruk han når …                                                                                                                                                                          | Verktøy og grenser                                                                                                                                  |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AAREG Salesforce Engineer](../../.github/agents/aareg-salesforce-engineer.agent.md)         | du vil implementere ei avgrensa Salesforce-endring med testar. Profilen brukar dei spesialiserte skillsa for Apex, LWC, Flow, datamodell, tilgang, metadata, integrasjonar og eldre UI. | Kan lese, søkje, endre filer og køyre kommandoar. Org-operasjonar krev at oppgåva faktisk treng dei og følgjer org-reglane.                         |
+| [AAREG Salesforce Architect](../../.github/agents/aareg-salesforce-architect.agent.md)       | du vil utforske løysingsval, modulgrenser eller arkitektur før implementering.                                                                                                          | Read-only: les og søkjer; gir evidensbaserte alternativ og tradeoffs.                                                                               |
+| [AAREG Salesforce Reviewer](../../.github/agents/aareg-salesforce-reviewer.agent.md)         | du vil ha ei read-only gjennomgang mot repo-standardar og opphavleg spesifikasjon.                                                                                                      | Read-only: les og søkjer, med GitHub read-only-verktøy der dei finst; endrar ikkje filer eller køyrer org-operasjonar.                              |
+| [AAREG Salesforce Org Operator](../../.github/agents/aareg-salesforce-org-operator.agent.md) | du eksplisitt ber om Salesforce CLI- eller org-arbeid.                                                                                                                                  | Kan lese, søkje og køyre kommandoar, men har ikkje filredigeringsverktøy; shell skal ikkje brukast til repoendringar. Produksjon er alltid forbode. |
+
+Alle profilane må veljast eksplisitt; dei startar ikkje automatisk. Agentprofilar
+definerer rolle og verktøytilgang, medan skills definerer den konkrete
+arbeidsflyten. Vi har ikkje ein agent per Salesforce-filtype fordi dei
+eksisterande skillsa dekkjer desse oppgåvene utan å duplisere rollene. Å velje
+ein profil gir ikkje i seg sjølv org-tilgang eller godkjenning.
+
 - Repoet har ikkje eigne `.prompt.md`-kommandoar. Repo-eigde slash-kommandoar
   kjem frå `SKILL.md` under `.github/skills/`; bruk
   [`create-skill`](../../.github/skills/create-skill/SKILL.md) når du vil lage
