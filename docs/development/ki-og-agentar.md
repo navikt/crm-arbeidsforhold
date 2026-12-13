@@ -22,20 +22,20 @@ instruksar til den Copilot-agenten som allereie er vald.
 
 ## Kva bør eg bruke?
 
-| Behov                                        | Bruk                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Ny Salesforce-åtferd eller feilretting       | `tdd-salesforce` eller `tdd-salesforce-slice`; følg raud–grøn-flyten.                       |
-| Starte frå ei GitHub-sak                     | `/start-issue <issue>`; les først issue, spec, instruksar og næraste test.                  |
-| Forma eit uklart behov som spec              | `to-spec`, eventuelt `grill-with-docs` for avklaringar.                                     |
-| Dele ei godkjend spec i arbeid               | `to-tickets`.                                                                               |
-| Implementere godkjend spec/arbeidspakke      | `implement`.                                                                                |
-| Feilsøkje ein konkret Salesforce/LWC-feil    | `diagnosing-bugs`.                                                                          |
-| Review før PR eller merge                    | `/review-pr <PR>` eller `code-review-two-axis`; hald standard- og spec-vurderinga separate. |
-| Handsame reviewkommentarar                   | `/aareg-address-pr-comments`.                                                               |
-| Undersøkje ein Actions-run utan å endre noko | `/triage-ci <run>`.                                                                         |
-| Rette ein stadfesta repo-feil i CI           | `/fix-ci <run eller PR>`.                                                                   |
-| Finne neste handterbare issue                | `/next-issue`.                                                                              |
-| Vurdere metadataopprydding                   | `/metadata-cleanup-check <manifest>`; dette gir ikkje løyve til sletting.                   |
+| Behov                                        | Bruk                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Ny Salesforce-åtferd eller feilretting       | `tdd-salesforce` eller `tdd-salesforce-slice`; følg raud–grøn-flyten.                             |
+| Starte frå ei GitHub-sak                     | `/start-issue <issue>`; les, implementer, test, committ og lever som PR når ho ikkje er blokkert. |
+| Forma eit uklart behov som spec              | `to-spec`, eventuelt `grill-with-docs` for avklaringar.                                           |
+| Dele ei godkjend spec i arbeid               | `to-tickets`.                                                                                     |
+| Implementere godkjend spec/arbeidspakke      | `implement`.                                                                                      |
+| Feilsøkje ein konkret Salesforce/LWC-feil    | `diagnosing-bugs`.                                                                                |
+| Review før PR eller merge                    | `/review-pr <PR>` eller `code-review-two-axis`; hald standard- og spec-vurderinga separate.       |
+| Handsame reviewkommentarar                   | `/aareg-address-pr-comments`.                                                                     |
+| Undersøkje ein Actions-run utan å endre noko | `/triage-ci <run>`.                                                                               |
+| Rette ein stadfesta repo-feil i CI           | `/fix-ci <run eller PR>`.                                                                         |
+| Finne neste handterbare issue                | `/next-issue`; vel ei klar sak og fullfør leveransen til PR.                                      |
+| Vurdere metadataopprydding                   | `/metadata-cleanup-check <manifest>`; dette gir ikkje løyve til sletting.                         |
 
 ### Repo-eigde skills
 
@@ -60,21 +60,21 @@ fasit.
 
 ### Repo-eigde slash-kommandoar
 
-| Kommando                             | Føremål                                                                     |
-| ------------------------------------ | --------------------------------------------------------------------------- |
-| `/start-issue <issue>`               | Kartlegg og start arbeid på ei issue.                                       |
-| `/update-issue <issue>`              | Oppdater issue/spec berre mot verifisert evidens.                           |
-| `/next-issue`                        | Vis rangerte, handterbare kandidatar utan å endre dei.                      |
-| `/review-pr <PR>`                    | To-aksa, read-only PR-review.                                               |
-| `/aareg-address-pr-comments`         | Handsam opne reviewkommentarar med fokuserte endringar.                     |
-| `/create-pr`                         | Bruk PR-malen og krev faktisk test-/commit-evidens.                         |
-| `/fix-ci <run eller PR>`             | Diagnostiser og rett ein stadfesta feil, avgrensa til repoet.               |
-| `/triage-ci <run>`                   | Read-only diagnose av første reelle Actions-feil.                           |
-| `/post-merge <PR>`                   | Kontroller merge, relaterte statusar og trygg opprydding.                   |
-| `/cleanup-merged-worktrees`          | Gå gjennom potensielle worktrees; krev eigen stadfesting før kvar sletting. |
-| `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og oppryddingskrav.                        |
-| `/aareg-security-review <scope>`     | Defensiv, read-only sikkerheitsreview.                                      |
-| `/create-skill`                      | Lag eller utvid ein repo-eigd skill eller slash-kommando.                   |
+| Kommando                             | Føremål                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| `/start-issue <issue>`               | Kartlegg, implementer, test og lever ei issue som PR når ho ikkje er blokkert. |
+| `/update-issue <issue>`              | Oppdater issue/spec berre mot verifisert evidens.                              |
+| `/next-issue`                        | Vis kandidatar, vel ei klar sak og lever implementasjonen som PR.              |
+| `/review-pr <PR>`                    | To-aksa, read-only PR-review.                                                  |
+| `/aareg-address-pr-comments`         | Handsam opne reviewkommentarar med fokuserte endringar.                        |
+| `/create-pr`                         | Bruk PR-malen og krev faktisk test-/commit-evidens.                            |
+| `/fix-ci <run eller PR>`             | Diagnostiser og rett ein stadfesta feil, avgrensa til repoet.                  |
+| `/triage-ci <run>`                   | Read-only diagnose av første reelle Actions-feil.                              |
+| `/post-merge <PR>`                   | Kontroller merge, relaterte statusar og trygg opprydding.                      |
+| `/cleanup-merged-worktrees`          | Gå gjennom potensielle worktrees; krev eigen stadfesting før kvar sletting.    |
+| `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og oppryddingskrav.                           |
+| `/aareg-security-review <scope>`     | Defensiv, read-only sikkerheitsreview.                                         |
+| `/create-skill`                      | Lag eller utvid ein repo-eigd skill eller slash-kommando.                      |
 
 Copilot Agent Host lastar kommandoane frå `SKILL.md` under `.github/skills/`,
 ikkje frå `.prompt.md`-filer. Dei to kommandoane med `aareg-`-prefiks har eigne namn

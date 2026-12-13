@@ -23,6 +23,13 @@ issue is ambiguous, ask with `ask_user`.
    verification remains incomplete.
 6. Follow the Salesforce org rules in `AGENTS.md`. Never access production;
    verify the explicit target before any authorized scratch-org operation.
+7. After implementation is green, apply the two-axis review before delivery.
+8. Commit only the issue-specific changes with a conventional commit and the
+   required Copilot co-author trailer.
+9. Push the branch and create a pull request against `main` unless the issue
+   is blocked, the working tree contains unrelated changes, or a required
+   human/org action is incomplete.
 
-Do not commit, push, deploy, or create a pull request unless the user asks.
-Report files changed, checks run, blockers, and issue status.
+Finish with the issue status, files changed, checks run, PR link, and exact
+remaining blockers. Never report a deployment or org test as passed unless
+the command actually completed successfully.

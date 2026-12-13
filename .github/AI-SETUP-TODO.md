@@ -26,8 +26,8 @@ Dette er arbeidslista for agentisk utvikling i `crm-arbeidsforhold`. Status bety
 - [x] Lagt til `CONTEXT.md` med Aa-registeret-domene, arkitekturgrenser, red-zone og verifikasjonsvokabular.
 - [x] Lagt til `.github/PULL_REQUEST_TEMPLATE.md` med TDD-, scope-, to-aksa review- og human-approval-sjekkliste.
 - [x] Strukturvalidert lokale instructions og skills: frontmatter, `applyTo`, `name` og `description` er til stades for dei relevante filene.
-- [x] Lagt til user-invokable `.github/prompts/tdd-salesforce-slice.prompt.md` for ein konkret Salesforce red-green-refactor-skive.
-- [x] Lagt til user-invokable `.github/prompts/review-salesforce-change.prompt.md` for separat Standards-/Specification-review.
+- [x] Lagt til `/tdd-salesforce-slice` som ein repo-eigd skill for ein konkret Salesforce red-green-refactor-skive.
+- [x] Lagt til `/review-salesforce-change` som ein repo-eigd skill for separat Standards-/Specification-review.
 - [x] Starta første TDD-skive med ein isolert `linkPanel`-test for unread-badge åtferd.
 - [x] Verifisert `linkPanel`-skiva grøn: 2 fokuserte Jest-testar passerer etter installasjon av `@salesforce/sfdx-lwc-jest`, `jest-canvas-mock` og `@sa11y/jest`, og lokale mocks for navigation og Community base path.
 - [x] Fjerna Jest-rendercrash i `aareg_applicationInternal` ved å gjere feilmeldinga null-safe for både Apex-feil med `body.message` og enklare feilobjekt.
