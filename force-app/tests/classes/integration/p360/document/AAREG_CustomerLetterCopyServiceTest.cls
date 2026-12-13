@@ -290,28 +290,27 @@ private class AAREG_CustomerLetterCopyServiceTest {
     }
 
     /**
-     * A skipped newer copy request still prevents its predecessor from storing a stale copy.
+     * A skipped newer fallback copy request still prevents a queued snapshot copy from being stored.
      *
      * @since 2026-12
      */
     @IsTest
-    static void skippedNewerCopyRequestSupersedesQueuedSnapshotCopy() {
+    static void skippedNewerFallbackRequestSupersedesQueuedSnapshotCopy() {
         P360_TestDataFactory.setCustomerLetterCopiesEnabled(true);
         Application__c application = givenApplication();
         Id earlierSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
-        Id laterSnapshotId = AAREG_SubmissionSnapshotService.create(application.Id);
 
         System.Test.startTest();
         AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, earlierSnapshotId);
         AAREG_CustomerLetterCopyJob.simulateQueueableLimit = true;
-        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, laterSnapshotId);
+        AAREG_CustomerLetterCopyJob.requestApplicationSubmissionCopy(application.Id, null);
         AAREG_CustomerLetterCopyJob.simulateQueueableLimit = false;
         System.Test.stopTest();
 
         System.Assert.areEqual(
             0,
             [SELECT COUNT() FROM ContentVersion WHERE LetterKind__c = :APPLICATION_KIND WITH SYSTEM_MODE],
-            'A skipped newer copy request still invalidates the queued older snapshot.'
+            'A skipped fallback request still invalidates the queued older snapshot.'
         );
     }
 
