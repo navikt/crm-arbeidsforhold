@@ -15,8 +15,16 @@ and read candidate issues, linked specifications, and relevant comments.
 3. Rank only a small set of ready candidates. For each, report its issue link,
    expected outcome, prerequisites, risk/verification needs, and why it is
    actionable now.
-4. Do not update issues, create a branch/worktree, start implementation, or
-   close anything. Ask with `ask_user` if the user wants to select a candidate.
+4. Ask with `ask_user` which candidate to use.
+5. After selection, continue end-to-end: create an issue-specific branch,
+   implement only the selected scope using the applicable TDD skill, run
+   focused and relevant broader validation, review the result, commit, push,
+   and create a pull request.
+6. Stop and report the exact blocker instead of guessing if the issue requires
+   a human decision, external owner, production work, org approval, or another
+   unavailable prerequisite.
+7. Do not close the issue while acceptance criteria or required verification
+   remain incomplete.
 
 If no issue is demonstrably ready, say so and list the specific blockers rather
 than choosing an unrelated task.

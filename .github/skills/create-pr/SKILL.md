@@ -14,9 +14,11 @@ command.
    order. Replace placeholders with verified facts.
 3. Read the relevant test instructions, run feasible focused checks, and
    include each exact command and result. State clearly what was not run.
-4. Do not create commits, rewrite history, force-push, or include unrelated
-   working-tree changes. If the branch is not committed or pushed, stop and
-   report the exact prerequisite rather than doing it implicitly.
+4. Do not rewrite history or force-push. If the branch is not committed or
+   pushed, create the issue-specific commit and push it; stop rather than
+   including unrelated working-tree changes. When an implementation skill
+   delivered the work, it should normally create the commit and PR before
+   handing back.
 5. Create the PR with `gh` only after confirming the body and target are
    accurate. Do not merge it.
 
