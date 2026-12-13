@@ -748,7 +748,6 @@ function Invoke-PostStep {
             }
             $packageRoots = @($script:SfdxProject.packageDirectories | ForEach-Object { [string]$_.path })
             Invoke-OrderedDeploy -Roots $packageRoots -DefaultSourceArguments @() -PlanOnly:$script:DryRun
-            Invoke-Sf @('project', 'reset', 'tracking', '--target-org', $script:TargetOrg, '--no-prompt') -PlanOnly:$script:DryRun | Out-Null
             if (-not $FullDeploy) {
                 Write-RunLine 'Only tracked changes were deployed. If metadata is missing in the org, run: create-scratch-org.bat -Redeploy'
             }
@@ -1284,6 +1283,9 @@ jq for dependency cleanup, and Salesforce CLI (sf). It does not require sf-proje
                 $script:SkippedSteps += $step
                 Write-RunLine "Skipped: $step" Skip
             }
+        }
+        if ($steps -contains 'deploy') {
+            Invoke-Sf @('project', 'reset', 'tracking', '--target-org', $script:TargetOrg, '--no-prompt') -PlanOnly:$script:DryRun | Out-Null
         }
         if ($RefreshDependencySources) { Write-Phase 'Dependency sources'; Refresh-DependencyFolders }
         Write-RunLine $(if ($script:DryRun) { 'Scratch-org setup plan completed.' } else { 'Scratch-org setup completed.' }) Success
