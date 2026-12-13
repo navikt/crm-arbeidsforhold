@@ -13,6 +13,8 @@ Detailed Apex and LWC rules for the main package are in `force-app/main/default/
 Agent workflow details are in `.github/instructions/agentic-development.instructions.md`.
 Use `.github/skills/tdd-salesforce/SKILL.md` for test-first feature work and
 `.github/skills/code-review-two-axis/SKILL.md` before commit or pull request review.
+Add reusable Copilot commands as skills under `.github/skills/`, not as `.prompt.md`
+files. Use `.github/skills/create-skill/SKILL.md` for the authoring workflow.
 The active setup backlog is `.github/AI-SETUP-TODO.md`.
 Shared domain language and verification vocabulary are in `CONTEXT.md`; read it before planning feature work, TDD slices, or architecture reviews.
 

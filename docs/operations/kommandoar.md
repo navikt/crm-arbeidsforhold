@@ -11,9 +11,10 @@ eller Git, ikkje manuelt.
 
 ## Copilot-kommandoar
 
-Prompt-filer i `.github/prompts/` blir user-invokable slash-kommandoar i
-Copilot Chat. Repo-eigde skills, instruksar og tryggleiksgrenser er forklart i
-[KI og agentar](../development/ki-og-agentar.md).
+Slash-kommandoane i Copilot Agent Host ligg som `SKILL.md` under
+`.github/skills/` og blir kalla manuelt i Copilot Chat. Bruk `/create-skill`
+for å leggje til nye kommandoar. Sjå [KI og agentar](../development/ki-og-agentar.md)
+for repo-eigde skills, instruksar og tryggleiksgrenser.
 
 | Kommando                             | Føremål                                                                                |
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
@@ -21,16 +22,17 @@ Copilot Chat. Repo-eigde skills, instruksar og tryggleiksgrenser er forklart i
 | `/update-issue <issue>`              | Oppdater issue og spec berre når verifisert evidens støttar statusen.                  |
 | `/next-issue`                        | Ranger eit lite utval opne, handterbare issues utan å endre dei.                       |
 | `/review-pr <PR>`                    | Read-only review mot repo-standard og opphavleg spesifikasjon.                         |
-| `/address-pr-comments`               | Handsam opne reviewkommentarar og verifiser fokuserte rettingar.                       |
+| `/aareg-address-pr-comments`         | Handsam opne reviewkommentarar og verifiser fokuserte rettingar.                       |
 | `/create-pr`                         | Bruk PR-malen og krev commit, push og valideringsevidens før PR.                       |
 | `/triage-ci <run>`                   | Read-only analyse av første reelle feil i ein Actions-run.                             |
 | `/fix-ci <run eller PR>`             | Diagnostiser og rett ein stadfesta feil i repoet; ikkje rerun/deploy utan godkjenning. |
 | `/post-merge <PR>`                   | Kontroller merge, CI, relaterte issues/specs og trygg opprydding.                      |
 | `/cleanup-merged-worktrees`          | Gå gjennom potensielle kandidatar; krev stadfesting for kvar eksakte worktree.         |
 | `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og metadataoppryddingskrav.                           |
-| `/security-review <scope>`           | Defensiv, read-only sikkerheitsreview.                                                 |
+| `/aareg-security-review <scope>`     | Defensiv, read-only sikkerheitsreview.                                                 |
+| `/create-skill`                      | Lag eller utvid ein repo-eigd skill eller slash-kommando.                              |
 
-Prompten kan ikkje overstyre godkjenningar eller org-grenser. Sjå
+Ein skill kan ikkje overstyre godkjenningar eller org-grenser. Sjå
 [arbeidsflyten etter merge](workflows.md#rutine-etter-merge).
 
 ## Rask lokal validering
