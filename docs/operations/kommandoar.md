@@ -30,6 +30,15 @@ for repo-eigde skills, instruksar og tryggleiksgrenser.
 | `/cleanup-merged-worktrees`          | Gå gjennom potensielle kandidatar; krev stadfesting for kvar eksakte worktree.                              |
 | `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og metadataoppryddingskrav.                                                |
 | `/aareg-security-review <scope>`     | Defensiv, read-only sikkerheitsreview.                                                                      |
+| `/aareg-apex-development`            | Utvikle eller feilsøkje Apex etter repoets mønster og org-grenser.                                          |
+| `/aareg-lwc-development`             | Utvikle LWC med tilgjengelegheit, fokusert Jest og lokale mønster.                                          |
+| `/aareg-flow-development`            | Utvikle Flow med eksplisitt entry criteria, fault paths og valideringsgrenser.                              |
+| `/aareg-data-model-change`           | Endre Salesforce-objekt, felt, relasjonar eller custom metadata.                                            |
+| `/aareg-access-change`               | Endre løyve eller sharing med krav om minste tilgang og menneskeleg review.                                 |
+| `/aareg-metadata-development`        | Endre annan Salesforce-metadata innanfor repo- og pakkegrensene.                                            |
+| `/aareg-integration-development`     | Utvikle Salesforce-integrasjonar med eksplisitte kontraktar og feilhandsaming.                              |
+| `/aareg-org-operations`              | Verifisere mål og gjennomføre godkjende Salesforce CLI-operasjonar.                                         |
+| `/aareg-legacy-ui-development`       | Endre Aura eller Visualforce utan utilsikta migrering eller kontraktbrot.                                   |
 | `/create-skill`                      | Lag eller utvid ein repo-eigd skill eller slash-kommando.                                                   |
 
 Ein skill kan ikkje overstyre godkjenningar eller org-grenser. Sjå
