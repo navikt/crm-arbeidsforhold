@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LatestSubmissionCopyKey__c</fullName>
+    <description>Internal key used to prevent older submission jobs from replacing the latest customer letter copy.</description>
+    <label>Latest Submission Copy Key</label>
+    <length>32</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
