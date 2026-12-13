@@ -1,6 +1,7 @@
 ---
 name: cleanup-merged-worktrees
 description: Review Git worktrees and remove only a specific clean, merged worktree after explicit user confirmation.
+disable-model-invocation: true
 ---
 
 Review worktrees using `npm run worktree:status`. The status report is

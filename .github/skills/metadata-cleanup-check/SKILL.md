@@ -1,6 +1,7 @@
 ---
 name: metadata-cleanup-check
 description: Build a read-only metadata cleanup preflight and runbook checklist from an explicit manifest or proposed list.
+disable-model-invocation: true
 ---
 
 Review the metadata cleanup manifest or proposed API-name list supplied by the

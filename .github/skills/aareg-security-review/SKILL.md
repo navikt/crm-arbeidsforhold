@@ -1,6 +1,7 @@
 ---
-name: security-review
+name: aareg-security-review
 description: Run a defensive, read-only security review of a specified repository scope.
+disable-model-invocation: true
 ---
 
 Review the repository scope or change supplied by the user. This is read-only

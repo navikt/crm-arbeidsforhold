@@ -1,6 +1,7 @@
 ---
-name: address-pr-comments
+name: aareg-address-pr-comments
 description: Resolve actionable review feedback on the active pull request with focused fixes and verification.
+disable-model-invocation: true
 ---
 
 Address review feedback on the active pull request.

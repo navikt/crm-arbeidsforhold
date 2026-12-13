@@ -13,13 +13,12 @@ til, er framleis fasit.
 | Copilot-inngang               | [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md)                     | Peikar Copilot til repo- og filspesifikke reglar.                                                                          |
 | Arbeidsinstruksar             | [`.github/instructions/`](../../.github/instructions/)                                         | Reglar som gjeld bestemte filtypar og oppgåver, som Apex, LWC, metadata, testar og Actions.                                |
 | Skills                        | [`.github/skills/`](../../.github/skills/)                                                     | Gjenbrukbare, repo-eigde arbeidsmetodar som Copilot kan aktivere når oppgåva passar.                                       |
-| Slash-kommandoar              | [`.github/prompts/`](../../.github/prompts/)                                                   | Brukarkalla arbeidsflytar; skriv `/namn` i Copilot Chat.                                                                   |
+| Slash-kommandoar              | [`.github/skills/`](../../.github/skills/)                                                     | Skills for manuell bruk; skriv `/namn` i Copilot Chat.                                                                     |
 | Domene- og testkontekst       | [`CONTEXT.md`](../../CONTEXT.md)                                                               | Stabilt fagspråk, arkitekturgrenser og kva ulike verifikasjonar faktisk beviser.                                           |
 | Agentmiljø for GitHub Copilot | [`.github/workflows/copilot-setup-steps.yml`](../../.github/workflows/copilot-setup-steps.yml) | Installerer Node 22 og npm-avhengigheiter for Copilot coding agent. Det autentiserer ikkje Salesforce eller køyrer deploy. |
 
-Repoet har ikkje eigne agentprofilar under `.github/agents/`. Skills og
-prompts er ikkje det same som ein spesialisert agent: dei gir instruksar til
-den Copilot- eller VS Code-agenten som allereie er vald.
+Repoet har ikkje eigne agentprofilar under `.github/agents/`. Ein skill gir
+instruksar til den Copilot-agenten som allereie er vald.
 
 ## Kva bør eg bruke?
 
@@ -32,7 +31,7 @@ den Copilot- eller VS Code-agenten som allereie er vald.
 | Implementere godkjend spec/arbeidspakke      | `implement`.                                                                                |
 | Feilsøkje ein konkret Salesforce/LWC-feil    | `diagnosing-bugs`.                                                                          |
 | Review før PR eller merge                    | `/review-pr <PR>` eller `code-review-two-axis`; hald standard- og spec-vurderinga separate. |
-| Handsame reviewkommentarar                   | `/address-pr-comments`.                                                                     |
+| Handsame reviewkommentarar                   | `/aareg-address-pr-comments`.                                                               |
 | Undersøkje ein Actions-run utan å endre noko | `/triage-ci <run>`.                                                                         |
 | Rette ein stadfesta repo-feil i CI           | `/fix-ci <run eller PR>`.                                                                   |
 | Finne neste handterbare issue                | `/next-issue`.                                                                              |
@@ -67,18 +66,21 @@ fasit.
 | `/update-issue <issue>`              | Oppdater issue/spec berre mot verifisert evidens.                           |
 | `/next-issue`                        | Vis rangerte, handterbare kandidatar utan å endre dei.                      |
 | `/review-pr <PR>`                    | To-aksa, read-only PR-review.                                               |
-| `/address-pr-comments`               | Handsam opne reviewkommentarar med fokuserte endringar.                     |
+| `/aareg-address-pr-comments`         | Handsam opne reviewkommentarar med fokuserte endringar.                     |
 | `/create-pr`                         | Bruk PR-malen og krev faktisk test-/commit-evidens.                         |
 | `/fix-ci <run eller PR>`             | Diagnostiser og rett ein stadfesta feil, avgrensa til repoet.               |
 | `/triage-ci <run>`                   | Read-only diagnose av første reelle Actions-feil.                           |
 | `/post-merge <PR>`                   | Kontroller merge, relaterte statusar og trygg opprydding.                   |
 | `/cleanup-merged-worktrees`          | Gå gjennom potensielle worktrees; krev eigen stadfesting før kvar sletting. |
 | `/metadata-cleanup-check <manifest>` | Read-only preflight mot manifest og oppryddingskrav.                        |
-| `/security-review <scope>`           | Defensiv, read-only sikkerheitsreview.                                      |
+| `/aareg-security-review <scope>`     | Defensiv, read-only sikkerheitsreview.                                      |
+| `/create-skill`                      | Lag eller utvid ein repo-eigd skill eller slash-kommando.                   |
 
-Prompt-filene under `.github/prompts/` definerer kommandoane. Sjå òg
-[kommandooversikta](../operations/kommandoar.md) for lokale npm- og Git-
-kommandoar; dei er ikkje Copilot-prompts.
+Copilot Agent Host lastar kommandoane frå `SKILL.md` under `.github/skills/`,
+ikkje frå `.prompt.md`-filer. Dei to kommandoane med `aareg-`-prefiks har eigne namn
+for å skilje dei frå dei installerte skills dei brukar. Bruk `/create-skill` for nye
+Copilot-kommandoar, ikkje lag nye `.prompt.md`-filer. Sjå
+[kommandooversikta](../operations/kommandoar.md) for lokale npm- og Git-kommandoar.
 
 ## Instruksar som gjeld koden
 

@@ -1,6 +1,7 @@
 ---
 name: triage-ci
 description: Diagnose a GitHub Actions run and identify its first actionable failure without changing the repository or rerunning the workflow.
+disable-model-invocation: true
 ---
 
 Investigate the Actions run URL, run ID, or pull request supplied by the user.

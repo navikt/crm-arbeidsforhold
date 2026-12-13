@@ -1,6 +1,7 @@
 ---
 name: review-pr
 description: Review a pull request against repository standards and its originating specification.
+disable-model-invocation: true
 ---
 
 Review the pull request number supplied by the user. This is read-only unless

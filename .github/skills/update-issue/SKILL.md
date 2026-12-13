@@ -1,6 +1,7 @@
 ---
 name: update-issue
 description: Reconcile one GitHub issue and its specification against verified implementation and test evidence.
+disable-model-invocation: true
 ---
 
 Audit the GitHub issue number supplied by the user. This is a status-only task:

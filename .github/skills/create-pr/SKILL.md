@@ -1,6 +1,7 @@
 ---
 name: create-pr
 description: Prepare and create a pull request using repository evidence and the required PR template.
+disable-model-invocation: true
 ---
 
 Create a pull request for the current branch when the user invokes this

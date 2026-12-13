@@ -1,6 +1,7 @@
 ---
 name: start-issue
 description: Understand and implement a repository issue with its specification, tests, and safe Git workflow.
+disable-model-invocation: true
 ---
 
 Start work on the issue number supplied by the user. If it is missing or the

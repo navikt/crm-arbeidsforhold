@@ -1,6 +1,7 @@
 ---
 name: next-issue
 description: Find the next actionable repository issue using acceptance criteria, blockers, dependencies, and ownership evidence.
+disable-model-invocation: true
 ---
 
 Find an actionable issue in `navikt/crm-arbeidsforhold`. Use `gh issue list`

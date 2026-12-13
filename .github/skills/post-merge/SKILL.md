@@ -1,6 +1,7 @@
 ---
 name: post-merge
 description: Safely finish post-merge cleanup, update related issues and specs, and prepare the next actionable issue.
+disable-model-invocation: true
 ---
 
 Run the repository's post-merge routine for the merged pull request supplied by

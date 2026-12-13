@@ -1,6 +1,7 @@
 ---
 name: fix-ci
 description: Diagnose a GitHub Actions failure and make a minimal, verified fix when it is in repository scope.
+disable-model-invocation: true
 ---
 
 Investigate the Actions run URL, run ID, or pull request supplied by the user.
