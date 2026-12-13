@@ -102,4 +102,13 @@ A change is not complete until the relevant local checks pass or any environment
 4. Validate with the narrowest executable check available.
 5. Summarize changed files, validation performed, and any checks that could not run.
 
+## Progress communication
+
+- Before meaningful work, state the current phase and exactly what will be done next.
+- At phase boundaries, report what was completed, the observable evidence, and the next action.
+- For `/next-issue` and `/start-issue`, keep the user informed across issue triage, branch/preflight, implementation, validation, review, commit, push, and PR creation.
+- When work pauses or a tool result changes the plan, explain the reason in one short update before the next tool call.
+- At completion or handoff, separate `Gjort`, `Verifisert`, `Uverifisert/blokkert`, and `Neste`.
+- If the user says `neste` or `next`, continue the most recently selected deliverable with the explicit next phase; do not restart triage or ask the user to repeat context unless a required decision is genuinely missing.
+
 Ask for explicit confirmation before modifying read-only package directories, accessing any org other than the verified `crm-arbeidsforhold` scratch org, creating/replacing an org, creating/releasing a package version, or changing CI/CD and authentication configuration. Production access is prohibited for agents regardless of approval. Keep operations traceable through Issue/PR records and approved operational records; activity may be checked against audit logs.

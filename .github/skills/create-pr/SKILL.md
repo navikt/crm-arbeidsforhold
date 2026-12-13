@@ -22,4 +22,7 @@ command.
 5. Create the PR with `gh` only after confirming the body and target are
    accurate. Do not merge it.
 
-Report the PR link, branch, checks, and any outstanding acceptance criteria.
+Before commit, push, and PR creation, state **Tenkt**. After each step, state
+**Utført** with evidence and end with **Neste**. If the user says `neste` or
+`next`, continue from the current PR-ready state without repeating completed
+work.

@@ -35,6 +35,12 @@ for repo-eigde skills, instruksar og tryggleiksgrenser.
 Ein skill kan ikkje overstyre godkjenningar eller org-grenser. Sjå
 [arbeidsflyten etter merge](workflows.md#rutine-etter-merge).
 
+Under eit arbeidsgrep skal Copilot gi tydeleg framgangsstatus:
+`Tenkt` før ei ny fase, `Utført` med evidens etter fasegrensa, og `Neste` eller
+ein eksakt blokkering ved handoff. Når du skriv `neste` eller `next`, skal
+agenten fortsette frå den valde issue-/PR-fasen utan å gjenta tidlegare
+oppgåvesøk.
+
 ## Rask lokal validering
 
 | Kommando                                             | Bruk                                                                                                                                     |

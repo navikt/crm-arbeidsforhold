@@ -42,6 +42,18 @@ Etter endring:
 - Marker kode som utviklaren må forstå særleg grundig.
 - Køyr security-review før commit, push eller pull request når endringa rører secrets, auth, tilgang, persondata, callouts, metadata-tilgang eller GitHub Actions.
 
+## Framgangskommunikasjon
+
+- Før eit nytt arbeidssteg, skriv kort kva som skal gjerast og kvifor.
+- Etter eit større verktøyresultat eller eit arbeidsfase-skifte, skriv kva som blei utført og kvifor neste steg har endra seg.
+- Ved pause, avgrensing eller hovudfunn: gi eit kort statussteg før neste verktøykall.
+- Ved leveranse eller handoff skal svaret skilje:
+  - **Gjort:** konkrete endringar.
+  - **Verifisert:** kommandoar og resultat.
+  - **Blokkert/ukjent:** eksakte manglande godkjenningar eller verifikasjonssteg.
+  - **Neste:** det første konkrete arbeidet som skal utførast.
+- Dersom brukaren skriv `neste` eller `next`, fortsett den valde issue-/PR-arbeidsflyten frå gjeldande fase. Ikkje start kandidatsøket på nytt eller be om ein gjenteke oppgåvebeskriving, med mindre ei nødvendig godkjenning eller eit avgjerande krav framleis manglar.
+
 ## Menneskeleg kontroll
 
 Agenten kan arbeide i eksisterande `crm-arbeidsforhold` scratch-org utan ny brukargodkjenning, inkludert lesing, preview, retrieval, Apex-testar/-skript, pakkeinstallasjon, deploy, publisering og endring/sletting av data eller metadata. Verifiser før handling at eksplisitt mål er rett scratch-org; aliasnamnet åleine er ikkje bevis. Org-oppretting/-erstatting, pakkeoppretting/-promotering, endring av CI/auth og live eksterne integrasjonar krev framleis eksplisitt godkjenning. Agenten skal ikkje finne på org-alias, Salesforce-ID-ar, installasjonsnøklar eller avhengigheitsversjonar.

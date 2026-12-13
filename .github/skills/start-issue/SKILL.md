@@ -29,6 +29,10 @@ issue is ambiguous, ask with `ask_user`.
 9. Push the branch and create a pull request against `main` unless the issue
    is blocked, the working tree contains unrelated changes, or a required
    human/org action is incomplete.
+10. Before changing files, state **Tenkt**. At each major phase boundary,
+    state **Utført** with evidence and end with **Neste**. If the user says
+    `neste` or `next`, continue the existing issue/branch and do not restart
+    issue discovery or ask for the issue number again.
 
 Finish with the issue status, files changed, checks run, PR link, and exact
 remaining blockers. Never report a deployment or org test as passed unless

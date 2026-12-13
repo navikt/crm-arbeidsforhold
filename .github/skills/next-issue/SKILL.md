@@ -25,6 +25,9 @@ and read candidate issues, linked specifications, and relevant comments.
    unavailable prerequisite.
 7. Do not close the issue while acceptance criteria or required verification
    remain incomplete.
+8. Communicate before meaningful phases and after phase boundaries using
+   **Tenkt**, **Utført**, and **Neste**. If the user says `neste` or `next`,
+   continue from the selected issue without repeating candidate search.
 
 If no issue is demonstrably ready, say so and list the specific blockers rather
 than choosing an unrelated task.

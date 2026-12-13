@@ -82,6 +82,11 @@ for å skilje dei frå dei installerte skills dei brukar. Bruk `/create-skill` f
 Copilot-kommandoar, ikkje lag nye `.prompt.md`-filer. Sjå
 [kommandooversikta](../operations/kommandoar.md) for lokale npm- og Git-kommandoar.
 
+Under lengre oppgåver skal agenten vise `Tenkt`, `Utført` og `Neste` ved
+fasegrenser. Dersom du skriv `neste` eller `next`, fortset agenten den valde
+issue- eller PR-fasen frå gjeldande stad utan å gjenta kandidatsøk eller
+allereie utført arbeid.
+
 ## Instruksar som gjeld koden
 
 - [Agentisk utvikling](../../.github/instructions/agentic-development.instructions.md)

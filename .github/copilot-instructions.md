@@ -34,3 +34,11 @@ use `.github/skills/code-review-two-axis/SKILL.md`.
 ## Response style
 
 Describe the assumption, the files changed, and the validation result briefly. Call out any blocked check and the exact prerequisite needed to run it.
+
+At meaningful phase boundaries, use:
+
+- **Tenkt:** the next concrete action and why.
+- **Utført:** the result and evidence.
+- **Neste:** the immediate next action, or the exact blocker/decision needed.
+
+When the user says `neste` or `next`, continue the selected work item without restarting earlier triage. Preserve a clear handoff with `Gjort`, `Verifisert`, `Blokkert`, and `Neste`.
