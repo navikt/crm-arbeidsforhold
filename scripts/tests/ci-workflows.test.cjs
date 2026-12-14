@@ -802,8 +802,10 @@ test('scratch-org automation builds the trusted TypeScript CLI before recursive 
         assert.match(check, /else[\s\S]*::notice title=Validation compatibility/);
         assert.match(
             check,
-            /node "\$TRUSTED_ROOT\/bin\/package-dependencies\.js" --include-unreleased --dev-hub ci-devhub/
+            /node "\$TRUSTED_ROOT\/bin\/package-dependencies\.js" --project-file "\$GITHUB_WORKSPACE\/candidate\/sfdx-project\.json"/
         );
+        assert.match(check, /--include-unreleased --dev-hub ci-devhub --plan-file "\$RUNNER_TEMP\/package-plan\.json"/);
+        assert.match(check, /--report "\$RUNNER_TEMP\/package-dependencies-report\.md"/);
         assert.match(check, /--project-dir "\$GITHUB_WORKSPACE\/candidate"/);
     }
 });

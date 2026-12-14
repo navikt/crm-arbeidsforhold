@@ -225,8 +225,9 @@ jobs:
                       --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
                   else
                     echo "::notice title=Validation compatibility::Trusted CLI on main does not yet include dependencies check; use the trusted legacy checker for this bootstrap PR."
-                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --include-unreleased --dev-hub ci-devhub \
-                      --plan-file "$RUNNER_TEMP/package-plan.json" --no-color || status=$?
+                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --project-file "$GITHUB_WORKSPACE/candidate/sfdx-project.json" \
+                      --include-unreleased --dev-hub ci-devhub --plan-file "$RUNNER_TEMP/package-plan.json" \
+                      --report "$RUNNER_TEMP/package-dependencies-report.md" --no-color || status=$?
                   fi
                   echo "::$command_token::"
                   exit "$status"
@@ -537,8 +538,9 @@ jobs:
                       --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
                   else
                     echo "::notice title=Validation compatibility::Trusted CLI on main does not yet include dependencies check; use the trusted legacy checker for this bootstrap PR."
-                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --include-unreleased --dev-hub ci-devhub \
-                      --plan-file "$RUNNER_TEMP/package-plan.json" --no-color || status=$?
+                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --project-file "$GITHUB_WORKSPACE/candidate/sfdx-project.json" \
+                      --include-unreleased --dev-hub ci-devhub --plan-file "$RUNNER_TEMP/package-plan.json" \
+                      --report "$RUNNER_TEMP/package-dependencies-report.md" --no-color || status=$?
                   fi
                   echo "::$command_token::"
                   exit "$status"

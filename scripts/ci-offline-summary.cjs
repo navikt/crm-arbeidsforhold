@@ -24,7 +24,7 @@ function status(outcome, unnecessary = false) {
 function shellResults(log, kind) {
     let match;
     if (kind === 'powershell') {
-        match = [...log.matchAll(/^Passed: (\d+); failed: (\d+)(?:; skipped groups: (\d+))?\s*$/gim)].at(-1);
+        match = [...log.matchAll(/^Passed: (\d+)(?:; failed: (\d+)(?:; skipped groups: (\d+))?)?\s*$/gim)].at(-1);
     } else if (kind === 'bash' && !/^FAIL(?::|\s*\[)/m.test(log) && /^Bash launcher tests passed\.\s*$/m.test(log)) {
         return 'Bash launcher tests passed';
     } else {
@@ -34,7 +34,7 @@ function shellResults(log, kind) {
     }
     if (!match) throw new TypeError('Missing assertion counts.');
     const skipped = match[3] === undefined ? '' : `, ${Number(match[3])} skipped groups`;
-    return `${Number(match[1])} passed, ${Number(match[2])} failed${skipped} (assertions)`;
+    return `${Number(match[1])} passed, ${Number(match[2] ?? 0)} failed${skipped} (assertions)`;
 }
 
 function failureDetails(name, log) {
