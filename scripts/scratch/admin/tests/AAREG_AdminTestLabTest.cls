@@ -77,6 +77,7 @@ private class AAREG_AdminTestLabTest {
             );
             insert as user pendingControl;
             P360_TestDataFactory.setArchiveProcessingEnabled(true);
+            P360_TestDataFactory.setMigrationCompleted(true);
 
             System.Test.startTest();
             List<Id> claimed = P360_ArchiveJobClaimService.claimNextBatch(100);
@@ -189,7 +190,7 @@ private class AAREG_AdminTestLabTest {
             System.Test.startTest();
             try {
                 AAREG_AdminTestLab.seed('soknad-ny');
-            } catch (DmlException error) {
+            } catch (System.SecurityException error) {
                 refused = true;
             }
             System.Test.stopTest();

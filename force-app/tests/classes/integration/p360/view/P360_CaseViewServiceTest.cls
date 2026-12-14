@@ -46,7 +46,7 @@ private class P360_CaseViewServiceTest {
     @IsTest
     static void caseDocumentsAndFilesAreShownFromP360() {
         P360_FakeSifServer p360 = answeringWithCaseAndDocuments();
-        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+        User viewer = createMinimumAccessCaseViewer();
 
         P360_CaseViewService.CaseView view;
         System.runAs(viewer) {
@@ -709,7 +709,7 @@ private class P360_CaseViewServiceTest {
     @IsTest
     static void downloadWithoutPermissionIsRejectedAndAudited() {
         P360_FakeSifServer p360 = answeringWithFileContent(CASE_NUMBER);
-        User viewer = grantCustomPermissions(new List<String>{ 'AAREG_P360_Case_View' });
+        User viewer = createMinimumAccessCaseViewer();
 
         Boolean rejected = false;
         System.runAs(viewer) {
@@ -792,6 +792,43 @@ private class P360_CaseViewServiceTest {
             insert new PermissionSetAssignment(AssigneeId = runningUser.Id, PermissionSetId = permissionSet.Id);
         }
         return runningUser;
+    }
+
+    private static User createMinimumAccessCaseViewer() {
+        User viewer = P360_TestDataFactory.createMinimumAccessUser();
+        Id recordId = accessRequestId();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSet viewerPermissionSet = [
+                SELECT Id
+                FROM PermissionSet
+                WHERE Name = 'AAREG_Admin_Viewer'
+                LIMIT 1
+            ];
+            PermissionSet caseViewPermissionSet = [
+                SELECT Id
+                FROM PermissionSet
+                WHERE Name = 'AAREG_Admin_P360_Read'
+                LIMIT 1
+            ];
+            insert as system new List<PermissionSetAssignment>{
+                new PermissionSetAssignment(AssigneeId = viewer.Id, PermissionSetId = viewerPermissionSet.Id),
+                new PermissionSetAssignment(AssigneeId = viewer.Id, PermissionSetId = caseViewPermissionSet.Id)
+            };
+            Application__c application = [
+                SELECT Id
+                FROM Application__c
+                WHERE Access_Request__c = :recordId
+                WITH SYSTEM_MODE
+                LIMIT 1
+            ];
+            insert as system new Application__Share(
+                ParentId = application.Id,
+                UserOrGroupId = viewer.Id,
+                AccessLevel = 'Read',
+                RowCause = Schema.Application__Share.RowCause.Manual
+            );
+        }
+        return viewer;
     }
 
     private static P360_FakeSifServer answeringWithCaseAndDocuments() {

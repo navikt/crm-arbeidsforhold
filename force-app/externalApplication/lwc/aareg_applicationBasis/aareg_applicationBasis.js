@@ -1,6 +1,8 @@
 import { LightningElement, track, wire, api } from 'lwc';
 import { getObjectInfo, getPicklistValuesByRecordType } from 'lightning/uiObjectInfoApi';
 import APPLICATION_BASIS_CODE_OBJECT from '@salesforce/schema/ApplicationBasisCode__c';
+import picklistLoadingLabel from '@salesforce/label/c.AAREG_ApplicationBasis_Loading';
+import picklistErrorLabel from '@salesforce/label/c.AAREG_ApplicationBasis_MetadataError';
 
 export default class Aareg_applicationBasis extends LightningElement {
     @api record;
@@ -8,6 +10,12 @@ export default class Aareg_applicationBasis extends LightningElement {
     @api organizationType;
     @track purposeOptions = [];
     @track legalBasisOptions = [];
+    labels = {
+        picklistLoading: picklistLoadingLabel,
+        picklistError: picklistErrorLabel
+    };
+    isPicklistLoading = true;
+    picklistMetadataError = false;
     purposeFieldName;
     legalBasisFieldName;
     applicationBasis;
@@ -54,6 +62,21 @@ export default class Aareg_applicationBasis extends LightningElement {
 
     get onlineAccessValue() {
         return this.applicationBasis.Online_Access__c;
+    }
+
+    get hasMetadataError() {
+        return (
+            !this.isOtherOrganizationType &&
+            Boolean((this.basisCodeInfo && this.basisCodeInfo.error) || this.picklistMetadataError)
+        );
+    }
+
+    get showPicklistLoading() {
+        return this.isPicklistLoading && !this.hasMetadataError;
+    }
+
+    get picklistsDisabled() {
+        return this.readOnly || this.isPicklistLoading || this.hasMetadataError;
     }
 
     get showOtherInput() {
@@ -120,7 +143,41 @@ export default class Aareg_applicationBasis extends LightningElement {
     })
     applicationBasisPicklists({ data, error }) {
         if (data) {
-            this.legalBasisOptions = data.picklistFieldValues[this.legalBasisFieldName].values.map((arr) => ({
+            if (this.isOtherOrganizationType) {
+                this.isPicklistLoading = false;
+                return;
+            }
+
+            const picklistFieldValues = data.picklistFieldValues || {};
+            const legalBasisPicklist = picklistFieldValues[this.legalBasisFieldName];
+            const purposePicklist = picklistFieldValues[this.purposeFieldName];
+            if (
+                !legalBasisPicklist ||
+                !Array.isArray(legalBasisPicklist.values) ||
+                !legalBasisPicklist.values.every(
+                    (option) => option && typeof option.label === 'string' && typeof option.value === 'string'
+                ) ||
+                !purposePicklist ||
+                !Array.isArray(purposePicklist.values) ||
+                !purposePicklist.values.every(
+                    (option) =>
+                        option &&
+                        typeof option.label === 'string' &&
+                        typeof option.value === 'string' &&
+                        Array.isArray(option.validFor)
+                ) ||
+                !purposePicklist.controllerValues ||
+                typeof purposePicklist.controllerValues !== 'object'
+            ) {
+                this.picklistMetadataError = true;
+                this.isPicklistLoading = false;
+                console.error('Picklist metadata is missing required fields.');
+                return;
+            }
+
+            this.picklistMetadataError = false;
+            this.isPicklistLoading = false;
+            this.legalBasisOptions = legalBasisPicklist.values.map((arr) => ({
                 ...arr
             }));
 
@@ -130,11 +187,12 @@ export default class Aareg_applicationBasis extends LightningElement {
                     this.legalBasisOptions.unshift(el);
                 }
             });
-            this.purposeData = data.picklistFieldValues[this.purposeFieldName];
+            this.purposeData = purposePicklist;
 
             if (this.applicationBasis[this.legalBasisFieldName]) {
                 let key = this.purposeData.controllerValues[this.applicationBasis[this.legalBasisFieldName]];
-                this.purposeOptions = this.purposeData.values.filter((opt) => opt.validFor.includes(key));
+                this.purposeOptions =
+                    key === undefined ? [] : this.purposeData.values.filter((opt) => opt.validFor.includes(key));
 
                 this.purposeOptions.forEach((el, index) => {
                     if (el.value === this.applicationBasis[this.purposeFieldName]) {
@@ -142,8 +200,12 @@ export default class Aareg_applicationBasis extends LightningElement {
                         this.purposeOptions.unshift(el);
                     }
                 });
+            } else {
+                this.purposeOptions = [];
             }
         } else if (error) {
+            this.picklistMetadataError = true;
+            this.isPicklistLoading = false;
             console.error(error);
         }
     }
@@ -172,6 +234,7 @@ export default class Aareg_applicationBasis extends LightningElement {
                 break;
             case 'Other':
                 this.isOtherOrganizationType = true;
+                this.isPicklistLoading = false;
                 break;
             default:
                 break;
@@ -181,8 +244,11 @@ export default class Aareg_applicationBasis extends LightningElement {
     /*************** Change handlers ***************/
 
     handleLegalBasisChange(event) {
-        let key = this.purposeData.controllerValues[event.target.value];
-        this.purposeOptions = this.purposeData.values.filter((opt) => opt.validFor.includes(key));
+        const key = this.purposeData && this.purposeData.controllerValues[event.target.value];
+        this.purposeOptions =
+            key === undefined || !this.purposeData
+                ? []
+                : this.purposeData.values.filter((opt) => opt.validFor.includes(key));
         this.applicationBasis[this.legalBasisFieldName] = event.target.value;
 
         if (event.target.value === 'Annet - oppgi i tekstfelt under') {

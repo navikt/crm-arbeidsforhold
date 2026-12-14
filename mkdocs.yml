@@ -148,6 +148,7 @@ nav:
           - 'Prompt: harmoniser Jira': context/ekstern-brukerflate/prompt-harmoniser-jira.md
     - Testing:
           - Scenario og testplan: testing/aaregisteret-scenario-testplan.md
+          - Portal, gammal og ny: testing/portal-gammal-ny-verifisering.md
           - Testdata: testing/aaregisteret-testdata-strategi.md
           - Kontaktkopling i SIT og PROD: testing/kontaktkopling-verifisering-sit-prod.md
     - Drift og leveranse:

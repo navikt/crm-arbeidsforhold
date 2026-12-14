@@ -46,7 +46,7 @@ private class AAREG_P360CaseViewControllerTest {
     static void refusedDownloadReturnsMessageAndKeepsAudit() {
         P360_FakeSifServer p360 = P360_FakeSifServer.start();
         Id recordId = [SELECT Id FROM Access_Request__c LIMIT 1].Id;
-        User viewer = grantCaseView();
+        User viewer = createMinimumAccessCaseViewer();
 
         P360_CaseViewService.FileContent result;
         System.runAs(viewer) {
@@ -121,23 +121,27 @@ private class AAREG_P360CaseViewControllerTest {
         System.Assert.areEqual('ACCESS_REQUEST_NOT_VISIBLE', audit.Reason__c);
     }
 
-    private static User grantCaseView() {
-        User runningUser = new User(Id = UserInfo.getUserId());
-        System.runAs(runningUser) {
-            PermissionSet permissionSet = new PermissionSet(
-                Name = 'P360CaseViewCtrlTest',
-                Label = 'P360 View Ctrl Test'
-            );
-            insert permissionSet;
-            CustomPermission caseView = [
+    private static User createMinimumAccessCaseViewer() {
+        User viewer = P360_TestDataFactory.createMinimumAccessUser();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSet viewerPermissionSet = [
                 SELECT Id
-                FROM CustomPermission
-                WHERE DeveloperName = :P360_CaseViewService.CASE_VIEW_PERMISSION
+                FROM PermissionSet
+                WHERE Name = 'AAREG_Admin_Viewer'
+                LIMIT 1
             ];
-            insert new SetupEntityAccess(ParentId = permissionSet.Id, SetupEntityId = caseView.Id);
-            insert new PermissionSetAssignment(AssigneeId = runningUser.Id, PermissionSetId = permissionSet.Id);
+            PermissionSet caseViewPermissionSet = [
+                SELECT Id
+                FROM PermissionSet
+                WHERE Name = 'AAREG_Admin_P360_Read'
+                LIMIT 1
+            ];
+            insert as system new List<PermissionSetAssignment>{
+                new PermissionSetAssignment(AssigneeId = viewer.Id, PermissionSetId = viewerPermissionSet.Id),
+                new PermissionSetAssignment(AssigneeId = viewer.Id, PermissionSetId = caseViewPermissionSet.Id)
+            };
         }
-        return runningUser;
+        return viewer;
     }
 
     private static User grantCaseView(User targetUser) {

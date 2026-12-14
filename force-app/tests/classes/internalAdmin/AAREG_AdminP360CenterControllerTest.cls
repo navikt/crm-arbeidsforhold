@@ -129,7 +129,7 @@ private with sharing class AAREG_AdminP360CenterControllerTest {
     @IsTest
     static void centreFlagWithUnheldPermissionKeepsCentreClosed() {
         setFlags(true, 'AAREG_Migration_Run', false);
-        User admin = P360_TestDataFactory.grantPermissionSetToRunningUser(VIEWER);
+        User admin = createCenterUser(false);
 
         System.Assert.isFalse(openCenterAs(admin).enabled, 'The required custom permission is not held');
     }
