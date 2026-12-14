@@ -797,8 +797,9 @@ test('scratch-org automation builds the trusted TypeScript CLI before recursive 
         assert.match(section.slice(build, auth), /npm ci[\s\S]*npm run test:core[\s\S]*npm run build:core/);
         assert.match(
             check,
-            /if node "\$TRUSTED_ROOT\/tools\/salesforce-project-cli\/dist\/cli\.js" --no-color dependencies check --help/
+            /if dependency_help="\$\(node "\$TRUSTED_ROOT\/tools\/salesforce-project-cli\/dist\/cli\.js" --no-color dependencies --help 2>\/dev\/null\)"/
         );
+        assert.match(check, /grep -Eq .*check/);
         assert.match(check, /else[\s\S]*::notice title=Validation compatibility/);
         assert.match(
             check,
