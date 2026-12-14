@@ -95,11 +95,12 @@ sf-project coverage check --target-org my-scratch-org --dry-run
 sf-project dependencies clear
 sf-project dependencies recover
 sf-project dependencies refresh
+sf-project workflow list
 sf-project workflow run scratch-setup --dry-run
 sf-project web start
 ```
 
-`org create` only acquires a scratch org and fails if its alias is already in use. It never deletes an existing org or installs/configures packages. Use `org replace` for an explicitly confirmed replacement, or define a named workflow in `sf-project.config.json` to chain create and configuration. `dependencies refresh` refreshes local dependency sources only; it does not run org setup.
+`workflow list` displays configured workflows and shows how to add one in `sf-project.config.json`. `org create` only acquires a scratch org and fails if its alias is already in use. It never deletes an existing org or installs/configures packages. Use `org replace` for an explicitly confirmed replacement, or define a named workflow in `sf-project.config.json` to chain create and configuration. `dependencies refresh` refreshes local dependency sources only; it does not run org setup.
 
 Use `--project-dir` on commands that read a project, `--dry-run` on mutating workflows, and `--yes` where destructive confirmation is required. Global `--no-color` disables ANSI styling. Global `--verbose` adds sanitized command diagnostics. Put global options before the command, for example:
 
@@ -176,6 +177,8 @@ Component tests use Vitest, Testing Library, and axe. Playwright starts a determ
 
 Human output groups operations, steps, progress, retries, warnings, durations, failures, next actions, and resource summaries. Color is enabled only for a TTY and can always be disabled with `--no-color`.
 
+The [terminal output contract](docs/terminal-output.md) defines the style, Salesforce CLI and CLI Guidelines references, examples, and checks required for future output changes.
+
 For operation commands, `--json` writes one JSON event per line to stdout and ends with `operation-completed`. Non-JSON diagnostics and parser errors go to stderr. Org query commands emit one normalized JSON document. Never parse human output in automation.
 
 | Code | Meaning                                 |
@@ -202,5 +205,6 @@ Prefer the new CLI for new automation. Typical mappings are:
 | `create-scratch-org.sh --skip-org --skip-packages` (also available as `--post-steps-only`) | `sf-project project configure --skip-packages` |
 
 The Bash, Batch, PowerShell, and Node entry points are compatibility launchers. They translate supported legacy options and run the TypeScript CLI; they do not contain a second setup or dependency-check implementation. `--check-dependencies` and `--apply-dependencies` map to `sf-project dependencies check`.
+Their `--help` (or `help`) output lists the supported legacy modes and options; use the linked `sf-project` executable for the current subcommands. When invoking a launcher through npm, put `--` before its arguments, for example `npm run scratch-org -- --refresh-dependency-sources`.
 
 The dependency checker can write Markdown and standalone HTML reports with `--report <path>`. The legacy Node entry point keeps its default report path. The old interactive HTML graph is replaced by a static, offline report. macOS Keychain flags are intentionally unsupported: provide the configured package-key environment variable through an approved secret store instead. Other unsupported historical options fail explicitly rather than being ignored.

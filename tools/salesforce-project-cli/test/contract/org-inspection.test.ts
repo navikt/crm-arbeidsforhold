@@ -58,6 +58,20 @@ function futureExpirationDate(days: number): string {
 }
 
 describe('org inspection', () => {
+    it('groups mock org details under a styled heading without changing JSON', async () => {
+        const projectDirectory = await createProject();
+        const stdout: string[] = [];
+        const output = { stdout: (line: string) => stdout.push(line), stderr: () => undefined };
+        expect(await runCli(['--color', 'org', 'list', '--project-dir', projectDirectory, '--mock'], output)).toBe(0);
+        expect(stdout.join('\n')).toContain('\u001b[1;36mOrganizations\u001b[0m\n\n  - Alias: mock-org');
+        stdout.length = 0;
+        expect(
+            await runCli(['--color', 'org', 'list', '--project-dir', projectDirectory, '--mock', '--json'], output)
+        ).toBe(0);
+        expect(stdout.join('\n')).not.toContain('\u001b[');
+        expect(JSON.parse(stdout[0] ?? '').orgs[0].alias).toBe('mock-org');
+    });
+
     it('lists deterministic mock orgs without invoking the command runner', async () => {
         const projectDirectory = await createProject();
         const runner = vi.fn(async (request: CommandRequest) => successfulResult(request, {}));
@@ -451,15 +465,15 @@ describe('org inspection', () => {
             request.arguments?.[0] === 'config'
                 ? successfulResult(request, [])
                 : successfulResult(request, {
-                    alias: 'developer-org',
-                    username: 'developer@example.test',
-                    id: '00D000000000004',
-                    edition: 'Developer Edition',
-                    connectedStatus: 'Connected',
-                    apiVersion: '65.0',
-                    tracksSource: true,
-                    sfdxAuthUrl: 'force://must-not-appear'
-                })
+                      alias: 'developer-org',
+                      username: 'developer@example.test',
+                      id: '00D000000000004',
+                      edition: 'Developer Edition',
+                      connectedStatus: 'Connected',
+                      apiVersion: '65.0',
+                      tracksSource: true,
+                      sfdxAuthUrl: 'force://must-not-appear'
+                  })
         );
         const humanOutput: string[] = [];
 

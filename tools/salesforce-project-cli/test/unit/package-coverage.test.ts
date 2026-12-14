@@ -37,6 +37,62 @@ function result(
 }
 
 describe('post-package coverage check', () => {
+    it('emits only JSON events for a completed coverage check', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-coverage-json-'));
+        temporaryDirectories.push(projectDirectory);
+        await writeFile(
+            path.join(projectDirectory, 'sfdx-project.json'),
+            JSON.stringify({ packageDirectories: [{ path: 'force-app' }] })
+        );
+        const stdout: string[] = [];
+        const runCommand = vi.fn(async (request: CommandRequest) => {
+            if (request.arguments?.includes('display')) {
+                return result(
+                    request,
+                    JSON.stringify({
+                        status: 0,
+                        result: {
+                            alias: 'scratch-org',
+                            username: 'test@example.test',
+                            orgType: 'scratch',
+                            connectedStatus: 'Connected'
+                        }
+                    })
+                );
+            }
+            if (request.arguments?.includes('query')) {
+                return result(
+                    request,
+                    JSON.stringify({ status: 0, result: { records: [{ covered: 80, uncovered: 20 }] } })
+                );
+            }
+            return result(request, '{"status":0,"result":{}}');
+        });
+        const exitCode = await runCli(
+            [
+                'coverage',
+                'check',
+                '--project-dir',
+                projectDirectory,
+                '--target-org',
+                'scratch-org',
+                '--skip-install',
+                '--skip-deploy',
+                '--test-class',
+                'SampleTest',
+                '--json'
+            ],
+            { stdout: (line) => stdout.push(line), stderr: () => undefined },
+            { runCommand }
+        );
+        expect(exitCode).toBe(0);
+        const events = stdout.map((line) => JSON.parse(line));
+        expect(events).toContainEqual(
+            expect.objectContaining({ kind: 'progress', message: expect.stringContaining('Apex coverage: 80%') })
+        );
+        expect(events.at(-1)).toMatchObject({ kind: 'operation-completed', exitCode: 0 });
+    });
+
     it('installs, deploys, runs the selected test, and reports aggregate coverage', async () => {
         const requests: CommandRequest[] = [];
         const runCommand = vi.fn(async (request: CommandRequest) => {

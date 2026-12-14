@@ -322,6 +322,8 @@ function translateMode(mode: string, options: LegacyOptions, context: LegacyComm
  * @throws `Error` When input is invalid, unsupported, or combines exclusive modes.
  */
 export function translateLegacyScratchOrgArgs(arguments_: readonly string[], context: LegacyCommandContext): string[] {
+    if (arguments_.length === 1 && arguments_[0]?.toLowerCase() === 'help') return ['--help'];
+
     const options = parseLegacyOptions(arguments_);
     context = getEffectiveContext(options, context);
     if (options.flags.has('init-config') && options.flags.has('no-config')) {

@@ -132,6 +132,21 @@ sf-project org replace --target-org feature-org --dry-run
 sf-project org replace --target-org feature-org --yes
 ```
 
+### `workflow list`
+
+```text
+sf-project workflow list [--project-dir <path>] [--json]
+```
+
+Lists configured workflow names and their ordered step types from `sf-project.config.json`. This is a local, read-only command and does not invoke Salesforce. Human output includes a starter configuration snippet and a dry-run command. `--json` emits one JSON document with each workflow's name and complete configured step objects:
+
+```bash
+sf-project workflow list
+sf-project workflow list --json
+```
+
+Add a named array under the `workflows` object in `sf-project.config.json`. Supported step types are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. See [Workflows](workflows.md#named-workflows) for examples and safety details.
+
 ### `workflow run`
 
 ```text
@@ -139,6 +154,8 @@ sf-project workflow run <name> [--project-dir <path>] [--alias <alias>] [--targe
 ```
 
 Runs the named workflow from `sf-project.config.json` in declaration order. Supported step types are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. Steps call the shared application services directly; configuration cannot provide arbitrary commands. `org.replace` requires invocation-time `--yes`. A failing step stops later steps; if an earlier step changed state, the workflow reports partial completion (`5`). Dry-run reports workflow steps without mutation; operations that normally query Salesforce may still perform read-only queries.
+
+Human-readable output separates workflow steps from configuration post-steps. In a dry run, `PLAN` denotes a proposed post-step, not a completed change. Use `--json` for structured events.
 
 ```bash
 sf-project workflow run scratch-setup --dry-run
@@ -281,9 +298,11 @@ Recovers any prior transaction, temporarily disables `.forceignore`, clears loca
 
 ## Output contracts
 
-Human operation output groups operation and step state, progress, retries, warnings, durations, failures, next actions, and summaries. Diagnostic progress is shown only with `--verbose`. Automation must not parse human output.
+Human operation output groups operation and step state, progress, retries, warnings, durations, failures, next actions, and summaries. Diagnostic progress is shown only with `--verbose`. Automation must not parse human output. See [Terminal output](terminal-output.md) for the style requirements and examples of each output family.
 
 Operation commands with `--json` emit one `OperationEvent` JSON object per stdout line and finish with `operation-completed`. The terminal event includes the stable exit code, duration, dry-run state, and renderer-added resource summary. Parser errors and non-JSON diagnostics go to stderr.
+
+When a workflow step throws an error, the CLI emits a failed step, a workflow summary, and a terminal event. If earlier steps or reported actions in the failing step changed state, the exit code is `5`; inspect the target before retrying.
 
 `org list`, `org status`, and `org info` use `--json` for one normalized JSON document instead of NDJSON.
 

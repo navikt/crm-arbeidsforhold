@@ -101,13 +101,13 @@ function createRunner(installed: unknown[] = []) {
                 request,
                 alias === '0Ho-keyless'
                     ? [
-                        released('keyless', '1.0.0.3', '04t-keyless'),
-                        released('keyless', '1.1.0.1', '04t-keyless-latest')
-                    ]
+                          released('keyless', '1.0.0.3', '04t-keyless'),
+                          released('keyless', '1.1.0.1', '04t-keyless-latest')
+                      ]
                     : [
-                        released('protected', '2.0.0.4', '04t-protected'),
-                        released('protected', '2.1.0.1', '04t-protected-latest')
-                    ]
+                          released('protected', '2.0.0.4', '04t-protected'),
+                          released('protected', '2.1.0.1', '04t-protected-latest')
+                      ]
             );
         }
         if (request.arguments?.[1] === 'install' && request.arguments?.[2] === 'report') {
@@ -122,6 +122,33 @@ function createRunner(installed: unknown[] = []) {
 }
 
 describe('packages install and update', () => {
+    it('reports completed installs when a later package needs a missing key', async () => {
+        const projectDirectory = await createProject();
+        const stdout: string[] = [];
+        const exitCode = await runCli(
+            ['packages', 'install', '--project-dir', projectDirectory, '--mock', '--json'],
+            { stdout: (line) => stdout.push(line), stderr: () => undefined },
+            { environment: {} }
+        );
+        const events = stdout.map((line) => JSON.parse(line));
+        expect(exitCode).toBe(5);
+        expect(events).toContainEqual(
+            expect.objectContaining({
+                kind: 'step-failed',
+                error: expect.stringContaining('TEST_PACKAGE_KEY')
+            })
+        );
+        expect(events).toContainEqual(
+            expect.objectContaining({
+                kind: 'package-summary',
+                total: 2,
+                installed: 1,
+                failed: 1
+            })
+        );
+        expect(events.at(-1)).toMatchObject({ kind: 'operation-completed', exitCode: 5 });
+    });
+
     it.each([
         ['failure', 1],
         ['timeout', 1],
@@ -158,16 +185,7 @@ describe('packages install and update', () => {
         const stdout: string[] = [];
 
         const exitCode = await runCli(
-            [
-                'packages',
-                'install',
-                '--project-dir',
-                projectDirectory,
-                '--target-org',
-                'mock-org',
-                '--mock',
-                '--json'
-            ],
+            ['packages', 'install', '--project-dir', projectDirectory, '--target-org', 'mock-org', '--mock', '--json'],
             { stdout: (line) => stdout.push(line), stderr: () => undefined },
             { runCommand: runner, environment: { TEST_PACKAGE_KEY: 'mock-key' } }
         );
@@ -228,7 +246,17 @@ describe('packages install and update', () => {
             (request) => request.arguments?.[1] === 'install' && request.arguments?.[2] !== 'report'
         );
         expect(installRequests.map((request) => request.arguments)).toEqual([
-            ['package', 'install', '--package', '04t-keyless-latest', '--target-org', 'scratch-org', '--wait', '0', '--json'],
+            [
+                'package',
+                'install',
+                '--package',
+                '04t-keyless-latest',
+                '--target-org',
+                'scratch-org',
+                '--wait',
+                '0',
+                '--json'
+            ],
             [
                 'package',
                 'install',
@@ -272,12 +300,12 @@ describe('packages install and update', () => {
                     installedQueryCount === 1
                         ? []
                         : [
-                            {
-                                SubscriberPackageName: 'keyless',
-                                SubscriberPackageVersionNumber: '1.0.0.1',
-                                SubscriberPackageVersionId: '04t-keyless-latest'
-                            }
-                        ]
+                              {
+                                  SubscriberPackageName: 'keyless',
+                                  SubscriberPackageVersionNumber: '1.0.0.1',
+                                  SubscriberPackageVersionId: '04t-keyless-latest'
+                              }
+                          ]
                 );
             }
             if (request.arguments?.[1] === 'version') {
@@ -304,7 +332,11 @@ describe('packages install and update', () => {
                 }
                 installCount += 1;
                 return installCount === 1
-                    ? commandResult(request, { status: 'Succeeded' }, { failed: true, timedOut: true, error: 'Command timed out' })
+                    ? commandResult(
+                          request,
+                          { status: 'Succeeded' },
+                          { failed: true, timedOut: true, error: 'Command timed out' }
+                      )
                     : commandResult(request, { Id: '0Hf-protected-request', Status: 'IN_PROGRESS' });
             }
             return commandResult(request, {});
@@ -312,15 +344,7 @@ describe('packages install and update', () => {
         const stdout: string[] = [];
 
         const exitCode = await runCli(
-            [
-                'packages',
-                'install',
-                '--project-dir',
-                projectDirectory,
-                '--target-org',
-                'scratch-org',
-                '--json'
-            ],
+            ['packages', 'install', '--project-dir', projectDirectory, '--target-org', 'scratch-org', '--json'],
             { stdout: (line) => stdout.push(line), stderr: () => undefined },
             { runCommand: runner, environment: { TEST_PACKAGE_KEY: 'test-key' } }
         );

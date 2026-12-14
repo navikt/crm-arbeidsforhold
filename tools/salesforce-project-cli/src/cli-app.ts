@@ -26,15 +26,197 @@ import {
     DEFAULT_COMMAND_TIMEOUTS,
     loadProjectConfiguration as loadProjectConfigurationFromDisk,
     type PostStep,
-    type ProjectConfiguration
+    type ProjectConfiguration,
+    type WorkflowStep
 } from './domain/config.js';
 import { EXIT_CODES, type ExitCode, type OperationEvent } from './domain/events.js';
 import { runCommand, withDefaultTimeout } from './infrastructure/command-runner.js';
-import { createEventWriter } from './infrastructure/output.js';
+import { createEventWriter, formatHeading } from './infrastructure/output.js';
 import { createMockCommandRunner, type MockScenario } from './infrastructure/mock-command-runner.js';
 import { createRedactingEventSink, createRedactor } from './infrastructure/redactor.js';
 import { classifySalesforceFailure } from './infrastructure/salesforce-errors.js';
 import { startWebServer, type StartWebServerOptions, type StartedWebServer } from './web/server.js';
+
+const LEGACY_SCRATCH_ORG_HELP = `Usage: create-scratch-org [options]
+
+Compatibility wrapper for the original scratch-org script. It accepts legacy options, not sf-project subcommands.
+With no operation mode, it runs the configured scratch-setup workflow and may create a scratch org.
+Show this help with --help, -h, -?, or help.
+
+Operation modes:
+  --self-check                          Run read-only project diagnostics
+  --refresh-dependency-sources          Refresh local dependency sources from Salesforce; standalone
+  --clear-dependency-sources-only       Clear local dependency source folders
+  --delete-org-only --alias <name>      Delete the specified scratch org
+  --package-plan                        Show the package installation plan
+  --update-packages                     Install or update configured packages
+  --check-versions                      Check package versions in the project manifest
+  --apply-project-versions              Apply checked package versions to the manifest
+  --check-dependencies                  Check package dependencies
+  --apply-dependencies                  Check and apply safe dependency fixes
+  --coverage-check                      Run the configured package coverage check
+  --init-config                         Initialize sf-project.config.json
+  --post-steps-only                     Configure an existing org without package setup
+  --skip-org                            Skip org acquisition and run project configuration
+  --skip-packages                       Skip package installation during setup
+
+Value options:
+  -a, --alias, --org-alias, --target-org <name>
+  --project-dir <path>                  Salesforce project directory
+  -p, --project-file <path>              sfdx-project.json path
+  --config <path>                        sf-project.config.json path
+  -d, --duration-days <1-30>             Scratch-org lifetime
+  -f, --definition-file <path>           Scratch-org definition file
+  -c, --community-name <name>            Experience Cloud community name
+  --dummy-data-plan <path>               Dummy-data plan
+  --permission-sets <names>              Permission set names (comma-separated)
+  -s, --post-steps <steps>               Post-steps (comma-separated)
+  --pool-tag <tag>                       Scratch-org pool tag
+  --pool-devhub <alias>                  Scratch-org pool Dev Hub
+  --dev-hub <alias>                      Dev Hub for dependency checks
+  --plan-file <path>                     Dependency plan output/input
+  --report, --dependency-report <path>   Dependency report output path
+  --coverage-package-id <id>              Package to check for coverage
+  --coverage-minimum, --minimum-coverage <percent>
+  --coverage-test-class <name>
+  --coverage-class-pattern, --coverage-class-name-pattern <pattern>
+
+Modifiers:
+  --dry-run                              Preview without applying mutations
+  --install-latest                       Select latest released package versions where supported
+  --use-pool, --no-use-pool              Enable or disable scratch-org pool use
+  --fallback-to-create, --no-fallback-to-create
+                                         Enable or disable pool fallback to org creation
+  --include-unreleased, --latest         Dependency-check selection options
+  --coverage-run-all                      Run all coverage tests
+  --coverage-skip-install                 Skip package installation in coverage check
+  --coverage-skip-deploy                  Skip deployment in coverage check
+  --full-deploy, --redeploy               Deploy all source, not only tracked changes
+  --force                                Allow replacing existing config during --init-config
+  --no-config                            Ignore sf-project.config.json
+  --verbose                              Include sanitized diagnostics
+  --color, --no-color                    Force or disable terminal styling
+
+Special cases:
+  --refresh-dependency-sources must be used alone; it does not create/delete orgs or install packages.
+  --report is only valid with --check-dependencies or --apply-dependencies.
+  --keychain-service, --keychain-account, and --skip-version-check are not supported.
+
+Use the sf-project executable for the current command interface:
+  sf-project --help
+  sf-project help <command>
+  sf-project dependencies refresh
+
+When using npm, separate script arguments with --:
+  npm run scratch-org -- --refresh-dependency-sources`;
+
+function describeWorkflowStep(step: WorkflowStep, configuration: ProjectConfiguration): string[] {
+    switch (step.type) {
+        case 'org.create':
+            return ['Creates or acquires a scratch org; does not replace an existing org.'];
+        case 'org.replace':
+            return ['Deletes and recreates the target scratch org; requires an explicit target and --yes.'];
+        case 'packages.install':
+        case 'packages.update':
+            return [
+                'Installs missing packages and updates older packages; does not downgrade.',
+                `Version selection: ${step.installLatest ? 'latest releases' : 'configured versions'}.`
+            ];
+        case 'dependencies.refresh':
+            return [
+                'Clears and retrieves local dependency sources; does not create or delete an org.',
+                'It does not install packages or deploy project source.'
+            ];
+        case 'project.configure': {
+            const postSteps = step.postSteps ?? configuration.postSteps;
+            const postStepSource =
+                step.postSteps === undefined ? 'project default; can be overridden' : 'set by workflow';
+            const packages = step.skipPackages ? 'skipped' : 'installed or updated';
+            const packagesSource = step.skipPackages === undefined ? 'default; can be overridden' : 'set by workflow';
+            const fullDeploySource = step.fullDeploy === undefined ? 'default; can be overridden' : 'set by workflow';
+            const details = [
+                'Configures an existing scratch org; does not create or delete it.',
+                `Post-steps: ${postSteps.length ? postSteps.join(', ') : 'none'} (${postStepSource})`,
+                `Packages: ${packages} (${packagesSource})`,
+                `Full deploy: ${step.fullDeploy ? 'enabled' : 'disabled'} (${fullDeploySource})`
+            ];
+            if (postSteps.includes('deploy')) {
+                details.push('Deploy uses --ignore-conflicts and resets source tracking afterward.');
+                if (step.fullDeploy) details.push('Full deploy deletes local source tracking before deploying.');
+            }
+            if (step.installLatest !== undefined) {
+                details.push(
+                    `Latest package versions: ${step.installLatest ? 'enabled' : 'disabled'} (set by workflow)`
+                );
+            }
+            return details;
+        }
+    }
+}
+
+function renderWorkflowList(
+    workflows: Array<{ name: string; steps: WorkflowStep[] }>,
+    configuration: ProjectConfiguration,
+    color: boolean
+): string {
+    const lines = workflows.length
+        ? [formatHeading('Configured workflows:', color)]
+        : ['No configured workflows in sf-project.config.json.'];
+    for (const workflow of workflows) {
+        lines.push('', '----------------------------------------', `  ${JSON.stringify(workflow.name)}`);
+        workflow.steps.forEach((step, index) => {
+            lines.push('', `    ${index + 1}. ${step.type}`);
+            describeWorkflowStep(step, configuration).forEach((detail) => lines.push(`       - ${detail}`));
+        });
+    }
+    lines.push(
+        '',
+        '----------------------------------------',
+        '',
+        formatHeading('Create a workflow', color),
+        '',
+        '  Add an entry inside "workflows" in sf-project.config.json:',
+        '  "my-workflow": [',
+        '    { "type": "project.configure", "postSteps": ["deploy"], "skipPackages": true }',
+        '  ]',
+        '  This example configures an existing org and deploys source;',
+        '  skipPackages: true skips package installation.',
+        '',
+        '----------------------------------------',
+        '',
+        formatHeading('Supported steps:', color),
+        '',
+        '  org.create           Create or acquire a scratch org',
+        '  org.replace          Replace a scratch org (deletes the existing org)',
+        '  packages.install     Install packages',
+        '  packages.update      Update packages',
+        '  project.configure    Configure an existing org',
+        '  dependencies.refresh Refresh local dependency sources',
+        '',
+        formatHeading('Preview before running:', color),
+        '',
+        '  sf-project workflow run my-workflow --dry-run',
+        '  Add --target-org <alias> to select a target.'
+    );
+    return lines.join('\n');
+}
+
+function renderOrgDetails(heading: string, entries: string[], color: boolean): string {
+    return [
+        formatHeading(heading, color),
+        '',
+        entries.length === 0
+            ? '  - No organizations found.'
+            : entries
+                  .map((entry) =>
+                      entry
+                          .split('\n')
+                          .map((line) => `  - ${line}`)
+                          .join('\n')
+                  )
+                  .join('\n\n')
+    ].join('\n');
+}
 
 /** Output channels used by the CLI instead of writing to process streams directly. */
 export interface CliOutput {
@@ -361,7 +543,14 @@ function emitPackageFailure(
     operationId: string,
     stepId: string,
     error: string,
-    total: number
+    total: number,
+    outcomes: { installed: number; updated: number; skipped: number; higher: number; missing: number } = {
+        installed: 0,
+        updated: 0,
+        skipped: 0,
+        higher: 0,
+        missing: 0
+    }
 ): void {
     const timestamp = new Date().toISOString();
     emit({
@@ -379,11 +568,7 @@ function emitPackageFailure(
         operationId,
         timestamp,
         total,
-        missing: 0,
-        installed: 0,
-        updated: 0,
-        skipped: 0,
-        higher: 0,
+        ...outcomes,
         failed: 1
     });
 }
@@ -411,6 +596,10 @@ export async function runCli(
                 projectDirectory: process.cwd(),
                 environment: cliDependencies.environment ?? process.env
             });
+            if (translated.length === 1 && translated[0] === '--help') {
+                output.stdout(LEGACY_SCRATCH_ORG_HELP);
+                return EXIT_CODES.SUCCESS;
+            }
             return runCli(translated, output, cliDependencies);
         } catch (error) {
             output.stderr(error instanceof Error ? error.message : String(error));
@@ -451,12 +640,16 @@ export async function runCli(
         );
     };
     const eventWriters = new Map<boolean, ReturnType<typeof createEventWriter>>();
+    const useColor = (): boolean => {
+        const color = program.opts<{ color?: boolean }>().color;
+        return color === true || (output.isTTY === true && color !== false);
+    };
     const writeEvent = (event: OperationEvent, json: boolean): void => {
         const globalOptions = program.opts<{ color: boolean; verbose: boolean; timeout?: string }>();
         let writer = eventWriters.get(json);
         if (writer === undefined) {
             writer = createEventWriter({
-                color: globalOptions.color === true || (output.isTTY === true && globalOptions.color !== false),
+                color: useColor(),
                 verbose: globalOptions.verbose,
                 json,
                 output
@@ -552,7 +745,11 @@ export async function runCli(
                 ),
                 refresh: options.refresh ?? false
             });
-            output.stdout(options.json ? JSON.stringify(result) : result.orgs.map(renderOrgSummary).join('\n\n'));
+            output.stdout(
+                options.json
+                    ? JSON.stringify(result)
+                    : renderOrgDetails('Organizations', result.orgs.map(renderOrgSummary), useColor())
+            );
         });
 
     org.command('status')
@@ -575,7 +772,11 @@ export async function runCli(
                     resolveTimeoutMs(DEFAULT_COMMAND_TIMEOUTS.readMs, globalOptions)
                 )
             });
-            output.stdout(options.json ? JSON.stringify(result) : renderOrgSummary(result.org));
+            output.stdout(
+                options.json
+                    ? JSON.stringify(result)
+                    : renderOrgDetails('Organization status', [renderOrgSummary(result.org)], useColor())
+            );
         });
 
     org.command('info')
@@ -596,7 +797,11 @@ export async function runCli(
                     resolveTimeoutMs(DEFAULT_COMMAND_TIMEOUTS.readMs, globalOptions)
                 )
             });
-            output.stdout(options.json ? JSON.stringify(result) : renderOrgInfo(result.org));
+            output.stdout(
+                options.json
+                    ? JSON.stringify(result)
+                    : renderOrgDetails('Organization details', [renderOrgInfo(result.org)], useColor())
+            );
         });
 
     org.command('create')
@@ -843,10 +1048,25 @@ export async function runCli(
             });
         });
 
-    program
+    const workflowCommand = program
         .command('workflow')
-        .description('Run a named workflow from sf-project.config.json')
+        .description('List or run workflows from sf-project.config.json');
+    workflowCommand
+        .command('list')
+        .description('List configured workflows and show how to define more')
+        .option('--project-dir <path>', 'Salesforce project root', process.cwd())
+        .option('--json', 'Emit configured workflows as one JSON document', false)
+        .action(async (options: { projectDir: string; json: boolean }) => {
+            const configuration = await loadProjectConfiguration(options.projectDir);
+            const workflows = Object.entries(configuration.workflows).map(([name, steps]) => ({ name, steps }));
+            output.stdout(
+                options.json ? JSON.stringify({ workflows }) : renderWorkflowList(workflows, configuration, useColor())
+            );
+        });
+
+    workflowCommand
         .command('run <name>')
+        .description('Run a named workflow; use --dry-run to preview')
         .option('--project-dir <path>', 'Salesforce project root', process.cwd())
         .option('--alias <alias>', 'Target org alias')
         .option('--target-org <alias>', 'Target org alias')
@@ -887,7 +1107,12 @@ export async function runCli(
                 );
             }
             const alias = requireAlias(options, configuration);
-            const emit = createRedactingEventSink(createRedactor(), (event) => writeEvent(event, options.json));
+            const environment = cliDependencies.environment ?? process.env;
+            const installationKey = environment[configuration.packageInstallKeyEnvironmentVariable];
+            const emit = createRedactingEventSink(
+                createRedactor(installationKey === undefined ? [] : [installationKey]),
+                (event) => writeEvent(event, options.json)
+            );
             emit({
                 kind: 'operation-started',
                 operationId,
@@ -901,7 +1126,7 @@ export async function runCli(
                 alias,
                 dryRun: options.dryRun,
                 confirmed: options.yes ?? false,
-                environment: cliDependencies.environment ?? process.env,
+                environment,
                 ...(options.durationDays === undefined
                     ? {}
                     : { durationDays: parseDurationDays(options.durationDays, configuration) }),
@@ -984,7 +1209,7 @@ export async function runCli(
             });
             output.stdout(
                 options.dryRun
-                    ? `Dry-run: would write ${result.filePath}:\n${result.contents.trimEnd()}`
+                    ? `Dry-run: would write ${result.filePath}:\n\n${result.contents.trimEnd()}`
                     : `Wrote ${result.filePath}`
             );
         });
@@ -1508,7 +1733,6 @@ export async function runCli(
                             step: 'Aggregate Apex coverage',
                             message
                         });
-                        output.stdout(message);
                         if (!summary.passed) coverageExitCode = EXIT_CODES.OPERATION_FAILURE;
                     }
                 } catch (error) {
@@ -1632,7 +1856,19 @@ export async function runCli(
                 const environment = cliDependencies.environment ?? process.env;
                 const installationKey = environment[configuration.packageInstallKeyEnvironmentVariable];
                 const redactor = createRedactor(installationKey === undefined ? [] : [installationKey]);
-                const emit = createRedactingEventSink(redactor, (event) => writeEvent(event, options.json));
+                const outcomes = { installed: 0, updated: 0, skipped: 0, higher: 0, missing: 0 };
+                const emit = createRedactingEventSink(redactor, (event) => {
+                    if (event.kind === 'package-result') {
+                        if (event.status === 'installed' || event.status === 'updated' || event.status === 'higher') {
+                            outcomes[event.status] += 1;
+                        } else if (event.status === 'skip') {
+                            outcomes.skipped += 1;
+                        } else if (event.status === 'missing') {
+                            outcomes.missing += 1;
+                        }
+                    }
+                    writeEvent(event, options.json);
+                });
 
                 emit({
                     kind: 'operation-started',
@@ -1690,7 +1926,12 @@ export async function runCli(
                         )
                     });
                 } catch (error) {
-                    packageExitCode = classifySalesforceFailure(error, EXIT_CODES.OPERATION_FAILURE);
+                    packageExitCode = classifySalesforceFailure(
+                        error,
+                        outcomes.installed + outcomes.updated > 0
+                            ? EXIT_CODES.PARTIAL_COMPLETION
+                            : EXIT_CODES.OPERATION_FAILURE
+                    );
                     const message = redactor.redactError(error);
                     output.stderr(message);
                     emitPackageFailure(
@@ -1698,7 +1939,8 @@ export async function runCli(
                         operationId,
                         `packages:${commandName}`,
                         message,
-                        configuration.packageDependencies.length
+                        configuration.packageDependencies.length,
+                        outcomes
                     );
                 }
                 exitCode = packageExitCode;

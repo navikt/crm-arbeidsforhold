@@ -4,6 +4,7 @@ import { getOrgInfo } from './org-inspection.js';
 import { installPackages, updatePackages } from './package-operations.js';
 import { refreshDependencies, type CommandRunner } from './refresh-dependencies.js';
 import { configureProject, createOrg, replaceOrg } from './org-workflow.js';
+import { classifySalesforceFailure } from '../infrastructure/salesforce-errors.js';
 
 /** Inputs and injected dependencies for running one validated named workflow. */
 export interface RunConfiguredWorkflowOptions {
@@ -216,9 +217,29 @@ export async function runConfiguredWorkflow(options: RunConfiguredWorkflowOption
             step: step.type,
             attempt: 1
         });
-        const stepExitCode = await executeStep(options, step, stepId);
+        let changedDuringStep = false;
+        const emit: EventSink = (event) => {
+            if (
+                !options.dryRun &&
+                ((event.kind === 'package-result' && (event.status === 'installed' || event.status === 'updated')) ||
+                    (event.kind === 'org-summary' && event.status === 'run' && event.acquisition !== 'configure') ||
+                    (event.kind === 'post-step-result' && event.status === 'run'))
+            ) {
+                changedDuringStep = true;
+            }
+            options.emit(event);
+        };
+        let stepExitCode: ExitCode;
+        let errorMessage: string | undefined;
+        try {
+            stepExitCode = await executeStep({ ...options, emit }, step, stepId);
+        } catch (error) {
+            if (!(error instanceof Error)) throw error;
+            stepExitCode = classifySalesforceFailure(error, EXIT_CODES.OPERATION_FAILURE);
+            errorMessage = error.message;
+        }
         if (stepExitCode !== EXIT_CODES.SUCCESS) {
-            const finalExitCode = changedState ? EXIT_CODES.PARTIAL_COMPLETION : stepExitCode;
+            const finalExitCode = changedState || changedDuringStep ? EXIT_CODES.PARTIAL_COMPLETION : stepExitCode;
             options.emit({
                 kind: 'step-failed',
                 operationId: options.operationId,
@@ -228,9 +249,13 @@ export async function runConfiguredWorkflow(options: RunConfiguredWorkflowOption
                 exitCode: finalExitCode,
                 durationMs: Date.now() - startedAt,
                 error:
-                    finalExitCode === EXIT_CODES.PARTIAL_COMPLETION
+                    errorMessage ??
+                    (finalExitCode === EXIT_CODES.PARTIAL_COMPLETION
                         ? `Workflow stopped at ${step.type} after earlier steps changed state`
-                        : `${step.type} failed`
+                        : `${step.type} failed`),
+                ...(errorMessage === undefined
+                    ? {}
+                    : { nextAction: 'Inspect the target and completed steps before retrying the workflow.' })
             });
             options.emit({
                 kind: 'workflow-summary',

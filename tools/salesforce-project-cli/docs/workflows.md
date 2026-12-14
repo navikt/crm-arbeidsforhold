@@ -97,6 +97,15 @@ Dry-run performs no acquisition. It emits the selected acquisition mode. It does
 
 ## Named workflows
 
+List available workflows and their ordered steps without accessing Salesforce:
+
+```bash
+sf-project workflow list
+sf-project workflow list --json
+```
+
+The JSON response contains a `workflows` array; each entry has a `name` and the complete configured `steps`. The human-readable output also explains how to add a workflow and how to preview it.
+
 `workflow run <name>` resolves a workflow from the validated `workflows` map in `sf-project.config.json`. Supported operation steps are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. Each step invokes its application service directly; workflow definitions cannot declare executable names or argument vectors. A `project.configure` step may select a `customPostSteps` entry declared separately in project configuration.
 
 Steps execute in their configured order and stop at the first non-success result. `org.replace` requires invocation-time `--yes` and an authenticated scratch target. Package and project configuration steps also inspect the target and are restricted to scratch orgs. Workflow configuration cannot bypass these checks. Dry-run emits step events and the workflow summary without mutations; read-only Salesforce queries required by a package plan may still run.
@@ -106,9 +115,16 @@ If a later step fails after an earlier step has succeeded, the workflow returns 
 ```json
 {
     "workflows": {
-        "scratch-setup": [{ "type": "org.create" }, { "type": "project.configure" }]
+        "scratch-setup": [{ "type": "org.create" }, { "type": "project.configure" }],
+        "deploy-existing-scratch": [{ "type": "project.configure", "postSteps": ["deploy"], "skipPackages": true }]
     }
 }
+```
+
+Add new entries inside the existing `workflows` object; workflow names must be unique and each value must contain at least one supported step. After editing `sf-project.config.json`, run `sf-project workflow list` to confirm it is available, then preview it before execution:
+
+```bash
+sf-project workflow run deploy-existing-scratch --dry-run --target-org <scratch-alias>
 ```
 
 `project.configure` uses configured `postSteps` unless its workflow step supplies a `postSteps` list. These may include `customPostSteps` declared separately in project configuration; workflow steps themselves cannot define an executable or argument vector. Set `skipPackages: true` when a preceding `packages.install` step already handled packages.

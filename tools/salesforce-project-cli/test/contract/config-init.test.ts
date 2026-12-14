@@ -13,6 +13,29 @@ afterEach(async () => {
 });
 
 describe('legacy config initialization', () => {
+    it('separates the dry-run heading from the generated configuration without writing it', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-config-preview-'));
+        temporaryDirectories.push(projectDirectory);
+        await writeFile(
+            path.join(projectDirectory, 'sfdx-project.json'),
+            JSON.stringify({ packageDirectories: [{ path: 'force-app' }] })
+        );
+        const stdout: string[] = [];
+        const runner = vi.fn();
+
+        const exitCode = await runCli(
+            ['--no-color', 'config', 'init', '--project-dir', projectDirectory, '--dry-run'],
+            { stdout: (line) => stdout.push(line), stderr: () => undefined },
+            { runCommand: runner }
+        );
+        expect(exitCode).toBe(0);
+        expect(stdout.join('\n')).toMatch(/Dry-run: would write .*:\n\n\{/);
+        await expect(readFile(path.join(projectDirectory, 'sf-project.config.json'), 'utf8')).rejects.toMatchObject({
+            code: 'ENOENT'
+        });
+        expect(runner).not.toHaveBeenCalled();
+    });
+
     it('writes effective project settings without running Salesforce commands', async () => {
         const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-config-init-'));
         temporaryDirectories.push(projectDirectory);
