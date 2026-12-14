@@ -327,10 +327,29 @@ export function createWebServiceFacade(options: CreateWebServiceFacadeOptions): 
                     });
                 }
                 case 'workflow.run': {
+                    const workflowName = stringValue(request, 'name');
+                    if (
+                        !booleanValue(request, 'dryRun') &&
+                        configuration.workflows[workflowName]?.some((step) => step.type === 'dependencies.refresh')
+                    ) {
+                        emit({
+                            kind: 'step-failed',
+                            operationId: request.operationId,
+                            timestamp: new Date().toISOString(),
+                            stepId: 'workflow-safety',
+                            step: 'Validate workflow safety',
+                            exitCode: EXIT_CODES.INVALID_INPUT_OR_CONFIG,
+                            durationMs: 0,
+                            error: 'Web workflows cannot run dependencies.refresh because it clears local source files.',
+                            nextAction:
+                                'Review the workflow with sf-project workflow list and run it explicitly using sf-project.'
+                        });
+                        return EXIT_CODES.INVALID_INPUT_OR_CONFIG;
+                    }
                     const poolDevHub = optionalStringValue(request, 'poolDevHub') ?? configuration.pool.devHub;
                     return services.runConfiguredWorkflow({
                         configuration,
-                        workflowName: stringValue(request, 'name'),
+                        workflowName,
                         alias: stringValue(request, 'alias'),
                         ...(typeof request.payload.durationDays === 'number'
                             ? { durationDays: request.payload.durationDays }

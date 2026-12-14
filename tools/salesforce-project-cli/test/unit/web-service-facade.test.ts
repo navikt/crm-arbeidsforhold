@@ -28,6 +28,75 @@ const configuration: ProjectConfiguration = {
 };
 
 describe('web service facade', () => {
+    it('blocks a live workflow containing dependency refresh before executing any step', async () => {
+        const runConfiguredWorkflow = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const runCommand = vi.fn<CommandRunner>();
+        const facade = createWebServiceFacade({
+            projectDirectory: '/project',
+            runCommand,
+            services: {
+                loadProjectConfiguration: vi.fn(async (): Promise<ProjectConfiguration> => ({
+                    ...configuration,
+                    workflows: {
+                        'scratch-setup': [{ type: 'org.create' }, { type: 'dependencies.refresh' }]
+                    }
+                })),
+                runConfiguredWorkflow
+            }
+        });
+        const emit = vi.fn();
+
+        const exitCode = await facade.execute(
+            {
+                command: 'workflow.run',
+                operationId: 'workflow-safety',
+                payload: { name: 'scratch-setup', alias: 'scratch', dryRun: false }
+            },
+            emit
+        );
+
+        expect(exitCode).toBe(EXIT_CODES.INVALID_INPUT_OR_CONFIG);
+        expect(emit).toHaveBeenCalledWith(
+            expect.objectContaining({
+                kind: 'step-failed',
+                error: expect.stringContaining('dependencies.refresh'),
+                nextAction: expect.stringContaining('sf-project')
+            })
+        );
+        expect(runConfiguredWorkflow).not.toHaveBeenCalled();
+        expect(runCommand).not.toHaveBeenCalled();
+    });
+
+    it('allows previewing a workflow with dependency refresh without blocking safe workflows', async () => {
+        const runConfiguredWorkflow = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const facade = createWebServiceFacade({
+            projectDirectory: '/project',
+            services: {
+                loadProjectConfiguration: vi.fn(async (): Promise<ProjectConfiguration> => ({
+                    ...configuration,
+                    workflows: {
+                        preview: [{ type: 'dependencies.refresh' }],
+                        safe: [{ type: 'org.create' }, { type: 'project.configure' }]
+                    }
+                })),
+                runConfiguredWorkflow
+            }
+        });
+
+        for (const [name, dryRun] of [
+            ['preview', true],
+            ['safe', false]
+        ] as const) {
+            await expect(
+                facade.execute(
+                    { command: 'workflow.run', operationId: name, payload: { name, alias: 'scratch', dryRun } },
+                    vi.fn()
+                )
+            ).resolves.toBe(EXIT_CODES.SUCCESS);
+        }
+        expect(runConfiguredWorkflow).toHaveBeenCalledTimes(2);
+    });
+
     it('reads project Git information through the injected command runner', async () => {
         const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-git-info-'));
         try {

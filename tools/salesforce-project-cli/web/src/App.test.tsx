@@ -241,7 +241,8 @@ describe('operational dashboard', () => {
         await user.click(screen.getByRole('button', { name: 'Opprett scratch org' }));
 
         await waitFor(() =>
-            expect(api.startOperation).toHaveBeenCalledWith('org.create', {
+            expect(api.startOperation).toHaveBeenCalledWith('workflow.run', {
+                name: 'scratch-setup',
                 alias: 'ny-scratch',
                 durationDays: 14,
                 dryRun: false,

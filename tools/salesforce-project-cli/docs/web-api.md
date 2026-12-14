@@ -146,6 +146,8 @@ The top-level body must contain exactly `command` and `payload`; unknown fields 
 
 `org.create` only acquires an org and rejects extra setup fields. `workflow.run` resolves a named workflow from `sf-project.config.json`; the web dashboard uses `scratch-setup` to compose acquisition and project configuration. Workflow steps remain subject to the same scratch-org checks as their standalone operations.
 
+The web adapter rejects live workflows containing `dependencies.refresh` before executing any step, because refresh clears local dependency sources. Dry runs remain available. Review and explicitly run such workflows through `sf-project` instead.
+
 Example dry-run request:
 
 ```bash

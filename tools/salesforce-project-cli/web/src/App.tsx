@@ -66,7 +66,7 @@ const packageStatusLabels: Record<OrgPackageStatusKind, string> = {
     unknown: 'Ukjend'
 };
 
-const commandLabels: Record<Exclude<WebOperationCommand, 'org.delete'>, string> = {
+const commandLabels: Record<Exclude<WebOperationCommand, 'org.delete' | 'workflow.run'>, string> = {
     'dependencies.clear': 'Tøm avhengigheitskjelder',
     'dependencies.refresh': 'Oppdater avhengigheitskjelder',
     'packages.plan': 'Planlegg pakkar',
@@ -83,6 +83,7 @@ const operationLabels: Record<WebOperationCommand, string> = {
     'packages.install': 'Pakkeinstallasjon',
     'packages.update': 'Pakkeoppdatering',
     'org.create': 'Oppretting av scratch-organisasjon',
+    'workflow.run': 'Scratch-org-oppsett',
     'org.delete': 'Sletting av organisasjon',
     'project.configure': 'Prosjektkonfigurasjon'
 };
@@ -615,7 +616,8 @@ function CommandPanel({
     onStart: (command: WebOperationCommand, payload: Record<string, unknown>) => Promise<void>;
     projectInfo: ProjectInfo | null;
 }) {
-    const [command, setCommand] = useState<Exclude<WebOperationCommand, 'org.delete'>>('packages.plan');
+    const [command, setCommand] =
+        useState<Exclude<WebOperationCommand, 'org.delete' | 'workflow.run'>>('packages.plan');
     const [target, setTarget] = useState('');
     const [alias, setAlias] = useState('');
     const [scratchAlias, setScratchAlias] = useState('');
@@ -642,7 +644,8 @@ function CommandPanel({
         setError(null);
         try {
             setSubmitting(true);
-            await onStart('org.create', {
+            await onStart('workflow.run', {
+                name: 'scratch-setup',
                 alias: scratchAlias.trim(),
                 durationDays: 14,
                 dryRun: false,
@@ -691,7 +694,9 @@ function CommandPanel({
                     <Heading id="command-heading" level="2" size="medium">
                         Opprett ny scratch org
                     </Heading>
-                    <BodyShort textColor="subtle">Det mest brukte prosjektflyten for local Salesforce-utvikling</BodyShort>
+                    <BodyShort textColor="subtle">
+                        Det mest brukte prosjektflyten for local Salesforce-utvikling
+                    </BodyShort>
                 </div>
                 <section className="surface" aria-labelledby="project-overview-heading">
                     <VStack gap="space-12">
@@ -702,7 +707,7 @@ function CommandPanel({
                             <DetailItem label="Prosjekt" value={effectiveProjectInfo.projectDirectory} />
                             <DetailItem label="Git-status" value={effectiveProjectInfo.statusSummary} />
                             <DetailItem label="Branch" value={effectiveProjectInfo.branch ?? 'Ukjent'} />
-                            <DetailItem label="Repo" value={repoUrl ? (repoName || 'Repository') : repoName} />
+                            <DetailItem label="Repo" value={repoUrl ? repoName || 'Repository' : repoName} />
                         </dl>
                         {repoUrl && (
                             <BodyShort>
@@ -727,7 +732,7 @@ function CommandPanel({
                         <dl className="detail-grid">
                             <DetailItem label="Varighet" value="14 dager" />
                             <DetailItem label="Bruk pool" value="Nei" />
-                            <DetailItem label="Post steps" value="deploy" />
+                            <DetailItem label="Workflow" value="scratch-setup" />
                             <DetailItem label="Dev Hub" value="Default prosjektkonfigurasjon" />
                         </dl>
                         <Button
