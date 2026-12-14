@@ -3,6 +3,10 @@
 Denne guiden tar deg fra lokale verktøy til en første endring i
 `crm-arbeidsforhold`. Kjør kommandoene fra prosjektroten hvis ikke annet er angitt.
 
+Vil du installere og bruke `sf-project`? Følg
+[sf-project steg for steg](sf-project-kom-i-gang.md), som samler installasjon,
+første kommandoer og veien videre.
+
 1. [Installer verktøy](#1-installer-verktøy)
 2. [Klon og kontroller prosjektet lokalt](#2-klon-og-kontroller-prosjektet-lokalt)
 3. [Avklar Salesforce-miljø og scratch-org](#3-avklar-salesforce-miljø-og-scratch-org)
