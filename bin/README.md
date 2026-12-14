@@ -32,11 +32,12 @@ Scratch-org-startarane køyrer `sf-project compat scratch-org`. Dei eldre
 `sf-project dependencies check`. `node bin/package-dependencies.js --help`
 viser den same TypeScript-kommandoen og beheld standardstiane for rapportane.
 
-Rapportar kan veljast med `--report <fil.md>`; både Markdown og ei statisk,
-offline HTML-utgåve blir skrivne. Gamle macOS Keychain-flagg er ikkje støtta.
-Bruk i staden miljøvariabelen som er konfigurert for pakkelisensen, frå ein
-godkjend hemmelegheitslagring. Ukjende eller uimplementerte flagg feilar
-tydeleg i staden for å bli ignorerte.
+Rapportar kan veljast med `--report <fil.md>`; både Markdown og ein offline
+HTML-rapport med interaktiv graf og statisk tabell blir skrivne. På macOS kan
+`--keychain-service` og valfritt `--keychain-account` aktivere Keychain-oppslag.
+Ein ikkje-tom konfigurert miljøvariabel har forrang. Sjå
+[nøkkelkonfigurasjonen](../tools/salesforce-project-cli/docs/configuration.md#environment-variables-and-secrets).
+Ukjende eller uimplementerte flagg feilar tydeleg i staden for å bli ignorerte.
 
 ## Tryggleik
 

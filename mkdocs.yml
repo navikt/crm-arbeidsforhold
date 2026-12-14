@@ -26,6 +26,26 @@ nav:
           - Utviklingsstandardar: utviklingsstandarder.md
           - Kommandoar: operations/kommandoar.md
           - Testing og E2E: development/testing-og-e2e.md
+    - Salesforce Project CLI:
+          - Introduksjon: sf-project/README.md
+          - Dokumentasjonskart: sf-project/docs/README.md
+          - Kommandoreferanse: sf-project/docs/cli-reference.md
+          - Konfigurasjon: sf-project/docs/configuration.md
+          - Arbeidsflytar: sf-project/docs/workflows.md
+          - Terminalutskrift og eksempel: sf-project/docs/terminal-output.md
+          - Drift og feilsøking: sf-project/docs/operations-and-troubleshooting.md
+          - Utvikling og testing: sf-project/docs/development-and-testing.md
+          - Arkitektur: sf-project/docs/architecture.md
+          - Tidlegare funksjonalitet: sf-project/docs/legacy-behavior-matrix.md
+          - Portabilitet: sf-project/docs/portability-guide.md
+          - Pakking og uthenting: sf-project/docs/packaging-and-extraction.md
+          - Web-API: sf-project/docs/web-api.md
+          - Web-grensesnitt: sf-project/docs/web-frontend.md
+          - Dokumentasjonsstandard: sf-project/docs/documentation-standards.md
+          - Tryggleik: sf-project/SECURITY.md
+          - Arkitekturavgjerder:
+                - CLI og felles kjerne: sf-project/docs/adr/0001-cli-first-shared-application-core.md
+                - Trygge arbeidsflytar: sf-project/docs/adr/0002-safe-composable-org-workflows.md
     - KI og agentar:
           - Oversikt: development/ki-og-agentar.md
           - Full katalog: development/copilot-handbok.md

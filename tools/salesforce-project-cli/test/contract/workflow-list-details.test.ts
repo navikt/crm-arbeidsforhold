@@ -27,6 +27,17 @@ async function createProject(workflows: Record<string, unknown[]>): Promise<stri
 }
 
 describe('workflow list descriptions', () => {
+    it('ignores project configuration when --no-config is supplied', async () => {
+        const directory = await createProject({ setup: [{ type: 'org.create' }] });
+        const stdout: string[] = [];
+        const result = await runCli(['--no-config', 'workflow', 'list', '--project-dir', directory, '--json'], {
+            stdout: (line) => stdout.push(line),
+            stderr: () => undefined
+        });
+        expect(result).toBe(0);
+        expect(JSON.parse(stdout[0] ?? '')).toEqual({ workflows: [] });
+    });
+
     it('uses the shared heading style for human output but never JSON', async () => {
         const directory = await createProject({ setup: [{ type: 'org.create' }] });
         const stdout: string[] = [];

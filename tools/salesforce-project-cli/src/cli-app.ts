@@ -637,13 +637,13 @@ export async function runCli(
         const globalOptions = program.opts<{
             configFile?: string;
             projectFile?: string;
-            noConfig?: boolean;
+            config?: boolean;
             keychainService?: string;
             keychainAccount?: string;
         }>();
         const configuration = await loadProjectConfigurationFromDisk(
             projectDirectory,
-            globalOptions.noConfig ? null : (globalOptions.configFile ?? environment.SF_PROJECT_CONFIG),
+            globalOptions.config === false ? null : (globalOptions.configFile ?? environment.SF_PROJECT_CONFIG),
             globalOptions.projectFile ?? environment.PROJECT_FILE
         );
         const service = globalOptions.keychainService ?? configuration.packageInstallKeychain?.service;

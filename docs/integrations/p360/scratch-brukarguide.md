@@ -143,13 +143,15 @@ Du kunne i prinsippet skrive alle kommandoane sjølv. Skriptet finst fordi det g
 
 **Kvifor Node.js og ikkje bash?** Den første versjonen var eit bash-skript (`.sh`). Det fungerer ikkje på Windows utan ekstra verktøy, og det trong `jq` og `shasum` i tillegg. Vi vurderte tre løysingar:
 
-| Løysing                                                | Fordel                                                                                                         | Ulempe                                                        |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Bash + PowerShell, som `bin/create-scratch-org`        | Kjent mønster i repoet                                                                                         | To skript som må haldast like. Lett at dei glir frå kvarandre |
-| Berre bash, Windows-brukarar bruker WSL eller Git Bash | Ingen ny kode                                                                                                  | Krev ekstra installasjon og `sf`-innlogging inne i WSL        |
-| **Eitt Node.js-skript (valt)**                         | Same kode på alle plattformer. Node trengst allereie for `npm`, Prettier og Jest, og `sf` køyrer sjølv på Node | Litt lengre kode enn bash                                     |
+| Løysing                                                | Fordel                                                                                                         | Ulempe                                                       |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Separate Bash- og PowerShell-motorar                   | Kjende språk i repoet                                                                                          | To implementasjonar må haldast like og kan gli frå kvarandre |
+| Berre bash, Windows-brukarar bruker WSL eller Git Bash | Ingen ny kode                                                                                                  | Krev ekstra installasjon og `sf`-innlogging inne i WSL       |
+| **Eitt Node.js-skript (valt)**                         | Same kode på alle plattformer. Node trengst allereie for `npm`, Prettier og Jest, og `sf` køyrer sjølv på Node | Litt lengre kode enn bash                                    |
 
 Skriptet har ingen avhengnader utover Node og `sf`. Hashing, JSON-lesing og mellombelse mapper bruker Node sine innebygde modular.
+`bin/create-scratch-org` bruker no òg éin felles TypeScript-motor med små
+plattformstartarar; sjå [startarguiden](../../../bin/README.md).
 
 På Windows er `sf` installert som `sf.cmd`. Node kan berre starte slike filer gjennom `cmd.exe`, så skriptet set kvart argument i hermeteikn. Då blir SOQL og filnamn med mellomrom, som layout-fila, ikkje delte opp.
 

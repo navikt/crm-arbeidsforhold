@@ -16,7 +16,8 @@ Praktiske steg før og etter utrulling til SIT2 og PROD står i
 [utrullingsrunbooken](../operations/utrulling-aaregisteret-nettstad.md).
 
 Innhaldet byggjer på ein tidlegare manuell oppskrift på greina `decorator`. Det som gjaldt manuelt byte i Experience
-Builder og mellombels endring i `.forceignore`, er erstatta av auto-deployen under.
+Builder og mellombels endring i `.forceignore`, er erstatta av deploy-oppsettet under. Ein ny org kan
+krevje separate deployar slik det er skildra nedanfor.
 
 ## Kvar ting ligg
 
@@ -91,9 +92,9 @@ Eksisterande scratch-orgar har dei gamle namna. Lag ein ny scratch-org, og set `
 i den lokale `sf-project.config.json`.
 
 I ein ny org kan ikkje ExperienceBundle opprettast i same deploy som Network. Då feilar deployen med «The value for
-urlPathPrefix in ExperienceBundle isn't valid». `bin/create-scratch-org.sh` og `bin/create-scratch-org.ps1` deployar
-derfor alle `experiences`-mapper i eit eige steg etter resten av kjelda. Ved manuell deploy til ein ny org deployar du
-resten av `force-app` først og `force-app/unpackagable-with-auto-deploy` etterpå.
+urlPathPrefix in ExperienceBundle isn't valid». `sf-project` deployerer derfor resten av `force-app` først og
+`experiences`-mappene etterpå. Feilar første deploy, blir ikkje Experience-bundlane deployerte. Ved manuell deploy
+må du halde same rekkjefølgje.
 
 ## Føresetnader i orgen
 
