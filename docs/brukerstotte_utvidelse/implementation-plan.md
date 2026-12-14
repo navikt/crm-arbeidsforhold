@@ -16,6 +16,15 @@ akseptanse og aktivering/rollback må fortsatt avklares. Ingen implementering
 starter før oppdragsgiver har godkjent samlet løsningsforslag for L1.
 Se [beslutningsloggen](decision-log.md) og [åpne gates](open-questions.md).
 
+### Grense mot eksisterende søknadsløsning
+
+Oppgaven skal ikke endre eksisterende søknadsløsning. Funksjonelle endringer
+avgrenses til brukerstøtte og Experience Cloud i `crm-arbeidsforhold`.
+Søknadsprosessen kan brukes som referanse, og eksisterende søknadsatferd skal
+bevares også ved endringer i felles komponenter. Registrer eventuelle funn
+separat; stopp og avklar med oppdragsgiver hvis en løsning krever endring i
+søknadsløsningen. Dette omfatter ikke godkjenning av implementering.
+
 ## Rekkefølge
 
 ```mermaid
@@ -107,8 +116,41 @@ godkjenningshandlinger, ikke implisitt del av planen.
    server-/filgrenser må fortsatt spesifiseres. L1 omfatter også
    «Søknad under behandling»; valider valgt søknad mot opprinnelig virksomhet
    og eksisterende tilgang, og bevar koblingen i innsendt tråd.
+   Representanter med nødvendig meldingsrettighet for samme virksomhet skal
+   kunne lese innsendte arbeidsgiverhenvendelser; eksakt rettighetsgrunnlag og
+   effektiv liste-/viewertilgang må avklares og verifiseres. Representanter med
+   nødvendig svarrett for samme virksomhet skal også kunne svare i en åpen
+   tråd etter ny serverkontroll. Eksakt svarrett og viewerstøtte må avklares og
+   verifiseres. Representanter med nødvendig tilgang skal kunne se og laste ned
+   henvendelsens vedlegg etter innsending; faktisk filtilgang må verifiseres.
+   Dette gir ikke automatisk tilgang til andre søknadsfiler. Representanter med
+   nødvendig svarrett skal kunne legge ved nye filer i sitt svar i en åpen tråd
+   etter serverkontroll. Filbinding og viewer-/tilgangsstøtte må verifiseres;
+   eksterne kan ikke slette, endre eller erstatte innsendte filer. En korrigert
+   fil kan sendes i et nytt svar mens originalen beholdes. Navs interne
+   håndtering og relevante arkiv- og personvernkrav er ikke avgjort.
+   For de avtalte meldingshandlingene skal hver av søknadsrettigheten,
+   brukerstøtterettigheten og
+   `nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver` for aktuell
+   virksomhet kunne gi tilgang. Den sistnevnte ressursens faktiske kontrakt
+   og tekniske støtte må verifiseres. Innsynsrettigheten alene gir ikke adgang
+   til å opprette eller sende nye støtteutkast; de to tidligere
+   utkastrettighetene beholdes. De nye reglene for innsendte henvendelser kan
+   også gjelde eldre henvendelser når riktig virksomhet, aktuell rettighet,
+   trådstatus og relevant filbinding kan verifiseres. Ingen automatisk
+   migrering eller sletting. Når en nødvendig kontroll ikke kan bekreftes,
+   stoppes den aktuelle handlingen i ny flyt med beskjed om å kontakte Nav.
+   Eksisterende tilgang i gammel flyt endres ikke gjennom dette vedtaket.
+   Eksterne kan ikke redigere sendte meldinger; korrigering kan sendes som
+   nytt svar i en åpen tråd. Eksterne kan heller ikke slette sendte meldinger
+   selv; ved feil kan brukeren korrigere eller kontakte Nav. Navs interne
+   håndtering og eventuelle lovpålagte slettekrav er ikke avgjort.
 5. **Toggles:** Eksisterende EntryPortal og RoleEmployer; både UI og ny
-   operativ grense sjekker aktivering. Ingen ny flaggmekanisme.
+   operativ grense sjekker aktivering. Ingen ny flaggmekanisme er besluttet.
+   Første aktivering skal være en pilot avgrenset til bestemte brukere, for
+   virksomheter de har nødvendig rettighet til. Pilotdeltakelse gir ikke
+   datarettighet. Utvelgelse og faktisk selektiv aktiveringsmekanisme må
+   avklares og verifiseres.
 6. **Deploy:** Felles deploykontrakt for berørt Apex, LWC og eventuelle
    rettigheter. Ingen ny Experience-side er nødvendig.
 7. **Test:** Utkast → redigering → fil → innsending, annen bruker/org,
@@ -129,12 +171,47 @@ godkjenningshandlinger, ikke implisitt del av planen.
    Test også søknadsrelatert gren: gyldig søknad i opprinnelig org, ugyldig
    eller annen-org søknads-ID, tråd fortsatt knyttet til søknad, alle filer
    tilgjengelige på riktig forelder og ingen fil på et foreldreløst utkast.
+   Test lesing av innsendt henvendelse for en annen representant med nødvendig
+   meldingsrettighet i samme virksomhet, og avslag ved annen virksomhet eller
+   manglende rettighet. Test faktisk liste og viewer, ikke bare orgfilteret.
+   Test svar fra en annen representant med nødvendig svarrett, og avslag ved
+   annen virksomhet, manglende eller tilbakekalt rettighet og lukket tråd.
+   Test visning og nedlasting av henvendelsens vedlegg for en annen autorisert
+   representant, og avslag ved annen virksomhet, manglende eller tilbakekalt
+   rettighet og filer utenfor henvendelsen.
+   Test nye vedlegg i svar fra en annen representant med nødvendig svarrett,
+   og avslag ved annen virksomhet, manglende eller tilbakekalt rettighet og
+   lukket tråd. Verifiser filbinding og faktisk viewer-/tilgangsstøtte.
+   Test avslag på ekstern sletting etter innsending, også ved direkte filkall,
+   og at oppretteren kan håndtere vedlegg i sitt eget uferdige utkast.
+   Test avslag på ekstern endring eller erstatning etter innsending, inkludert
+   direkte filkall, og at en autorisert representant kan sende en korrigert
+   fil i et nytt svar uten at originalen endres.
+   Test de avtalte meldingshandlingene med hver av de tre ressursene separat,
+   samt avslag ved feil virksomhet, tilbakekalling og teknisk kildefeil.
+   Test at innsynsrettigheten alene ikke gir adgang til å opprette eller sende
+   nytt støtteutkast.
+   Test de avtalte handlingene for verifiserbare eldre henvendelser. Test
+   avslag på den aktuelle handlingen og tydelig beskjed når en nødvendig
+   kontroll ikke kan bekreftes.
+   Test avslag på ekstern redigering av en sendt melding og korrigering som
+   nytt svar for en autorisert representant i åpen tråd.
+   Test avslag på ekstern sletting av en sendt melding, også ved direkte
+   serverkall.
+   Test selektiv pilotaktivering, avslag utenfor piloten og fortsatt trygg
+   eksisterende brukerflyt der den er godkjent.
+   Test en pilotbruker med flere virksomheter og ulike rettighetsutfall;
+   pilotdeltakelse alene skal ikke gi tilgang til en virksomhet.
 8. **Akseptanse:** Skjemaet bruker faktisk serverbinding; feil stopper
    innsending uten feil org-stempling; ingen filer kan kobles utenfor scope.
 9. **Risiko:** Callout/DML-rekkefølge og gamle ubundne utkast.
    Avgrens migrerings-/kompatibilitetsatferd; ikke masseendre gamle data.
-10. **Rollback:** Slå av RoleEmployer/ny portalvei. Bevar bundne utkast og
-    sikkerhetskontroller; tilbakeføring skal ikke oppheve record-/filvern.
+10. **Rollback:** Slå av RoleEmployer/ny portalvei etter godkjent plan.
+    Bevar bundne utkast og sikkerhetskontroller; tilbakeføring skal ikke
+    oppheve record-/filvern. Hvis en handling ikke kan tilbakerulles med
+    dokumentert sikkerhet, stoppes bare denne midlertidig med tydelig beskjed.
+    Øvrige trygge handlinger stenges ikke uten grunn. Stoppmekanisme, ansvar,
+    videre oppfølging og faktisk tilbakerulling må fortsatt verifiseres.
 
 ## L2 – Partnerens godkjente rettighet og gjenbrukte org-flyt
 

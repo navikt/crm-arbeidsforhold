@@ -31,6 +31,32 @@ Rolle velger opplevelse og kontekst, ikke tilgang. Capabilities er overordnede
 tjenester; en `AGREEMENTS`-capability gir ikke automatisk godkjent sletting,
 oppretting eller kontaktendring.
 
+### Påfølgende delbeslutning samme dag – meldingshandlinger
+
+For arbeidsgiver i L1 har oppdragsgiver besluttet at hver av
+`nav_arbeidsforhold_aa-registeret-sok-tilgang`,
+`nav_arbeidsforhold_aa-registeret-brukerstotte` og
+`nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver` for aktuell virksomhet
+skal kunne gi tilgang til de avtalte handlingene: lese henvendelse og vedlegg,
+svare i åpen tråd og legge ved nye filer i svar. Serverkontroll av rettighet,
+virksomhet, trådstatus og filscope gjelder. Dette endrer ikke
+rettighetsgrunnlaget for støtteutkast eller utvider søknadstilgang.
+
+De to første finnes i lokal `MESSAGES`-metadata. Oppdragsgiver har lukket
+L1s rettighetsbeslutning uten separat verifisering av innsynsressursens
+Altinn-kontrakt. Faktisk kontrakt er ikke verifisert, og teknisk støtte
+gjenstår. Partnerressursen er oppgitt for partneres brukerstøtte;
+partneroperasjoner avklares i L2.
+
+Oppdragsgiver bekreftet at innsynsrettigheten alene ikke gir adgang til å
+opprette eller sende nye støtteutkast. De to tidligere rettighetsgrunnlagene
+for utkast beholdes.
+
+**Senere kildegrunnlag:** Et utdrag oppgitt av oppdragsgiver knytter
+innsynsressursen til arbeidsgiverhenvendelser. Det spesifiserer ikke
+operasjonene eller den tekniske rettighetskontrakten. Se
+[beslutningsloggen](decision-log.md) for kilde og begrensninger.
+
 ## Observert metadata, ikke ny godkjenning
 
 | Rolle / rettighet              | Kontekst                   | Capabilities                                                          |

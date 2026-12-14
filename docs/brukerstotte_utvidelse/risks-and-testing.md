@@ -55,6 +55,35 @@ Ingen kollegaovertakelse inngår; det reduserer kompleksitet, men innebærer at
 utkast ikke kan overtas ved fravær. Tilgang til innsendte henvendelser og
 intern behandling er ikke avgjort gjennom dette vedtaket.
 
+### Senere vedtak samme dag – lesing etter innsending
+
+Representanter med nødvendig meldingsrettighet for samme virksomhet skal kunne
+lese innsendte arbeidsgiverhenvendelser. Test en annen representant med
+nødvendig rettighet, annen virksomhet og manglende eller tilbakekalt rettighet,
+inkludert direkte tilgang til liste og viewer. Dagens organisasjonsfilter
+beviser ikke faktisk tilgang. Oppdragsgiver har senere besluttet at
+representanter med nødvendig svarrett også skal kunne svare i en åpen tråd.
+Test svar fra en annen representant med rettighet og avslag ved annen
+virksomhet, manglende eller tilbakekalt rettighet og lukket tråd. Eksakt
+rettighetsgrunnlag og viewerstøtte må avklares og verifiseres. Filtilgang er
+senere avklart for visning og nedlasting av henvendelsens vedlegg for
+representanter med nødvendig tilgang i samme virksomhet. Test også avslag ved
+annen virksomhet, manglende eller tilbakekalt rettighet og filer utenfor
+henvendelsen. Faktisk viewer-/filtilgang må verifiseres; opplasting og sletting
+etter innsending var ikke avgjort da lesetilgangen ble besluttet. Senere ble
+det besluttet at representanter med nødvendig svarrett kan legge ved nye filer
+i sitt svar i en åpen tråd. Test autorisert opplasting og avslag ved annen
+virksomhet, manglende eller tilbakekalt rettighet og lukket tråd. Filbinding
+og faktisk viewer-/tilgangsstøtte må verifiseres. Sletting og endring av
+allerede innsendte filer var fortsatt åpne da dette ble besluttet. Deretter
+ble ekstern selvbetjent sletting av innsendte filer avvist. Test avslag også
+ved direkte filkall, og at oppretteren fortsatt kan håndtere filer i sitt
+uferdige utkast. Oppdragsgiver besluttet senere at eksterne heller ikke kan
+endre eller erstatte innsendte filer; test også direkte filkall og innsending
+av korrigert fil som nytt svar uten endring av originalen. Navs interne
+håndtering og relevante arkiv- og personvernkrav er fortsatt åpne. Utkastene
+forblir private for oppretteren. Dette er testkrav, ikke testbevis.
+
 ### Påfølgende vedtak samme dag – innsending ved kontekstbytte
 
 En allerede startet innsending kan fullføres for opprinnelig virksomhet etter
@@ -78,6 +107,49 @@ serveren først validerer filenes binding til utkast/oppretter, at tråden
 beholder søknadskoblingen og at viewer/tilgang faktisk viser Thread-filer.
 Thread er ikke implementeringsklart før denne pakkegrensen er verifisert.
 Dette er krav, ikke testbevis.
+
+Oppdragsgiver har besluttet tre alternative arbeidsgiverressurser for de avtalte
+meldingshandlingene: `nav_arbeidsforhold_aa-registeret-sok-tilgang`,
+`nav_arbeidsforhold_aa-registeret-brukerstotte` og
+`nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver`. Test hver ressurs
+separat, i riktig virksomhet, samt ingen eller tilbakekalt rettighet og
+teknisk kildefeil. Innsynsressursens faktiske kontrakt og tekniske støtte er
+ikke verifisert. Test også at innsynsrettigheten alene ikke gir adgang til å
+opprette eller sende nye støtteutkast, uten å blokkere de avtalte
+meldingshandlingene. Dette er testkrav, ikke testbevis.
+
+Oppdragsgiver har besluttet at de nye reglene også kan gjelde eldre innsendte
+arbeidsgiverhenvendelser når riktig virksomhet, aktuell rettighet, trådstatus
+og relevant filbinding kan verifiseres. Test verifiserbare eldre henvendelser
+gjennom faktisk viewer og filgrense. Kartlegging og beslutning om eksisterende
+tilgang ved manglende verifisering gjensto ved denne beslutningen. Deretter
+ble det besluttet å stoppe den aktuelle handlingen i ny flyt med tydelig
+beskjed om å kontakte Nav. Test dette for hver nødvendig kontroll. Gammel
+tilgang endres ikke gjennom vedtaket; ingen automatisk migrering eller sletting
+er besluttet. Historisk datagrunnlag og viewer må kartlegges. Dette er
+testkrav, ikke testbevis.
+
+Oppdragsgiver har besluttet at eksterne representanter ikke kan redigere
+sendte meldinger. Test avslag ved redigeringsforsøk og at en autorisert
+representant kan sende korrigering som nytt svar i åpen tråd. Sletting,
+intern håndtering og faktisk viewerstøtte var åpne ved denne beslutningen.
+Senere ble det besluttet at eksterne ikke kan slette sendte meldinger selv;
+test avslag også ved direkte serverkall. Intern håndtering, eventuelle
+lovpålagte slettekrav og faktisk viewerstøtte er fortsatt åpne. Dette er
+testkrav, ikke testbevis.
+
+Ved tilbakerulling uten dokumentert sikkerhet skal bare den berørte
+L1-handlingen stoppes midlertidig med tydelig beskjed. Test at øvrige trygge
+handlinger fortsatt virker, og at ingen svakere gammel vei omgår stoppet.
+Stoppmekanisme, ansvar, videre oppfølging og faktisk tilbakerulling må
+verifiseres. Dette er testkrav, ikke testbevis.
+
+Første aktivering av L1 skal være en pilot avgrenset til bestemte brukere.
+Test selektiv aktivering og avslag utenfor piloten uten utilsiktet aktivering
+av andre roller. Test en pilotbruker med flere virksomheter og ulike
+rettighetsutfall; pilotdeltakelse alene gir ikke datarettighet. Faktisk
+mekanisme, utvelgelse og ansvar må avklares og verifiseres. Dette er testkrav,
+ikke testbevis eller aktiveringsgodkjenning.
 
 Portal- og rolleside-Jest dekker allerede blant annet navigasjon, valg og
 feiltilstander. Kontaktmodell-/Experience-script-tester kontrollerer lokale

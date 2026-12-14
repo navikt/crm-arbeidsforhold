@@ -10,6 +10,8 @@ Bruk [beslutningsregisteret](open-questions.md) og
 - [x] Kontaktmodellen er godkjent som utgangspunkt; ACR er ikke rettighetskilde.
 - [x] Privatperson krever ikke organisasjonskontekst.
 - [x] Analysefasen skal ikke implementere funksjonell kode/metadata.
+- [x] Oppgaven skal ikke endre eksisterende søknadsløsning; funksjonelle
+      endringer avgrenses til brukerstøtte og Experience Cloud i dette repoet.
 - [x] Originaldokumentene er sikret i arkiv før tekstendring.
 
 Dette bekrefter retning, ikke at systemet er ferdig eller org-verifisert.
@@ -28,6 +30,15 @@ ADR-0002/0003 og en alternativ e-post-/ACR-modell er ikke generelle startgates.
       minimumstilgang er konkrete.
 - [ ] Relevante direkte innganger, flagg, akseptanse og rollback for L1 er
       beskrevet, og samlet løsningsforslag er uttrykkelig godkjent.
+- [x] Ved utrygg tilbakerulling stoppes bare berørt handling midlertidig med
+      tydelig beskjed; øvrige trygge handlinger stenges ikke uten grunn.
+- [ ] Stoppmekanisme, ansvar, videre oppfølging og faktisk tilbakerulling er
+      beskrevet og verifisert.
+- [x] Første aktivering av L1 skal være en avgrenset pilot før bredere aktivering.
+- [x] Piloten avgrenses til bestemte brukere; hver virksomhet krever fortsatt
+      aktuell serverkontroll og nødvendig rettighet.
+- [ ] Pilotutvelgelse, faktisk selektiv aktiveringsmekanisme, ansvar og
+      godkjenning av pilotstart er avklart og verifisert.
 
 - [x] Forventet scratch-identitet er satt i godkjent task og verifisert mot org.
 - [ ] Relevante repo-/org-forskjeller er dokumentert: roller, capabilities,
@@ -47,6 +58,38 @@ ADR-0002/0003 og en alternativ e-post-/ACR-modell er ikke generelle startgates.
       serverkontroll som generell støtte.
 - [x] Søknadsgrenens vedlegg skal knyttes til Thread etter servervalidering mot
       oppretterens bundne utkast.
+- [x] Representanter med nødvendig meldingsrettighet for samme virksomhet skal
+      kunne lese innsendte arbeidsgiverhenvendelser.
+- [x] Representanter med nødvendig svarrett for samme virksomhet skal kunne
+      svare i en åpen tråd etter ny serverkontroll.
+- [x] Representanter med nødvendig tilgang for samme virksomhet skal kunne se
+      og laste ned henvendelsens vedlegg etter innsending og serverkontroll.
+- [x] Representanter med nødvendig svarrett for samme virksomhet skal kunne
+      legge ved nye filer i sitt svar i en åpen tråd etter serverkontroll.
+- [x] Eksterne representanter kan ikke slette allerede innsendte filer.
+- [x] Eksterne representanter kan ikke endre eller erstatte innsendte filer;
+      korrigert fil kan sendes i et nytt svar mens originalen beholdes.
+- [ ] Navs interne håndtering og relevante arkiv- og personvernkrav er avklart.
+- [ ] Filbinding og faktisk viewer-/tilgangsstøtte for nye vedlegg i svar er
+      avklart og verifisert.
+- [x] De tre arbeidsgiverressursene er besluttet som alternative
+      rettighetsgrunnlag for de avtalte meldingshandlingene i L1.
+- [x] Innsynsrettigheten alene gir ikke adgang til å opprette eller sende nye
+      støtteutkast; de to tidligere rettighetsgrunnlagene beholdes.
+- [x] Nye regler kan også gjelde eldre innsendte arbeidsgiverhenvendelser når
+      virksomhet, rettighet, trådstatus og relevant filbinding kan verifiseres.
+- [x] Ved manglende verifisering stoppes den aktuelle handlingen i ny flyt
+      med tydelig beskjed om å kontakte Nav. Gammel tilgang endres ikke her.
+- [x] Eksterne kan ikke redigere sendte meldinger; korrigering kan sendes som
+      nytt svar i åpen tråd.
+- [x] Eksterne kan ikke slette sendte meldinger selv; ved feil kan brukeren
+      korrigere eller kontakte Nav.
+- [ ] Navs interne håndtering, eventuelle lovpålagte slettekrav og faktisk
+      viewerstøtte for meldingshistorikken er avklart og verifisert.
+- [ ] Historiske data og viewer er kartlagt, og besluttet håndtering ved
+      manglende verifisering er testbar og verifisert.
+- [ ] Innsynsressursens faktiske kontrakt og tekniske støtte er verifisert;
+      faktisk tilgang i liste og viewer samt svar- og filtilgang er verifisert.
 - [ ] Søknads-ID kontrolleres mot opprinnelig virksomhet og brukerens tilgang;
       pakkeeier-/integrasjonstest bekrefter viewer- og tilgangsstøtte for
       Thread-filer, uten foreldreløst utkast.
@@ -61,6 +104,8 @@ Partnergates blokkerer ikke en ellers klar arbeidsgiverskive.
 
 ## Før hver implementeringsskive
 
+- [ ] Søknadsløsningen endres ikke, og eventuell påvirkning fra felles
+      komponenter er vurdert og dekket av relevant regresjonsverifisering.
 - [ ] Formål, observerbar atferd, scope og eksisterende kontrakt er godkjent.
 - [ ] Berørte produksjonsfiler, metadata og testsøm er identifisert.
 - [ ] Pakkeeier godkjenner eventuelle endringer i avhengigheter.

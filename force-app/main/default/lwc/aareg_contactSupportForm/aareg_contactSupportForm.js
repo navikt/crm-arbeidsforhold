@@ -19,6 +19,10 @@ import Id from '@salesforce/user/Id';
  */
 import getUsersApplications from '@salesforce/apex/AAREG_MyApplicationsController.getUsersApplications';
 import createThreadForApplication from '@salesforce/apex/AAREG_contactSupportController.createThreadForApplication';
+import initBoundDraftRecord from '@salesforce/apex/AAREG_contactSupportController.initBoundDraftRecord';
+import isL1SupportSubmissionEnabled from '@salesforce/apex/AAREG_contactSupportController.isL1SupportSubmissionEnabled';
+import submitL1SupportInquiry from '@salesforce/apex/AAREG_contactSupportController.submitL1SupportInquiry';
+import { readContext } from 'c/aaregPortalContext';
 
 // New Apex endpoints for lightning-file-upload flow
 import initDraftRecord from '@salesforce/apex/AAREG_contactSupportController.initDraftRecord';
@@ -41,12 +45,24 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
     // UI state management
     isSubmitted;
     isReadingFiles = false;
+    isRemovingFile = false;
+    pendingExcessFileCleanups = 0;
     isInitializingDraft = false;
     isRelinking = false;
     isUploadEnabled = false; // Enable upload only after user fills any form field
+    draftCreationFailed = false;
+    isL1PilotEnabled = false;
+    isSubmissionModeLoaded = false;
+    submissionModeCheckFailed = false;
+    l1ContextUnavailable = false;
+    submissionError;
+    portalContext = {};
+    submissionModePromise;
 
     // Store existing applications to determine if user has open applications and to link inquiries to them
     existingApplications = [];
+    isApplicationsLoaded = false;
+    applicationsLoadFailed = false;
     isLoading = false;
 
     // Current Logged-in User ID for associating inquiries and threads with the correct user/contact
@@ -84,6 +100,7 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
             TypeOfInquiry__c: null,
             InquiryDescription__c: null
         };
+        this.submissionModePromise = this.initializeSubmissionMode();
 
         // Do NOT initialize draft Inquiry__c here to prevent premature saving
         // Initialize only when needed (when user starts uploading files or submits)
@@ -106,6 +123,21 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
         }
     }
 
+    async initializeSubmissionMode() {
+        try {
+            this.portalContext = readContext();
+            this.isL1PilotEnabled = await isL1SupportSubmissionEnabled();
+            this.l1ContextUnavailable =
+                this.isL1PilotEnabled &&
+                (this.portalContext.roleKey !== 'Employer' || !this.portalContext.organizationNumber);
+        } catch (error) {
+            this.submissionModeCheckFailed = true;
+            console.error('Error checking support submission availability:', error);
+        } finally {
+            this.isSubmissionModeLoaded = true;
+        }
+    }
+
     // Fetch the user's applications to determine if they have any open applications that can be linked to the inquiry.
     // This allows users to easily associate their support requests with relevant applications, providing context for support agents
     // and streamlining the support process. The data is filtered to exclude draft applications, ensuring that only active or
@@ -113,14 +145,15 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
     @wire(getUsersApplications, { userId: '$currentUser' })
     applications(result) {
         if (result.data) {
-            if (result.data.length > 0) {
-                this.existingApplications = result.data
-                    .map((arr) => ({ ...arr }))
-                    .filter((item) => {
-                        return item.Status__c !== 'Utkast';
-                    });
-            }
+            this.existingApplications = result.data
+                .map((arr) => ({ ...arr }))
+                .filter((item) => item.Status__c !== 'Utkast');
+            this.isApplicationsLoaded = true;
+            this.applicationsLoadFailed = false;
         } else if (result.error) {
+            this.existingApplications = [];
+            this.isApplicationsLoaded = true;
+            this.applicationsLoadFailed = true;
             console.error(result.error);
         }
     }
@@ -145,11 +178,16 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
     // manage multiple fields without needing separate handlers for each one.
     async handleInputChange(event) {
         this.inquiry[event.target.dataset.id] = event.target.value;
+        await this.submissionModePromise;
+        if (this.submissionModeCheckFailed || this.l1ContextUnavailable) {
+            return;
+        }
 
         // Enable upload and create draft on first form field change
         if (!this.isUploadEnabled) {
-            this.isUploadEnabled = true;
-            await this.ensureDraftRecordExists();
+            if (!this.isInitializingDraft && !this.draftCreationFailed) {
+                await this.ensureDraftRecordExists();
+            }
         } else if (this.draftRecordId) {
             // Update draft with subsequent changes
             await this.updateDraftWithFormData();
@@ -177,12 +215,23 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
         if (this.validateEmailInput()) {
             return;
         }
-        if (this.draftRecordId) return;
+        if (this.draftRecordId || this.isInitializingDraft) return;
         try {
             this.isInitializingDraft = true;
-            // Server initializes minimal Inquiry__c (e.g., Status = Draft)
-            this.draftRecordId = await initDraftRecord({ userId: this.currentUser });
+            const draftId = this.isL1PilotEnabled
+                ? await initBoundDraftRecord({
+                      roleKey: this.portalContext.roleKey,
+                      organizationNumber: this.portalContext.organizationNumber
+                  })
+                : await initDraftRecord({ userId: this.currentUser });
+            if (!draftId) {
+                throw new Error('Draft creation returned no record identifier.');
+            }
+            this.draftRecordId = draftId;
+            this.isUploadEnabled = true;
+            this.draftCreationFailed = false;
         } catch (e) {
+            this.draftCreationFailed = true;
             console.error('Error initializing draft Inquiry__c:', e);
             // Surface error to user if needed
             // console.error(e);
@@ -223,6 +272,10 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
         await this.updateDraftWithFormData();
     }
 
+    async handleRetryDraft() {
+        await this.ensureDraftRecordExists();
+    }
+
     // Handle completion of lightning-file-upload; capture file metadata
     // if multiple files uploaded at once, slice to max allowed and show error if over limit. This method ensures that users can only upload a maximum of 10 files,
     // preventing excessive attachments that could impact system performance or exceed storage limits.
@@ -235,7 +288,7 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
         const currentCount = Array.isArray(this.uploadedFiles) ? this.uploadedFiles.length : 0;
         const newCount = Array.isArray(files) ? files.length : 0;
         const totalFiles = currentCount + newCount;
-        const remainingSlots = 10 - currentCount;
+        const remainingSlots = Math.max(0, 10 - currentCount);
 
         const filesToAdd = files.slice(0, remainingSlots);
         const mapped = filesToAdd.map((f) => ({ documentId: f.documentId, name: f.name }));
@@ -247,10 +300,17 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
         if (totalFiles > 10) {
             const excessFiles = files.slice(remainingSlots);
             const excessDocumentIds = excessFiles.map((f) => f.documentId);
+            this.pendingExcessFileCleanups++;
             try {
                 await deleteFiles({ documentIds: excessDocumentIds });
             } catch (e) {
                 console.error('Error removing excess file links:', e);
+                this.uploadedFiles = [
+                    ...this.uploadedFiles,
+                    ...excessFiles.map((f) => ({ documentId: f.documentId, name: f.name }))
+                ];
+            } finally {
+                this.pendingExcessFileCleanups--;
             }
         }
         if (totalFiles > 10) {
@@ -261,24 +321,68 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
 
     // Disable file upload until user fills any form field (ensures draft record exists before upload)
     get isUploadDisabledUntilFormFilled() {
-        return !this.isUploadEnabled || (this.uploadedFiles?.length || 0) >= 10;
+        return (
+            !this.isUploadEnabled ||
+            this.isLoading ||
+            this.pendingExcessFileCleanups > 0 ||
+            (this.uploadedFiles?.length || 0) >= 10
+        );
+    }
+
+    get isLegacyFileFlowEnabled() {
+        return this.isSubmissionModeLoaded && !this.submissionModeCheckFailed && !this.isL1PilotEnabled;
+    }
+
+    get isSubmitDisabled() {
+        return (
+            !this.isSubmissionModeLoaded ||
+            this.submissionModeCheckFailed ||
+            this.l1ContextUnavailable ||
+            this.isReadingFiles ||
+            this.isRemovingFile ||
+            this.pendingExcessFileCleanups > 0 ||
+            this.uploadedFiles.length > 10 ||
+            this.isInitializingDraft ||
+            this.isLoading ||
+            (this.draftCreationFailed && (this.isL1PilotEnabled || !this.regardingApplicationInProcess))
+        );
+    }
+
+    get isFileRemovalDisabled() {
+        return this.isLoading || this.isRemovingFile || this.pendingExcessFileCleanups > 0;
     }
 
     // Allow removing a file uploaded to the draft Inquiry__c by unlinking
     async handleRemoveUploadedFile(event) {
         const documentId = event.currentTarget?.dataset?.docid;
-        if (!documentId || !this.draftRecordId) return;
+        if (!documentId || !this.draftRecordId || this.isFileRemovalDisabled) return;
 
+        this.isRemovingFile = true;
         try {
             await deleteFiles({ documentIds: [documentId] });
             this.uploadedFiles = this.uploadedFiles.filter((f) => f.documentId !== documentId);
         } catch (e) {
-            // console.error(e);
+            console.error('Error removing uploaded file:', e);
+        } finally {
+            this.isRemovingFile = false;
         }
     }
 
     // Handle form submission, including validation and final relink/enrich of uploaded files
-    handleSubmit(event) {
+    async handleSubmit(event) {
+        if (
+            !this.isSubmissionModeLoaded ||
+            this.submissionModeCheckFailed ||
+            this.l1ContextUnavailable ||
+            this.isLoading ||
+            this.isRemovingFile ||
+            this.pendingExcessFileCleanups > 0 ||
+            this.uploadedFiles.length > 10 ||
+            this.isInitializingDraft ||
+            (this.draftCreationFailed && (this.isL1PilotEnabled || !this.regardingApplicationInProcess))
+        ) {
+            return;
+        }
         if (this.isReadingFiles) {
             console.warn('⏳ Files are still loading, please wait');
             this.isLoading = false;
@@ -286,6 +390,7 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
         }
         event.preventDefault();
         this.isLoading = true;
+        this.submissionError = null;
 
         // Reset any previous error states before validating the form to ensure that users receive accurate feedback based on their current input.
         this.resetErrors();
@@ -315,6 +420,29 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
         // Scroll to top of the page to ensure that users see any validation errors or success messages that are displayed after form submission,
         // improving the user experience by providing immediate feedback in a visible area of the page.
         window.scrollTo(0, 0);
+
+        if (this.isL1PilotEnabled) {
+            const metadata = {
+                TypeOfInquiry__c: this.inquiry.TypeOfInquiry__c,
+                Subject__c: this.inquiry.Subject__c,
+                Email__c: this.inquiry.Email__c,
+                InquiryDescription__c: this.inquiry.InquiryDescription__c
+            };
+            try {
+                await submitL1SupportInquiry({
+                    draftId: this.draftRecordId,
+                    relatedApplicationId: this.regardingApplicationInProcess ? this.selectedApplicationId : null,
+                    metadataJson: JSON.stringify(metadata)
+                });
+                this.isSubmitted = true;
+            } catch (error) {
+                console.error('Error submitting support inquiry:', error);
+                this.submissionError = 'Vi kunne ikke sende henvendelsen. Prøv igjen.';
+            } finally {
+                this.isLoading = false;
+            }
+            return;
+        }
 
         // For lightning-file-upload flow we no longer read base64 in browser.
         // Keep legacy guard only if pendingFiles are used via the commented uploader.
@@ -346,6 +474,7 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
                 })
                 .catch((error) => {
                     console.error(error);
+                    this.submissionError = 'Vi kunne ikke sende henvendelsen. Prøv igjen.';
                 })
                 .finally(() => {
                     this.isLoading = false;
@@ -386,6 +515,7 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
                     this.isSubmitted = true;
                 } catch (error) {
                     console.error(error);
+                    this.submissionError = 'Vi kunne ikke sende henvendelsen. Prøv igjen.';
                 } finally {
                     this.isRelinking = false;
                     this.isLoading = false;
@@ -434,6 +564,17 @@ export default class Aareg_contactSupportForm extends NavigationMixin(LightningE
 
     get hasOpenApplications() {
         return this.existingApplications.length > 0;
+    }
+
+    get applicationOptions() {
+        return this.existingApplications.map((application) => ({
+            ...application,
+            selected: application.Id === this.selectedApplicationId
+        }));
+    }
+
+    get hasNoAvailableApplications() {
+        return this.isApplicationsLoaded && !this.applicationsLoadFailed && !this.hasOpenApplications;
     }
 
     get inquirySubmitted() {

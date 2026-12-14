@@ -44,6 +44,73 @@ Intern admin-deling er ikke ekstern personautorisasjon.
 Ingen automatisk kryssrolle-synlighet eller deling med alle representanter
 skal legges til uten vedtak.
 
+### Beslutning for innsendte arbeidsgiverhenvendelser
+
+Oppdragsgiver besluttet 8. desember 2026 at representanter med nødvendig
+meldingsrettighet for samme virksomhet skal kunne lese innsendte
+arbeidsgiverhenvendelser. Serverkontroll og nødvendige delingsregler gjelder.
+Oppdragsgiver besluttet senere samme dag at representanter med nødvendig
+svarrett for samme virksomhet også skal kunne svare i en åpen tråd etter ny
+serverkontroll. Dette omfatter ikke uferdige utkast og avgjør ikke filtilgang.
+Eksakt rettighetsgrunnlag og effektiv lese-/svartilgang i liste og viewer må
+fortsatt avklares og verifiseres; dagens organisasjonsfilter er ikke
+tilstrekkelig bevis. Partner- og personflytene er fortsatt uavklart.
+
+Oppdragsgiver besluttet også at representanter med nødvendig tilgang for samme
+virksomhet skal kunne se og laste ned vedlegg som hører til en innsendt
+arbeidsgiverhenvendelse, etter serverkontroll. Dette gir ikke automatisk tilgang
+til andre søknadsfiler eller uferdige utkast. Opplasting og sletting etter
+innsending er fortsatt åpne; rettigheter og faktisk viewer-/filtilgang må
+avklares og verifiseres.
+
+Oppdragsgiver besluttet senere samme dag at representanter med nødvendig
+svarrett for samme virksomhet kan legge ved nye filer i sitt svar i en åpen
+tråd etter serverkontroll. Sletting eller endring av allerede innsendte filer
+er ikke avgjort. Nødvendig rettighetsgrunnlag, filbinding og faktisk viewer-
+og tilgangsstøtte må avklares og verifiseres.
+
+Oppdragsgiver besluttet også at eksterne representanter ikke kan slette
+vedlegg som allerede er sendt inn. Feil håndteres gjennom Navs gjeldende
+rutiner. Oppretteren kan fortsatt håndtere vedlegg i sitt eget uferdige
+utkast. Endring av innsendte filer og interne sletteprosesser er ikke avgjort.
+
+Oppdragsgiver besluttet senere at eksterne representanter heller ikke kan
+endre eller erstatte innsendte filer. En korrigert fil kan sendes i et nytt
+svar, mens originalen beholdes. Dette avgjør ikke Navs interne håndtering
+eller hvilke arkiv- og personvernkrav som gjelder.
+
+For arbeidsgiverens avtalte meldingshandlinger i L1 har oppdragsgiver besluttet
+at hver av `nav_arbeidsforhold_aa-registeret-sok-tilgang`,
+`nav_arbeidsforhold_aa-registeret-brukerstotte` og
+`nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver` for aktuell virksomhet
+kan gi grunnlag for handlingen, med serverkontroll. De to første finnes i lokal
+`MESSAGES`-metadata. Oppdragsgiver har lukket L1s rettighetsbeslutning uten
+separat kontraktverifisering; faktisk Altinn-kontrakt er ikke verifisert, og
+teknisk støtte gjenstår. Beslutningen endrer ikke rettighetsgrunnlaget for
+støtteutkast.
+
+Oppdragsgiver besluttet at de nye reglene for lesing, svar og vedlegg også
+kan gjelde eldre innsendte arbeidsgiverhenvendelser når serveren kan
+verifisere riktig virksomhet, aktuell rettighet, trådstatus og relevant
+filbinding. Ingen automatisk migrering eller sletting er besluttet.
+Kartlegging av historiske data og viewer gjenstår, og eksisterende tilgang ved
+manglende verifisering er ikke avgjort.
+
+Oppdragsgiver besluttet deretter at en handling stoppes i den nye flyten når
+en nødvendig kontroll ikke kan bekreftes, med tydelig beskjed om å kontakte
+Nav. Ingen data slettes eller migreres. Eksisterende tilgang i gammel flyt
+endres ikke gjennom dette vedtaket; endringer der vurderes separat.
+
+Oppdragsgiver besluttet at eksterne representanter ikke kan redigere sendte
+meldinger. Korrigering kan sendes som nytt svar i åpen tråd når
+serverkontrollene består. Sletting av meldinger, Navs interne håndtering og
+faktisk viewerstøtte er fortsatt åpne.
+
+Oppdragsgiver besluttet senere at eksterne representanter heller ikke kan
+slette sendte meldinger selv. Ved feil kan brukeren sende en korrigering
+eller kontakte Nav. Navs interne håndtering, eventuelle lovpålagte slettekrav
+og faktisk viewerstøtte er fortsatt åpne.
+
 ## Kontekst og bytte
 
 - [ ] Autoritativ rolle/kontekst lagres av serveren, ikke klientstemplede felt.

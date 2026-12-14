@@ -26,7 +26,8 @@ støtteutkast, vedlegg og innsending, som første utviklingsleveranse.
 Dette lukker spørsmålet om første leveranses avgrensning, ikke dens
 implementeringsgates. Se [beslutningsloggen](decision-log.md).
 
-G2s L1-rettighetsgrunnlag og G6-brukeratferd er besluttet. Policy for eldre
+G2s L1-rettighetsgrunnlag er lukket som beslutning, og G6-brukeratferd er
+besluttet. G2s implementering og tekniske tester er fortsatt åpne. Policy for eldre
 ubundne utkast er også besluttet, men hvilke poster som faktisk kvalifiserer
 må verifiseres. L1 omfatter nå også søknadsrelaterte støttehenvendelser.
 Gjenstående L1-arbeid er server-/filkontrakten for begge skjema-grenene,
@@ -79,11 +80,15 @@ G6 er dermed avklart for brukeratferden for nye L1-utkast og innsendinger.
 Oppdragsgiver besluttet også at eldre ubundne utkast bare kan brukes videre
 når serveren pålitelig kan verifisere oppretter, opprinnelig virksomhet,
 status og filscope; ellers må et nytt utkast startes. Ingen automatisk
-massebinding eller migrering. Den konkrete server-/filmekanismen, kartlegging
-av hvilke historiske utkast som kvalifiserer og håndtering av dem som ikke gjør
-det, gjenstår. Se
+massebinding eller migrering. Den konkrete server-/filmekanismen og kartlegging
+av hvilke historiske utkast som kvalifiserer, gjenstår. Se
 [beslutningsloggen](decision-log.md) og
 [meldingseierskapsskjemaet](Meldings-eierskap%20og%20filtermodell%20er%20avklart.md).
+
+**Praktisk overgang 9. desember:** Når nødvendig bevis mangler, skal brukeren
+starte nytt utkast i L1, uten automatisk vedleggskopiering eller ekstra sletting.
+Eksisterende daglig opprydding beholdes. Verifiserbarhet, brukerbeskjed og
+implementering er fortsatt åpne.
 
 ### L1 – Søknadsrelatert støtte, beslutning 8. desember 2026
 
@@ -100,6 +105,147 @@ pakkegrensen og tilgangsmodellen støtter Thread-filer, og at valgt søknad
 tilhører opprinnelig virksomhet og er tilgjengelig for brukeren. Se
 [beslutningsloggen](decision-log.md) og oversikten over
 [L1-tekniske avvik og verifiseringsgater](l1-tekniske-avvik-og-gates.md).
+
+### G3 – Lesing av innsendte arbeidsgiverhenvendelser, 8. desember 2026
+
+Oppdragsgiver har besluttet at representanter med nødvendig meldingsrettighet
+for samme virksomhet skal kunne lese innsendte arbeidsgiverhenvendelser.
+Serverkontroll og nødvendige delingsregler gjelder fortsatt. Dette endrer ikke
+eierskapet til uferdige utkast og avgjør ikke svarrett eller filtilgang.
+Eksakt rettighetsgrunnlag og faktisk tilgang i liste og viewer gjenstår å
+avklare og verifisere. Øvrige deler av G3 er fortsatt åpne.
+
+### G3 – Svar på innsendte arbeidsgiverhenvendelser, 8. desember 2026
+
+Oppdragsgiver har også besluttet at representanter med nødvendig svarrett for
+samme virksomhet skal kunne svare i en åpen tråd etter ny serverkontroll.
+Eksakt rettighetsgrunnlag og faktisk viewer-/tilgangsstøtte gjenstår å avklare
+og verifisere. Filtilgang og øvrige deler av G3 er fortsatt åpne.
+
+### G3 – Lesing av vedlegg etter innsending, 8. desember 2026
+
+Oppdragsgiver har besluttet at representanter med nødvendig tilgang for samme
+virksomhet skal kunne se og laste ned vedlegg som hører til innsendte
+arbeidsgiverhenvendelser, etter serverkontroll. Beslutningen gir ikke
+automatisk tilgang til andre søknadsfiler eller uferdige utkast. Opplasting og
+sletting etter innsending er fortsatt åpne, og rettigheter samt faktisk
+viewer-/filtilgang må avklares og verifiseres.
+
+### G3 – Nye vedlegg ved svar, 8. desember 2026
+
+Oppdragsgiver har besluttet at representanter med nødvendig svarrett for samme
+virksomhet skal kunne legge ved nye filer i sitt svar i en åpen tråd, etter
+serverkontroll. Sletting og endring av allerede innsendte filer er fortsatt
+åpne. Nødvendig rettighetsgrunnlag, filbinding og faktisk viewer- og
+tilgangsstøtte må avklares og verifiseres.
+
+### G3 – Sletting av innsendte vedlegg, 8. desember 2026
+
+Oppdragsgiver har besluttet at eksterne representanter ikke selv kan slette
+vedlegg som allerede er sendt inn. Feil håndteres gjennom Navs gjeldende
+rutiner. Oppretteren kan fortsatt håndtere vedlegg i sitt uferdige utkast.
+Endring av innsendte filer og interne sletteprosesser er fortsatt åpne.
+
+### G3 – Endring av innsendte vedlegg, 8. desember 2026
+
+Oppdragsgiver har besluttet at eksterne representanter ikke kan endre eller
+erstatte en innsendt fil. En korrigert fil kan sendes i et nytt svar, mens
+originalen beholdes. Dette gjelder ikke filer i uferdige utkast eller Navs
+interne håndtering. Interne prosesser og relevante arkiv- og personvernkrav
+er fortsatt åpne.
+
+### G2 – Meldingsrettigheter for arbeidsgiver i L1, 8. desember 2026
+
+Oppdragsgiver har besluttet at hver av søknadsrettigheten
+`nav_arbeidsforhold_aa-registeret-sok-tilgang`, brukerstøtterettigheten
+`nav_arbeidsforhold_aa-registeret-brukerstotte` og innsynsrettigheten
+`nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver` for aktuell virksomhet
+skal kunne gi de avtalte meldingshandlingene: lese henvendelse og vedlegg,
+svare i åpen tråd og legge ved nye filer i svar. Serverkontroll, trådstatus og
+filscope gjelder fortsatt. Rettighetsgrunnlaget for støtteutkast endres ikke
+av denne beslutningen.
+
+De to første finnes i lokal `MESSAGES`-metadata. Oppdragsgiver har lukket
+L1-beslutningen uten separat verifisering av innsynsressursens Altinn-kontrakt.
+Faktisk kontrakt er ikke verifisert, og teknisk støtte gjenstår.
+Partnerressursen `nav_arbeidsforhold_aa-registeret-oppslag-samarbeidspartnere`
+er oppgitt for partneres brukerstøtte; partneroperasjoner avklares før L2.
+
+Oppdragsgiver bekreftet deretter at innsynsrettigheten alene ikke gir adgang
+til å opprette eller sende nye støtteutkast. For dette beholdes de to tidligere
+rettighetsgrunnlagene: søknadsrettigheten eller brukerstøtterettigheten for
+aktuell virksomhet.
+
+**Senere kildegrunnlag:** Et utdrag oppgitt av oppdragsgiver knytter
+innsynsressursen til arbeidsgiverhenvendelser og partnerressursen til
+brukerstøtte for samarbeidspartnere. Se [beslutningsloggen](decision-log.md)
+for kilde og begrensninger. Utdraget bekrefter ikke teknisk rettighetskontrakt;
+faktisk integrasjon er ikke verifisert. Partnerens operasjoner avklares for L2.
+
+### G3 – Eldre innsendte arbeidsgiverhenvendelser, 8. desember 2026
+
+De nye reglene for lesing, svar og vedlegg kan også gjelde eldre innsendte
+arbeidsgiverhenvendelser når serveren kan verifisere riktig virksomhet,
+aktuell rettighet, trådstatus og relevant filbinding. Ingen automatisk
+migrering eller sletting er besluttet. Kartlegging av eldre data og viewerens
+kontrakt gjenstår, samt beslutning om eksisterende tilgang når kontrollene
+ikke kan bekreftes.
+
+Oppdragsgiver besluttet deretter at den aktuelle handlingen stoppes i den nye
+flyten når en nødvendig kontroll ikke kan bekreftes, med tydelig beskjed om
+å kontakte Nav. Ingen data slettes eller migreres. Eksisterende tilgang i gammel
+flyt endres ikke gjennom dette vedtaket; endringer der vurderes separat.
+
+### G3 – Redigering av sendte meldinger, 8. desember 2026
+
+Eksterne representanter skal ikke kunne redigere en sendt melding. Korrigering
+kan sendes som nytt svar i åpen tråd når serverkontrollene består. Sletting av
+meldinger, Navs interne håndtering og faktisk viewerstøtte er fortsatt åpne.
+
+### G3 – Sletting av sendte meldinger, 8. desember 2026
+
+Eksterne representanter skal ikke kunne slette sendte meldinger selv. Ved feil
+kan brukeren sende en korrigering eller kontakte Nav. Navs interne håndtering,
+eventuelle lovpålagte slettekrav og faktisk viewerstøtte er fortsatt åpne.
+
+### G7 – Pålogging fra direkte støttelenke i L1, 9. desember 2026
+
+Oppdragsgiver har besluttet at brukeren etter pålogging kan fortsette til
+den opprinnelige interne støttesiden når lenken er gyldig, med ny
+serverkontroll av aktuell virksomhet og nødvendig rettighet før innhold vises.
+Avslag eller ugyldig retur gir en trygg beskjed; vilkårlige eksterne
+returadresser tillates ikke. Faktisk publisert pålogging og retur,
+operative kontroller og ende-til-ende-test er fortsatt åpne.
+Se [beslutningsloggen](decision-log.md).
+
+### G8 – Utrygg tilbakerulling i L1, 8. desember 2026
+
+Hvis en L1-handling ikke kan tilbakerulles med dokumentert sikkerhet, stoppes
+bare den berørte handlingen midlertidig med tydelig beskjed til brukeren.
+Øvrige trygge handlinger stenges ikke uten grunn. Praktisk stoppmekanisme,
+ansvar, videre oppfølging og faktisk tilbakerulling må fortsatt beskrives og
+verifiseres. Beslutningen godkjenner ikke endringer i gammel tilgang.
+
+### G8 – Første aktivering av L1, 8. desember 2026
+
+Oppdragsgiver har besluttet at L1 først aktiveres for en avgrenset pilotgruppe
+før bredere aktivering. Utvelgelse, faktisk aktiveringsmekanisme, ansvar og
+godkjenning av pilotstart må fortsatt avklares og verifiseres. Ingen
+aktivering er godkjent gjennom beslutningen.
+
+Oppdragsgiver besluttet deretter at piloten avgrenses til bestemte brukere.
+En pilotbruker kan bruke L1 for virksomheter vedkommende har nødvendige
+rettigheter til. Pilotdeltakelse gir ikke datarettighet og erstatter ikke
+serverkontroll. Utvelgelse, faktisk flagg-/permissionkonfigurasjon og
+godkjenning av pilotstart gjenstår.
+
+**Påfølgende beslutning 9. desember:** L1 skal gjenbruke eksisterende
+kontaktmodell-pilottillatelse, ikke innføre en separat L1-pilottillatelse.
+Tillatelsen brukes også av andre kontaktmodellfunksjoner og synlighet på
+søknadssider. Eksisterende tildelinger og virkninger må kartlegges før
+pilotstart. Valget gir ikke datarettighet eller dokumenterer at L1-handlinger
+er beskyttet; flagg, direkte kall og trygg stopp gjenstår. Ingen tildeling
+eller pilotstart er godkjent.
 
 | ID  | Spørsmål / nødvendig beslutning                                                                                                | Status og observasjon                                                                                                                                                                                                                                                                     | Ansvar                               | Blokkerer                                                             |
 | --- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------- |

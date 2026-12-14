@@ -21,6 +21,8 @@ export default class AaregMyProfile extends LightningElement {
     error;
     organizationsError;
     saved;
+    backgroundSave;
+    selectionVersion = 0;
 
     async connectedCallback() {
         getPortalEnabled()
@@ -121,17 +123,25 @@ export default class AaregMyProfile extends LightningElement {
     }
 
     async handleSelect(event) {
+        const version = ++this.selectionVersion;
         this.selection = event.detail;
         this.profile = undefined;
         this.saved = undefined;
         this.error = undefined;
         this.loading = true;
         try {
-            this.applyProfile(await getProfile({ organizationNumber: this.selection.organizationNumber }));
+            const profile = await getProfile({ organizationNumber: this.selection.organizationNumber });
+            if (version === this.selectionVersion) {
+                this.applyProfile(profile);
+            }
         } catch (error) {
-            this.error = message(error, 'Kunne ikkje hente profilen.');
+            if (version === this.selectionVersion) {
+                this.error = message(error, 'Kunne ikkje hente profilen.');
+            }
         } finally {
-            this.loading = false;
+            if (version === this.selectionVersion) {
+                this.loading = false;
+            }
         }
     }
 
@@ -160,19 +170,36 @@ export default class AaregMyProfile extends LightningElement {
         if (emailField && !emailField.reportValidity()) {
             return;
         }
+        const selection = this.selection;
+        const contextName = selection.isSelf ? selection.name : `${selection.name} (${selection.organizationNumber})`;
+        const version = this.selectionVersion;
         this.saving = true;
         this.error = undefined;
+        this.backgroundSave = undefined;
         try {
-            this.applyProfile(
-                await saveAddress({
-                    organizationNumber: this.selection.organizationNumber,
-                    email: this.email,
-                    phone: this.phone
-                })
-            );
-            this.saved = 'Adressa er lagra. Andre adresser er ikkje endra.';
+            const profile = await saveAddress({
+                organizationNumber: selection.organizationNumber,
+                email: this.email,
+                phone: this.phone
+            });
+            if (version === this.selectionVersion) {
+                this.applyProfile(profile);
+                this.saved = 'Adressa er lagra. Andre adresser er ikkje endra.';
+            } else {
+                this.backgroundSave = {
+                    variant: 'success',
+                    message: `Adressen for ${contextName} ble lagret. Velg konteksten igjen for å se oppdaterte opplysninger.`
+                };
+            }
         } catch (error) {
-            this.error = message(error, 'Kunne ikkje lagre adressa.');
+            if (version === this.selectionVersion) {
+                this.error = message(error, 'Kunne ikkje lagre adressa.');
+            } else {
+                this.backgroundSave = {
+                    variant: 'error',
+                    message: `Lagring for ${contextName} feilet: ${message(error, 'Kunne ikke lagre adressen.')}`
+                };
+            }
         } finally {
             this.saving = false;
         }

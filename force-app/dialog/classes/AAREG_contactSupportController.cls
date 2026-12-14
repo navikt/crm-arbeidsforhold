@@ -57,11 +57,54 @@ public with sharing class AAREG_contactSupportController {
     }
 
     /**
+     * Creates a support draft bound to the authorized user, role, and organization.
+     *
+     * @param roleKey Requested portal role, authorized on the server.
+     * @param organizationNumber Requested organization, checked against the selected organization.
+     * @return Id of the draft, which has a server-owned binding.
+     * @throws AuraHandledException When authorization or creation fails.
+     */
+    @AuraEnabled
+    public static Id initBoundDraftRecord(String roleKey, String organizationNumber) {
+        try {
+            if (
+                AAREG_ContactModelGate.isEnabled(AAREG_ContactModelGate.L1_SUPPORT_SUBMISSION) && roleKey != 'Employer'
+            ) {
+                throw new AAREG_MessageUploadService.UploadContextException(
+                    'The L1 support submission is limited to employer context.'
+                );
+            }
+            return AAREG_MessageUploadService.beginDraft(roleKey, organizationNumber).draftId;
+        } catch (Exception error) {
+            LoggerUtility logger = new LoggerUtility();
+            logger.error(
+                'Feil ved initBoundDraftRecord. ' + error.getMessage(),
+                null,
+                CRM_ApplicationDomain.Domain.AAREG
+            );
+            logger.publish();
+            throw new AuraHandledException('Kunne ikke initialisere utkastet.');
+        }
+    }
+
+    /**
+     * Reports whether the text-only L1 submission path is enabled for the running user.
+     *
+     * @return True only when the L1 feature flag is enabled and its required pilot permission is held.
+     * @since 2026-12
+     */
+    @AuraEnabled
+    public static Boolean isL1SupportSubmissionEnabled() {
+        return AAREG_ContactModelGate.isEnabled(AAREG_ContactModelGate.L1_SUPPORT_SUBMISSION);
+    }
+
+    /**
      * Initialize a draft Inquiry__c to host lightning-file-upload attachments pre-submit.
      * Returns the Id of the created draft record.
      *
      * @param userId The Id of the current user for lookup of the organization number.
      * @return Id The Id of the newly created Inquiry__c draft.
+     * @throws AuraHandledException When the supplied user is not the signed-in user or creation fails.
      */
     @AuraEnabled
     public static Id initDraftRecord(String userId) {
@@ -72,6 +115,10 @@ public with sharing class AAREG_contactSupportController {
         }
 
         try {
+            rejectLegacySubmissionWhenL1Enabled();
+            if (String.isNotBlank(userId) && Id.valueOf(userId) != UserInfo.getUserId()) {
+                throw new AuraHandledException('Utkastet må opprettes av innlogget bruker.');
+            }
             if (String.isNotBlank(userId)) {
                 List<User> users = [
                     SELECT LastUsedOrganization__c
@@ -110,7 +157,12 @@ public with sharing class AAREG_contactSupportController {
             if (Test.isRunningTest() && forceUpdateDraftRecordException) {
                 Integer fail = 1 / 0;
             }
-            AAREG_MessageUploadService.validateDraftForUpdate(draftId);
+            if (isL1SupportSubmissionEnabled()) {
+                AAREG_MessageUploadBatch__c context = AAREG_MessageUploadService.requireBoundDraftForEdit(draftId);
+                requireL1EmployerContext(context);
+            } else {
+                AAREG_MessageUploadService.validateDraftForEdit(draftId);
+            }
             Map<String, Object> meta = metadataJson == null
                 ? new Map<String, Object>()
                 : (Map<String, Object>) JSON.deserializeUntyped(metadataJson);
@@ -140,6 +192,81 @@ public with sharing class AAREG_contactSupportController {
     }
 
     /**
+     * Submits a server-bound employer support draft without using the legacy file flow.
+     *
+     * General inquiries finalize the same Inquiry__c and create its thread and message atomically. Application
+     * inquiries create a thread for an accessible application in the bound organization, then discard the temporary
+     * file-free draft and its binding in the same transaction.
+     *
+     * @param draftId Server-bound draft created by initBoundDraftRecord.
+     * @param relatedApplicationId Accessible application for application-related inquiries, or null for general support.
+     * @param metadataJson Form values for the subject, message, email and inquiry type.
+     * @throws AuraHandledException When the gate, draft, organization, application or message validation fails.
+     * @since 2026-12
+     */
+    @AuraEnabled
+    public static void submitL1SupportInquiry(Id draftId, Id relatedApplicationId, String metadataJson) {
+        if (!isL1SupportSubmissionEnabled()) {
+            throw new AuraHandledException('Kunne ikke fullføre henvendelsen.');
+        }
+        if (draftId == null) {
+            throw new AuraHandledException('Kunne ikke fullføre henvendelsen.');
+        }
+
+        try {
+            AAREG_MessageUploadBatch__c context = AAREG_MessageUploadService.authorizeBoundDraftForSubmission(draftId);
+            requireL1EmployerContext(context);
+
+            Map<String, Object> metadata = metadataJson == null
+                ? new Map<String, Object>()
+                : (Map<String, Object>) JSON.deserializeUntyped(metadataJson);
+            Boolean isApplicationInquiry = relatedApplicationId != null;
+            validateL1SubmissionMetadata(metadata, isApplicationInquiry);
+            AAREG_MessageUploadService.requireNoUploadedFiles(draftId);
+
+            if (isApplicationInquiry) {
+                validateL1ApplicationAccess(relatedApplicationId, context.OrganizationNumber__c);
+                createThreadWithMessage(
+                    String.valueOf(UserInfo.getUserId()),
+                    String.valueOf(relatedApplicationId),
+                    (String) metadata.get('InquiryDescription__c'),
+                    (String) metadata.get('Subject__c')
+                );
+                AAREG_MessageUploadService.discardBoundDraftAfterApplicationSubmission(draftId, context);
+                return;
+            }
+
+            Inquiry__c inquiry = [
+                SELECT Id, Subject__c, InquiryDescription__c, Email__c, TypeOfInquiry__c
+                FROM Inquiry__c
+                WHERE Id = :draftId
+                WITH USER_MODE
+                LIMIT 1
+            ];
+            applyInquiryMetadata(inquiry, metadata);
+            inquiry.Status__c = 'New';
+
+            createThreadWithMessage(
+                String.valueOf(UserInfo.getUserId()),
+                String.valueOf(draftId),
+                inquiry.InquiryDescription__c,
+                inquiry.Subject__c
+            );
+            Database.SaveResult result = Database.update(inquiry, AccessLevel.USER_MODE);
+            validateSaveResult(result, 'Kunne ikke fullføre henvendelsen.');
+        } catch (Exception error) {
+            LoggerUtility logger = new LoggerUtility();
+            logger.error(
+                'Feil ved submitL1SupportInquiry. ' + error.getMessage(),
+                null,
+                CRM_ApplicationDomain.Domain.AAREG
+            );
+            logger.publish();
+            throw new AuraHandledException('Kunne ikke fullføre henvendelsen.');
+        }
+    }
+
+    /**
      * Completes the final Inquiry__c using an existing draft and metadata from the client.
      * Returns the final Inquiry__c Id (same as draft if updating in place).
      *
@@ -155,6 +282,7 @@ public with sharing class AAREG_contactSupportController {
         }
 
         try {
+            rejectLegacySubmissionWhenL1Enabled();
             if (Test.isRunningTest() && forceCreateFinalInquiryException) {
                 Integer fail = 1 / 0;
             }
@@ -207,6 +335,7 @@ public with sharing class AAREG_contactSupportController {
         }
 
         try {
+            rejectLegacySubmissionWhenL1Enabled();
             if (Test.isRunningTest() && forceEnrichUploadedFilesException) {
                 Integer fail = 1 / 0;
             }
@@ -331,11 +460,12 @@ public with sharing class AAREG_contactSupportController {
         String description,
         String subject
     ) {
-        if (Test.isRunningTest() && forceCreateThreadForApplicationReturn) {
-            return Id.valueOf(relatedApplicationId);
-        }
         Id threadId;
         try {
+            rejectLegacySubmissionWhenL1Enabled();
+            if (Test.isRunningTest() && forceCreateThreadForApplicationReturn) {
+                return Id.valueOf(relatedApplicationId);
+            }
             threadId = createThreadWithMessage(userId, relatedApplicationId, description, subject);
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
@@ -367,6 +497,7 @@ public with sharing class AAREG_contactSupportController {
         }
 
         try {
+            rejectLegacySubmissionWhenL1Enabled();
             if (Test.isRunningTest() && forceCreateNewInquiryException) {
                 Integer fail = 1 / 0;
             }
@@ -568,6 +699,75 @@ public with sharing class AAREG_contactSupportController {
         String typeOfInquiry = (String) meta.get('TypeOfInquiry__c');
         if (String.isNotBlank(typeOfInquiry)) {
             rec.TypeOfInquiry__c = typeOfInquiry;
+        }
+    }
+
+    private static void rejectLegacySubmissionWhenL1Enabled() {
+        if (AAREG_ContactModelGate.isEnabled(AAREG_ContactModelGate.L1_SUPPORT_SUBMISSION)) {
+            throw new AuraHandledException('Kunne ikke fullføre henvendelsen.');
+        }
+    }
+
+    private static void requireL1EmployerContext(AAREG_MessageUploadBatch__c context) {
+        if (context == null || context.RoleKey__c != 'Employer') {
+            throw new AAREG_MessageUploadService.UploadContextException(
+                'The L1 support submission is limited to employer context.'
+            );
+        }
+    }
+
+    private static void validateL1SubmissionMetadata(Map<String, Object> metadata, Boolean isApplicationInquiry) {
+        if (
+            metadata == null ||
+            String.isBlank((String) metadata.get('Subject__c')) ||
+            String.isBlank((String) metadata.get('InquiryDescription__c')) ||
+            String.isBlank((String) metadata.get('TypeOfInquiry__c'))
+        ) {
+            throw new AAREG_MessageUploadService.UploadContextException('Required support fields are missing.');
+        }
+        if (
+            isApplicationInquiry != ((String) metadata.get('TypeOfInquiry__c') == 'Søknad under behandling') ||
+            (!isApplicationInquiry && String.isBlank((String) metadata.get('Email__c')))
+        ) {
+            throw new AAREG_MessageUploadService.UploadContextException('The support request does not match its type.');
+        }
+    }
+
+    private static void validateL1ApplicationAccess(Id applicationId, String organizationNumber) {
+        List<Application__c> visibleApplications = [
+            SELECT Id
+            FROM Application__c
+            WHERE Id = :applicationId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+        if (visibleApplications.isEmpty()) {
+            throw new AAREG_MessageUploadService.UploadContextException('The selected application is unavailable.');
+        }
+
+        List<Application__c> applications = [
+            SELECT OrganizationNumber__c, Status__c
+            FROM Application__c
+            WHERE Id = :applicationId
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ];
+        Set<String> supportedStatuses = new Set<String>{
+            'In Progress',
+            'New',
+            'Additional Information Required',
+            'Declined',
+            'Suspension'
+        };
+        if (
+            applications.isEmpty() ||
+            AAREG_RoleAccessService.normalizeOrganizationNumber(applications[0].OrganizationNumber__c) !=
+            organizationNumber ||
+            !supportedStatuses.contains(applications[0].Status__c)
+        ) {
+            throw new AAREG_MessageUploadService.UploadContextException(
+                'The selected application does not belong to the authorized organization.'
+            );
         }
     }
 

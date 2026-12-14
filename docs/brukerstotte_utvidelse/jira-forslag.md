@@ -58,9 +58,12 @@ ingen Task er en selvstendig godkjenning av mer omfang.
   Ukjent bruker/org eller teknisk rettighetsfeil gir ikke utkast/opplasting.
   Søknadsgrenen tillater bare en søknad i opprinnelig virksomhet som brukeren
   allerede har tilgang til; den oppretter ikke søknadstilgang via `SUPPORT`.
+  Innsynsrettigheten alene gir ikke adgang til å opprette eller sende nye
+  støtteutkast; søknads- eller brukerstøtterettigheten kreves.
   Gammel flyt fungerer som avtalt med ny rollevei av.
 - **Avhengighet:** S1/G2/G5/G6 for arbeidsgiver.
-- **Testkrav:** Fokusert LWC/Apex red–green, minimumstilgang og annen bruker/org.
+- **Testkrav:** Fokusert LWC/Apex red–green, minimumstilgang, annen bruker/org
+  og avslag på nytt utkast ved bare innsynsrettighet.
 - **Tasks:** T2.1: controller-/servicegrense; T2.2: LWC og tilgjengelig
   kontekst-/feilvisning. T2.2 avhenger av avtalt T2.1-kontrakt; ferdig når
   DOM/Apex-samspill og faktisk binding er verifisert.
@@ -75,12 +78,62 @@ ingen Task er en selvstendig godkjenning av mer omfang.
 - **Akseptanse:** Ingen kontekst kan flyttes fra klientmetadata; ingen fil
   kobles/slettes utenfor scope. Eldre utkast gjenbrukes bare når oppretter,
   opprinnelig virksomhet, status og filscope kan verifiseres; ellers startes
-  nytt utkast. Ingen massebinding/migrering. Avslag/kildefeil er tydelige.
+  nytt utkast. Ingen massebinding/migrering. Representanter med nødvendig
+  meldingsrettighet for samme virksomhet kan lese innsendt henvendelse;
+  rettighetsgrunnlag og effektiv liste-/viewertilgang må avklares og verifiseres.
+  Representanter med nødvendig svarrett for samme virksomhet kan svare i åpen
+  tråd etter ny serverkontroll; rettighetsgrunnlag og viewerstøtte må avklares
+  og verifiseres. Representanter med nødvendig tilgang kan se og laste ned
+  henvendelsens vedlegg etter serverkontroll; faktisk tilgang må verifiseres.
+  Representanter med nødvendig svarrett kan legge ved nye filer i sitt svar i
+  en åpen tråd etter serverkontroll; filbinding og viewerstøtte må verifiseres.
+  Eksterne representanter kan ikke slette, endre eller erstatte innsendte filer;
+  korrigert fil kan sendes i et nytt svar. Navs interne håndtering og relevante
+  arkiv- og personvernkrav er ikke avgjort. Avslag/kildefeil er tydelige.
 - **Avhengighet:** S2 og godkjent behandling av kontekstbytte G6.
+- **Meldingsrettigheter:** Hver av søknadsrettigheten, brukerstøtterettigheten
+  og `nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver` for aktuell
+  virksomhet skal kunne gi de avtalte meldingshandlingene. Innsynsressursens
+  faktiske kontrakt og tekniske støtte må verifiseres.
+- **Eldre henvendelser:** De nye reglene kan også gjelde eldre innsendte
+  arbeidsgiverhenvendelser når virksomhet, aktuell rettighet, trådstatus og
+  relevant filbinding kan verifiseres. Ved manglende nødvendig verifisering
+  stoppes handlingen i ny flyt med beskjed om å kontakte Nav. Gammel tilgang
+  endres ikke gjennom vedtaket. Kartlegging gjenstår; ingen automatisk
+  migrering eller sletting er besluttet.
+- **Sendte meldinger:** Eksterne kan ikke redigere dem; korrigering kan sendes
+  som nytt svar i åpen tråd. Eksterne kan heller ikke slette dem selv; ved feil
+  kan brukeren korrigere eller kontakte Nav. Intern håndtering, eventuelle
+  lovpålagte slettekrav og viewerstøtte er fortsatt åpne.
+- **Tilbakerulling:** Hvis en handling ikke kan tilbakerulles med dokumentert
+  sikkerhet, stoppes bare denne midlertidig med tydelig beskjed. Stoppmekanisme,
+  ansvar, videre oppfølging og faktisk tilbakerulling må beskrives og verifiseres.
+- **Første aktivering:** L1 starter med en avgrenset pilot før bredere
+  aktivering. Piloten avgrenses til bestemte brukere, for virksomheter de har
+  nødvendig rettighet til; pilotdeltakelse gir ikke datarettighet. Utvelgelse,
+  faktisk selektiv mekanisme, ansvar og godkjenning av pilotstart må avklares
+  og verifiseres.
 - **Testkrav:** Direkte controllerkall, orgbytte under innsending,
   tilbakekalling, vedlegg utenfor scope, verifiserbare/ikke-verifiserbare eldre
   utkast, søknads-ID fra annen virksomhet, filer som ellers ville blitt liggende
-  på ubrukt utkast og eksisterende støtteregresjon.
+  på ubrukt utkast, lesing etter innsending for annen representant med rettighet,
+  svar fra annen representant med svarrett, avslag ved annen virksomhet,
+  manglende eller tilbakekalt rettighet eller lukket tråd og eksisterende
+  støtteregresjon. Test vedleggsvisning og -nedlasting for autorisert
+  representant, nye vedlegg i svar fra autorisert representant og avslag for
+  filer utenfor henvendelsen eller ved ugyldig rettighet, virksomhet eller
+  trådstatus. Test avslag på ekstern sletting av innsendte filer, også ved
+  direkte filkall, avslag på endring eller erstatning av innsendte filer,
+  korrigert fil i nytt svar og godkjent filhåndtering i oppretterens uferdige
+  utkast. Test hver av de tre meldingsressursene separat samt avslag ved
+  manglende eller tilbakekalt rettighet og teknisk kildefeil. Test
+  verifiserbare eldre innsendte henvendelser og avslag med tydelig beskjed
+  når en nødvendig kontroll ikke kan bekreftes. Test avslag på ekstern
+  meldingsredigering og sletting, også ved direkte serverkall, og korrigering
+  som nytt svar. Test trygg stopp og at øvrige trygge handlinger fortsatt virker
+  ved tilbakerulling uten dokumentert sikkerhet. Test selektiv pilotaktivering
+  og avslag utenfor piloten, samt en pilotbruker med flere virksomheter og ulike
+  rettighetsutfall.
 - **Task:** T3.1: utkast-/filscope gjennom ferdigstillingsgrensen, L1; avhenger
   av S2 og er ferdig først når både vedvarende data og negative handlinger er testet.
 

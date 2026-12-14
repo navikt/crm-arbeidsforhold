@@ -25,6 +25,11 @@
                     {organizationsError} Du kan framleis endre adressa for «Meg selv».
                 </c-aareg-alert>
             </template>
+            <template lwc:if={backgroundSave}>
+                <c-aareg-alert class="block" variant={backgroundSave.variant} data-id="background-save">
+                    {backgroundSave.message}
+                </c-aareg-alert>
+            </template>
         </div>
 
         <template lwc:if={enabled}>

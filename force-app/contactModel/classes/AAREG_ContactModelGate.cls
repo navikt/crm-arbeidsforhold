@@ -28,6 +28,8 @@ public with sharing class AAREG_ContactModelGate {
     public static final String ROLE_PARTNER = 'AAREG_ContactModel_RolePartner';
     /** Private person or employee role page in the entry portal. */
     public static final String ROLE_PRIVATE = 'AAREG_ContactModel_RolePrivate';
+    /** Bound employer support submission through the L1 server boundary. */
+    public static final String L1_SUPPORT_SUBMISSION = 'AAREG_L1_SupportSubmission';
 
     /** All contact model flags in rollout order. */
     public static final List<String> ALL_FLAGS = new List<String>{

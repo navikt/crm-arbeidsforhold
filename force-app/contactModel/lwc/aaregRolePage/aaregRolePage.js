@@ -88,13 +88,26 @@ export default class AaregRolePage extends NavigationMixin(LightningElement) {
     loadingOrganizations = false;
     message;
     requestedOrganization;
+    lastEvaluatedOrganization;
+    lastEvaluationFromLink = false;
     selectedOrganization;
     initialised = false;
+    evaluationVersion = 0;
+    needsReevaluation = false;
 
     connectedCallback() {
+        if (this.needsReevaluation) {
+            this.needsReevaluation = false;
+            this.evaluate(this.lastEvaluatedOrganization, this.lastEvaluationFromLink);
+        }
         getPortalEnabled()
             .then((enabled) => enabled && loadAkselStyles(this))
             .catch(() => undefined);
+    }
+
+    disconnectedCallback() {
+        this.needsReevaluation = this.initialised && this.isLoading;
+        this.evaluationVersion++;
     }
 
     @wire(CurrentPageReference)
@@ -183,6 +196,9 @@ export default class AaregRolePage extends NavigationMixin(LightningElement) {
     }
 
     async evaluate(organizationNumber, fromLink) {
+        const version = ++this.evaluationVersion;
+        this.lastEvaluatedOrganization = organizationNumber;
+        this.lastEvaluationFromLink = fromLink;
         this.state = 'loading';
         this.message = undefined;
         let decision;
@@ -191,13 +207,20 @@ export default class AaregRolePage extends NavigationMixin(LightningElement) {
         } catch (error) {
             decision = { outcome: 'TECHNICAL_ERROR' };
         }
+        if (version !== this.evaluationVersion) {
+            return;
+        }
         this.decision = { ...decision, contextType: decision.contextType ?? this.decision?.contextType };
         if (decision.outcome === 'GRANTED') {
             this.state = 'granted';
             this.selectedOrganization = decision.organizationNumber ?? this.selectedOrganization;
             this.rememberOrganization();
             if (this.isOrganizationRole && this.organizations.length === 0) {
-                this.loadOrganizations().then(() => this.rememberOrganization());
+                this.loadOrganizations().then(() => {
+                    if (version === this.evaluationVersion) {
+                        this.rememberOrganization();
+                    }
+                });
             }
             return;
         }
@@ -271,11 +294,12 @@ export default class AaregRolePage extends NavigationMixin(LightningElement) {
     }
 
     handleRetry() {
-        this.evaluate(this.decision?.organizationNumber ?? this.requestedOrganization, false);
+        this.evaluate(this.lastEvaluatedOrganization, false);
     }
 
     handleChangeRole(event) {
         event.preventDefault();
+        this.evaluationVersion++;
         clearContext();
         this.goHome();
     }

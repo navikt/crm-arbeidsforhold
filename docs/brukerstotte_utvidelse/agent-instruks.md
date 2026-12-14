@@ -40,6 +40,11 @@ vedtatt eller foreslå en konkurrerende kontaktmodell automatisk.
 
 ## Oppgavespesifikt utgangspunkt
 
+- Ikke endre eksisterende søknadsløsning som del av denne oppgaven.
+  Funksjonelle endringer avgrenses til brukerstøtte og Experience Cloud i
+  `crm-arbeidsforhold`; bevar søknadsatferd ved endringer i felles komponenter.
+  Registrer søknadsfunn separat, og stopp for avklaring hvis en løsning krever
+  endring i søknadsløsningen. Ikke arbeid i andre repoer.
 - Gjenbruk `aaregEntryPortal`, `aaregRolePage`, de tre eksisterende rollesidene,
   RoleAccessService og eksisterende Feature_Flag-mekanisme.
 - ACR er forvaltet organisasjonsrelasjon, ikke autorisasjonsbevis eller

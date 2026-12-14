@@ -9,6 +9,17 @@
                 <c-aareg-legacy-breadcrumbs url-list={breadcrumbs}></c-aareg-legacy-breadcrumbs>
             </div>
 
+            <div
+                if:true={submissionModeCheckFailed}
+                class="slds-notify slds-notify_alert slds-alert_error"
+                role="alert"
+            >
+                Vi kunne ikke kontrollere om innsending er tilgjengelig. Last siden på nytt.
+            </div>
+            <div if:true={l1ContextUnavailable} class="slds-notify slds-notify_alert slds-alert_error" role="alert">
+                Denne innsendingen er bare tilgjengelig for arbeidsgivere med valgt virksomhet.
+            </div>
+
             <!-- Render form until a successful submission occurs -->
             <form if:false={inquirySubmitted}>
                 <!-- Only render form content when options are available -->
@@ -18,6 +29,28 @@
                         <div class="slds-col slds-align_absolute-center slds-m-top_x-small">
                             <!-- Page-level heading for new Aa-registeret inquiry -->
                             <h1>Ny henvendelse vedrørende Aa-registeret</h1>
+                        </div>
+
+                        <div if:true={draftCreationFailed} class="slds-m-top_small">
+                            <div class="slds-notify slds-notify_alert slds-alert_error" role="alert">
+                                Vi kunne ikke opprette utkastet. Prøv igjen.
+                            </div>
+                            <button
+                                type="button"
+                                class="button button-main"
+                                data-id="retry-draft"
+                                disabled={isInitializingDraft}
+                                onclick={handleRetryDraft}
+                            >
+                                Prøv igjen
+                            </button>
+                        </div>
+                        <div
+                            if:true={submissionError}
+                            class="slds-notify slds-notify_alert slds-alert_error"
+                            role="alert"
+                        >
+                            {submissionError}
                         </div>
 
                         <!-- User guidance and link to FAQs (external) -->
@@ -52,6 +85,35 @@
                                     </template>
                                 </select>
                                 <!-- Placeholder for inline validation message -->
+                                <small>Error</small>
+                            </span>
+                        </div>
+
+                        <div if:true={regardingApplicationInProcess} class="slds-col slds-m-top_x-small">
+                            <span class="form-control">
+                                <label>
+                                    <abbr class="slds-required" title="Påkrevd felt">* </abbr>
+                                    Søknad
+                                </label>
+                                <select data-id="relatedApplication" onchange={handleRelatedApplicationChange} required>
+                                    <option value="">Velg søknad</option>
+                                    <template for:each={applicationOptions} for:item="application">
+                                        <option
+                                            key={application.Id}
+                                            value={application.Id}
+                                            selected={application.selected}
+                                        >
+                                            {application.Name}
+                                        </option>
+                                    </template>
+                                </select>
+                                <div if:true={applicationsLoadFailed} role="alert">
+                                    Vi kunne ikke hente søknadene. Last siden på nytt.
+                                </div>
+                                <small if:false={isApplicationsLoaded}>Henter søknader ...</small>
+                                <small if:true={hasNoAvailableApplications}>
+                                    Du har ingen tilgjengelige søknader å velge.
+                                </small>
                                 <small>Error</small>
                             </span>
                         </div>
@@ -122,58 +184,61 @@
                             </span>
                         </div>
 
-                        <!-- Vedlegg (Attachments) section: guidance and constraints (count, total size, allowed types) -->
-                        <div class="slds-col slds-m-top_x-small">
-                            <span class="form-control">
-                                <!-- Optional hook if programmatic injection is needed -->
-                                <span data-id="file-upload"></span>
-                                <label>Vedlegg</label>
-                                <!-- Instructions shown to help users supply relevant attachments -->
-                                <p class="pl-16">
-                                    Last opp eventuelle vedlegg som kan hjelpe oss å behandle henvendelsen raskere.
-                                </p>
-                                <!-- Display constraints to set expectations -->
-                                <p class="pl-16 helper-text">
-                                    (Maks filer 10 og filstørrelse 10 MB per fil. Tillatte filtyper: .pdf, .docx, .xlsx,
-                                    .png, .jpg, .jpeg)
-                                </p>
-                                <small class="pl-16">Error</small>
-                            </span>
+                        <template if:true={isLegacyFileFlowEnabled}>
+                            <!-- Vedlegg (Attachments) section: guidance and constraints (count, total size, allowed types) -->
+                            <div class="slds-col slds-m-top_x-small">
+                                <span class="form-control">
+                                    <!-- Optional hook if programmatic injection is needed -->
+                                    <span data-id="file-upload"></span>
+                                    <label>Vedlegg</label>
+                                    <!-- Instructions shown to help users supply relevant attachments -->
+                                    <p class="pl-16">
+                                        Last opp eventuelle vedlegg som kan hjelpe oss å behandle henvendelsen raskere.
+                                    </p>
+                                    <!-- Display constraints to set expectations -->
+                                    <p class="pl-16 helper-text">
+                                        (Maks filer 10 og filstørrelse 10 MB per fil. Tillatte filtyper: .pdf, .docx,
+                                        .xlsx, .png, .jpg, .jpeg)
+                                    </p>
+                                    <small class="pl-16">Error</small>
+                                </span>
 
-                            <!-- New: Use lightning-file-upload to attach files to a draft Inquiry__c pre-submit -->
-                            <!-- Disabled until user fills any form field to ensure draft record exists -->
-                            <lightning-file-upload
-                                label="Last opp dokumentasjon"
-                                name="fileUploader"
-                                accept={acceptedFileFormats}
-                                record-id={draftRecordId}
-                                onuploadfinished={handleFilesUploaded}
-                                disabled={isUploadDisabledUntilFormFilled}
-                                multiple
-                            >
-                            </lightning-file-upload>
+                                <!-- New: Use lightning-file-upload to attach files to a draft Inquiry__c pre-submit -->
+                                <!-- Disabled until user fills any form field to ensure draft record exists -->
+                                <lightning-file-upload
+                                    label="Last opp dokumentasjon"
+                                    name="fileUploader"
+                                    accept={acceptedFileFormats}
+                                    record-id={draftRecordId}
+                                    onuploadfinished={handleFilesUploaded}
+                                    disabled={isUploadDisabledUntilFormFilled}
+                                    multiple
+                                >
+                                </lightning-file-upload>
 
-                            <!-- Show uploaded files returned by lightning-file-upload -->
-                            <div if:true={uploadedFiles.length} class="slds-m-top_small">
-                                <template for:each={uploadedFiles} for:item="file">
-                                    <div key={file.documentId} class="slds-chip slds-m-around_x-small">
-                                        <span class="slds-chip__label">{file.name}</span>
-                                        <!-- Unlink from draft Inquiry__c -->
-                                        <lightning-button-icon
-                                            icon-name="utility:delete"
-                                            alternative-text="Fjern fil"
-                                            title="Fjern fil"
-                                            variant="border-filled"
-                                            size="small"
-                                            class="slds-m-left_x-small"
-                                            onclick={handleRemoveUploadedFile}
-                                            data-docid={file.documentId}
-                                        >
-                                        </lightning-button-icon>
-                                    </div>
-                                </template>
+                                <!-- Show uploaded files returned by lightning-file-upload -->
+                                <div if:true={uploadedFiles.length} class="slds-m-top_small">
+                                    <template for:each={uploadedFiles} for:item="file">
+                                        <div key={file.documentId} class="slds-chip slds-m-around_x-small">
+                                            <span class="slds-chip__label">{file.name}</span>
+                                            <!-- Unlink from draft Inquiry__c -->
+                                            <lightning-button-icon
+                                                icon-name="utility:delete"
+                                                alternative-text="Fjern fil"
+                                                title="Fjern fil"
+                                                variant="border-filled"
+                                                size="small"
+                                                disabled={isFileRemovalDisabled}
+                                                class="slds-m-left_x-small"
+                                                onclick={handleRemoveUploadedFile}
+                                                data-docid={file.documentId}
+                                            >
+                                            </lightning-button-icon>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
-                        </div>
+                        </template>
 
                         <!-- Submit action; disabled while files are being read -->
                         <div class="slds-col slds-align_absolute-center slds-m-vertical_small">
@@ -181,7 +246,7 @@
                                 type="button"
                                 class="button button-main"
                                 onclick={handleSubmit}
-                                disabled={isReadingFiles}
+                                disabled={isSubmitDisabled}
                             >
                                 Send inn
                             </button>

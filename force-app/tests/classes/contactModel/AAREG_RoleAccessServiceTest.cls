@@ -107,6 +107,63 @@ private class AAREG_RoleAccessServiceTest {
     }
 
     @IsTest
+    static void insightAccessAllowsMessagesButNotNewSupportDrafts() {
+        enablePortal(true);
+        AAREG_RoleAccessService.altinnOverride = new AltinnCalloutService(
+            new AltinnStub(
+                new Map<String, String>{ 'nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver' => 'Permit' }
+            )
+        );
+
+        System.runAs(portalUser()) {
+            System.Test.startTest();
+            AAREG_RoleAccessService.Decision decision = AAREG_RoleAccessService.decide('Employer', ORGANIZATION);
+            System.Assert.areEqual(AAREG_RoleAccessService.GRANTED, decision.outcome);
+            System.Assert.isTrue(decision.capabilities.contains('MESSAGES'));
+            System.Assert.isFalse(decision.capabilities.contains('SUPPORT'));
+
+            try {
+                AAREG_MessageUploadService.beginDraft('Employer', ORGANIZATION);
+                System.Assert.fail('Insight access alone must not permit a new support draft.');
+            } catch (AAREG_RoleAccessService.AccessDeniedException expected) {
+                System.Assert.isTrue(expected.getMessage().startsWith('DENIED'));
+            }
+            System.Test.stopTest();
+        }
+    }
+
+    @IsTest
+    static void insightSourceFailureDoesNotGrantAccess() {
+        enablePortal(true);
+        AAREG_RoleAccessService.altinnOverride = new AltinnCalloutService(
+            new AltinnStub(new Map<String, String>{ 'nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver' => 'Error' })
+        );
+
+        AAREG_RoleAccessService.Decision decision = decideAsPortalUser('Employer', ORGANIZATION);
+
+        System.Assert.areEqual(AAREG_RoleAccessService.TECHNICAL_ERROR, decision.outcome);
+        System.Assert.isTrue(decision.capabilities.isEmpty());
+    }
+
+    @IsTest
+    static void supportAccessStillWorksWhenInsightSourceFails() {
+        enablePortal(true);
+        AAREG_RoleAccessService.altinnOverride = new AltinnCalloutService(
+            new AltinnStub(
+                new Map<String, String>{
+                    SUPPORT => 'Permit',
+                    'nav_arbeidsforhold_aa-registeret-innsyn-arbeidsgiver' => 'Error'
+                }
+            )
+        );
+
+        AAREG_RoleAccessService.Decision decision = decideAsPortalUser('Employer', ORGANIZATION);
+
+        System.Assert.areEqual(AAREG_RoleAccessService.GRANTED, decision.outcome);
+        System.Assert.areEqual(new List<String>{ 'AGREEMENTS', 'MESSAGES', 'SUPPORT' }, decision.capabilities);
+    }
+
+    @IsTest
     static void missingRightsAreDenied() {
         enablePortal(true);
         altinn('Deny', 'Deny');

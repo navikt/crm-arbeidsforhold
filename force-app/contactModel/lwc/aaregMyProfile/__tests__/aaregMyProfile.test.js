@@ -115,6 +115,166 @@ describe('c-aareg-my-profile', () => {
         expect(element.shadowRoot.textContent).not.toContain('meg@example.com');
     });
 
+    it('keeps the selected organization address when an earlier lookup finishes later', async () => {
+        let resolveFirst;
+        getProfile.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve))).mockResolvedValueOnce({
+            organization: {
+                organizationNumber: 'test-org-2',
+                name: 'Second organization',
+                verified: true,
+                email: 'second@example.invalid'
+            }
+        });
+        const element = await mount();
+        await choose(element, NAV);
+        await choose(element, { organizationNumber: 'test-org-2', name: 'Second organization', isSelf: false });
+
+        resolveFirst({
+            organization: {
+                organizationNumber: '889640782',
+                name: 'First organization',
+                verified: true,
+                email: 'first@example.invalid'
+            }
+        });
+        await flush();
+        await flush();
+
+        expect(selector(element).selected).toBe('test-org-2');
+        expect(byId(element, 'email').value).toBe('second@example.invalid');
+        expect(byId(element, 'form').textContent).not.toContain('First organization');
+    });
+
+    it('keeps loading the selected context when an earlier lookup fails', async () => {
+        let rejectFirst;
+        let resolveSecond;
+        getProfile
+            .mockReturnValueOnce(new Promise((resolve, reject) => (rejectFirst = reject)))
+            .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
+        const element = await mount();
+        await choose(element, NAV);
+        await choose(element, SELF);
+
+        rejectFirst({ body: { message: 'Previous lookup failed' } });
+        await flush();
+        await flush();
+        expect(byId(element, 'loading')).not.toBeNull();
+        expect(byId(element, 'error')).toBeNull();
+
+        resolveSecond({ privateEmail: 'private@example.invalid' });
+        await flush();
+        await flush();
+        expect(byId(element, 'loading')).toBeNull();
+        expect(byId(element, 'email').value).toBe('private@example.invalid');
+    });
+
+    it('keeps the private address when a previous organization save finishes later', async () => {
+        getProfile
+            .mockResolvedValueOnce({
+                organization: {
+                    organizationNumber: '889640782',
+                    name: 'First organization',
+                    verified: true,
+                    email: 'first@example.invalid'
+                }
+            })
+            .mockResolvedValueOnce({ privateEmail: 'private@example.invalid' });
+        let resolveSave;
+        saveAddress.mockReturnValueOnce(new Promise((resolve) => (resolveSave = resolve)));
+        const element = await mount();
+        await choose(element, NAV);
+        byId(element, 'email').reportValidity = jest.fn(() => true);
+        byId(element, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+        await choose(element, SELF);
+
+        resolveSave({
+            privateEmail: 'stale@example.invalid',
+            organization: {
+                organizationNumber: '889640782',
+                name: 'First organization',
+                verified: true,
+                email: 'first@example.invalid'
+            }
+        });
+        await flush();
+        await flush();
+
+        expect(saveAddress).toHaveBeenCalledWith({
+            organizationNumber: '889640782',
+            email: 'first@example.invalid',
+            phone: ''
+        });
+        expect(selector(element).selected).toBe('SELF');
+        expect(byId(element, 'email').value).toBe('private@example.invalid');
+        expect(byId(element, 'saved')).toBeNull();
+        expect(byId(element, 'background-save').textContent).toContain(NAV.name);
+        expect(byId(element, 'background-save').textContent).toContain(NAV.organizationNumber);
+        expect(byId(element, 'background-save').textContent).toContain('lagret');
+    });
+
+    it('reports an earlier organization save failure after changing context', async () => {
+        getProfile
+            .mockResolvedValueOnce({
+                organization: {
+                    organizationNumber: '889640782',
+                    name: 'Nav',
+                    verified: true,
+                    email: 'first@example.invalid'
+                }
+            })
+            .mockResolvedValueOnce({ privateEmail: 'private@example.invalid' });
+        let rejectSave;
+        saveAddress.mockReturnValueOnce(new Promise((resolve, reject) => (rejectSave = reject)));
+        const element = await mount();
+        await choose(element, NAV);
+        byId(element, 'email').reportValidity = jest.fn(() => true);
+        byId(element, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+        await choose(element, SELF);
+
+        rejectSave({ body: { message: 'Save failed' } });
+        await flush();
+        await flush();
+
+        expect(byId(element, 'email').value).toBe('private@example.invalid');
+        expect(byId(element, 'error')).toBeNull();
+        expect(byId(element, 'background-save').variant).toBe('error');
+        expect(byId(element, 'background-save').textContent).toContain(NAV.name);
+        expect(byId(element, 'background-save').textContent).toContain(NAV.organizationNumber);
+        expect(byId(element, 'background-save').textContent).toContain('Save failed');
+    });
+
+    it('keeps the organization address when an earlier private save finishes later', async () => {
+        getProfile.mockResolvedValueOnce({ privateEmail: 'private@example.invalid' }).mockResolvedValueOnce({
+            organization: {
+                organizationNumber: NAV.organizationNumber,
+                name: NAV.name,
+                verified: true,
+                email: 'organization@example.invalid'
+            }
+        });
+        let resolveSave;
+        saveAddress.mockReturnValueOnce(new Promise((resolve) => (resolveSave = resolve)));
+        const element = await mount();
+        await choose(element, SELF);
+        byId(element, 'email').reportValidity = jest.fn(() => true);
+        byId(element, 'form').dispatchEvent(new CustomEvent('submit', { cancelable: true }));
+        await choose(element, NAV);
+
+        resolveSave({ privateEmail: 'private@example.invalid' });
+        await flush();
+        await flush();
+
+        expect(saveAddress).toHaveBeenCalledWith({
+            organizationNumber: null,
+            email: 'private@example.invalid',
+            phone: ''
+        });
+        expect(selector(element).selected).toBe(NAV.organizationNumber);
+        expect(byId(element, 'email').value).toBe('organization@example.invalid');
+        expect(byId(element, 'background-save').textContent).toContain(SELF.name);
+        expect(element.shadowRoot.textContent).not.toContain('private@example.invalid');
+    });
+
     it('explains a denied role and shows no form', async () => {
         getProfile.mockResolvedValue({
             privateEmail: 'meg@example.com',

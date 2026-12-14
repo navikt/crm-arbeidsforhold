@@ -17,6 +17,18 @@ Den godkjente kontaktmodellen skal ikke velges på nytt:
 
 ## Partner: kilde- og konfliktvedtak
 
+Oppdragsgiver har oppgitt ressursen
+`nav_arbeidsforhold_aa-registeret-oppslag-samarbeidspartnere` for
+samarbeidspartneres brukerstøtte. Den er ikke funnet i den undersøkte lokale
+koden. Operasjoner og teknisk kontrakt er ikke verifisert; partnerens
+operasjoner avklares for L2. Opplysningen gir ikke i seg selv partneren
+tilgang i L1.
+
+**Senere kildegrunnlag:** Et utdrag oppgitt av oppdragsgiver knytter
+oppslagsressursen til brukerstøtte for samarbeidspartnere. Det beskriver ikke
+operasjoner eller den tekniske rettighetskontrakten; disse avklares fortsatt
+for L2. Se [beslutningsloggen](decision-log.md) for kilde og begrensninger.
+
 | Beslutning           | Observert / utgangspunkt                | Vedtak som skal fylles ut           |
 | -------------------- | --------------------------------------- | ----------------------------------- |
 | Pålogget identitet   | Eksisterende innlogging og serverbruker | Fyll ut verifiseringskrav           |

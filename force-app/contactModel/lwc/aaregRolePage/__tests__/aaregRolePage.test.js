@@ -210,6 +210,205 @@ describe('c-aareg-role-page', () => {
         expect(getOrganizations).not.toHaveBeenCalled();
     });
 
+    it.each(['Employer', 'Partner'])('does not carry a %s organization into a private role decision', async (role) => {
+        rememberContext({ roleKey: role, organizationNumber: '910000001' });
+        decide.mockResolvedValueOnce({ outcome: 'GRANTED', contextType: 'Person', capabilities: [] });
+
+        const element = await mount('Private');
+
+        expect(decide).toHaveBeenCalledWith({ roleKey: 'Private', organizationNumber: undefined });
+        expect(readContext()).toEqual({ roleKey: 'Private' });
+        expect(panelKeys(element)).toEqual(['profile']);
+        expect(getOrganizations).not.toHaveBeenCalled();
+    });
+
+    it('does not offer private services when the access check fails', async () => {
+        decide.mockResolvedValueOnce({ outcome: 'TECHNICAL_ERROR', contextType: 'Person' });
+
+        const element = await mount('Private');
+
+        expect(decide).toHaveBeenCalledWith({ roleKey: 'Private', organizationNumber: undefined });
+        expect(byId(element, 'technical-error')).not.toBeNull();
+        expect(byId(element, 'panels')).toBeNull();
+        expect(getOrganizations).not.toHaveBeenCalled();
+    });
+
+    it('does not offer partner services when the access check fails', async () => {
+        decide.mockResolvedValueOnce({ outcome: 'TECHNICAL_ERROR', contextType: 'Organization' });
+
+        const element = await mount('Partner', { org: '910000001' });
+
+        expect(decide).toHaveBeenCalledWith({ roleKey: 'Partner', organizationNumber: '910000001' });
+        expect(byId(element, 'technical-error')).not.toBeNull();
+        expect(byId(element, 'panels')).toBeNull();
+        expect(getOrganizations).not.toHaveBeenCalled();
+    });
+
+    it('offers the support and messages entries when partner capabilities are granted', async () => {
+        decide.mockResolvedValueOnce({
+            outcome: 'GRANTED',
+            roleKey: 'Partner',
+            contextType: 'Organization',
+            organizationNumber: '910000001',
+            capabilities: ['SUPPORT', 'MESSAGES']
+        });
+
+        const element = await mount('Partner', { org: '910000001' });
+
+        expect(decide).toHaveBeenCalledWith({ roleKey: 'Partner', organizationNumber: '910000001' });
+        expect(panelKeys(element)).toEqual(['support', 'messages']);
+        expect(readContext()).toEqual({
+            roleKey: 'Partner',
+            organizationNumber: '910000001',
+            organizationName: 'Bedrift AS'
+        });
+    });
+
+    it('does not offer new support when a partner has only the messages capability', async () => {
+        decide.mockResolvedValueOnce({
+            outcome: 'GRANTED',
+            roleKey: 'Partner',
+            contextType: 'Organization',
+            organizationNumber: '910000001',
+            capabilities: ['MESSAGES']
+        });
+
+        const element = await mount('Partner', { org: '910000001' });
+
+        expect(panelKeys(element)).toEqual(['messages']);
+    });
+
+    it('removes partner services when access to the newly selected organization is denied', async () => {
+        decide
+            .mockResolvedValueOnce({
+                outcome: 'GRANTED',
+                roleKey: 'Partner',
+                contextType: 'Organization',
+                organizationNumber: '910000001',
+                capabilities: ['SUPPORT', 'MESSAGES']
+            })
+            .mockResolvedValueOnce(denied('no-access'));
+        const element = await mount('Partner', { org: '910000001' });
+        expect(panelKeys(element)).toEqual(['support', 'messages']);
+
+        await choose(element, '920000002');
+
+        expect(decide).toHaveBeenLastCalledWith({ roleKey: 'Partner', organizationNumber: '920000002' });
+        expect(byId(element, 'message').textContent).toContain('Du har ikke tilgang');
+        expect(byId(element, 'panels')).toBeNull();
+    });
+
+    it('retries the newly selected partner organization after a technical error', async () => {
+        decide
+            .mockResolvedValueOnce({ ...granted(['SUPPORT']), roleKey: 'Partner' })
+            .mockResolvedValueOnce({ outcome: 'TECHNICAL_ERROR', contextType: 'Organization' })
+            .mockResolvedValueOnce({ ...granted(['MESSAGES'], '920000002'), roleKey: 'Partner' });
+        const element = await mount('Partner', { org: '910000001' });
+
+        await choose(element, '920000002');
+        expect(byId(element, 'technical-error')).not.toBeNull();
+        byId(element, 'retry').click();
+        await settle();
+
+        expect(decide).toHaveBeenLastCalledWith({ roleKey: 'Partner', organizationNumber: '920000002' });
+        expect(panelKeys(element)).toEqual(['messages']);
+        expect(readContext().organizationNumber).toBe('920000002');
+    });
+
+    it('does not restore partner services when an older organization check finishes after a denial', async () => {
+        let resolveEarlierDecision;
+        decide
+            .mockResolvedValueOnce({
+                ...granted(['SUPPORT', 'MESSAGES']),
+                roleKey: 'Partner'
+            })
+            .mockReturnValueOnce(new Promise((resolve) => (resolveEarlierDecision = resolve)))
+            .mockResolvedValueOnce(denied('no-access'));
+        const element = await mount('Partner', { org: '910000001' });
+
+        await choose(element, '920000002');
+        await choose(element, '930000003');
+        expect(byId(element, 'message')).not.toBeNull();
+
+        resolveEarlierDecision({
+            ...granted(['SUPPORT', 'MESSAGES'], '920000002'),
+            roleKey: 'Partner'
+        });
+        await settle();
+
+        expect(byId(element, 'message')).not.toBeNull();
+        expect(byId(element, 'panels')).toBeNull();
+        expect(readContext().organizationNumber).not.toBe('920000002');
+    });
+
+    it('keeps the private context after changing role during a partner access check', async () => {
+        let resolveDecision;
+        decide
+            .mockResolvedValueOnce({ ...granted(['SUPPORT']), roleKey: 'Partner' })
+            .mockReturnValueOnce(new Promise((resolve) => (resolveDecision = resolve)));
+        const element = await mount('Partner', { org: '910000001' });
+
+        await choose(element, '920000002');
+        byId(element, 'change-role').click();
+        rememberContext({ roleKey: 'Private' });
+        resolveDecision({ ...granted(['SUPPORT'], '920000002'), roleKey: 'Partner' });
+        await settle();
+
+        expect(readContext()).toEqual({ roleKey: 'Private' });
+    });
+
+    it('keeps the private context when an earlier partner organization list finishes loading', async () => {
+        let resolveOrganizations;
+        decide.mockResolvedValueOnce({ ...granted(['SUPPORT']), roleKey: 'Partner' });
+        getOrganizations.mockReturnValueOnce(new Promise((resolve) => (resolveOrganizations = resolve)));
+        const element = await mount('Partner', { org: '910000001' });
+
+        byId(element, 'change-role').click();
+        rememberContext({ roleKey: 'Private' });
+        resolveOrganizations(ORGANIZATIONS);
+        await settle();
+
+        expect(readContext()).toEqual({ roleKey: 'Private' });
+    });
+
+    it('rechecks the selected organization if the page reconnects during an access check', async () => {
+        let resolveEarlierDecision;
+        decide
+            .mockResolvedValueOnce({ ...granted(['SUPPORT']), roleKey: 'Partner' })
+            .mockReturnValueOnce(new Promise((resolve) => (resolveEarlierDecision = resolve)))
+            .mockResolvedValueOnce({ ...granted(['MESSAGES'], '920000002'), roleKey: 'Partner' });
+        const element = await mount('Partner', { org: '910000001' });
+
+        await choose(element, '920000002');
+        document.body.removeChild(element);
+        document.body.appendChild(element);
+        await settle();
+        resolveEarlierDecision({ ...granted(['SUPPORT'], '920000002'), roleKey: 'Partner' });
+        await settle();
+
+        expect(decide).toHaveBeenLastCalledWith({ roleKey: 'Partner', organizationNumber: '920000002' });
+        expect(panelKeys(element)).toEqual(['messages']);
+    });
+
+    it('preserves direct-link denial behavior after reconnecting during the initial check', async () => {
+        let resolveEarlierDecision;
+        decide
+            .mockReturnValueOnce(new Promise((resolve) => (resolveEarlierDecision = resolve)))
+            .mockResolvedValueOnce(denied('no-access'));
+        const element = await mount('Partner', { org: '910000001' });
+
+        document.body.removeChild(element);
+        document.body.appendChild(element);
+        await settle();
+        resolveEarlierDecision({ ...granted(['SUPPORT']), roleKey: 'Partner' });
+        await settle();
+
+        expect(getNavigateCalls()).toEqual([
+            { type: 'comm__namedPage', attributes: { name: 'Home' }, state: { c__message: 'no-access' } }
+        ]);
+        expect(byId(element, 'panels')).toBeNull();
+    });
+
     it('remembers the role and the granted organization for the breadcrumb trail', async () => {
         decide.mockResolvedValueOnce(denied('invalid-context')).mockResolvedValueOnce(granted(['SUPPORT']));
         const element = await mount();
