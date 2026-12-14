@@ -9,6 +9,7 @@
     </targets>
     <targetConfigs>
         <targetConfig targets="lightning__RecordPage">
+            <property name="directLinksOnly" type="Boolean" label="Direct contact links only" default="false"/>
             <objects>
                 <object>Contact</object>
                 <object>Account</object>

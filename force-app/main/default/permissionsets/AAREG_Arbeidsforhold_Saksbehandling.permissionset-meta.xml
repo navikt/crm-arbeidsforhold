@@ -9,6 +9,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>AAREG_RequestOverviewController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>AAREG_Agreement</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -104,6 +108,10 @@
         <apexClass>AAREG_Utility</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>AAREG_Access_Request_Overview</name>
+    </customPermissions>
     <description>Arbeidsforhold Saksbehandling - generell tilgang til søknad, vedtak og avtaler</description>
     <fieldPermissions>
         <editable>true</editable>
@@ -1207,6 +1215,10 @@
         <recordType>Task.AAREG_Task</recordType>
         <visible>true</visible>
     </recordTypeVisibilities>
+    <tabSettings>
+        <tab>Access_Request__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
     <tabSettings>
         <tab>Agreement__c</tab>
         <visibility>Visible</visibility>

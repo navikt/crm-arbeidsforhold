@@ -41,8 +41,8 @@ lov til å sjå at personen er skjerma.
    `getSettings` melder begge som avslått, så søknaden startar i det gamle skjemaet. Serverkalla for profilen og
    organisasjonsveljaren avviser førespurnaden.
 5. Migreringa set skjerma personar i klasse D. Dei blir aldri kopla automatisk.
-6. Kontaktmodellpanelet maskerer namn, e-post og telefon og fjernar lenkjer for kontaktar som er blitt skjerma etter
-   at data vart oppretta. Dette er forsvar i djupna, ikkje hovudkontrollen.
+6. Kontaktmodellpanelet held kontaktopplysningar og tilknytingar utanfor visinga for kontaktar som er blitt skjerma
+   etter at data vart oppretta. Det viser ikkje skjermingsstatus. Dette er forsvar i djupna, ikkje hovudkontrollen.
 7. Kontrollen er fail-closed: ein feil i oppslaget skal gi gammal oppførsel, ikkje ny modell.
 8. Klassen er `without sharing` fordi han må lese `Person__c` uavhengig av kven som sender inn. Han returnerer berre
    Id-ar og ja/nei, aldri feltverdiar.
@@ -61,7 +61,7 @@ lov til å sjå at personen er skjerma.
 - Skjerma personar får ikkje «Min profil» og ikkje éin samla kontakt. Dei får same oppleving som i dag.
 - Den gamle kontaktkoplinga kan ikkje fjernast heilt i oppryddingsfasen så lenge skjerma personar brukar ho. Ho må
   avgrensast til denne gruppa.
-- Ein person som blir skjerma etter at data er oppretta, har framleis data i kontaktmodellen. Panelet maskerer, men
+- Ein person som blir skjerma etter at data er oppretta, har framleis data i kontaktmodellen. Panelet skjuler data, men
   rapportane «Kontaktpunkt per kontekst» og «Deltakingar per rolle» kan vise data til brukarar med admin-løyve.
   Dette er restrisikoen.
 - Testar finst i `AAREG_ContactModelShieldingTest`, `AAREG_ContactModelRecipientTest` og

@@ -143,6 +143,19 @@ Kvart steg viser kjelde, tidspunkt og lenkje til posten. Steg som manglar data b
 eller at historikk er registrert og synleg i eit org. Sjå
 [vedtaket](#7-vedtak-f0-2026-11-15).
 
+**Livsløp for tilgangsførespurnad (AK8):** Tidslinja for heile Access Request
+ligg bak brytaren `AAREG_Admin_Access_Request_Journey` i `Feature_Flag__mdt`,
+som er av i pakka. Når brytaren er av, avviser serveren både første side og
+vidare sider. Saksreisa for éin søknad er ikkje påverka. Felt-tilgangane i
+`AAREG_Admin_Viewer` og `trackHistory` på P360-saksfelta og
+`AA_ConfirmedAgreementCancellation__c` kan ikkje styrast med brytaren og blir
+verksame når pakka blir installert.
+
+Komponenten `aaregAdminJourney` ligg på `Access_Request_Record_Page`. Han spør
+først om brytaren er på, og viser ingenting når brytaren er av eller ikkje kan
+lesast. Brukarar ser derfor ikkje noko nytt på postsida før brytaren blir slått
+på.
+
 ### 5.4 Integrasjonsmonitor
 
 | Integrasjon          | Kjelde i Salesforce                                          | Visning                                                |

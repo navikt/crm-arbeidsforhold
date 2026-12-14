@@ -58,6 +58,8 @@ Field history is a supplement only. It covers events from before the lifecycle e
 - The timeline is paginated per source. When a source has more history, the timeline shows a visible marker and a control that loads the next page. It never silently drops older events.
 - Records the user cannot read are counted as "hidden due to access", never shown.
 - Expected steps that are missing are shown as "not recorded".
+- File events use the time the file was linked to the record (`ContentDocumentLink.SystemModstamp`), not `ContentDocument.CreatedDate`. A link is not edited after it is created; new file versions and title changes do not change this time (verified in scratch, see https://github.com/navikt/crm-arbeidsforhold/issues/1390).
+- SMS are included when they are linked to a dialogue on a related record (`SMS__c.Thread__c` → `Thread__c.CRM_Related_Object__c`). Only creation time, status and type are read; message text and recipient are never read. SMS linked only to an inquiry have no relation to the access request and are not shown.
 - Payloads and message bodies are never shown.
 - Filter by phase and by source; export is not offered.
 

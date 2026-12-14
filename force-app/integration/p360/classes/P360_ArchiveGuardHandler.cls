@@ -56,23 +56,12 @@ public with sharing class P360_ArchiveGuardHandler extends MyTriggers {
             return;
         }
 
-        Map<Id, Application_Decision__c> decisionsById = new Map<Id, Application_Decision__c>(
+        P360_ArchiveJobService.requestDecisionDocumentArchive(
             [
                 SELECT Id, Application__r.Access_Request__c
                 FROM Application_Decision__c
                 WHERE Id IN :releasedDecisionIds
             ]
         );
-        for (Id decisionId : releasedDecisionIds) {
-            Application_Decision__c decision = decisionsById.get(decisionId);
-            if (decision.Application__r?.Access_Request__c == null) {
-                continue;
-            }
-            P360_ArchiveJobService.getOrCreateDecisionDocumentJob(
-                decision.Application__r.Access_Request__c,
-                decision.Id,
-                'DecisionDocument:' + decision.Id
-            );
-        }
     }
 }

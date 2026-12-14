@@ -88,6 +88,20 @@ Detaljane står i [aareg-admin-access-model](../../.github/specs/aareg-admin-acc
 
 ## 6. Rekkjefølgje
 
+P360-senteret ligg under **Konfigurasjon** og er av som standard (`AAREG_Admin_P360_Center`). Når senteret er på,
+viser det brytarar, migreringsframdrift, feilkodar for stoppa kjeder, arkivjobbar og kodeverk. Jobblista viser dei
+100 nyaste jobbane for vald status. Ved meir enn 2 000 uferdige migreringsjobbar markerer sida at oversikta over
+kjedehovud er avgrensa.
+
+Full admin og Team Platforce kan teste den faktiske tilkoplinga med `AAREG_P360_Ping` og eksisterande tilgang til
+External Credential-prinsipalen. Testen brukar ikkje arkivtransportens mock-modus. Loggen inneheld berre resultat
+og eventuell HTTP-status; korkje credentials, svarinnhald eller fritekstfeil blir viste.
+
+Berre Full admin kan leggje migreringa i kø frå senteret. Handlinga krev `AAREG_Migration_Run`, ei aktiv tildeling
+av Full admin-gruppa og stadfesting av den faste migreringsgrensa. Ho brukar den eksisterande køyringa på tvers
+av deling utan å gi direkte opprettingsrett til arkivjobbar. Sjå [migreringsprosedyren](../integrations/p360/migrering.md).
+Retry, skip og frigjeving må koplast til dei endelege, auditerte handlingane frå AK7.
+
 ```mermaid
 flowchart LR
     AK1[AK1 Tilgangsmodell] --> AK2[AK2 Tilgangsstyring]
@@ -103,6 +117,8 @@ flowchart LR
 ```
 
 AK8, AK9 og AK11 kan byggjast parallelt med AK0 og AK1.
+
+AK7 er levert bak brytaren `AAREG_Admin_Operative_Actions`, som er av som standard: prøv P360-jobb på nytt, frigje vedtak, byte saksbehandlar og avslutt avtalerevisjon. Status og oppfølging står i [aareg-admin-editable-configuration](../../.github/specs/aareg-admin-editable-configuration.md#ak7-delivery-status).
 
 ## 7. Forslag: det ultimate senteret
 
@@ -150,3 +166,15 @@ Desse forslaga er ikkje vedtekne. Dei er samla i ei eiga sak for prioritering.
 | AK10    | [#1356](https://github.com/navikt/crm-arbeidsforhold/issues/1356) Access Request-fane og postside         |
 | AK11    | [#1357](https://github.com/navikt/crm-arbeidsforhold/issues/1357) Revisjon av avtale                      |
 | Forslag | [#1358](https://github.com/navikt/crm-arbeidsforhold/issues/1358) Det ultimate senteret                   |
+
+### AK10: Tilgangsførespurnad i søknadsappen
+
+Access Request ligg rett etter Søknad i «Aa-registeret – Søknad» for brukarar med
+`AAREG_Arbeidsforhold_Saksbehandling`. Postsida er delt med støtteappen, men rekkjefølgja i støtteappen er uendra.
+Relatert er standardfana og beheld dei eksisterande listene, filene og oppgåvene.
+
+`AAREG_Admin_Access_Request_Overview` er avslått i kjeldekoden. Når flagget blir slått på, viser Oversikt
+samandrag for dei nyaste lesbare postane til saksbehandlarar. Skjerminga byggjer på deling, objekt- og felttilgang.
+P360 krev i tillegg den eksisterande P360-tilgangen. Frigitt for arkivering er ikkje det same som ferdig arkivert.
+Historikk er framleis styrt av AK8-flagget `AAREG_Admin_Access_Request_Journey` og AK8-tilgangane.
+Å slå av AK10-flagget stengjer samandragsdata og P360 frå denne sida utan å stengje Relatert eller Historikk.

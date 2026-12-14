@@ -75,6 +75,24 @@ public with sharing class AAREG_AgreementRevisionService {
         category='Agreement'
     )
     public static List<EndRevisionResult> endRevision(List<EndRevisionRequest> requests) {
+        return endRevision(requests, AccessLevel.USER_MODE);
+    }
+
+    /**
+     * Ends the revisions as `endRevision(requests)`, with a chosen access level for the update. The agreements are
+     * always read in user mode, so the running user must see them. Arbeidsforhold Admin passes system mode after
+     * checking its own custom permission, so operators need no edit access to the revision fields.
+     *
+     * @param requests One request per agreement.
+     * @param writeAccess `AccessLevel.USER_MODE` to enforce object and field access on the update, or
+     *        `AccessLevel.SYSTEM_MODE` when the caller has authorised the change. Any other value means user mode.
+     *        Record sharing applies in both.
+     * @return One result per request, in the same order.
+     * @throws RevisionException As for `endRevision(requests)`.
+     * @see AAREG_AdminActionService
+     */
+    public static List<EndRevisionResult> endRevision(List<EndRevisionRequest> requests, AccessLevel writeAccess) {
+        Boolean systemWrite = writeAccess == AccessLevel.SYSTEM_MODE;
         Set<Id> agreementIds = new Set<Id>();
         for (EndRevisionRequest request : requests) {
             validate(request);
@@ -106,14 +124,16 @@ public with sharing class AAREG_AgreementRevisionService {
         }
 
         if (
-            !toUpdate.isEmpty() && !Agreement__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED).isUpdateable()
+            !systemWrite &&
+            !toUpdate.isEmpty() &&
+            !Agreement__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED).isUpdateable()
         ) {
             throw new RevisionException(
                 'The revision could not be ended: you do not have permission to edit agreements.'
             );
         }
         try {
-            update as user toUpdate.values();
+            Database.update(toUpdate.values(), systemWrite ? AccessLevel.SYSTEM_MODE : AccessLevel.USER_MODE);
         } catch (DmlException e) {
             throw new RevisionException('The revision could not be ended: ' + e.getDmlMessage(0));
         }

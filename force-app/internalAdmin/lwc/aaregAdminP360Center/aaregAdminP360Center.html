@@ -1,0 +1,110 @@
+<template>
+    <lightning-card lwc:if={center} title="P360-senter" icon-name="standard:archive">
+        <lightning-button
+            lwc:if={center.canPing}
+            slot="actions"
+            label="Test P360-tilkopling"
+            onclick={handlePing}
+            disabled={isPinging}
+        ></lightning-button>
+        <div class="slds-p-horizontal_medium">
+            <p lwc:if={pingResult} role="status">{pingResult}</p>
+            <h2 class="slds-text-heading_small">Brytarar og grenser</h2>
+            <dl>
+                <template for:each={center.settings} for:item="setting">
+                    <div key={setting.key} class="slds-m-bottom_x-small">
+                        <dt><strong>{setting.label}: {setting.value}</strong></dt>
+                        <dd>{setting.explanation}</dd>
+                    </div>
+                </template>
+            </dl>
+            <template lwc:if={center.canStartMigration}>
+                <section aria-label="Legg migrering i kø" class="slds-m-vertical_small">
+                    <p role="status" class="slds-assistive-text" data-migration-confirmation-announcement>
+                        {migrationConfirmationAnnouncement}
+                    </p>
+                    <lightning-button
+                        data-action="prepare-migration"
+                        label={migrationPreparationLabel}
+                        aria-expanded={migrationConfirmationExpanded}
+                        disabled={migrationStartDisabled}
+                        onclick={prepareMigration}
+                    ></lightning-button>
+                    <div lwc:if={confirmedCutoff} data-confirmation>
+                        <p>
+                            Stadfest at P360 er sett opp og røyktesta, og at den faste migreringsgrensa er rett:
+                            {confirmedCutoff}. Berre innsendingar og hendingar før denne datoen blir lagde i kø.
+                            Handlinga endrar ingen brytarar og sender ingenting direkte til P360. Er arkivhandsaminga
+                            allereie på, kan den planlagde arkivjobben handsame køen som vanleg.
+                        </p>
+                        <lightning-button data-action="cancel-migration" label="Avbryt" onclick={cancelMigration}>
+                        </lightning-button>
+                        <lightning-button
+                            data-action="confirm-migration"
+                            label="Stadfest og legg i kø"
+                            variant="brand"
+                            onclick={confirmMigration}
+                        ></lightning-button>
+                    </div>
+                    <p lwc:if={isStartingMigration} role="status">Legg migrering i kø …</p>
+                    <p lwc:if={migrationJobId} role="status" data-migration-result tabindex="-1">
+                        Batch lagd i kø: {migrationJobId}. Følg køyringa i Apex Jobs.
+                    </p>
+                    <p lwc:if={migrationError} role="alert" data-migration-error tabindex="-1">{migrationError}</p>
+                    <p lwc:if={migrationUnavailable}>
+                        Migreringsgrensa manglar, eller migreringa er markert som fullført.
+                    </p>
+                </section>
+            </template>
+            <template lwc:if={center.jobsAvailable}>
+                <h2 class="slds-text-heading_small slds-m-top_medium">Migrering og arkivjobbar</h2>
+                <p>{center.migrationSucceeded} av {center.migrationTotal} migreringsjobbar fullførte.</p>
+                <ul class="slds-list_dotted">
+                    <template for:each={center.statusCounts} for:item="count">
+                        <li key={count.status}>
+                            {count.status}: {count.migration} migreringsjobbar · {count.live} andre jobbar
+                        </li>
+                    </template>
+                </ul>
+                <p lwc:if={center.nextSequenceKey}>Neste sekvensnøkkel: {center.nextSequenceKey}</p>
+                <p lwc:else>Ingen neste sekvensnøkkel funnen.</p>
+                <p lwc:if={center.chainsTruncated}>
+                    Viser berre kjedehovud i dei første 2 000 uferdige migreringsjobbane.
+                </p>
+                <h3 class="slds-m-top_small">Stoppa kjeder</h3>
+                <ul class="slds-list_dotted">
+                    <template for:each={center.stoppedChains} for:item="job">
+                        <li key={job.id}>{job.name}: {job.lastErrorCode}</li>
+                    </template>
+                </ul>
+                <lightning-combobox
+                    label="Filtrer arkivjobbar etter status"
+                    value={status}
+                    options={statusOptions}
+                    onchange={handleStatusChange}
+                    disabled={jobFilterDisabled}
+                ></lightning-combobox>
+                <p lwc:if={isFiltering} role="status">Lastar arkivjobbar …</p>
+                <p lwc:elseif={jobError} role="alert">Kunne ikkje lese arkivjobbar.</p>
+                <template lwc:elseif={hasJobs}>
+                    <p>Viser dei nyaste jobbane (opptil 100).</p>
+                    <ul class="slds-list_dotted">
+                        <template for:each={jobs} for:item="job">
+                            <li key={job.id}>{job.name} · {job.status} · {job.eventType} · {job.lastErrorCode}</li>
+                        </template>
+                    </ul>
+                </template>
+                <p lwc:else>Ingen arkivjobbar funne.</p>
+            </template>
+            <p lwc:else>Arkivjobbar og migreringsframdrift er ikkje tilgjengelege.</p>
+            <h2 class="slds-text-heading_small slds-m-top_medium">Aktivt P360-kodeverk</h2>
+            <ul lwc:if={center.codeTableAvailable} class="slds-list_dotted">
+                <template for:each={center.codeTableRows} for:item="row">
+                    <li key={row.key}>{row.tableName} · {row.salesforceKey}: {row.code} {row.label}</li>
+                </template>
+            </ul>
+            <p lwc:else>Kodeverket er ikkje tilgjengeleg.</p>
+        </div>
+    </lightning-card>
+    <p lwc:elseif={loadError} role="alert">Kunne ikkje laste P360-senteret.</p>
+</template>

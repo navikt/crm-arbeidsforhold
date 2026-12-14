@@ -13,6 +13,8 @@ Detailed Apex and LWC rules for the main package are in `force-app/main/default/
 Agent workflow details are in `.github/instructions/agentic-development.instructions.md`.
 Use `.github/skills/tdd-salesforce/SKILL.md` for test-first feature work and
 `.github/skills/code-review-two-axis/SKILL.md` before commit or pull request review.
+Add reusable Copilot commands as skills under `.github/skills/`, not as `.prompt.md`
+files. Use `.github/skills/create-skill/SKILL.md` for the authoring workflow.
 The active setup backlog is `.github/AI-SETUP-TODO.md`.
 Shared domain language and verification vocabulary are in `CONTEXT.md`; read it before planning feature work, TDD slices, or architecture reviews.
 
@@ -99,5 +101,14 @@ A change is not complete until the relevant local checks pass or any environment
 3. Make the smallest focused change and preserve unrelated user work.
 4. Validate with the narrowest executable check available.
 5. Summarize changed files, validation performed, and any checks that could not run.
+
+## Progress communication
+
+- Before meaningful work, state the current phase and exactly what will be done next.
+- At phase boundaries, report what was completed, the observable evidence, and the next action.
+- For `/next-issue` and `/start-issue`, keep the user informed across issue triage, branch/preflight, implementation, validation, review, commit, push, and PR creation.
+- When work pauses or a tool result changes the plan, explain the reason in one short update before the next tool call.
+- At completion or handoff, separate `Gjort`, `Verifisert`, `Uverifisert/blokkert`, and `Neste`.
+- If the user says `neste` or `next`, continue the most recently selected deliverable with the explicit next phase; do not restart triage or ask the user to repeat context unless a required decision is genuinely missing.
 
 Ask for explicit confirmation before modifying read-only package directories, accessing any org other than the verified `crm-arbeidsforhold` scratch org, creating/replacing an org, creating/releasing a package version, or changing CI/CD and authentication configuration. Production access is prohibited for agents regardless of approval. Keep operations traceable through Issue/PR records and approved operational records; activity may be checked against audit logs.

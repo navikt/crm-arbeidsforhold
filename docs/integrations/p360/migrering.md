@@ -97,7 +97,8 @@ vedtaksdato brukar `CreatedDate`, som i sekvensnøkkelen.
 ## Prosedyre
 
 Føresetnader: pakka er installert med `P360_Archive_Processing` av, og P360-tilkoplinga er sett opp og røyktesta.
-Utføraren treng opprettingstilgang til `P360_Archive_Job__c` og rett til å køyre anonym Apex.
+Utføraren treng anten aktiv Full admin-tildeling og `AAREG_Migration_Run` med P360-senteret på, eller opprettingstilgang
+til `P360_Archive_Job__c` og rett til å køyre anonym Apex.
 I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platforce.
 
 1. Set `Migration_Cutoff__c` på org-standarden i **Setup → Custom Settings → P360 Integration Setting → Manage**.
@@ -110,7 +111,12 @@ I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platf
 
     Grensa skal ikkje endrast før migreringa er ferdig, heller ikkje mellom batchkøyringar.
 
-2. Legg migreringsjobbane i kø med anonym Apex:
+2. Legg migreringsjobbane i kø. I **Arbeidsforhold Admin → Konfigurasjon → P360-senter** vel ein Full admin
+   **Legg P360-migrering i kø** og stadfestar grensa. Ein aktiv batch eller eit fullføringsmerke sperrar
+   app-handlinga. Når appen legg batchen i kø, blir dato, jobb-ID og utfallet `Queued` lagra i applikasjonsloggen
+   (`AAREG_P360_Migration`) med operatør og tidspunkt. Ein loggfeil rullar tilbake kølegginga.
+
+    Alternativt kan ein bruke den eksisterande prosedyren med anonym Apex:
 
     ```apex
     Id asyncJobId = P360_MigrationEnqueueBatch.run();

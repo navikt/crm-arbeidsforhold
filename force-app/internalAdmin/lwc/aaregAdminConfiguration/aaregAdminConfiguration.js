@@ -38,5 +38,6 @@ export default class AaregAdminConfiguration extends LightningElement {
 
     handleRefresh() {
         this.load();
+        this.template.querySelector('c-aareg-admin-p360-center').refresh();
     }
 }

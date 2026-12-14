@@ -11,6 +11,7 @@
     <targetConfigs>
         <targetConfig targets="lightning__RecordPage">
             <objects>
+                <object>Access_Request__c</object>
                 <object>Application__c</object>
             </objects>
         </targetConfig>

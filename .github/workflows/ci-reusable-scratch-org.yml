@@ -70,7 +70,7 @@ jobs:
                   path: trusted
                   persist-credentials: false
 
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: '22'
 
@@ -150,7 +150,7 @@ jobs:
                   path: trusted
                   persist-credentials: false
 
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: '22'
 
@@ -356,14 +356,15 @@ jobs:
                       --results-dir "$RUNNER_TEMP/reuse-results" \
                       --wait 60 \
                       --json > "$result_file" || status=$?
-                    if ((status != 0)) && [[ -s "$result_file" ]]; then
+                  fi
+                  if ((status != 0)); then
+                    if [[ -s "$result_file" ]]; then
                       node "$TRUSTED_ROOT/scripts/ci-scratch-plan.cjs" diagnostics deployment "$result_file" || true
                     fi
-                  fi
-                  echo "::$command_token::"
-                  if ((status != 0)); then
+                    echo "::$command_token::"
                     exit "$status"
                   fi
+                  echo "::$command_token::"
                   changed=()
                   if [[ -s "$RUNNER_TEMP/changed-apex.txt" ]]; then changed=("$RUNNER_TEMP/changed-apex.txt"); fi
                   node "$TRUSTED_ROOT/scripts/ci-scratch-plan.cjs" coverage "$result_file" force-app ${changed[@]+"${changed[@]}"}
@@ -446,7 +447,7 @@ jobs:
                   path: trusted
                   persist-credentials: false
 
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: '22'
 
@@ -522,16 +523,20 @@ jobs:
               id: create-fresh
               run: |
                   set -euo pipefail
+                  request_name="ci-fresh-$(node -e 'console.log(require("node:crypto").randomUUID())')"
+                  echo "::notice title=Scratch org creation request::$request_name"
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
                   sf org create scratch \
                     --definition-file config/project-scratch-def.json \
                     --alias ci-fresh \
+                    --name "$request_name" \
                     --target-dev-hub ci-devhub \
                     --duration-days 1 || status=$?
                   echo "::$command_token::"
                   if ((status != 0)); then
+                    echo "::error title=Scratch org creation unconfirmed::Request $request_name failed. An authorised operator must check the Dev Hub for this request, including delayed creation, before retrying."
                     exit "$status"
                   fi
                   echo "created=true" >> "$GITHUB_OUTPUT"

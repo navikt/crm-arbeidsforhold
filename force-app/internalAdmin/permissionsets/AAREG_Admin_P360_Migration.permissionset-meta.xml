@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>AAREG_Migration_Run</name>
+    </customPermissions>
+    <description>Allows the confirmed P360 migration enqueue action. Assign only through the Full admin group.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>AAREG Admin P360 Migration</label>
+</PermissionSet>

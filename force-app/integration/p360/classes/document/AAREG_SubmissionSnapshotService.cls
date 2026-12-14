@@ -148,17 +148,28 @@ public with sharing class AAREG_SubmissionSnapshotService {
     }
 
     /**
-     * Locks the application until the end of the transaction and tells whether a newer submission snapshot exists.
-     * A resubmission updates the same application, so it waits for the lock: a job that stores output from an older
-     * snapshot either finishes first or sees the newer snapshot and skips.
+     * Locks the application until the end of the transaction and checks whether a snapshot copy is still current.
      *
      * @param applicationId Application__c that owns the snapshot.
      * @param snapshotId Application_Submission_Snapshot__c id.
-     * @return True when a later snapshot of the application exists.
+     * @return True when this snapshot is no longer the current source of the customer copy.
      * @since 2026-12
      */
     public static Boolean isSuperseded(Id applicationId, Id snapshotId) {
-        return new SnapshotReader().isSuperseded(applicationId, snapshotId);
+        return isSuperseded(applicationId, snapshotId, null);
+    }
+
+    /**
+     * Locks the application until the end of the transaction and checks whether its customer copy source is current.
+     * The submission transaction updates the same row, so a newer submission cannot commit between check and store.
+     *
+     * @param applicationId Application__c being copied.
+     * @param snapshotId Submission snapshot id, or `null` for a live-data fallback.
+     * @param fallbackCopyKey Submission key carried by a live-data fallback job.
+     * @return True when this job must not store a customer copy.
+     */
+    public static Boolean isSuperseded(Id applicationId, Id snapshotId, String fallbackCopyKey) {
+        return new SnapshotReader().isSuperseded(applicationId, snapshotId, fallbackCopyKey);
     }
 
     private static AAREG_LetterDocuments.Letter buildLetter(Id applicationId, String channel, String variant) {
@@ -288,9 +299,9 @@ public with sharing class AAREG_SubmissionSnapshotService {
             return snapshot;
         }
 
-        Boolean isSuperseded(Id applicationId, Id snapshotId) {
+        Boolean isSuperseded(Id applicationId, Id snapshotId, String fallbackCopyKey) {
             List<Application__c> locked = [
-                SELECT Id
+                SELECT LatestSubmissionCopyKey__c
                 FROM Application__c
                 WHERE Id = :applicationId
                 WITH SYSTEM_MODE
@@ -299,6 +310,16 @@ public with sharing class AAREG_SubmissionSnapshotService {
             ];
             if (locked.isEmpty()) {
                 return true;
+            }
+            String latestKey = locked[0].LatestSubmissionCopyKey__c;
+            String expectedKey = snapshotId == null ? fallbackCopyKey : String.valueOf(snapshotId);
+            if (latestKey != null || fallbackCopyKey != null) {
+                if (latestKey != expectedKey) {
+                    return true;
+                }
+            }
+            if (snapshotId == null) {
+                return false;
             }
             List<Application_Submission_Snapshot__c> latest = [
                 SELECT Id

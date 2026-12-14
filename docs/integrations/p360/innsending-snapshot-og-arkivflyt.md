@@ -120,6 +120,13 @@ sequenceDiagram
 Låsen på søknadsraden gjer at sjekken og ei ny innsending ikkje kan skje
 samtidig. Ein eldre jobb kan dermed ikkje overskrive ein nyare kopi (funn C).
 
+Rekkjefølgja gjeld òg når snapshotet feilar og kundekopien blir laga frå
+live-data. Når kundekopiar er på, lagrar innsendinga ein intern nøkkel på søknaden. Begge
+kopivegane må matche nøkkelen under radlåsen før dei lagrar ei fil.
+Nøkkelen blir lagra sjølv om kopijobben ikkje kan køyrast, og snapshotjobbar
+sjekkar framleis nyaste snapshot når nøkkelen passar. For eldre søknader utan
+nøkkel blir snapshotjobbar òg samanlikna med nyaste snapshot.
+
 ## Tilgang
 
 ```mermaid
@@ -190,3 +197,32 @@ erDiagram
 Forslaget krev ei eiga avgjerd om master-objekt. `Agreement__c` har lookup til
 både søknad og tilgangsførespurnad, men det er ikkje stadfesta at alle avtalar
 har `Access_Request__c` utfylt. Det bør takast i ein eigen PR og ikkje utvide PR #1326 vidare.
+
+## Avstemming av ansvarleg saksbehandlar
+
+[Oppgåva om overlappande P360-oppdateringar](https://github.com/navikt/crm-arbeidsforhold/issues/1376)
+blir løyst med avstemming etter kallet, ikkje med serialisering av jobbane.
+Dette erstattar den historiske avgrensinga for ansvarleg saksbehandlar i
+tabellen ovanfor; snapshotforslaget for andre brev er ikkje endra.
+
+Etter alle callouts i ein batch les `P360_ArchiveJobWorker` gjeldande
+saksbehandlar for søknadene som fekk ei vellukka `CaseResponsiblePerson`-oppdatering.
+Viss sendt NAV-ident eller fjerning av ansvarleg person ikkje stemmer med
+gjeldande tildeling, ber worker-en den eksisterande jobbkøtenesta om ei ny
+oppdatering. Ein ventande jobb blir gjenbrukt; elles blir ein ny jobb oppretta.
+Den neste jobben byggjer førespurnaden frå gjeldande tildeling.
+
+Lesinga skjer i system mode utan sharing, avgrensa til søknader frå dei
+fullførte jobbane. Jobbstatus og avstemming blir lagra etter callouts, slik at
+avstemming ikkje introduserer DML før neste callout i batchen. Feila eller
+hoppa over oppdateringar får ikkje avstemmingsjobbar.
+
+Løysinga gir eventual consistency: P360 kan mellombels ha den gamle
+saksbehandlaren, men køen rettar han ved neste vellukka oppdatering. Eksisterande
+retry-, logging- og manuell-oppfølging-mønster blir vidareførte. Dette er ikkje
+ei godkjenning til å aktivere arkivbehandling i produksjon.
+
+Regresjonstesten
+`P360_ArchiveJobWorkerTest.olderCaseworkerUpdateCompletingLastQueuesCurrentCaseworker`
+simulerer at ei eldre oppdatering fullfører sist, køyrer avstemmingsjobben og
+verifiserer at P360 til slutt har gjeldande saksbehandlar.

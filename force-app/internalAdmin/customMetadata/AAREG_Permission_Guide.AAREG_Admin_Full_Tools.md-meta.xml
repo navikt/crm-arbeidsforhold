@@ -12,7 +12,7 @@
     </values>
     <values>
         <field>Explanation__c</field>
-        <value xsi:type="xsd:string">Del av admin-gruppene: Køyr P360-migrering og tilkoplingstest.</value>
+        <value xsi:type="xsd:string">Del av Full admin og Team Platforce: Test P360-tilkoplinga.</value>
     </values>
     <values>
         <field>Sort_Order__c</field>

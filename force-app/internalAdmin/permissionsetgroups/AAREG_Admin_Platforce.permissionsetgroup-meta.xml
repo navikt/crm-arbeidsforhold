@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Team Platforce: same components as AAREG_Admin_Full, kept separate so audits can tell platform access from product access. Assigned in Setup only. Add members to AAREG_Admin_Read and AAREG_Admin_Edit.</description>
+    <description>Team Platforce: Full admin diagnostics and administration, except starting P360 migration from the app. Assigned in Setup only. Add members to AAREG_Admin_Read and AAREG_Admin_Edit.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Arbeidsforhold Admin – Team Platforce</label>
     <permissionSets>AAREG_Admin_Access_Overview</permissionSets>

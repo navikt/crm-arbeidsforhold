@@ -5,7 +5,7 @@
     <description>Checked when a portal use has confirmed cancellation of the agreement.</description>
     <externalId>false</externalId>
     <label>Confirmed Agreement Cancellation</label>
-    <trackHistory>false</trackHistory>
+    <trackHistory>true</trackHistory>
     <trackTrending>false</trackTrending>
     <type>Checkbox</type>
 </CustomField>

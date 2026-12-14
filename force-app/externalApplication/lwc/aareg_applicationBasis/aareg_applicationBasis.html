@@ -23,7 +23,7 @@
                     >
                         <option if:false={legalBasisValue} value="">Velg</option>
                         <template for:each={legalBasisOptions} for:item="option">
-                            <option key={option.key} value={option.key}>{option.value}</option>
+                            <option key={option.value} value={option.value}>{option.label}</option>
                         </template>
                     </select>
                     <small>Error Message</small>
@@ -51,7 +51,7 @@
                     >
                         <option if:false={purposeValue} value="">Velg</option>
                         <template for:each={purposeOptions} for:item="option">
-                            <option key={option.key} value={option.key}>{option.value}</option>
+                            <option key={option.value} value={option.value}>{option.label}</option>
                         </template>
                     </select>
                     <small>Error Message</small>

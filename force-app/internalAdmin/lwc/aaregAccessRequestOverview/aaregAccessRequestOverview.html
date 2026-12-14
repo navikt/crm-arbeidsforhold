@@ -1,0 +1,50 @@
+<template>
+    <div lwc:if={isLoading} class="slds-is-relative slds-p-around_large">
+        <lightning-spinner alternative-text={labels.loading} size="small"></lightning-spinner>
+    </div>
+    <p lwc:elseif={showError} role="alert" class="slds-p-around_medium">{labels.unavailable}</p>
+    <p lwc:elseif={message} class="slds-p-around_medium">{message}</p>
+    <c-aareg-p360-case-view lwc:elseif={showArchive} record-id={recordId}></c-aareg-p360-case-view>
+    <template lwc:elseif={overview}>
+        <header class="slds-box slds-theme_default slds-m-bottom_small">
+            <dl class="slds-grid slds-wrap slds-gutters_small">
+                <template for:each={header} for:item="item">
+                    <div key={item.label} class="slds-col slds-size_1-of-2 slds-large-size_1-of-4 slds-p-bottom_small">
+                        <dt class="slds-text-title">{item.label}</dt>
+                        <dd class="slds-hyphenate">{item.value}</dd>
+                    </div>
+                </template>
+            </dl>
+        </header>
+        <div class="slds-grid slds-wrap slds-gutters_x-small">
+            <section
+                for:each={cards}
+                for:item="card"
+                key={card.title}
+                class="slds-col slds-size_1-of-1 slds-large-size_1-of-3 slds-m-bottom_small"
+            >
+                <lightning-card title={card.title}>
+                    <div class="slds-p-horizontal_medium">
+                        <dl lwc:if={card.rows}>
+                            <div for:each={card.rows} for:item="row" key={row.label} class="slds-p-bottom_small">
+                                <dt class="slds-text-title">{row.label}</dt>
+                                <dd class="slds-hyphenate">
+                                    <lightning-formatted-date-time
+                                        lwc:if={row.date}
+                                        value={row.value}
+                                        year="numeric"
+                                        month="short"
+                                        day="numeric"
+                                        time-zone="UTC"
+                                    ></lightning-formatted-date-time>
+                                    <template lwc:else>{row.value}</template>
+                                </dd>
+                            </div>
+                        </dl>
+                        <p lwc:else>{card.empty}</p>
+                    </div>
+                </lightning-card>
+            </section>
+        </div>
+    </template>
+</template>
