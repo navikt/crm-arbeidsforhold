@@ -265,6 +265,7 @@ describe('operational dashboard', () => {
         const { api, emit } = createApi({ operations: [operation] });
         render(<App api={api} />);
         await screen.findByText('Pakkeoppdatering køyrer');
+        await waitFor(() => expect(api.subscribe).toHaveBeenCalledWith(operation.id, expect.any(Function)));
 
         emit({
             kind: 'step-failed',
@@ -304,6 +305,7 @@ describe('operational dashboard', () => {
         const { api, emit } = createApi({ operations: [operation] });
         render(<App api={api} />);
         await screen.findByText('Pakkeplanlegging køyrer');
+        await waitFor(() => expect(api.subscribe).toHaveBeenCalledWith(operation.id, expect.any(Function)));
 
         emit({
             kind: 'progress',

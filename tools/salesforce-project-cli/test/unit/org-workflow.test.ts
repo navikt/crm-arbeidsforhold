@@ -133,6 +133,31 @@ describe('configure project', () => {
         }
     });
 
+    it('does not inspect the local source tree during a deploy dry run', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-deploy-'));
+        try {
+            await writeFile(path.join(projectDirectory, 'force-app'), 'not a directory');
+            const runCommand = vi.fn();
+            await expect(
+                configureProject({
+                    configuration: { ...configuration, projectDirectory },
+                    alias: 'configured-org',
+                    postSteps: ['deploy'],
+                    skipPackages: true,
+                    refreshDependencySources: false,
+                    dryRun: true,
+                    environment: {},
+                    operationId: 'configure-dry-run',
+                    emit: vi.fn(),
+                    runCommand
+                })
+            ).resolves.toBe(EXIT_CODES.SUCCESS);
+            expect(runCommand).not.toHaveBeenCalled();
+        } finally {
+            await rm(projectDirectory, { recursive: true, force: true });
+        }
+    });
+
     it('uses the configured default alias when no explicit alias is provided', async () => {
         const emit = vi.fn();
         const runCommand = vi.fn();

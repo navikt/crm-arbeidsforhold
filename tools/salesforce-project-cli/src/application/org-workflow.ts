@@ -164,7 +164,7 @@ interface PostStepCommand {
 async function deployPostStepCommands(configuration: ProjectConfiguration, alias: string): Promise<PostStepCommand[]> {
     const root = 'force-app';
     const collect = async (directory: string): Promise<{ base: string[]; experiences: string[] }> => {
-        const entries = await readdir(path.join(configuration.projectDirectory, directory), { withFileTypes: true });
+        const entries = await readdir(path.resolve(configuration.projectDirectory, directory), { withFileTypes: true });
         const base: string[] = [];
         const experiences: string[] = [];
         for (const entry of entries) {
@@ -192,7 +192,7 @@ async function deployPostStepCommands(configuration: ProjectConfiguration, alias
             'code' in error &&
             error.code === 'ENOENT' &&
             'path' in error &&
-            error.path === path.join(configuration.projectDirectory, root)
+            error.path === path.resolve(configuration.projectDirectory, root)
         ) {
             sources = { base: [], experiences: [] };
         } else {
@@ -350,6 +350,16 @@ async function runPostSteps(options: ResolvedConfigureProjectOptions): Promise<E
             emitPostStepResult(options, postStep, 'skipped', `${postStep} was not selected`);
             continue;
         }
+        if (options.dryRun && postStep === 'deploy') {
+            run += 1;
+            emitPostStepResult(
+                options,
+                postStep,
+                'run',
+                options.fullDeploy ? 'Would delete local source tracking and run deploy' : 'Would run deploy'
+            );
+            continue;
+        }
         let commands: PostStepCommand[] | undefined;
         try {
             commands = await postStepCommands(options.configuration, options.alias, postStep);
@@ -384,14 +394,7 @@ async function runPostSteps(options: ResolvedConfigureProjectOptions): Promise<E
         }
         if (options.dryRun) {
             run += 1;
-            emitPostStepResult(
-                options,
-                postStep,
-                'run',
-                postStep === 'deploy' && options.fullDeploy
-                    ? 'Would delete local source tracking and run deploy'
-                    : `Would run ${postStep}`
-            );
+            emitPostStepResult(options, postStep, 'run', `Would run ${postStep}`);
             if (postStep === 'data') await importDummyUsers(options);
             continue;
         }
