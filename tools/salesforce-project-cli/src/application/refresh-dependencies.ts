@@ -82,7 +82,24 @@ export async function refreshDependencies(options: RefreshDependenciesOptions): 
 
     let lease: ForceignoreLease;
     try {
-        lease = await disableForceignore(options.configuration.projectDirectory, options.operationId);
+        lease = await disableForceignore(
+            options.configuration.projectDirectory,
+            options.operationId,
+            process,
+            (error) => {
+                options.emit({
+                    kind: 'step-failed',
+                    operationId: options.operationId,
+                    timestamp: new Date().toISOString(),
+                    stepId: 'restore-forceignore',
+                    step: 'Restore .forceignore',
+                    exitCode: null,
+                    durationMs: 0,
+                    error: errorMessage(error),
+                    nextAction: 'Run sf-project dependencies recover after resolving the reported problem.'
+                });
+            }
+        );
     } catch (error) {
         options.emit({
             kind: 'step-failed',

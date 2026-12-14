@@ -154,7 +154,7 @@ test('rejects local changes to the replacement command before contacting Salesfo
 });
 
 test('rejects changes to deploy filters and package-plan helpers before contacting Salesforce', async () => {
-    for (const changedPath of ['.forceignore', 'bin/package-dependency-report.js']) {
+    for (const changedPath of ['.forceignore', 'tools/salesforce-project-cli']) {
         const calls = [];
         const run = (command, args) => {
             calls.push({ command, args });

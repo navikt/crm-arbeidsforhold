@@ -130,18 +130,23 @@ Unknown routes and disallowed static assets return `404`. Request `Content-Type`
 
 The top-level body must contain exactly `command` and `payload`; unknown fields are rejected. Payloads also use exact allowlists.
 
-| Command                | Allowed payload                                                                                                                                                                                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dependencies.clear`   | `{dryRun?: boolean}`                                                                                                                                                                                                                                  |
-| `dependencies.refresh` | `{targetOrg?: string, dryRun?: boolean}`                                                                                                                                                                                                              |
-| `packages.plan`        | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                                                              |
-| `packages.install`     | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                                                              |
-| `packages.update`      | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                                                              |
-| `org.create`           | `{alias: string, durationDays?: integer 1..30, postSteps?: PostStep[], usePool?: boolean, poolTag?: string, poolDevHub?: string, fallbackToCreate?: boolean, clearDependencySources?: boolean, refreshDependencySources?: boolean, dryRun?: boolean}` |
-| `org.delete`           | `{alias: string, confirmed?: boolean, dryRun?: boolean}`; real execution requires `confirmed: true`                                                                                                                                                   |
-| `project.configure`    | `{alias?: string, postSteps?: PostStep[], refreshDependencySources?: boolean, dryRun?: boolean}`                                                                                                                                                      |
+| Command                | Allowed payload                                                                                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dependencies.clear`   | `{dryRun?: boolean}`                                                                                                                                                                                               |
+| `dependencies.refresh` | `{targetOrg?: string, dryRun?: boolean}`                                                                                                                                                                           |
+| `packages.plan`        | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                           |
+| `packages.install`     | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                           |
+| `packages.update`      | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                           |
+| `org.create`           | `{alias: string, durationDays?: integer 1..30, usePool?: boolean, poolTag?: string, poolDevHub?: string, fallbackToCreate?: boolean, dryRun?: boolean}`                                                            |
+| `workflow.run`         | `{name: string, alias: string, durationDays?: integer 1..30, postSteps?: PostStep[], usePool?: boolean, poolTag?: string, poolDevHub?: string, fallbackToCreate?: boolean, confirmed?: boolean, dryRun?: boolean}` |
+| `org.delete`           | `{alias: string, confirmed?: boolean, dryRun?: boolean}`; real execution requires `confirmed: true`                                                                                                                |
+| `project.configure`    | `{alias?: string, postSteps?: PostStep[], refreshDependencySources?: boolean, dryRun?: boolean}`                                                                                                                   |
 
 `PostStep` is one of `deploy`, `permsets`, `data`, or `community`. Strings must be non-empty, at most 1,024 characters, and contain no control characters.
+
+`org.create` only acquires an org and rejects extra setup fields. `workflow.run` resolves a named workflow from `sf-project.config.json`; the web dashboard uses `scratch-setup` to compose acquisition and project configuration. Workflow steps remain subject to the same scratch-org checks as their standalone operations.
+
+The web adapter rejects live workflows containing `dependencies.refresh` before executing any step, because refresh clears local dependency sources. Dry runs remain available. Review and explicitly run such workflows through `sf-project` instead.
 
 Example dry-run request:
 

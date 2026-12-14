@@ -173,14 +173,14 @@ const rows = [
         readResult('Node', 'ci-node-tests.log', process.env.NODE_OUTCOME, nodeResults, 'ci-node-tests.log')
     ],
     [
-        'Dependency report Jest',
+        'Dependency CLI tests',
         status(process.env.DEPENDENCY_OUTCOME, process.env.DEPENDENCY_REQUIRED),
         readResult(
-            'Dependency Jest',
-            'ci-dependency-jest.json',
+            'Dependency CLI',
+            'ci-dependency-vitest.json',
             process.env.DEPENDENCY_OUTCOME,
-            (json) => jestResults(json, 'Dependency report Jest'),
-            'ci-dependency-jest.log'
+            (json) => jestResults(json, 'Dependency CLI tests'),
+            'ci-dependency-vitest.log'
         )
     ],
     [

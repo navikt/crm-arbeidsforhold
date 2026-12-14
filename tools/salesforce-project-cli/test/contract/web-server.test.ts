@@ -303,6 +303,35 @@ describe('web server', () => {
         );
     });
 
+    it('accepts a named workflow request with its explicit scratch-org target', async () => {
+        const facade = createFacade();
+        const started = await start(facade);
+        const payload = {
+            name: 'scratch-setup',
+            alias: 'new-scratch',
+            durationDays: 14,
+            postSteps: ['deploy'],
+            usePool: false,
+            dryRun: false
+        };
+        const response = await fetch(`${started.baseUrl}/api/v1/operations`, {
+            method: 'POST',
+            headers: {
+                authorization: `Bearer ${started.sessionToken}`,
+                'content-type': 'application/json',
+                origin: started.baseUrl
+            },
+            body: JSON.stringify({ command: 'workflow.run', payload })
+        });
+
+        expect(response.status).toBe(202);
+        expect(facade.getOrgStatus).not.toHaveBeenCalled();
+        expect(facade.execute).toHaveBeenCalledWith(
+            expect.objectContaining({ command: 'workflow.run', payload }),
+            expect.any(Function)
+        );
+    });
+
     it('rejects a package mutation when the resolved default org is read-only', async () => {
         const facade = createFacade();
         facade.getOrgStatus = vi.fn(async () => ({
@@ -527,7 +556,12 @@ describe('web server', () => {
 
         expect(heartbeatEvents).toHaveLength(1);
         expect(heartbeatEvents[0]).toMatchObject({ message: 'Installing shared-package (45s, attempt 1/3)' });
-        expect(body.events.map((event) => event.kind)).toEqual(['operation-started', 'progress', 'step-completed', 'operation-completed']);
+        expect(body.events.map((event) => event.kind)).toEqual([
+            'operation-started',
+            'progress',
+            'step-completed',
+            'operation-completed'
+        ]);
     });
 
     it('replays stored events over SSE, streams live events, and removes disconnected subscribers', async () => {

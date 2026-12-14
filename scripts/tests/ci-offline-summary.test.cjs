@@ -49,6 +49,18 @@ test('reports Windows PowerShell, legacy and Node results separately', (t) => {
     assert.doesNotMatch(summary, /Apex|Salesforce validation/i);
 });
 
+test('accepts migrated Windows PowerShell result summaries', (t) => {
+    const f = fixture(t);
+    f.write('offline-shell.log', 'Passed: 5\n');
+    f.write('offline-legacy.log', 'Passed: 7\n');
+    const result = f.run({ NODE_OUTCOME: 'skipped' });
+
+    assert.equal(result.status, 0, result.stderr);
+    const summary = fs.readFileSync(f.summary, 'utf8');
+    assert.match(summary, /PowerShell.*5 passed.*0 failed/i);
+    assert.match(summary, /Legacy.*7 passed.*0 failed/i);
+});
+
 for (const platform of ['ubuntu', 'macos']) {
     test(`reports ${platform} offline assertions and preserves PR Node omission`, (t) => {
         const f = fixture(t);
@@ -69,6 +81,20 @@ for (const platform of ['ubuntu', 'macos']) {
         assert.match(summary, platform === 'macos' ? /Bash 3\.2/ : /Node.*not required.*PR fast.check/i);
     });
 }
+
+test('accepts the migrated Bash launcher suite result format', (t) => {
+    const f = fixture(t);
+    f.write('offline-shell.log', 'Bash launcher tests passed.\n');
+    const result = f.run({
+        OFFLINE_PLATFORM: 'macos',
+        LEGACY_OUTCOME: 'skipped',
+        NODE_OUTCOME: 'skipped',
+        SHELL_SETUP_OUTCOME: 'success'
+    });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(fs.readFileSync(f.summary, 'utf8'), /Bash launcher tests passed/);
+});
 
 test('includes failed tests and safe diagnostics even without final counts', (t) => {
     const f = fixture(t);

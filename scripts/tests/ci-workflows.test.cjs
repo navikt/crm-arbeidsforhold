@@ -157,7 +157,12 @@ test('Salesforce validation calls the local workflow only for same-repository Sa
 
 test('offline CI runs cross-platform for script changes while every PR runs the workflow contracts', () => {
     const source = readWorkflow('scratch-org-offline.yml');
-    for (const pattern of ['scripts/*.cjs', 'scripts/tests/**', '.github/workflows/scratch-org-offline.yml']) {
+    for (const pattern of [
+        'scripts/*.cjs',
+        'scripts/tests/**',
+        'tools/salesforce-project-cli/**',
+        '.github/workflows/scratch-org-offline.yml'
+    ]) {
         assert.ok(source.includes(`'${pattern}'`), pattern);
     }
     assert.match(source, /push:\n {8}branches: \[main\]\n {4}workflow_dispatch:/);
@@ -169,14 +174,15 @@ test('fast checks always report real outcomes and preserve test failure exits', 
     const source = readWorkflow('pull_request-lwc-validation.yml');
     assert.match(source, /id: node-tests[\s\S]*?shell: bash[\s\S]*?npm run test:node.*tee/);
     assert.match(source, /id: install[\s\S]*?shell: bash[\s\S]*?npm ci.*tee/);
+    assert.match(source, /id: cli-install[\s\S]*?npm ci --prefix tools\/salesforce-project-cli/);
     assert.match(
         source,
-        /id: dependency-tests[\s\S]*?shell: bash[\s\S]*?npm run test:dependency-report -- --json --outputFile=.*tee/
+        /id: dependency-tests[\s\S]*?shell: bash[\s\S]*?npm run test:dependency-report -- --reporter=json --outputFile=.*tee/
     );
     assert.match(source, /id: lwc-tests[\s\S]*?shell: bash[\s\S]*?npm run test:unit -- -- --json --outputFile=.*tee/);
     assert.match(source, /id: formatting[\s\S]*?shell: bash[\s\S]*?ci-prettier\.log/);
     assert.match(source, /name: Summarize fast checks\n\s+if: always\(\)/);
-    for (const id of ['node-tests', 'dependency-tests', 'lwc-tests', 'formatting']) {
+    for (const id of ['node-tests', 'cli-install', 'dependency-tests', 'lwc-tests', 'formatting']) {
         assert.ok(source.includes(`steps.${id}.outcome`), id);
     }
     assert.match(source, /node scripts\/ci-fast-check-summary\.cjs/);
@@ -217,12 +223,17 @@ test('the broken shared scratch-org helper is removed in favour of the local and
 test('cheap checks cancel superseded runs per PR or branch without cancelling Salesforce validation', () => {
     const newestWins =
         /^concurrency:\n {2,4}group: \S+-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2,4}cancel-in-progress: true$/m;
-    for (const name of ['pull_request-lwc-validation.yml', 'docs-pages.yml', 'scratch-org-offline.yml']) {
+    for (const name of ['pull_request-lwc-validation.yml', 'docs-pages.yml']) {
         assert.match(readWorkflow(name), newestWins, name);
     }
     for (const name of ['pull_request-validation1.yml', 'salesforce-validation.yml', 'ci-reusable-scratch-org.yml']) {
         assert.doesNotMatch(readWorkflow(name), /cancel-in-progress: (true|\$\{\{)/, name);
     }
+});
+
+test('offline runs do not cancel earlier runs or queue a replacement', () => {
+    const source = readWorkflow('scratch-org-offline.yml');
+    assert.doesNotMatch(source.slice(0, source.indexOf('\njobs:')), /^concurrency:/m);
 });
 
 test('Linux offline PR tests do not duplicate the required Node contracts while push and manual runs retain them', () => {
@@ -314,6 +325,18 @@ test('offline jobs always publish summaries and preserve test failures', () => {
     assert.match(jobSection(source, 'windows'), /if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/);
     assert.match(jobSection(source, 'macos-bash32'), /shell: \/bin\/bash -e -o pipefail \{0\}/);
     assert.match(jobSection(source, 'changes'), /name: Summarize offline classification\n\s+if: always\(\)/);
+});
+
+test('offline jobs build and test sf-project before launcher contracts', () => {
+    const source = readWorkflow('scratch-org-offline.yml');
+    for (const job of ['windows', 'bash', 'macos-bash32']) {
+        const section = jobSection(source, job);
+        const install = section.indexOf('npm --prefix tools/salesforce-project-cli ci');
+        const tests = section.indexOf('npm --prefix tools/salesforce-project-cli run check');
+        const shellTests = section.indexOf('id: shell-tests');
+        assert.ok(install >= 0 && install < tests, `${job}: CLI dependencies installed before tests`);
+        assert.ok(tests < shellTests, `${job}: complete CLI checks precede launcher contracts`);
+    }
 });
 
 test(
@@ -655,7 +678,10 @@ test('PR checks run from trusted base scripts before any Salesforce credential i
         const devHub = section.indexOf('- name: Authenticate scratch-org Dev Hub');
         assert.ok(current >= 0 && current < candidate && candidate < snapshot && snapshot < devHub, job);
         assert.match(section, /ref: \$\{\{ inputs\.merge_sha \|\| github\.sha \}\}[\s\S]*?path: candidate/);
-        assert.match(section, /\$TRUSTED_ROOT\/bin\/package-dependencies\.js" --include-unreleased --plan-file/);
+        assert.match(
+            section,
+            /\$TRUSTED_ROOT\/tools\/salesforce-project-cli\/dist\/cli\.js" --no-color dependencies check/
+        );
     }
 });
 
@@ -743,6 +769,49 @@ test('PR-controlled Salesforce output cannot issue GitHub workflow commands', ()
         const script = stepScript(jobSection(source, job), name);
         assert.ok(script.indexOf('::stop-commands::$command_token') >= 0, name);
         assert.ok(script.indexOf('::stop-commands::$command_token') < script.indexOf('::$command_token::'), name);
+    }
+});
+
+test('scratch-org automation builds the trusted TypeScript CLI before recursive dependency checks', () => {
+    const maintenance = readWorkflow('ci-maintain-scratch-org.yml');
+    const maintainBuild = maintenance.indexOf('- name: Test and build sf-project CLI');
+    const maintainAuth = maintenance.indexOf('- name: Authenticate package-plan Dev Hub');
+    const maintainCheckStart = maintenance.indexOf('- name: Resolve current package plan');
+    const maintainCheckEnd = maintenance.indexOf('- name: Reconcile installed package versions', maintainCheckStart);
+    const maintainCheck = maintenance.slice(maintainCheckStart, maintainCheckEnd);
+    assert.ok(maintainBuild >= 0 && maintainBuild < maintainAuth);
+    assert.match(
+        maintenance.slice(maintainBuild, maintainAuth),
+        /npm ci[\s\S]*npm run test:core[\s\S]*npm run build:core/
+    );
+    assert.match(maintainCheck, /tools\/salesforce-project-cli\/dist\/cli\.js --no-color dependencies check/);
+    assert.match(maintainCheck, /--include-unreleased --dev-hub ci-devhub/);
+
+    const reusable = reusableWorkflow();
+    for (const [job, name] of [
+        ['reuse', 'Resolve and validate exact package versions'],
+        ['fresh', 'Resolve and validate exact package versions for the new org']
+    ]) {
+        const section = jobSection(reusable, job);
+        const build = section.indexOf('- name: Test and build trusted sf-project CLI');
+        const auth = section.indexOf('- name: Authenticate scratch-org Dev Hub');
+        const check = stepScript(section, name);
+        assert.ok(build >= 0 && build < auth, job);
+        assert.match(section.slice(build, auth), /working-directory: trusted\/tools\/salesforce-project-cli/);
+        assert.match(section.slice(build, auth), /npm ci[\s\S]*npm run test:core[\s\S]*npm run build:core/);
+        assert.match(
+            check,
+            /if dependency_help="\$\(node "\$TRUSTED_ROOT\/tools\/salesforce-project-cli\/dist\/cli\.js" --no-color dependencies --help 2>\/dev\/null\)"/
+        );
+        assert.match(check, /grep -Eq .*check/);
+        assert.match(check, /else[\s\S]*::notice title=Validation compatibility/);
+        assert.match(
+            check,
+            /node "\$TRUSTED_ROOT\/bin\/package-dependencies\.js" --project-file "\$GITHUB_WORKSPACE\/candidate\/sfdx-project\.json"/
+        );
+        assert.match(check, /--include-unreleased --dev-hub ci-devhub --plan-file "\$RUNNER_TEMP\/package-plan\.json"/);
+        assert.match(check, /--report "\$RUNNER_TEMP\/package-dependencies-report\.md"/);
+        assert.match(check, /--project-dir "\$GITHUB_WORKSPACE\/candidate"/);
     }
 });
 

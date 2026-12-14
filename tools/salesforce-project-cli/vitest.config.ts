@@ -7,6 +7,6 @@ export default defineConfig({
             include: ['src/**/*.ts'],
             exclude: ['src/cli.ts']
         },
-        include: ['test/**/*.test.ts']
+        include: ['test/**/*.test.{ts,js}']
     }
 });

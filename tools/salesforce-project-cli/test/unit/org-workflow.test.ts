@@ -16,6 +16,7 @@ const configuration: ProjectConfiguration = {
     permissionSets: [],
     dummyDataPlan: null,
     communityName: null,
+    workflows: {},
     coverage: { minimumPercent: 75, testClass: null, classNamePattern: '%' },
     postSteps: ['deploy'],
     customPostSteps: [],
@@ -129,8 +130,13 @@ describe('configure project', () => {
         await expect(
             configureProject({
                 configuration: {
-                    ...configuration, customPostSteps: [
-                        { name: 'seed-data', executable: 'sf', arguments: ['apex', 'run', '--file', 'scripts/seed.apex'] }
+                    ...configuration,
+                    customPostSteps: [
+                        {
+                            name: 'seed-data',
+                            executable: 'sf',
+                            arguments: ['apex', 'run', '--file', 'scripts/seed.apex']
+                        }
                     ]
                 },
                 alias: 'configured-org',
@@ -158,11 +164,18 @@ describe('configure project', () => {
 });
 
 describe('create org workflow', () => {
-    it('deletes the alias before fetching a pool org', async () => {
+    it('checks alias availability before fetching a pool org without deleting it', async () => {
         const emit = vi.fn();
         const runCommand = vi.fn();
         runCommand
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
+            .mockResolvedValueOnce({
+                exitCode: 0,
+                failed: false,
+                stdout: '{"status":0,"result":{}}',
+                stderr: '',
+                durationMs: 0,
+                error: ''
+            })
             .mockResolvedValueOnce({
                 exitCode: 0,
                 failed: false,
@@ -171,40 +184,53 @@ describe('create org workflow', () => {
                 durationMs: 0,
                 error: ''
             })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '{"result":[]}', stderr: '', durationMs: 0, error: '' });
+            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' });
 
         await expect(
             createOrg({
                 configuration,
                 alias: 'scratch-org',
                 durationDays: 14,
-                postSteps: [],
                 usePool: true,
                 poolTag: 'dev',
                 poolDevHub: 'devhub',
                 fallbackToCreate: true,
-                clearDependencySources: false,
-                refreshDependencySources: false,
                 dryRun: false,
-                environment: {},
-                operationId: 'pool-delete-first',
+                operationId: 'pool-check-first',
                 emit,
                 runCommand
             })
         ).resolves.toBe(EXIT_CODES.SUCCESS);
 
-        expect(runCommand.mock.calls[0]?.[0]).toMatchObject({
-            executable: 'sf',
-            arguments: ['org', 'delete', 'scratch', '--no-prompt', '--target-org', 'scratch-org']
-        });
+        expect(runCommand.mock.calls.map(([request]) => request.arguments)).toEqual([
+            ['org', 'list', '--json'],
+            ['pool', 'list', '--tag', 'dev', '-a', '--targetdevhubusername', 'devhub'],
+            [
+                'pool',
+                'fetch',
+                '--tag',
+                'dev',
+                '--targetdevhubusername',
+                'devhub',
+                '--alias',
+                'scratch-org',
+                '--setdefaultusername'
+            ]
+        ]);
     });
 
-    it('emits an explicit workflow plan before acquisition begins', async () => {
+    it('emits an explicit acquisition plan before the pool request', async () => {
         const emit = vi.fn();
         const runCommand = vi.fn();
         runCommand
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
+            .mockResolvedValueOnce({
+                exitCode: 0,
+                failed: false,
+                stdout: '{"status":0,"result":{}}',
+                stderr: '',
+                durationMs: 0,
+                error: ''
+            })
             .mockResolvedValueOnce({
                 exitCode: 0,
                 failed: false,
@@ -213,22 +239,17 @@ describe('create org workflow', () => {
                 durationMs: 0,
                 error: ''
             })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '{"result":[]}', stderr: '', durationMs: 0, error: '' });
+            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' });
 
         await createOrg({
             configuration,
             alias: 'scratch-org',
             durationDays: 14,
-            postSteps: [],
             usePool: true,
             poolTag: 'dev',
             poolDevHub: 'devhub',
             fallbackToCreate: true,
-            clearDependencySources: false,
-            refreshDependencySources: false,
             dryRun: false,
-            environment: {},
             operationId: 'workflow-plan',
             emit,
             runCommand
@@ -237,8 +258,8 @@ describe('create org workflow', () => {
         expect(emit).toHaveBeenCalledWith(
             expect.objectContaining({
                 kind: 'progress',
-                step: 'Create scratch org workflow',
-                message: expect.stringMatching(/existing scratch org alias before acquisition/i)
+                step: 'Create scratch org',
+                message: expect.stringMatching(/fetch a scratch org from the configured pool/i)
             })
         );
     });
@@ -268,14 +289,10 @@ describe('create org workflow', () => {
                 configuration,
                 alias: 'scratch-org',
                 durationDays: 14,
-                postSteps: [],
                 usePool: false,
                 poolTag: 'dev',
                 fallbackToCreate: true,
-                clearDependencySources: false,
-                refreshDependencySources: false,
                 dryRun: false,
-                environment: {},
                 operationId: 'command-output',
                 emit,
                 runCommand

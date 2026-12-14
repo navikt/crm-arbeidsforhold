@@ -20,6 +20,7 @@ const configuration: ProjectConfiguration = {
     permissionSets: [],
     dummyDataPlan: null,
     communityName: null,
+    workflows: {},
     coverage: { minimumPercent: 75, testClass: null, classNamePattern: '%' },
     postSteps: ['deploy'],
     customPostSteps: [],
@@ -27,6 +28,110 @@ const configuration: ProjectConfiguration = {
 };
 
 describe('web service facade', () => {
+    it('never forwards Keychain configuration to mock operations, including nested workflows', async () => {
+        const sharedConfiguration: ProjectConfiguration = {
+            ...configuration,
+            packageInstallKeychain: { service: 'fixture-service' },
+            workflows: { safe: [{ type: 'packages.install' }] }
+        };
+        const installPackages = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const configureProject = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const runConfiguredWorkflow = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const facade = createWebServiceFacade({
+            projectDirectory: '/project',
+            services: {
+                loadProjectConfiguration: vi.fn(async () => sharedConfiguration),
+                installPackages,
+                configureProject,
+                runConfiguredWorkflow
+            }
+        });
+        for (const [command, payload] of [
+            ['packages.install', { mock: true, targetOrg: 'mock-org' }],
+            ['project.configure', { mock: true, alias: 'mock-org' }],
+            ['workflow.run', { mock: true, name: 'safe', alias: 'mock-org' }]
+        ] as const) {
+            expect(await facade.execute({ command, operationId: command, payload }, vi.fn())).toBe(EXIT_CODES.SUCCESS);
+        }
+        for (const service of [installPackages, configureProject, runConfiguredWorkflow]) {
+            expect(service).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    configuration: expect.not.objectContaining({ packageInstallKeychain: expect.anything() })
+                })
+            );
+        }
+        expect(sharedConfiguration.packageInstallKeychain).toEqual({ service: 'fixture-service' });
+    });
+
+    it('blocks a live workflow containing dependency refresh before executing any step', async () => {
+        const runConfiguredWorkflow = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const runCommand = vi.fn<CommandRunner>();
+        const facade = createWebServiceFacade({
+            projectDirectory: '/project',
+            runCommand,
+            services: {
+                loadProjectConfiguration: vi.fn(async (): Promise<ProjectConfiguration> => ({
+                    ...configuration,
+                    workflows: {
+                        'scratch-setup': [{ type: 'org.create' }, { type: 'dependencies.refresh' }]
+                    }
+                })),
+                runConfiguredWorkflow
+            }
+        });
+        const emit = vi.fn();
+
+        const exitCode = await facade.execute(
+            {
+                command: 'workflow.run',
+                operationId: 'workflow-safety',
+                payload: { name: 'scratch-setup', alias: 'scratch', dryRun: false }
+            },
+            emit
+        );
+
+        expect(exitCode).toBe(EXIT_CODES.INVALID_INPUT_OR_CONFIG);
+        expect(emit).toHaveBeenCalledWith(
+            expect.objectContaining({
+                kind: 'step-failed',
+                error: expect.stringContaining('dependencies.refresh'),
+                nextAction: expect.stringContaining('sf-project')
+            })
+        );
+        expect(runConfiguredWorkflow).not.toHaveBeenCalled();
+        expect(runCommand).not.toHaveBeenCalled();
+    });
+
+    it('allows previewing a workflow with dependency refresh without blocking safe workflows', async () => {
+        const runConfiguredWorkflow = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const facade = createWebServiceFacade({
+            projectDirectory: '/project',
+            services: {
+                loadProjectConfiguration: vi.fn(async (): Promise<ProjectConfiguration> => ({
+                    ...configuration,
+                    workflows: {
+                        preview: [{ type: 'dependencies.refresh' }],
+                        safe: [{ type: 'org.create' }, { type: 'project.configure' }]
+                    }
+                })),
+                runConfiguredWorkflow
+            }
+        });
+
+        for (const [name, dryRun] of [
+            ['preview', true],
+            ['safe', false]
+        ] as const) {
+            await expect(
+                facade.execute(
+                    { command: 'workflow.run', operationId: name, payload: { name, alias: 'scratch', dryRun } },
+                    vi.fn()
+                )
+            ).resolves.toBe(EXIT_CODES.SUCCESS);
+        }
+        expect(runConfiguredWorkflow).toHaveBeenCalledTimes(2);
+    });
+
     it('reads project Git information through the injected command runner', async () => {
         const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-git-info-'));
         try {
@@ -89,6 +194,7 @@ describe('web service facade', () => {
             installPackages: vi.fn(async () => EXIT_CODES.SUCCESS),
             updatePackages: vi.fn(async () => EXIT_CODES.SUCCESS),
             createOrg: vi.fn(async () => EXIT_CODES.SUCCESS),
+            runConfiguredWorkflow: vi.fn(async () => EXIT_CODES.SUCCESS),
             deleteOrg: vi.fn(async () => EXIT_CODES.SUCCESS),
             configureProject: vi.fn(async () => EXIT_CODES.SUCCESS),
             listOrgs: vi.fn(async () => ({ orgs: [] })),
@@ -123,6 +229,19 @@ describe('web service facade', () => {
             ['packages.install', { installLatest: false, dryRun: true }],
             ['packages.update', { installLatest: false, dryRun: true }],
             ['org.create', { alias: 'scratch', dryRun: true }],
+            [
+                'workflow.run',
+                {
+                    name: 'scratch-setup',
+                    alias: 'scratch',
+                    durationDays: 14,
+                    postSteps: ['deploy'],
+                    usePool: false,
+                    poolTag: 'dev',
+                    fallbackToCreate: true,
+                    dryRun: true
+                }
+            ],
             ['org.delete', { alias: 'scratch', confirmed: true, dryRun: true }],
             ['project.configure', { dryRun: true }]
         ] as const;
@@ -149,6 +268,16 @@ describe('web service facade', () => {
         expect(services.installPackages).toHaveBeenCalledWith(expect.not.objectContaining({ targetOrg: 'undefined' }));
         expect(services.updatePackages).toHaveBeenCalledWith(expect.not.objectContaining({ targetOrg: 'undefined' }));
         expect(services.createOrg).toHaveBeenCalledOnce();
+        expect(services.runConfiguredWorkflow).toHaveBeenCalledWith(
+            expect.objectContaining({
+                workflowName: 'scratch-setup',
+                alias: 'scratch',
+                durationDays: 14,
+                postSteps: ['deploy'],
+                usePool: false,
+                dryRun: true
+            })
+        );
         expect(services.deleteOrg).toHaveBeenCalledOnce();
         expect(services.configureProject).toHaveBeenCalledOnce();
         expect(services.configureProject).toHaveBeenCalledWith(expect.not.objectContaining({ alias: 'undefined' }));
@@ -204,7 +333,10 @@ describe('web service facade', () => {
         const emit = vi.fn();
 
         await expect(
-            facade.execute({ operationId: 'operation-output', command: 'org.create', payload: { alias: 'scratch' } }, emit)
+            facade.execute(
+                { operationId: 'operation-output', command: 'org.create', payload: { alias: 'scratch' } },
+                emit
+            )
         ).resolves.toBe(EXIT_CODES.SUCCESS);
 
         expect(emit).toHaveBeenCalledWith(
@@ -221,7 +353,11 @@ describe('web service facade', () => {
             expect.objectContaining({ kind: 'progress', message: '[stderr] A harmless warning', diagnostic: true })
         );
         expect(emit).toHaveBeenCalledWith(
-            expect.objectContaining({ kind: 'progress', message: 'Finished: sf (exit code 0, 12 ms)', diagnostic: true })
+            expect.objectContaining({
+                kind: 'progress',
+                message: 'Finished: sf (exit code 0, 12 ms)',
+                diagnostic: true
+            })
         );
         expect(emit.mock.calls.flat()).not.toContain('secret-value');
     });

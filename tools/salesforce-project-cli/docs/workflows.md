@@ -73,15 +73,13 @@ Install and update currently share one implementation:
 - equal version: skip
 - higher installed version: retain it; never downgrade
 
-Mutations run sequentially and stop at the first failure. A required key is read from the configured environment variable only when that package reaches a real install. Successful earlier installs followed by failure produce partial completion unless the failure is classified as authentication/authorization.
+Mutations run sequentially and stop at the first failure. A required key is resolved only when that package reaches a real install: a non-empty configured environment variable takes precedence over an explicitly configured macOS Keychain entry. Successful earlier installs followed by failure produce partial completion unless the failure is classified as authentication/authorization.
 
 Recognized transient transport failures retry with a fixed five-second delay for at most three attempts, using the shared classifier `isTransientCommandFailure`. Signatures are `TypeError: terminated`, `ECONNRESET`, `socket hang up`, `ETIMEDOUT`, `ENOTFOUND`, and `UND_ERR_`. Package, authorization, and unrecognized failures are single-attempt. Dry-run performs the installed and released version queries but issues no install commands and does not read the installation key.
 
 ## Org creation
 
-Org creation validates alias, duration, post-steps, and pool requirements before acquisition. Optional dependency clearing happens before acquisition and honors dry-run.
-
-Before acquisition, on a real (non-dry-run) execution, the workflow attempts a non-prompting deletion of the requested alias regardless of whether acquisition uses the pool or direct creation. This clears stale state from a previously fetched pool org. Deletion failure emits `ORG_NOT_FOUND_OR_DELETE_FAILED` and acquisition continues; the `org create --yes` option does not gate this preliminary deletion.
+`org create` validates alias, duration, and pool requirements before acquisition. It lists configured orgs first and fails if the requested alias or username is already in use. It never deletes an existing org, installs packages, or runs project configuration. Use `org replace --target-org <alias> --yes` when deliberate replacement is intended; replacement is restricted to an authenticated scratch org.
 
 ### Pool acquisition
 
@@ -93,9 +91,43 @@ Direct creation creates a scratch org from the configured definition, duration, 
 
 ### Configuration after acquisition
 
-After acquisition, the workflow installs configured packages, runs post-steps, and optionally refreshes dependency sources. Acquisition failure stops immediately. If acquisition succeeded and configuration later fails, the result is partial completion (`5`), except authentication/authorization remains `4` so the corrective action is explicit.
+Package installation and project configuration are separate operations. `project configure` installs configured packages and runs selected post-steps; `packages install` and `packages update` can be selected independently. A failure in a standalone operation returns that operation's exit code.
 
-Dry-run performs no acquisition. It emits the selected acquisition mode and a configuration plan. Package configuration in this composed dry run is represented as intent and does not run package queries.
+Dry-run performs no acquisition. It emits the selected acquisition mode. It does not check whether the alias is already in use.
+
+## Named workflows
+
+List available workflows and their ordered steps without accessing Salesforce:
+
+```bash
+sf-project workflow list
+sf-project workflow list --json
+```
+
+The JSON response contains a `workflows` array; each entry has a `name` and the complete configured `steps`. The human-readable output also explains how to add a workflow and how to preview it.
+
+`workflow run <name>` resolves a workflow from the validated `workflows` map in `sf-project.config.json`. Supported operation steps are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. Each step invokes its application service directly; workflow definitions cannot declare executable names or argument vectors. A `project.configure` step may select a `customPostSteps` entry declared separately in project configuration.
+
+Steps execute in their configured order and stop at the first non-success result. `org.replace` requires invocation-time `--yes` and an authenticated scratch target. Package and project configuration steps also inspect the target and are restricted to scratch orgs. Workflow configuration cannot bypass these checks. Dry-run emits step events and the workflow summary without mutations; read-only Salesforce queries required by a package plan may still run.
+
+If a later step fails after an earlier step has succeeded, the workflow returns partial completion (`5`) because the earlier side effects cannot be rolled back. This includes local dependency-source refreshes.
+
+```json
+{
+    "workflows": {
+        "scratch-setup": [{ "type": "org.create" }, { "type": "project.configure" }],
+        "deploy-existing-scratch": [{ "type": "project.configure", "postSteps": ["deploy"], "skipPackages": true }]
+    }
+}
+```
+
+Add new entries inside the existing `workflows` object; workflow names must be unique and each value must contain at least one supported step. After editing `sf-project.config.json`, run `sf-project workflow list` to confirm it is available, then preview it before execution:
+
+```bash
+sf-project workflow run deploy-existing-scratch --dry-run --target-org <scratch-alias>
+```
+
+`project.configure` uses configured `postSteps` unless its workflow step supplies a `postSteps` list. These may include `customPostSteps` declared separately in project configuration; workflow steps themselves cannot define an executable or argument vector. Set `skipPackages: true` when a preceding `packages.install` step already handled packages.
 
 ## Org deletion
 
@@ -105,17 +137,17 @@ Dry-run skips org inspection and confirmation but still supplies scratch classif
 
 ## Project configuration
 
-`project configure` and the post-acquisition part of `org create` execute:
+`project configure` executes:
 
 1. Validate every requested post-step against the canonical catalog (built-in steps plus declared `customPostSteps`); an unrecognized name is rejected with `EXIT_CODES.INVALID_INPUT_OR_CONFIG` before any org, package, or step command runs.
 2. Package installation, unless `project configure --skip-packages` is set, in which case this step is skipped and reported as skipped in both `--dry-run` and real runs.
 3. Selected post-steps in canonical order: the built-in steps `deploy`, `permsets`, `data`, `community`, followed by any project-declared `customPostSteps` in the order they are configured. `deploy` runs `sf project deploy start --ignore-conflicts`, tolerating source-tracking conflicts against a reused org. A custom step runs its configured `executable`/`arguments` exactly as declared.
 4. When `deploy` is selected, reset local and remote source tracking (`sf project reset tracking --json`) after all selected post-steps complete, so a stale baseline never blocks a later deploy or preview. Tracking is never reset before the deploy: that would mark all local source as synced and the deploy would send nothing. With `project configure --full-deploy`, the deploy step first runs `sf project delete tracking --no-prompt` so all local source is deployed.
-5. Optional dependency refresh
+5. Optional dependency refresh when explicitly requested with `--refresh-dependency-sources`.
 
 The canonical order applies even if the CLI list uses another order. Unselected steps emit `skipped`. Selected `permsets`, `data`, or `community` without corresponding configuration emit warnings and do not fail; a custom step always has a command, since it is only selectable when declared. Deploy always has a command. A post-step failure emits a workflow summary and stops later work; a tracking-reset failure stops the workflow the same way.
 
-Dry-run emits package intent and each post-step outcome without invoking package installation or post-step commands. Optional dependency refresh also receives dry-run. `--skip-packages` is only available on `project configure` (not `org create`, which always acquires an org and therefore always resolves packages for it) and is the supported way to run only post-steps against an already-configured org.
+Dry-run emits package intent and each post-step outcome without invoking package installation or post-step commands. Optional dependency refresh also receives dry-run. `--skip-packages` is only available on `project configure` and is the supported way to run only post-steps against an already-configured org.
 
 ## Doctor
 
@@ -135,13 +167,13 @@ Package declarations, package mutation, and dependency retrieval are sequential 
 
 Every `sf` invocation runs with a bounded timeout (`commandTimeouts.readMs` for read-only inspection, `commandTimeouts.mutationMs` for mutations, both overridable by the global `--timeout <seconds>` flag; see [Configuration](configuration.md#sf-projectconfigjson)). A command that exceeds its timeout is terminated and reported as a normal step failure rather than hanging the process.
 
-Package installation, org creation and deletion, project configuration's post-steps (built-in and custom), remote source-tracking reset, and dependency retrieval all use the same bounded retry policy: up to three attempts with a five-second delay between attempts, retrying only recognized transient transport signatures (see above). Read-only inspection commands (`org display`, `org list`, `org status`, `config get`) and the best-effort pre-acquisition deletion of an existing same-alias scratch org remain single-attempt by design — a hang is solved by the timeout, not a retry, and re-querying or re-deleting is cheap. Other command failures stop their current workflow. Partial completion means earlier side effects may exist; it does not imply rollback. Safe continuation depends on the workflow:
+Package installation, org creation and deletion, project configuration's post-steps (built-in and custom), remote source-tracking reset, and dependency retrieval all use the same bounded retry policy: up to three attempts with a five-second delay between attempts, retrying only recognized transient transport signatures (see above). Read-only inspection commands (`org display`, `org list`, `org status`, `config get`) remain single-attempt by design — a hang is solved by the timeout, not a retry, and re-querying is cheap. Other command failures stop their current workflow. Partial completion means earlier side effects may exist; it does not imply rollback. Safe continuation depends on the workflow:
 
-- package operations can be rerun because current and higher versions are skipped
+- Package operations can be rerun because current and higher versions are skipped
 - project configuration can be rerun, but already completed external side effects must be reviewed
 - dependency refresh restores `.forceignore`, then can be rerun after resolving the failed retrieve
 - org creation does not delete a newly acquired org when later configuration fails
 
 ## Legacy scope
 
-The Bash, Batch, and PowerShell scripts remain authoritative for behaviors listed as deferred in the [legacy behaviour matrix](legacy-behavior-matrix.md). The TypeScript CLI does not implement macOS Keychain lookup, interactive version rewriting, browser launch, Batch source-push fallback, arbitrary option forwarding, or every legacy skip combination.
+The Bash, Batch, PowerShell, and Node entry points are compatibility launchers for the TypeScript CLI. The [legacy behaviour matrix](legacy-behavior-matrix.md) lists supported operations and deliberate differences. Keychain lookup is opt-in on macOS, and the dependency checker writes an interactive offline HTML graph with a static table fallback.

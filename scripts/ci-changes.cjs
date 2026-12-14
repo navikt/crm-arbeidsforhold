@@ -112,13 +112,13 @@ if (require.main === module) {
         'sfdx-project.json',
         'sf-project.config.json',
         'bin/package-dependencies.js',
-        'bin/package-dependency-report.js',
+        'bin/tests/package-dependencies.test.js',
         'scripts/ci-changes.cjs',
         'scripts/tests/ci-changes.test.cjs',
         '.github/workflows/pull_request-lwc-validation.yml'
     ]);
     changes.dependency_report = files.some(
-        (file) => reportFiles.has(file) || file.startsWith('bin/tests/package-dependency-report.')
+        (file) => reportFiles.has(file) || file.startsWith('tools/salesforce-project-cli/')
     );
     appendFileSync(
         process.env.GITHUB_OUTPUT,

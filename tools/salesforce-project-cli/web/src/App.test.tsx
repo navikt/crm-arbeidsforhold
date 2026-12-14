@@ -104,7 +104,7 @@ describe('operational dashboard', () => {
         expect(screen.getByRole('table', { name: 'Pakkestatus for scratch-a' })).toBeInTheDocument();
         expect(screen.getByText('crm-platform-base')).toBeInTheDocument();
         expect(screen.getAllByText('Ukjend').length).toBeGreaterThan(0);
-        expect(await axe(container)).toHaveNoViolations();
+        expect((await axe(container)).violations).toEqual([]);
     });
 
     it('shows a package-specific error while preserving selected org details', async () => {
@@ -241,7 +241,8 @@ describe('operational dashboard', () => {
         await user.click(screen.getByRole('button', { name: 'Opprett scratch org' }));
 
         await waitFor(() =>
-            expect(api.startOperation).toHaveBeenCalledWith('org.create', {
+            expect(api.startOperation).toHaveBeenCalledWith('workflow.run', {
+                name: 'scratch-setup',
                 alias: 'ny-scratch',
                 durationDays: 14,
                 dryRun: false,

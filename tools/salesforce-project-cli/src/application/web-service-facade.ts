@@ -7,9 +7,14 @@ import { getOrgInfo, getOrgStatus, listOrgs } from './org-inspection.js';
 import { configureProject, createOrg, deleteOrg } from './org-workflow.js';
 import { getOrgPackageStatus, installPackages, planPackages, updatePackages } from './package-operations.js';
 import { refreshDependencies, type CommandRunner } from './refresh-dependencies.js';
+import { runConfiguredWorkflow } from './configured-workflow.js';
 import { loadProjectConfiguration, DEFAULT_COMMAND_TIMEOUTS, type PostStep } from '../domain/config.js';
 import { EXIT_CODES } from '../domain/events.js';
-import { runCommand as defaultRunCommand, withDefaultTimeout, type CommandRequest } from '../infrastructure/command-runner.js';
+import {
+    runCommand as defaultRunCommand,
+    withDefaultTimeout,
+    type CommandRequest
+} from '../infrastructure/command-runner.js';
 import { createRedactor } from '../infrastructure/redactor.js';
 import { createMockCommandRunner, type MockScenario } from '../infrastructure/mock-command-runner.js';
 import type { ProjectInfo, WebOperationRequest, WebServiceFacade } from '../web/server.js';
@@ -51,7 +56,12 @@ async function getGitProjectInfo(projectDirectory: string, runCommand: CommandRu
     const branch = branchResult.exitCode === 0 ? branchResult.stdout.trim() || null : null;
     const isDirty = statusResult.exitCode === 0 && statusResult.stdout.trim().length > 0;
     const repoUrl = remoteResult.exitCode === 0 ? remoteResult.stdout.trim() || null : null;
-    const repositoryName = repoUrl ? repoUrl.split('/').pop()?.replace(/\.git$/, '') ?? null : null;
+    const repositoryName = repoUrl
+        ? (repoUrl
+              .split('/')
+              .pop()
+              ?.replace(/\.git$/, '') ?? null)
+        : null;
 
     return {
         projectDirectory,
@@ -76,8 +86,10 @@ export interface WebApplicationServices {
     installPackages: typeof installPackages;
     /** Package update implementation. */
     updatePackages: typeof updatePackages;
-    /** Scratch-org acquisition and configuration implementation. */
+    /** Scratch-org acquisition implementation. */
     createOrg: typeof createOrg;
+    /** Configured workflow runner. */
+    runConfiguredWorkflow: typeof runConfiguredWorkflow;
     /** Scratch-org deletion implementation. */
     deleteOrg: typeof deleteOrg;
     /** Existing-org project configuration implementation. */
@@ -113,6 +125,7 @@ const defaultServices: WebApplicationServices = {
     installPackages,
     updatePackages,
     createOrg,
+    runConfiguredWorkflow,
     deleteOrg,
     configureProject,
     listOrgs,
@@ -144,9 +157,7 @@ function postSteps(request: WebOperationRequest, fallback: PostStep[]): PostStep
 function createOperationCommandRunner(
     commandRunner: CommandRunner,
     operationId: string,
-    emit: WebServiceFacade['execute'] extends (...args: infer Arguments) => unknown
-        ? Arguments[1]
-        : never,
+    emit: WebServiceFacade['execute'] extends (...args: infer Arguments) => unknown ? Arguments[1] : never,
     secretValues: readonly string[]
 ): CommandRunner {
     let commandNumber = 0;
@@ -179,7 +190,9 @@ function createOperationCommandRunner(
                 if (!hasOutputCallbacks) report(`[stderr] ${line}`);
             }
         });
-        report(`Finished: ${redactor.redact(request.executable)} (exit code ${result.exitCode ?? 'unknown'}, ${result.durationMs} ms)`);
+        report(
+            `Finished: ${redactor.redact(request.executable)} (exit code ${result.exitCode ?? 'unknown'}, ${result.durationMs} ms)`
+        );
         return result;
     };
 }
@@ -232,10 +245,14 @@ export function createWebServiceFacade(options: CreateWebServiceFacadeOptions): 
                 runCommand: readCommandRunner
             }),
         execute: async (request, emit) => {
-            const configuration = await services.loadProjectConfiguration(options.projectDirectory);
             const mock = request.payload.mock === true;
+            const configuration = { ...(await services.loadProjectConfiguration(options.projectDirectory)) };
+            if (mock) delete configuration.packageInstallKeychain;
             const selectedCommandRunner = mock
-                ? createMockCommandRunner(configuration, (request.payload.mockScenario as MockScenario | undefined) ?? 'success')
+                ? createMockCommandRunner(
+                      configuration,
+                      (request.payload.mockScenario as MockScenario | undefined) ?? 'success'
+                  )
                 : commandRunner;
             const operationCommandRunner = createOperationCommandRunner(
                 withDefaultTimeout(selectedCommandRunner, configuration.commandTimeouts.mutationMs),
@@ -286,6 +303,7 @@ export function createWebServiceFacade(options: CreateWebServiceFacadeOptions): 
                         installLatest: booleanValue(request, 'installLatest'),
                         dryRun: booleanValue(request, 'dryRun'),
                         environment,
+                        allowKeychain: !mock,
                         runCommand: operationCommandRunner
                     });
                 }
@@ -298,7 +316,6 @@ export function createWebServiceFacade(options: CreateWebServiceFacadeOptions): 
                             typeof request.payload.durationDays === 'number'
                                 ? request.payload.durationDays
                                 : configuration.scratchDurationDays,
-                        postSteps: postSteps(request, configuration.postSteps),
                         usePool: booleanValue(request, 'usePool', configuration.pool.use),
                         poolTag: optionalStringValue(request, 'poolTag') ?? configuration.pool.tag,
                         ...(poolDevHub === undefined ? {} : { poolDevHub }),
@@ -307,11 +324,56 @@ export function createWebServiceFacade(options: CreateWebServiceFacadeOptions): 
                             'fallbackToCreate',
                             configuration.pool.fallbackToCreate
                         ),
-                        clearDependencySources: booleanValue(request, 'clearDependencySources'),
-                        refreshDependencySources: booleanValue(request, 'refreshDependencySources'),
+                        dryRun: booleanValue(request, 'dryRun'),
+                        runCommand: operationCommandRunner
+                    });
+                }
+                case 'workflow.run': {
+                    const workflowName = stringValue(request, 'name');
+                    if (
+                        !booleanValue(request, 'dryRun') &&
+                        configuration.workflows[workflowName]?.some((step) => step.type === 'dependencies.refresh')
+                    ) {
+                        emit({
+                            kind: 'step-failed',
+                            operationId: request.operationId,
+                            timestamp: new Date().toISOString(),
+                            stepId: 'workflow-safety',
+                            step: 'Validate workflow safety',
+                            exitCode: EXIT_CODES.INVALID_INPUT_OR_CONFIG,
+                            durationMs: 0,
+                            error: 'Web workflows cannot run dependencies.refresh because it clears local source files.',
+                            nextAction:
+                                'Review the workflow with sf-project workflow list and run it explicitly using sf-project.'
+                        });
+                        return EXIT_CODES.INVALID_INPUT_OR_CONFIG;
+                    }
+                    const poolDevHub = optionalStringValue(request, 'poolDevHub') ?? configuration.pool.devHub;
+                    return services.runConfiguredWorkflow({
+                        configuration,
+                        workflowName,
+                        alias: stringValue(request, 'alias'),
+                        ...(typeof request.payload.durationDays === 'number'
+                            ? { durationDays: request.payload.durationDays }
+                            : {}),
+                        usePool: booleanValue(request, 'usePool', configuration.pool.use),
+                        poolTag: optionalStringValue(request, 'poolTag') ?? configuration.pool.tag,
+                        ...(poolDevHub === undefined ? {} : { poolDevHub }),
+                        fallbackToCreate: booleanValue(
+                            request,
+                            'fallbackToCreate',
+                            configuration.pool.fallbackToCreate
+                        ),
+                        ...(Array.isArray(request.payload.postSteps)
+                            ? { postSteps: request.payload.postSteps as PostStep[] }
+                            : {}),
+                        confirmed: booleanValue(request, 'confirmed'),
                         dryRun: booleanValue(request, 'dryRun'),
                         environment,
-                        runCommand: operationCommandRunner
+                        operationId: request.operationId,
+                        emit,
+                        runCommand: operationCommandRunner,
+                        ...(request.signal === undefined ? {} : { signal: request.signal })
                     });
                 }
                 case 'org.delete': {

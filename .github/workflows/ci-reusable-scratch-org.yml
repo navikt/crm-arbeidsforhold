@@ -187,6 +187,13 @@ jobs:
                   node "$TRUSTED_ROOT/scripts/ci-pr-guard.cjs" verify-snapshot "$MERGE_SHA" "$BASE_SHA" "$HEAD_SHA"
                   node "$TRUSTED_ROOT/scripts/ci-pr-guard.cjs" verify-source "$TRUSTED_ROOT/sfdx-project.json"
 
+            - name: Test and build trusted sf-project CLI
+              working-directory: trusted/tools/salesforce-project-cli
+              run: |
+                  npm ci
+                  npm run test:core
+                  npm run build:core
+
             - name: Authenticate scratch-org Dev Hub
               env:
                   DEVHUB_AUTH_URL: ${{ secrets.CRM_PROD_SFDX_URL }}
@@ -212,7 +219,17 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node "$TRUSTED_ROOT/bin/package-dependencies.js" --include-unreleased --plan-file "$RUNNER_TEMP/package-plan.json" --no-color || status=$?
+                  if dependency_help="$(node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies --help 2>/dev/null)" &&
+                    grep -Eq '^[[:space:]]+check([[:space:]]|$)' <<<"$dependency_help"; then
+                    node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check \
+                      --project-dir "$GITHUB_WORKSPACE/candidate" --include-unreleased --dev-hub ci-devhub \
+                      --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
+                  else
+                    echo "::notice title=Validation compatibility::Trusted CLI on main does not list dependencies check; use the trusted legacy checker for this bootstrap PR."
+                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --project-file "$GITHUB_WORKSPACE/candidate/sfdx-project.json" \
+                      --include-unreleased --dev-hub ci-devhub --plan-file "$RUNNER_TEMP/package-plan.json" \
+                      --report "$RUNNER_TEMP/package-dependencies-report.md" --no-color || status=$?
+                  fi
                   echo "::$command_token::"
                   exit "$status"
 
@@ -484,6 +501,13 @@ jobs:
                   node "$TRUSTED_ROOT/scripts/ci-pr-guard.cjs" verify-snapshot "$MERGE_SHA" "$BASE_SHA" "$HEAD_SHA"
                   node "$TRUSTED_ROOT/scripts/ci-pr-guard.cjs" verify-source "$TRUSTED_ROOT/sfdx-project.json"
 
+            - name: Test and build trusted sf-project CLI
+              working-directory: trusted/tools/salesforce-project-cli
+              run: |
+                  npm ci
+                  npm run test:core
+                  npm run build:core
+
             - name: Authenticate scratch-org Dev Hub
               env:
                   DEVHUB_AUTH_URL: ${{ secrets.CRM_PROD_SFDX_URL }}
@@ -509,7 +533,17 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node "$TRUSTED_ROOT/bin/package-dependencies.js" --include-unreleased --plan-file "$RUNNER_TEMP/package-plan.json" --no-color || status=$?
+                  if dependency_help="$(node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies --help 2>/dev/null)" &&
+                    grep -Eq '^[[:space:]]+check([[:space:]]|$)' <<<"$dependency_help"; then
+                    node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check \
+                      --project-dir "$GITHUB_WORKSPACE/candidate" --include-unreleased --dev-hub ci-devhub \
+                      --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
+                  else
+                    echo "::notice title=Validation compatibility::Trusted CLI on main does not list dependencies check; use the trusted legacy checker for this bootstrap PR."
+                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --project-file "$GITHUB_WORKSPACE/candidate/sfdx-project.json" \
+                      --include-unreleased --dev-hub ci-devhub --plan-file "$RUNNER_TEMP/package-plan.json" \
+                      --report "$RUNNER_TEMP/package-dependencies-report.md" --no-color || status=$?
+                  fi
                   echo "::$command_token::"
                   exit "$status"
 

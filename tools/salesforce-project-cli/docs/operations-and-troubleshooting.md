@@ -10,7 +10,7 @@ The tool runs with the developer’s local filesystem access and Salesforce CLI 
 - authenticated org access for commands that inspect or mutate orgs
 - a valid Salesforce project with `sfdx-project.json`
 - `sfp` only when scratch-org pool use is configured
-- the configured package installation key environment variable only for packages marked as requiring a key
+- the configured package installation key environment variable, or an explicitly configured macOS Keychain entry, only for packages marked as requiring a key
 - installed Chrome for local Playwright E2E tests
 
 ## First diagnostic steps
@@ -41,7 +41,7 @@ Verbose mode prints sanitized attempted command lines. JSON mode emits NDJSON su
 Use `org list`, `org status`, or `org info` to inspect normalized state without exposing instance URLs. Remember the target rules:
 
 - `org status` without an alias uses Salesforce CLI `target-org`
-- create/delete/configure use explicit alias options, then `defaultOrgAlias`
+- create/delete/configure/workflow use explicit alias options, then `defaultOrgAlias`; `org replace` requires an explicit target
 - package operations use explicit target, then `defaultOrgAlias`, then Salesforce CLI resolution
 - dependency refresh omits `--target-org` when none is provided
 
@@ -88,7 +88,7 @@ Missing dependency roots are skipped. Retrieve runs sequentially and stops at th
 
 Planning fails when a dependency lacks a package alias or configured version, no released version matches, Salesforce JSON is malformed, or version queries fail. Correct `sfdx-project.json` or org access before mutation.
 
-A required installation key must exist in the configured environment variable. Do not print it while diagnosing. The tool redacts known secret values, but Salesforce CLI receives the key as a process argument and same-user process inspection remains a residual risk.
+A required installation key must exist in the configured environment variable or an explicitly configured macOS Keychain entry. The environment value takes precedence; Keychain lookup errors are reported explicitly. Do not print the key while diagnosing. The tool redacts known secret values, but Salesforce CLI receives the key as a process argument and same-user process inspection remains a residual risk.
 
 Recognized transient transport signatures retry up to three total attempts with five-second delays for package installation, org create/delete, project configuration's post-steps, remote source-tracking reset, and dependency retrieval. Other failures are not retried. Package mutations are ordered and stop on first failure; rerunning is normally safe because current and higher installed versions are skipped, but review the package summary and target org first.
 
@@ -96,7 +96,7 @@ Recognized transient transport signatures retry up to three total attempts with 
 
 Pool use requires `sfp` and a resolvable Dev Hub. The resolver prefers `--pool-devhub`, then `pool.devHub`, then Salesforce CLI `target-dev-hub`. Pool listing failure returns a classified error. Empty or unparseable availability either falls back to direct creation or fails according to configuration.
 
-Direct creation warns and continues when preliminary same-alias deletion fails. Confirm the resulting alias and Salesforce default after creation. If org acquisition succeeded but package/post-step setup failed, exit `5` means the org remains and needs inspection; the workflow does not roll it back.
+Creation fails before acquisition if the requested alias or username is already in use; it never deletes the existing org. Use `org replace --target-org <alias> --yes` only when deliberate replacement is intended. If a named workflow acquires an org and a later package or post-step fails, exit `5` means the org remains and needs inspection; the workflow does not roll it back.
 
 ## Project configuration failures
 

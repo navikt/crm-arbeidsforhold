@@ -59,6 +59,9 @@ Run commands from a Salesforce DX project or pass `--project-dir <path>`. Packag
         "classNamePattern": "%"
     },
     "postSteps": ["deploy"],
+    "workflows": {
+        "scratch-setup": [{ "type": "org.create" }, { "type": "project.configure" }]
+    },
     "pool": {
         "use": false,
         "tag": "dev",
@@ -71,13 +74,14 @@ Run commands from a Salesforce DX project or pass `--project-dir <path>`. Packag
 }
 ```
 
-Keep installation keys in the configured environment variable. Do not place secrets, access tokens, auth URLs, or credentials in either configuration file.
+Keep installation keys in the configured environment variable or opt in to a macOS Keychain entry. Do not place secrets, access tokens, auth URLs, or credentials in either configuration file. See [Configuration](docs/configuration.md#environment-variables-and-secrets) for precedence and limitations.
 
 ## Commands
 
 ```text
 sf-project doctor
 sf-project org create
+sf-project org replace --target-org my-scratch-org --yes
 sf-project org delete
 sf-project org list
 sf-project org status [alias]
@@ -91,8 +95,12 @@ sf-project coverage check --target-org my-scratch-org --dry-run
 sf-project dependencies clear
 sf-project dependencies recover
 sf-project dependencies refresh
+sf-project workflow list
+sf-project workflow run scratch-setup --dry-run
 sf-project web start
 ```
+
+`workflow list` displays configured workflows and shows how to add one in `sf-project.config.json`. `org create` only acquires a scratch org and fails if its alias is already in use. It never deletes an existing org or installs/configures packages. Use `org replace` for an explicitly confirmed replacement, or define a named workflow in `sf-project.config.json` to chain create and configuration. `dependencies refresh` refreshes local dependency sources only; it does not run org setup.
 
 Use `--project-dir` on commands that read a project, `--dry-run` on mutating workflows, and `--yes` where destructive confirmation is required. Global `--no-color` disables ANSI styling. Global `--verbose` adds sanitized command diagnostics. Put global options before the command, for example:
 
@@ -169,6 +177,8 @@ Component tests use Vitest, Testing Library, and axe. Playwright starts a determ
 
 Human output groups operations, steps, progress, retries, warnings, durations, failures, next actions, and resource summaries. Color is enabled only for a TTY and can always be disabled with `--no-color`.
 
+The [terminal output contract](docs/terminal-output.md) defines the style, Salesforce CLI and CLI Guidelines references, examples, and checks required for future output changes.
+
 For operation commands, `--json` writes one JSON event per line to stdout and ends with `operation-completed`. Non-JSON diagnostics and parser errors go to stderr. Org query commands emit one normalized JSON document. Never parse human output in automation.
 
 | Code | Meaning                                 |
@@ -194,6 +204,7 @@ Prefer the new CLI for new automation. Typical mappings are:
 | `create-scratch-org.sh --dry-run`                                                          | `sf-project org create --dry-run`              |
 | `create-scratch-org.sh --skip-org --skip-packages` (also available as `--post-steps-only`) | `sf-project project configure --skip-packages` |
 
-The Bash script remains the authoritative compatibility implementation for now. It has options and environment behavior without safe one-to-one CLI mappings, including custom project/definition files, macOS Keychain install-key lookup, and version-check suppression. Converting it to a forwarding wrapper before those contracts have parity tests would lose behavior. Batch and PowerShell entry points are likewise unchanged.
+The Bash, Batch, PowerShell, and Node entry points are compatibility launchers. They translate supported legacy options and run the TypeScript CLI; they do not contain a second setup or dependency-check implementation. `--check-dependencies` and `--apply-dependencies` map to `sf-project dependencies check`.
+Their `--help` (or `help`) output lists the supported legacy modes and options; use the linked `sf-project` executable for the current subcommands. When invoking a launcher through npm, put `--` before its arguments, for example `npm run scratch-org -- --refresh-dependency-sources`.
 
-Migration is complete only when a legacy invocation has an explicit equivalent and matching argument, environment, summary, and exit-code tests. Until then, existing automation may continue using the script while new workflows adopt `sf-project` directly.
+The dependency checker can write Markdown and standalone offline HTML reports with `--report <path>`. The HTML includes an interactive dependency graph with keyboard navigation and a readable table fallback when JavaScript is unavailable. The legacy Node entry point keeps its default report path. The legacy Keychain service and account options are supported as explicit macOS opt-ins. Other unsupported historical options fail explicitly rather than being ignored.

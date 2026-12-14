@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import type { KeychainLocation } from '../infrastructure/package-install-key.js';
 import type { PackageDependency } from './packages.js';
 
 /** Built-in post-steps every project can select; a project may declare additional named steps. */
@@ -45,6 +46,25 @@ const customPostStepSchema = z.object({
     label: z.string().min(1).optional()
 });
 
+const workflowStepSchema = z.discriminatedUnion('type', [
+    z.object({ type: z.literal('org.create') }).strict(),
+    z.object({ type: z.literal('org.replace') }).strict(),
+    z.object({ type: z.literal('packages.install'), installLatest: z.boolean().optional() }).strict(),
+    z.object({ type: z.literal('packages.update'), installLatest: z.boolean().optional() }).strict(),
+    z
+        .object({
+            type: z.literal('project.configure'),
+            postSteps: z.array(z.string().min(1)).optional(),
+            skipPackages: z.boolean().optional(),
+            fullDeploy: z.boolean().optional(),
+            installLatest: z.boolean().optional()
+        })
+        .strict(),
+    z.object({ type: z.literal('dependencies.refresh') }).strict()
+]);
+
+const workflowsSchema = z.record(z.string().min(1), z.array(workflowStepSchema).min(1)).default({});
+
 const dummyUsersSchema = z.object({
     file: z.string().min(1),
     profileName: z.string().min(1).default('Standard User'),
@@ -81,6 +101,7 @@ const toolConfigSchema = z
         permissionSets: z.array(z.string().min(1)).default([]),
         dummyDataPlan: z.string().min(1).nullable().default(null),
         communityName: z.string().min(1).nullable().default(null),
+        workflows: workflowsSchema,
         dummyUsers: dummyUsersSchema.optional(),
         coverage: coverageSchema.default({ minimumPercent: 75, testClass: null, classNamePattern: '%' }),
         postSteps: z.array(z.string().min(1)).default(['deploy']),
@@ -94,6 +115,10 @@ const toolConfigSchema = z
             })
             .default({ use: false, tag: 'dev', fallbackToCreate: true }),
         packageInstallKeyEnvironmentVariable: z.string().min(1).default('PACKAGE_INSTALL_KEY'),
+        packageInstallKeychain: z
+            .object({ service: z.string().min(1), account: z.string().min(1).optional() })
+            .strict()
+            .optional(),
         commandTimeouts: z
             .object({
                 readMs: z.number().int().positive().default(DEFAULT_COMMAND_TIMEOUTS.readMs),
@@ -149,6 +174,20 @@ const toolConfigSchema = z
                 });
             }
         }
+        for (const [workflowName, steps] of Object.entries(config.workflows)) {
+            for (const [stepIndex, step] of steps.entries()) {
+                if (step.type !== 'project.configure') continue;
+                for (const postStep of step.postSteps ?? []) {
+                    if (!knownStepNames.has(postStep)) {
+                        ctx.addIssue({
+                            code: z.ZodIssueCode.custom,
+                            path: ['workflows', workflowName, stepIndex, 'postSteps'],
+                            message: `workflow ${workflowName} references an unknown post-step: ${postStep}`
+                        });
+                    }
+                }
+            }
+        }
     });
 
 /** A package dependency whose retrieved metadata is stored inside the project. */
@@ -182,6 +221,8 @@ export interface ProjectConfiguration {
     packageDependencies: PackageDependency[];
     /** Environment variable from which package installation keys are read. */
     packageInstallKeyEnvironmentVariable: string;
+    /** Optional explicit macOS Keychain location for a package key when the environment is empty. */
+    packageInstallKeychain?: KeychainLocation;
     /** Per-command timeout defaults; a CLI flag or explicit request value may override these. */
     commandTimeouts: CommandTimeouts;
     /** Absolute path to the scratch-org definition. */
@@ -194,6 +235,8 @@ export interface ProjectConfiguration {
     dummyDataPlan: string | null;
     /** Experience Cloud community name, or `null` when publishing is disabled. */
     communityName: string | null;
+    /** Named workflows composed from supported built-in operations only. */
+    workflows: Record<string, WorkflowStep[]>;
     /** Users imported and assigned permission sets by the `data` post-step; absent when not configured. */
     dummyUsers?: DummyUsersConfiguration;
     /** Defaults for the optional post-package aggregate Apex coverage check. */
@@ -265,6 +308,21 @@ export interface PoolConfiguration {
     devHub?: string;
 }
 
+/** A single built-in operation selected by a named project workflow. */
+export type WorkflowStep =
+    | { type: 'org.create' }
+    | { type: 'org.replace' }
+    | { type: 'packages.install'; installLatest?: boolean | undefined }
+    | { type: 'packages.update'; installLatest?: boolean | undefined }
+    | {
+          type: 'project.configure';
+          postSteps?: PostStep[] | undefined;
+          skipPackages?: boolean | undefined;
+          fullDeploy?: boolean | undefined;
+          installLatest?: boolean | undefined;
+      }
+    | { type: 'dependencies.refresh' };
+
 async function readJson(filePath: string): Promise<unknown> {
     return JSON.parse(await readFile(filePath, 'utf8'));
 }
@@ -282,18 +340,30 @@ async function readJson(filePath: string): Promise<unknown> {
  * @throws `Error` When a dependency has no declared package directory and
  * `dependencySourcePolicy.requireLocalDirectories` is `true` (the default).
  */
-export async function loadProjectConfiguration(projectDirectory: string): Promise<ProjectConfiguration> {
+export async function loadProjectConfiguration(
+    projectDirectory: string,
+    configurationFile?: string | null,
+    projectFile?: string
+): Promise<ProjectConfiguration> {
     const resolvedProjectDirectory = path.resolve(projectDirectory);
-    const project = sfdxProjectSchema.parse(await readJson(path.join(resolvedProjectDirectory, 'sfdx-project.json')));
+    const resolvedProjectFile =
+        projectFile === undefined
+            ? path.join(resolvedProjectDirectory, 'sfdx-project.json')
+            : path.resolve(resolvedProjectDirectory, projectFile);
+    const project = sfdxProjectSchema.parse(await readJson(resolvedProjectFile));
 
     let toolConfig = toolConfigSchema.parse({});
-    try {
-        toolConfig = toolConfigSchema.parse(
-            await readJson(path.join(resolvedProjectDirectory, 'sf-project.config.json'))
-        );
-    } catch (error) {
-        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
-            throw error;
+    if (configurationFile !== null) {
+        try {
+            const resolvedConfigurationFile =
+                configurationFile === undefined
+                    ? path.join(resolvedProjectDirectory, 'sf-project.config.json')
+                    : path.resolve(resolvedProjectDirectory, configurationFile);
+            toolConfig = toolConfigSchema.parse(await readJson(resolvedConfigurationFile));
+        } catch (error) {
+            if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+                throw error;
+            }
         }
     }
 
@@ -346,6 +416,16 @@ export async function loadProjectConfiguration(projectDirectory: string): Promis
         unresolvedDependencyNames,
         packageDependencies,
         packageInstallKeyEnvironmentVariable: toolConfig.packageInstallKeyEnvironmentVariable,
+        ...(toolConfig.packageInstallKeychain === undefined
+            ? {}
+            : {
+                  packageInstallKeychain: {
+                      service: toolConfig.packageInstallKeychain.service,
+                      ...(toolConfig.packageInstallKeychain.account === undefined
+                          ? {}
+                          : { account: toolConfig.packageInstallKeychain.account })
+                  }
+              }),
         commandTimeouts: { ...toolConfig.commandTimeouts },
         scratchDefinition: path.resolve(resolvedProjectDirectory, toolConfig.scratchDefinition),
         scratchDurationDays: toolConfig.scratchDurationDays,
@@ -353,6 +433,7 @@ export async function loadProjectConfiguration(projectDirectory: string): Promis
         dummyDataPlan:
             toolConfig.dummyDataPlan === null ? null : path.resolve(resolvedProjectDirectory, toolConfig.dummyDataPlan),
         communityName: toolConfig.communityName,
+        workflows: toolConfig.workflows,
         coverage: toolConfig.coverage,
         ...(toolConfig.dummyUsers === undefined
             ? {}
