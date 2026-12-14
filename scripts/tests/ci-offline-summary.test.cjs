@@ -70,6 +70,20 @@ for (const platform of ['ubuntu', 'macos']) {
     });
 }
 
+test('accepts the migrated Bash launcher suite result format', (t) => {
+    const f = fixture(t);
+    f.write('offline-shell.log', 'Bash launcher tests passed.\n');
+    const result = f.run({
+        OFFLINE_PLATFORM: 'macos',
+        LEGACY_OUTCOME: 'skipped',
+        NODE_OUTCOME: 'skipped',
+        SHELL_SETUP_OUTCOME: 'success'
+    });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(fs.readFileSync(f.summary, 'utf8'), /Bash launcher tests passed/);
+});
+
 test('includes failed tests and safe diagnostics even without final counts', (t) => {
     const f = fixture(t);
     f.write('offline-shell.log', 'FAIL: expected a useful error\n  received <script> {"token": "fixture-value"}\n');

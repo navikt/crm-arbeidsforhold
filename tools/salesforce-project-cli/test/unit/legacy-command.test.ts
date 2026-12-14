@@ -1,9 +1,10 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { translateLegacyScratchOrgArgs } from '../../src/application/legacy-command.js';
 
 describe('legacy scratch-org command adapter', () => {
     const context = {
-        projectDirectory: '/workspace/project',
+        projectDirectory: path.resolve('workspace', 'project'),
         environment: { ORG_ALIAS: 'existing-scratch' }
     };
 
@@ -12,7 +13,7 @@ describe('legacy scratch-org command adapter', () => {
             'dependencies',
             'refresh',
             '--project-dir',
-            '/workspace/project',
+            context.projectDirectory,
             '--target-org',
             'existing-scratch'
         ]);
@@ -30,7 +31,7 @@ describe('legacy scratch-org command adapter', () => {
             'run',
             'scratch-setup',
             '--project-dir',
-            '/workspace/project',
+            context.projectDirectory,
             '--target-org',
             'existing-scratch'
         ]);
@@ -52,7 +53,7 @@ describe('legacy scratch-org command adapter', () => {
             'project',
             'configure',
             '--project-dir',
-            '/workspace/project',
+            context.projectDirectory,
             '--target-org',
             'existing-scratch',
             '--skip-packages'
@@ -67,7 +68,7 @@ describe('legacy scratch-org command adapter', () => {
     it('translates PowerShell option names and preserves values with spaces', () => {
         expect(
             translateLegacyScratchOrgArgs(['-OrgAlias', 'alias with spaces', '-PostSteps', 'data, permsets'], {
-                projectDirectory: '/workspace/project',
+                projectDirectory: context.projectDirectory,
                 environment: {}
             })
         ).toEqual([
@@ -75,7 +76,7 @@ describe('legacy scratch-org command adapter', () => {
             'run',
             'scratch-setup',
             '--project-dir',
-            '/workspace/project',
+            context.projectDirectory,
             '--target-org',
             'alias with spaces',
             '--post-steps',
@@ -88,7 +89,7 @@ describe('legacy scratch-org command adapter', () => {
             translateLegacyScratchOrgArgs(
                 ['--project-file', 'nested/sfdx-project.json', '--config', 'local config.json'],
                 {
-                    projectDirectory: '/workspace/project',
+                    projectDirectory: context.projectDirectory,
                     environment: {
                         ORG_ALIAS: 'configured-org',
                         POST_STEPS: 'deploy,data',
@@ -102,12 +103,12 @@ describe('legacy scratch-org command adapter', () => {
             '--config-file',
             'local config.json',
             '--project-file',
-            '/workspace/project/nested/sfdx-project.json',
+            path.resolve(context.projectDirectory, 'nested/sfdx-project.json'),
             'workflow',
             'run',
             'scratch-setup',
             '--project-dir',
-            '/workspace/project/nested',
+            path.resolve(context.projectDirectory, 'nested'),
             '--target-org',
             'configured-org',
             '--post-steps',

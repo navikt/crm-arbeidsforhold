@@ -21,13 +21,14 @@ function getLauncher(_platform, forwardedArgs) {
 function main({
     platform = process.platform,
     forwardedArgs = process.argv.slice(2),
+    resolveLauncher = getLauncher,
     spawn = spawnSync,
     writeError = console.error,
     setExitCode = (code) => {
         process.exitCode = code;
     }
 } = {}) {
-    const launcher = getLauncher(platform, forwardedArgs);
+    const launcher = resolveLauncher(platform, forwardedArgs);
     if (!launcher.available) {
         writeError('sf-project is not built. Run npm --prefix tools/salesforce-project-cli run build:core first.');
         setExitCode(127);

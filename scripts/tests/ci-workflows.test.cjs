@@ -797,10 +797,14 @@ test('scratch-org automation builds the trusted TypeScript CLI before recursive 
         assert.match(section.slice(build, auth), /npm ci[\s\S]*npm run test:core[\s\S]*npm run build:core/);
         assert.match(
             check,
-            /node "\$TRUSTED_ROOT\/tools\/salesforce-project-cli\/dist\/cli\.js" --no-color dependencies check/
+            /if node "\$TRUSTED_ROOT\/tools\/salesforce-project-cli\/dist\/cli\.js" --no-color dependencies check --help/
+        );
+        assert.match(check, /else[\s\S]*::notice title=Validation compatibility/);
+        assert.match(
+            check,
+            /node "\$TRUSTED_ROOT\/bin\/package-dependencies\.js" --include-unreleased --dev-hub ci-devhub/
         );
         assert.match(check, /--project-dir "\$GITHUB_WORKSPACE\/candidate"/);
-        assert.doesNotMatch(check, /bin\/package-dependencies\.js/);
     }
 });
 

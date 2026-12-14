@@ -25,6 +25,8 @@ function shellResults(log, kind) {
     let match;
     if (kind === 'powershell') {
         match = [...log.matchAll(/^Passed: (\d+); failed: (\d+)(?:; skipped groups: (\d+))?\s*$/gim)].at(-1);
+    } else if (kind === 'bash' && !/^FAIL(?::|\s*\[)/m.test(log) && /^Bash launcher tests passed\.\s*$/m.test(log)) {
+        return 'Bash launcher tests passed';
     } else {
         const passed = [...log.matchAll(/^Passed assertions: (\d+)\s*$/gm)].at(-1);
         const failed = [...log.matchAll(/^Failed assertions: (\d+)\s*$/gm)].at(-1);

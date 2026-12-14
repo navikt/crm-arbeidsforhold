@@ -8,6 +8,7 @@ const packageDirectory = path.resolve(__dirname, '../../tools/salesforce-project
 const cliEntry = fs.existsSync(path.join(packageDirectory, 'dist/cli.js'))
     ? path.join(packageDirectory, 'dist/cli.js')
     : path.join(packageDirectory, 'node_modules/tsx/dist/cli.mjs');
+const availableLauncher = () => ({ command: process.execPath, args: [], available: true });
 
 test('starts the TypeScript CLI and forwards PowerShell arguments on Windows', () => {
     const launcher = getLauncher('win32', ['-DryRun']);
@@ -43,6 +44,7 @@ test('main reports a child process launch error', () => {
     const result = main({
         platform: 'win32',
         forwardedArgs: [],
+        resolveLauncher: availableLauncher,
         spawn: () => ({ error: new Error('spawn failed') }),
         writeError: (message) => errors.push(message),
         setExitCode: (code) => {
@@ -60,6 +62,7 @@ test('main converts a signal-terminated child status to exit code 1', () => {
     const result = main({
         platform: 'linux',
         forwardedArgs: [],
+        resolveLauncher: availableLauncher,
         spawn: () => ({ status: null, signal: 'SIGTERM' }),
         writeError() {},
         setExitCode: (code) => {
@@ -76,6 +79,7 @@ test('main propagates non-zero child status', () => {
     const result = main({
         platform: 'linux',
         forwardedArgs: [],
+        resolveLauncher: availableLauncher,
         spawn: () => ({ status: 7 }),
         writeError() {},
         setExitCode: (code) => {
@@ -92,6 +96,7 @@ test('main propagates a successful child status', () => {
     const result = main({
         platform: 'linux',
         forwardedArgs: [],
+        resolveLauncher: availableLauncher,
         spawn: () => ({ status: 0 }),
         writeError() {},
         setExitCode: (code) => {
@@ -101,4 +106,20 @@ test('main propagates a successful child status', () => {
 
     assert.equal(result, 0);
     assert.equal(exitCode, 0);
+});
+
+test('main uses an injected launcher resolver independently of installed build artifacts', () => {
+    let resolved = false;
+    const result = main({
+        platform: 'linux',
+        forwardedArgs: [],
+        resolveLauncher: () => {
+            resolved = true;
+            return availableLauncher();
+        },
+        spawn: () => ({ status: 0 })
+    });
+
+    assert.equal(resolved, true);
+    assert.equal(result, 0);
 });

@@ -219,9 +219,15 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check \
-                    --project-dir "$GITHUB_WORKSPACE/candidate" --include-unreleased --dev-hub ci-devhub \
-                    --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
+                  if node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check --help >/dev/null 2>&1; then
+                    node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check \
+                      --project-dir "$GITHUB_WORKSPACE/candidate" --include-unreleased --dev-hub ci-devhub \
+                      --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
+                  else
+                    echo "::notice title=Validation compatibility::Trusted CLI on main does not yet include dependencies check; use the trusted legacy checker for this bootstrap PR."
+                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --include-unreleased --dev-hub ci-devhub \
+                      --plan-file "$RUNNER_TEMP/package-plan.json" --no-color || status=$?
+                  fi
                   echo "::$command_token::"
                   exit "$status"
 
@@ -525,9 +531,15 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check \
-                    --project-dir "$GITHUB_WORKSPACE/candidate" --include-unreleased --dev-hub ci-devhub \
-                    --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
+                  if node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check --help >/dev/null 2>&1; then
+                    node "$TRUSTED_ROOT/tools/salesforce-project-cli/dist/cli.js" --no-color dependencies check \
+                      --project-dir "$GITHUB_WORKSPACE/candidate" --include-unreleased --dev-hub ci-devhub \
+                      --plan-file "$RUNNER_TEMP/package-plan.json" || status=$?
+                  else
+                    echo "::notice title=Validation compatibility::Trusted CLI on main does not yet include dependencies check; use the trusted legacy checker for this bootstrap PR."
+                    node "$TRUSTED_ROOT/bin/package-dependencies.js" --include-unreleased --dev-hub ci-devhub \
+                      --plan-file "$RUNNER_TEMP/package-plan.json" --no-color || status=$?
+                  fi
                   echo "::$command_token::"
                   exit "$status"
 
