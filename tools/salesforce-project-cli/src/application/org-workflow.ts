@@ -2,6 +2,8 @@
  * Orchestrates org acquisition, configuration, post-steps, and deletion across application services.
  * Mutation requires an allowed org classification, and real deletion additionally requires explicit confirmation.
  */
+import { readdir } from 'node:fs/promises';
+import path from 'node:path';
 import { BUILTIN_POST_STEPS, type PostStep, type ProjectConfiguration } from '../domain/config.js';
 import { EXIT_CODES, type EventSink, type ExitCode } from '../domain/events.js';
 import { isOrgMutationConfirmed, type OrgClassification } from '../domain/org-policy.js';
@@ -159,19 +161,69 @@ interface PostStepCommand {
     arguments: string[];
 }
 
-function postStepCommands(
+async function deployPostStepCommands(configuration: ProjectConfiguration, alias: string): Promise<PostStepCommand[]> {
+    const root = 'force-app';
+    const collect = async (directory: string): Promise<{ base: string[]; experiences: string[] }> => {
+        const entries = await readdir(path.join(configuration.projectDirectory, directory), { withFileTypes: true });
+        const base: string[] = [];
+        const experiences: string[] = [];
+        for (const entry of entries) {
+            if (entry.name.startsWith('.')) continue;
+            const child = path.join(directory, entry.name);
+            if (entry.isDirectory() && entry.name === 'experiences') {
+                experiences.push(child);
+            } else if (entry.isDirectory()) {
+                const nested = await collect(child);
+                base.push(...nested.base);
+                experiences.push(...nested.experiences);
+            } else {
+                base.push(child);
+            }
+        }
+        return experiences.length === 0 ? { base: [directory], experiences } : { base, experiences };
+    };
+
+    let sources: { base: string[]; experiences: string[] };
+    try {
+        sources = await collect(root);
+    } catch (error) {
+        if (
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'ENOENT' &&
+            'path' in error &&
+            error.path === path.join(configuration.projectDirectory, root)
+        ) {
+            sources = { base: [], experiences: [] };
+        } else {
+            throw error;
+        }
+    }
+
+    const command = (directories: string[]): PostStepCommand => ({
+        executable: 'sf',
+        arguments: [
+            'project',
+            'deploy',
+            'start',
+            '--target-org',
+            alias,
+            ...directories.flatMap((directory) => ['--source-dir', directory]),
+            '--ignore-conflicts'
+        ]
+    });
+    if (sources.experiences.length === 0) return [command([])];
+    return [...(sources.base.length === 0 ? [] : [command(sources.base)]), command(sources.experiences)];
+}
+
+async function postStepCommands(
     configuration: ProjectConfiguration,
     alias: string,
     postStep: PostStep
-): PostStepCommand[] | undefined {
+): Promise<PostStepCommand[] | undefined> {
     switch (postStep) {
         case 'deploy':
-            return [
-                {
-                    executable: 'sf',
-                    arguments: ['project', 'deploy', 'start', '--target-org', alias, '--ignore-conflicts']
-                }
-            ];
+            return deployPostStepCommands(configuration, alias);
         case 'permsets':
             return configuration.permissionSets.length === 0
                 ? undefined
@@ -298,7 +350,33 @@ async function runPostSteps(options: ResolvedConfigureProjectOptions): Promise<E
             emitPostStepResult(options, postStep, 'skipped', `${postStep} was not selected`);
             continue;
         }
-        const commands = postStepCommands(options.configuration, options.alias, postStep);
+        let commands: PostStepCommand[] | undefined;
+        try {
+            commands = await postStepCommands(options.configuration, options.alias, postStep);
+        } catch (error) {
+            options.emit({
+                kind: 'step-failed',
+                operationId: options.operationId,
+                timestamp: new Date().toISOString(),
+                stepId: `post-step:${postStep}`,
+                step: postStepLabel(options.configuration, postStep),
+                exitCode: null,
+                durationMs: 0,
+                error: error instanceof Error ? error.message : String(error)
+            });
+            emitPostStepResult(options, postStep, 'failure', `${postStep} failed`);
+            options.emit({
+                kind: 'workflow-summary',
+                operationId: options.operationId,
+                timestamp: new Date().toISOString(),
+                run,
+                skipped,
+                warnings,
+                failed: 1,
+                dryRun: options.dryRun
+            });
+            return EXIT_CODES.OPERATION_FAILURE;
+        }
         if (commands === undefined) {
             warnings += 1;
             emitPostStepResult(options, postStep, 'warning', `${postStep} has no configured value`);

@@ -1,7 +1,11 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { configureProject, createOrg } from '../../src/application/org-workflow.js';
 import type { ProjectConfiguration } from '../../src/domain/config.js';
 import { EXIT_CODES } from '../../src/domain/events.js';
+import type { CommandRequest } from '../../src/infrastructure/command-runner.js';
 
 const configuration: ProjectConfiguration = {
     projectDirectory: '/project',
@@ -25,6 +29,110 @@ const configuration: ProjectConfiguration = {
 };
 
 describe('configure project', () => {
+    it.each([false, true])(
+        'deploys Experience bundles after base metadata and stops if the base deploy fails: %s',
+        async (baseFails) => {
+            const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-deploy-'));
+            try {
+                for (const directory of [
+                    'force-app/main/default/objects',
+                    'force-app/main/default/experiences/Site',
+                    'force-app/other/objects',
+                    'force-app/other/experiences/OtherSite'
+                ]) {
+                    await mkdir(path.join(projectDirectory, directory), { recursive: true });
+                }
+                await writeFile(path.join(projectDirectory, 'force-app/main/default/objects/example.xml'), '');
+                const requests: CommandRequest[] = [];
+                const runCommand = vi.fn(async (request: CommandRequest) => {
+                    requests.push(request);
+                    const failed = baseFails && request.arguments?.slice(0, 3).join(' ') === 'project deploy start';
+                    return {
+                        executable: request.executable,
+                        arguments: [...(request.arguments ?? [])],
+                        exitCode: failed ? 1 : 0,
+                        failed,
+                        stdout: '',
+                        stderr: failed ? 'Deployment failed' : '',
+                        durationMs: 0,
+                        timedOut: false,
+                        canceled: false,
+                        attempts: 1
+                    };
+                });
+                const result = await configureProject({
+                    configuration: { ...configuration, projectDirectory },
+                    alias: 'configured-org',
+                    postSteps: ['deploy'],
+                    skipPackages: true,
+                    refreshDependencySources: false,
+                    dryRun: false,
+                    environment: {},
+                    operationId: 'configure-experiences',
+                    emit: vi.fn(),
+                    runCommand
+                });
+                const deploys = requests.filter(
+                    (request) => request.arguments?.slice(0, 3).join(' ') === 'project deploy start'
+                );
+                expect(result).toBe(baseFails ? EXIT_CODES.OPERATION_FAILURE : EXIT_CODES.SUCCESS);
+                expect(deploys).toHaveLength(baseFails ? 1 : 2);
+                expect(deploys[0]?.arguments).toEqual(
+                    expect.arrayContaining([
+                        '--source-dir',
+                        path.join('force-app', 'main', 'default', 'objects'),
+                        '--source-dir',
+                        path.join('force-app', 'other', 'objects')
+                    ])
+                );
+                expect(deploys[0]?.arguments?.some((value) => value.includes('experiences'))).toBe(false);
+                if (!baseFails) {
+                    expect(deploys[1]?.arguments).toEqual(
+                        expect.arrayContaining([
+                            '--source-dir',
+                            path.join('force-app', 'main', 'default', 'experiences'),
+                            '--source-dir',
+                            path.join('force-app', 'other', 'experiences')
+                        ])
+                    );
+                } else {
+                    expect(requests.some((request) => request.arguments?.includes('tracking'))).toBe(false);
+                }
+            } finally {
+                await rm(projectDirectory, { recursive: true, force: true });
+            }
+        }
+    );
+
+    it('fails before deploying when the local source tree cannot be scanned', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-deploy-'));
+        try {
+            await writeFile(path.join(projectDirectory, 'force-app'), 'not a directory');
+            const emit = vi.fn();
+            const runCommand = vi.fn();
+            await expect(
+                configureProject({
+                    configuration: { ...configuration, projectDirectory },
+                    alias: 'configured-org',
+                    postSteps: ['deploy'],
+                    skipPackages: true,
+                    refreshDependencySources: false,
+                    dryRun: false,
+                    environment: {},
+                    operationId: 'configure-invalid-source',
+                    emit,
+                    runCommand
+                })
+            ).resolves.toBe(EXIT_CODES.OPERATION_FAILURE);
+            expect(runCommand).not.toHaveBeenCalled();
+            expect(emit).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: 'step-failed', stepId: 'post-step:deploy' })
+            );
+        } finally {
+            await rm(projectDirectory, { recursive: true, force: true });
+        }
+    });
+
     it('uses the configured default alias when no explicit alias is provided', async () => {
         const emit = vi.fn();
         const runCommand = vi.fn();

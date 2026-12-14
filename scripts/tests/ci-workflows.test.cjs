@@ -20,14 +20,20 @@ test('package creation runs on main for metadata and package configuration chang
     }
 });
 
-test('direct dev deployment is manual and reuses the tested dependency installer', () => {
+test('direct dev deployment builds the CLI and verifies its sandbox before updating dependencies', () => {
     const source = readWorkflow('push_deploy-to-dev1.yml');
     assert.match(source, /workflow_dispatch:/);
     assert.doesNotMatch(source, /^\s+push:/m);
-    assert.match(
-        source,
-        /bash bin\/create-scratch-org\.sh --no-config --alias dev --update-packages --skip-version-check/
+    const install = source.indexOf('npm ci --prefix tools/salesforce-project-cli');
+    const build = source.indexOf('npm --prefix tools/salesforce-project-cli run build:core');
+    const verify = source.indexOf(
+        'sf data query --target-org dev --query "SELECT IsSandbox FROM Organization" --json | node scripts/ci-verify-sandbox.cjs'
     );
+    const update = source.indexOf(
+        'node tools/salesforce-project-cli/dist/cli.js packages update --target-org dev --confirm-mutation "MUTATE packages.update dev"'
+    );
+    assert.ok(install >= 0 && install < build && build < verify && verify < update);
+    assert.doesNotMatch(source, /--skip-version-check/);
     assert.match(source, /PACKAGE_INSTALL_KEY: \$\{\{ secrets\.CRM_PACKAGE_KEY \}\}/);
     assert.match(
         source,
@@ -36,6 +42,21 @@ test('direct dev deployment is manual and reuses the tested dependency installer
     assert.doesNotMatch(source, /\bsfdx\b|sfpowerkit|install-keys|GITHUB_OUTPUT/);
     assert.match(source, /persist-credentials: false/);
     assert.match(source, /node-version: '22'/);
+});
+
+test('sandbox verification fails closed for production and invalid Salesforce responses', () => {
+    const verifier = path.resolve(__dirname, '../ci-verify-sandbox.cjs');
+    const response = (record) => JSON.stringify({ status: 0, result: { totalSize: 1, records: [record] } });
+    for (const [input, expected] of [
+        [response({ IsSandbox: true }), 0],
+        [response({ IsSandbox: false }), 1],
+        [response({}), 1],
+        [JSON.stringify({ status: 1, result: { totalSize: 1, records: [{ IsSandbox: true }] } }), 1],
+        ['not json', 1]
+    ]) {
+        const result = spawnSync(process.execPath, [verifier], { input, encoding: 'utf8' });
+        assert.equal(result.status, expected, `Unexpected verifier result for ${input}`);
+    }
 });
 
 for (const lineEnding of ['\n', '\r\n']) {

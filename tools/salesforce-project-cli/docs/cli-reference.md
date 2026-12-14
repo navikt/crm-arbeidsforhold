@@ -75,7 +75,7 @@ sf-project org list [--project-dir <path>] [--refresh] [--mock] [--json]
 
 Lists normalized org summaries. `--refresh` issues a display query for every listed org with an alias or username. `--mock` uses a deterministic local scratch-org fixture and never starts Salesforce CLI. `--json` returns one JSON document, not NDJSON.
 
-Real updates are restricted to scratch orgs. For another org, the exact token `MUTATE packages.update <alias-or-username>` is required.
+The Salesforce CLI org-list operation can contact authenticated orgs and their associated Dev Hubs. `--refresh` also inspects each listed org; it is not restricted to the default target.
 
 ### `org status`
 
@@ -91,7 +91,7 @@ Resolves the explicit alias or username. Without one, it reads Salesforce CLI `t
 sf-project org info <alias> [--project-dir <path>] [--mock] [--json]
 ```
 
-Displays normalized org details plus API version, edition, creation date, and Dev Hub username. Failed display calls are normalized as inaccessible or unauthenticated data. `--mock` uses deterministic local fixture data. `--json` returns one JSON document.
+Displays normalized org details plus API version, edition, creation date, and Dev Hub username. Salesforce CLI can query the associated Dev Hub when displaying a scratch org. When scratch display data omits connection status, the tool additionally queries the explicit target's `Organization` record and requires a matching ID and `IsSandbox=true` before reporting it authenticated. Failed or inconclusive checks do not establish authentication. Failed display calls are normalized as inaccessible or unauthenticated data. `--mock` uses deterministic local fixture data. `--json` returns one JSON document.
 
 ### `org create`
 
@@ -200,6 +200,8 @@ sf-project project configure [--project-dir <path>] [--alias <alias>] [--target-
 ```
 
 Alias and post-step precedence match `org create`. The command installs configured packages, executes selected post-steps, and optionally refreshes dependency sources. Use `dependencies refresh` when the intent is only to refresh local dependency source folders.
+
+When `force-app` contains `experiences` directories, the `deploy` post-step deploys its other source paths first and the Experience bundles in a second deployment. A failure stops subsequent deployments and post-steps. When there are no Experience directories, the existing default-source deployment is unchanged.
 
 `--skip-packages` skips package resolution and installation entirely and runs only the selected post-steps against the resolved target org. This is the way to iterate on post-step configuration (redeploying metadata, re-importing dummy data, re-assigning permission sets) against an org that is already created and already has its packages installed, without a package plan/install/update command running. `--dry-run` reports the same step plan as without the flag, minus the package-installation step. Dry-run still permits real read-only queries.
 

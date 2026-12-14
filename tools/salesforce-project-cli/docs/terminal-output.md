@@ -17,7 +17,7 @@ Safety and established contracts take priority over visual or syntactic imitatio
 7. Respect existing output channels and machine contracts. Operation events use NDJSON; inspection and workflow-list commands return a single JSON document. Human output is not a parsing API. Errors that occur before an event stream can be written go to stderr.
 8. Never print secrets or unredacted diagnostic data. Diagnostic progress is visible only with `--verbose`. Examples and tests use synthetic data.
 9. Keep Commander help in its familiar `Usage`, `Options`, and `Commands` form. Short standalone messages, such as a server address or parser error, need no decorative heading.
-10. Add focused tests for each new rendering case, including plain, colored, JSON, error, and dry-run variants when applicable. Update this catalogue and the CLI reference when their contracts change.
+10. Add focused tests for each new rendering case, including plain, colored, JSON, error, and dry-run variants when applicable. Catalogue every distinct layout and direct-write/error variant, and update the CLI reference when its contracts change.
 
 Use a blank line between an operation heading, its results, and each summary; separate a standalone post-step group from preceding target or package details. Keep consecutive progress and package-result lines compact. Separate organization headings and workflow-list guidance headings from their content; separate a configuration-preview heading from its generated document. In workflow plans, use continuation lines to separate post-steps without breaking their tree, and a blank line before the overall workflow summary. Do not insert decorative lines or blank records into JSON.
 
@@ -50,7 +50,19 @@ Apply the contract to both shared event rendering and direct writes:
 | Help, parser errors and legacy wrappers                               | CLI contract and exit-code tests; preserve Commander help conventions                           |
 | Web startup and operation events                                      | `test/contract/web-start.test.ts`, `test/contract/web-server.test.ts`                           |
 
-These are output families, not a claim that every possible message is shown below. New or changed variants must be checked and added when they introduce a distinct layout or contract.
+The catalogue covers the distinct output layouts and states. Values, package names, operation names, error causes, paths, and elapsed times vary; it cannot enumerate every combination of dynamic values. New or changed variants must be checked and added when they introduce a distinct layout or contract.
+
+| Variation                                | Required presentation                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Help, parser error, confirmation refusal | Command-specific help on stdout; actionable errors on stderr                                    |
+| Operation or workflow                    | Start, step/progress, success or failure, duration and final summary                            |
+| Plan or dry run                          | Planned work is labelled; no completed mutation is claimed                                      |
+| Status                                   | Run, planned, skipped, warning, retry, success, failure and cancellation remain distinguishable |
+| Package                                  | Missing, installed, update available or performed, skipped, higher version and failed           |
+| Org                                      | List, empty list, status, detail, unknown and inaccessible values                               |
+| Reports and configuration                | Preview, written paths and recovery errors identify the affected file                           |
+| Machine output                           | One JSON document for inspection/list commands, NDJSON for operation events; no ANSI escapes    |
+| Terminal presentation                    | Automatic, forced color and no-color; meaning remains clear without color                       |
 
 ### Help and invalid arguments
 
@@ -71,6 +83,34 @@ Commands:
 ```
 
 Argument errors are sent to stderr. The legacy `create-scratch-org` wrapper has separate help because it accepts legacy options rather than `sf-project` subcommands.
+
+```text
+Usage: create-scratch-org [options]
+
+Compatibility wrapper for the original scratch-org script. It accepts legacy options, not sf-project subcommands.
+```
+
+For example, an unrecognized option produces this on stderr and exits with code `2`:
+
+```text
+error: unknown option '--not-a-real-option'
+```
+
+### Confirmation and recovery errors
+
+The following refusal is written to stderr when replacement is requested without `--yes`; no org is changed:
+
+```text
+Replacing scratch org example requires --yes; no org was changed.
+```
+
+An interrupted dependency refresh can separately report a restoration failure on stderr:
+
+```text
+Unable to restore .forceignore after interruption: Permission denied
+```
+
+Preserve the transaction files and use `sf-project dependencies recover --dry-run` to inspect recovery before making changes. Failure or cancellation must not be presented as a completed operation.
 
 ### Configured workflows
 
@@ -196,6 +236,19 @@ Dry run complete
 
 Other package states are `OK` (`installed`), `UPDATE` (`update` or `updated`), `SKIP`, `HIGHER`, and `FAILED`. During a real install, the summary says `Updated`, not `Updates available`. A nonzero failed or missing count is highlighted; long-running work can show `...` heartbeat lines.
 
+Version checks can print a proposed constraint and a preview instruction:
+
+```text
+package-one: 1.2.0.LATEST -> 1.2.3.LATEST
+Preview only: 1 dependency constraint(s) can be updated; pass --apply to write
+```
+
+Dependency report output identifies both generated files:
+
+```text
+Markdown report: /project/reports/dependencies.md; HTML report: /project/reports/dependencies.html
+```
+
 If a later package needs a missing installation key after an earlier installation, the output retains the completed count and exits with code `5`:
 
 ```text
@@ -274,7 +327,14 @@ Dry-run: would write /path/to/sf-project.config.json:
 { ... generated configuration ... }
 ```
 
-Successful configuration writes use `Wrote <path>`. The web server prints `Web server listening at <loopback URL>` and then operation events. Its `--json` option applies to served operation events; the startup line remains plain text.
+Successful configuration writes and web startup use distinct direct output:
+
+```text
+Wrote /project/sf-project.config.json
+Web server listening at http://127.0.0.1:4310
+```
+
+The server renders served operation events as they are published. Its `--json` option applies to those events; the startup line remains plain text.
 
 ### Machine output
 

@@ -61,7 +61,7 @@ oppgåvesøk.
 | `npm run test:unit -- -- --runInBand <sti-til-test>` | Fokusert LWC Jest-suite. Utan teststi køyrer Jest alle LWC-testar.                                                                       |
 | `npm run test:dependency-report`                     | Separat Jest/jsdom-suite for avhengigheitsrapporten.                                                                                     |
 | `npm test -- -- --runInBand`                         | Node-kontraktstestar, deretter LWC Jest.                                                                                                 |
-| `npm run test:scratch-org:powershell`                | Offline PowerShell-regresjonstestar; sjå OS-/PowerShell-krava i [bin-dokumentasjonen](../../bin/README.md#offline-tests).                |
+| `npm run test:scratch-org:powershell`                | Offline PowerShell-regresjonstestar; sjå [plattformmatrisa](../../bin/COMPATIBILITY.md).                                                 |
 
 `verify:changed` returnerer `0` når alle relevante lokale kontroller bestod,
 `1` ved test-/formatfeil og `2` når valideringa er ufullstendig. Exitkode `2`

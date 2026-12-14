@@ -55,15 +55,19 @@ medan skripta køyrer.
 
 Du treng desse verktøya:
 
-| Verktøy                             | Kva det brukast til                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| Git                                 | Hente og lagre kode                                                            |
-| Node.js **22** (minst 22.22.1)      | Køyre skripta og testane våre                                                  |
-| Salesforce CLI **2.158.7** (`sf`)   | Snakke med Salesforce frå terminalen                                           |
-| VS Code + Salesforce Extension Pack | Skrive kode                                                                    |
-| Java (JDK 21)                       | Gjer at VS Code forstår Apex-kode                                              |
-| Mac/Linux: `jq`                     | Brukast av oppsettskriptet                                                     |
-| Windows: PowerShell 7               | Oppsettskriptet krev dette. Den gamle «Windows PowerShell 5.1» fungerer ikkje. |
+| Verktøy                             | Kva det brukast til                                    |
+| ----------------------------------- | ------------------------------------------------------ |
+| Git                                 | Hente og lagre kode                                    |
+| Node.js **22** (minst 22.22.1)      | Køyre skripta og testane våre                          |
+| Salesforce CLI **2.158.7** (`sf`)   | Snakke med Salesforce frå terminalen                   |
+| VS Code + Salesforce Extension Pack | Skrive kode                                            |
+| Java (JDK 21)                       | Gjer at VS Code forstår Apex-kode                      |
+| Mac/Linux: Bash                     | Brukast av den valfrie Bash-startaren                  |
+| Windows: PowerShell 7               | Trengst for PowerShell-startaren og PowerShell-testane |
+
+Scratch-org-startarane bruker alle den same Node-/TypeScript-CLI-en. `jq` er
+ikkje nødvendig for desse startarane; Windows CMD- og npm-startarane treng ikkje
+PowerShell.
 
 Nav-maskiner kan vere låste. Får du ikkje lov til å installere, bruk Nav sitt
 programvaresenter eller spør IT. Ikkje prøv å omgå sperrer.
@@ -74,7 +78,7 @@ Installer [Homebrew](https://brew.sh/) om du ikkje har det. Opne **Terminal**
 og køyr:
 
 ```bash
-brew install git node@22 jq
+brew install git node@22
 brew install --cask visual-studio-code temurin@21
 brew link --overwrite --force node@22
 npm install --global @salesforce/cli@2.158.7
@@ -107,7 +111,7 @@ Bruk alltid PowerShell 7 for kommandoane i denne guida.
 
 ```bash
 sudo apt update
-sudo apt install -y git jq openjdk-21-jdk
+sudo apt install -y git openjdk-21-jdk
 ```
 
 Installer Node.js 22 med [nvm](https://github.com/nvm-sh/nvm) eller
@@ -135,8 +139,7 @@ java -version
 ```
 
 **Du skal sjå:** `node` startar med `v22.`, og `sf` viser `@salesforce/cli/2.158.7`.
-På Mac/Linux skal også `jq --version` virke. På Windows skal
-`$PSVersionTable.PSVersion` vise 7.x.
+På Windows skal `$PSVersionTable.PSVersion` vise 7.x når du brukar PowerShell-startaren.
 
 ---
 
@@ -177,6 +180,8 @@ Opne terminalen i mappa der du vil ha koden, og køyr:
 git clone https://github.com/navikt/crm-arbeidsforhold.git
 cd crm-arbeidsforhold
 npm ci
+npm --prefix tools/salesforce-project-cli ci
+npm --prefix tools/salesforce-project-cli run build:core
 npx playwright install chromium
 npm run test:node
 ```
@@ -185,6 +190,7 @@ npm run test:node
 
 - `git clone` lastar ned koden.
 - `npm ci` installerer JavaScript-verktøya prosjektet treng.
+- Dei to `--prefix`-kommandoane installerer og byggjer CLI-en som startaren bruker.
 - `npx playwright install chromium` lastar ned nettlesaren som E2E-testane
   og eitt av oppsettskripta bruker. På Linux: legg til `--with-deps`.
 - `npm run test:node` sjekkar at verktøya virkar. **Du skal sjå** at alle
@@ -209,8 +215,9 @@ Eitt skript gjer nesten alt. Det:
 7. lagar ein falsk portalbrukar med eit simulert Altinn-svar, så du kan
    teste som arbeidsgjevar utan ekte Altinn
 
-> **Åtvaring:** Har du alt ein org med aliaset `crm-arbeidsforhold`, kan
-> skriptet slette og erstatte han. Spør Tech Lead om du er usikker.
+> **Viktig:** Har du alt ein org med aliaset `crm-arbeidsforhold`, feilar
+> opprettinga utan å slette han. Erstatting er ein eigen, eksplisitt
+> `sf-project org replace`-operasjon som krev mål og `--yes`.
 
 ### 4a. Legg installasjonsnøkkelen i terminalen
 
@@ -249,14 +256,11 @@ npm run scratch-org '--' -OrgAlias crm-arbeidsforhold
 utan å endre noko. Les gjennom. Den andre kommandoen gjer jobben. Han tek
 lang tid. Ikkje lukk terminalen eller set maskina i dvale.
 
-**Du skal sjå:** ein **Run summary** til slutt med:
-
-- `Status`: `SUCCESS`
-- `Post steps` → `Ran:` `deploy permsets data community altinn-scenario-users`
-- `Skipped:` `none`
-
-Står det `FAILED`, eller er eit steg under `Skipped`, er det ikkje gjort.
-Ta skjermbilete av oppsummeringa og spør Tech Lead.
+**Du skal sjå:** ei oppsummering av arbeidsflyten og etterstega, med status,
+åtvaringar og eventuelle feil. Kontroller at dei valde etterstega er utførte.
+Eit `FAILED`, `SKIPPED` eller `WARNING` krev oppfølging; sjå
+[terminaleksempla](../tools/salesforce-project-cli/docs/terminal-output.md).
+Ikkje del skjermbilete som inneheld org-ID-ar, brukarnamn eller hemmelegheiter.
 
 **Viktig om aliaset:** Bruk alltid `crm-arbeidsforhold`. Alle testverktøya
 våre stoppar om aliaset heiter noko anna, til dømes `crm-arbeidsforhold-2`.
@@ -445,7 +449,7 @@ over (`skipped`), er ikkje testa. Skip-meldinga seier kva som manglar:
 
 | Skip-melding seier …                    | Gjer dette                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Portalbrukaren eller nettstaden manglar | Steg 4 er ikkje fullført. Sjå Run summary.                                                                                  |
+| Portalbrukaren eller nettstaden manglar | Kontroller oppsummeringa frå steg 4 og om deploy og ettersteg lukkast.                                                      |
 | Køyr `contact-model -- apply` først     | Køyr steg 6 på nytt.                                                                                                        |
 | Ingen delt Aa-registeret-melding        | Gjer steg 8.                                                                                                                |
 | Rapport eller dashboard manglar         | Deployen i steg 4 er ufullstendig. Spør Tech Lead.                                                                          |
@@ -493,9 +497,9 @@ kva som finst. `npm run admin:scratch -- reset` fjernar det `testlab` laga.
 
 ## Sjekkliste: er alt 100 % sett opp?
 
-- [ ] `node`, `sf`, `git`, `java` (og `jq` eller PowerShell 7) svarar med rett versjon
+- [ ] `node`, `sf`, `git` og `java` svarar med rett versjon; PowerShell 7 er tilgjengeleg om du brukar PowerShell
 - [ ] `npm run test:node` er grøn
-- [ ] Run summary frå `npm run scratch-org` viser `SUCCESS` og `Skipped: none`
+- [ ] Oppsummeringa frå `npm run scratch-org` viser at alle valde steg er utførte utan feil eller uavklarte åtvaringar
 - [ ] `sf org display --target-org crm-arbeidsforhold` viser ein scratch-org
 - [ ] `verify` gav `failed=0` og `deviations=0`
 - [ ] `status` viser alle kontaktmodell-flagga som `all`
@@ -583,7 +587,7 @@ Byt fase med `npm run contact-model -- phase <fase>`. Les meir i
 | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | `sf`, `node` eller `pwsh` blir ikkje funne       | Lukk og opne terminalen og VS Code på nytt. Sjekk installasjonen.                       |
 | Windows: skriptet klagar på PowerShell           | Du brukar «Windows PowerShell». Opne «PowerShell» (versjon 7).                          |
-| Mac/Linux: `jq: command not found`               | Installer `jq` (steg 1).                                                                |
+| `sf-project is not built`                        | Køyr CLI-installasjonen og `build:core` frå steg 2.                                     |
 | `STOP: Set AAREG_SCRATCH_ORG_ID`                 | Gjer steg 5 i denne terminalen.                                                         |
 | `STOP: ... not a locally identified scratch org` | Aliaset peikar ikkje på ein scratch-org, eller du brukar feil alias. Sjekk steg 4 og 5. |
 | Pakkeinstallasjon feilar på nøkkel               | Gjer steg 4a på nytt i same terminal som du køyrer skriptet i.                          |

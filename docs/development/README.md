@@ -46,10 +46,10 @@ Følg alltid `AGENTS.md`: verifiser det eksplisitte målet, bruk godkjend
 verts-terminal og skil scratch-org frå andre miljø. Agentar skal aldri aksessere
 produksjon.
 
-Scratch-org-oppsett kan erstatte ein org og køyre fleire ettersteg. Les
-[førsteoppsett og tryggleik](../../bin/README.md#first-run-checklist) og
-[kommandoreferansen](../../bin/COMMANDS.md#1-køyring-tryggleik-og-føresetnader)
-før du køyrer det.
+Scratch-org-oppsett kan opprette ein org og køyre fleire ettersteg. Erstatting
+krev ei eiga, uttrykkeleg stadfesting. Les
+[førsteoppsett og tryggleik](../../bin/README.md#tryggleik) og
+[kommandoreferansen](../../bin/COMMANDS.md#vanlege-oppgåver) før du køyrer det.
 
 ## Hald dokumentasjonen ryddig
 

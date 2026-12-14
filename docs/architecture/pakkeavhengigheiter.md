@@ -242,8 +242,8 @@ i den genererte rapporten. Dette dokumentet erstattar ikkje den grafen.
 
 Salesforce-pakkeversjonane blir her samanlikna som fire tal:
 `major.minor.patch.build`. Eit eksakt bygg og ei symbolsk serie som
-`0.1.49.LATEST` er ulike ting. Preflight løyser serien til ein konkret versjon
-og held den kontrollerte ID-en i ein mellombels plan for same oppsettskøyring.
+`0.1.49.LATEST` er ulike ting. Avhengigheitssjekken løyser serien til ein
+konkret versjon og kan skrive ein validert versjonsplan med `--plan-file`.
 
 | Påkravd minimum | Vald versjon    | Resultat og handling                                          |
 | --------------- | --------------- | ------------------------------------------------------------- |
@@ -265,30 +265,25 @@ funksjonell oppførsel må vurderast og testast i den relevante Salesforce-org-e
 
 ## Preflight og autofiks
 
-Dette prosessdiagrammet gjeld normal installasjon/oppdatering som brukaren alt
-har godkjent. Her viser pilene **prosessrekkjefølgje**, ikkje pakkeavhengigheiter.
-Autofiks i standalone-modus avsluttar etter manifestretting utan å starte org-oppsett.
+`sf-project dependencies check` er ein eigen kontroll som les pakkemetadata frå
+Dev Hub, men ikkje installerer pakkar eller endrar orgar. Bruk `--apply` for å
+be om trygg manifestretting; utan flagget blir manifestet ikkje endra.
+`--report` og `--plan-file` kan skrive lokale filer også under ein dry run.
+Her viser pilene **prosessrekkjefølgje**, ikkje pakkeavhengigheiter.
 
 Diagramkjelde: [pakkeversjon-preflight.mmd](pakkeversjon-preflight.mmd).
 
 ```mermaid
 flowchart TB
-    START["Les manifest og pakkemetadata"] --> METADATA{"Metadata og deklarasjonar gyldige?"}
-    METADATA -->|"Nei"| STOP["Stopp utan oppsettsplan"]
-    METADATA -->|"Ja"| CHECK{"Minimum, deklarasjonar og rekkjefølgje OK?"}
-    CHECK -->|"Ja"| PASS["PASS<br/>Høgare versjonar er berre informasjon"]
-    PASS --> PLAN["Versjonsplan for denne køyringa"]
-    CHECK -->|"Nei, interaktiv køyring"| CHOICE{"Vis konkret problem og be om val"}
-    CHECK -->|"Nei, utan interaksjon og utan eksplisitt apply"| STOP
-    CHOICE -->|"s / Enter / EOF"| STOP
-    CHOICE -->|"c"| ACCEPT["Fortset uendra med åtvaring<br/>Problema er ikkje retta"]
-    ACCEPT --> PLAN
-    CHOICE -->|"f"| FIX["Foreslå oppgradering, manglande pakkar og rett rekkjefølgje"]
-    FIX --> VALIDATE{"Heile den foreslåtte grafen består?"}
-    VALIDATE -->|"Nei"| STOP
+    START["Les manifest og pakkemetadata"] --> CHECK{"Avhengigheitsgraf gyldig?"}
+    CHECK -->|"Ja"| REPORT["Rapporter resultat"]
+    CHECK -->|"Nei, utan apply"| REPORT
+    CHECK -->|"Nei, med apply"| FIX["Foreslå og valider trygge rettingar"]
+    FIX --> VALIDATE{"Heile grafen gyldig?"}
+    VALIDATE -->|"Nei"| REPORT
     VALIDATE -->|"Ja"| SAVE["Ta backup og skriv validert manifest"]
-    SAVE --> PLAN
-    PLAN --> SETUP["Fortset det godkjende org-oppsettet"]
+    SAVE --> REPORT
+    REPORT --> PLAN["Skriv valfri rapport og validert plan"]
 ```
 
 Autofiks vel versjonar som er identifiserte i avhengigheitsmetadata. Ved ulike
@@ -296,10 +291,9 @@ minimum oppgraderer han til det høgaste nødvendige kravet og kontrollerer nye
 avhengigheiter rekursivt. Han bevarer allereie høgare versjonar. Manifestet blir
 ikkje delvis skrive dersom valideringa feilar.
 
-`c` er ei eksplisitt aksept av risiko, ikkje ei retting eller ein ny PASS.
-Metadatafeil og ugyldige grafar kan ikkje omgåast gjennom dette valet.
-Sjå [preflight-scenario](../../bin/README.md#scenario-examples) for den faktiske
-terminaldialogen, backup, ikkje-interaktive køyringar og feilsøking.
+Ugyldige grafar blir rapporterte som feil; ei planfil blir berre skriven for
+ein gyldig graf. Sjå [CLI-referansen](../../tools/salesforce-project-cli/docs/cli-reference.md#dependencies-check)
+for flagg, rapportar og sideeffektar.
 
 ## Endringar, eigarskap og verifikasjon
 
