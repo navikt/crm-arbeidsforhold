@@ -1039,22 +1039,26 @@ export async function runCli(
                     alias,
                     runCommand: eventCommandRunner
                 });
-                deleteExitCode =
-                    inspected.org.authStatus === 'unauthenticated' || inspected.org.authStatus === 'expired'
-                        ? EXIT_CODES.AUTH_OR_AUTHORIZATION_FAILURE
-                        : await deleteOrg({
-                              configuration,
-                              alias,
-                              classification: inspected.org.orgType,
-                              confirmed: options.yes ?? false,
-                              ...(options.confirmMutation === undefined
-                                  ? {}
-                                  : { confirmation: options.confirmMutation }),
-                              dryRun: false,
-                              operationId,
-                              emit,
-                              runCommand: eventCommandRunner
-                          });
+                if (
+                    inspected.org.authStatus === 'unauthenticated' ||
+                    inspected.org.authStatus === 'expired' ||
+                    inspected.org.authStatus === 'inaccessible'
+                ) {
+                    output.stderr(`Cannot verify org ${alias}; no org was changed.`);
+                    deleteExitCode = EXIT_CODES.AUTH_OR_AUTHORIZATION_FAILURE;
+                } else {
+                    deleteExitCode = await deleteOrg({
+                        configuration,
+                        alias,
+                        classification: inspected.org.orgType,
+                        confirmed: options.yes ?? false,
+                        ...(options.confirmMutation === undefined ? {} : { confirmation: options.confirmMutation }),
+                        dryRun: false,
+                        operationId,
+                        emit,
+                        runCommand: eventCommandRunner
+                    });
+                }
             }
             exitCode = deleteExitCode;
             emit({

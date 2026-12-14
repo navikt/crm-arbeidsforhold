@@ -474,10 +474,13 @@ describe('org lifecycle', () => {
             if (request.arguments?.[0] === 'org' && request.arguments[1] === 'display') {
                 return successfulResult(request, {
                     alias: 'scratch-org',
+                    id: '00D000000000001',
                     orgType: 'Scratch Org',
-                    instanceUrl: 'https://example.scratch.my.salesforce.com',
-                    connectedStatus: 'Connected'
+                    instanceUrl: 'https://example.scratch.my.salesforce.com'
                 });
+            }
+            if (request.arguments?.[0] === 'data') {
+                return successfulResult(request, { records: [{ Id: '00D000000000001', IsSandbox: true }] });
             }
             return successfulResult(request);
         });
@@ -491,9 +494,48 @@ describe('org lifecycle', () => {
         expect(confirmedExitCode).toBe(0);
         expect(requests.map((request) => [request.executable, ...(request.arguments ?? [])])).toEqual([
             ['sf', 'org', 'display', '--target-org', 'scratch-org', '--json'],
+            [
+                'sf',
+                'data',
+                'query',
+                '--target-org',
+                'scratch-org',
+                '--query',
+                'SELECT Id, IsSandbox FROM Organization',
+                '--json'
+            ],
             ['sf', 'config', 'get', 'target-org', '--json'],
             ['sf', 'org', 'delete', 'scratch', '--no-prompt', '--target-org', 'scratch-org']
         ]);
+    });
+
+    it('does not delete a scratch org when its identity query fails', async () => {
+        const projectDirectory = await createProject();
+        const requests: CommandRequest[] = [];
+        const runner = vi.fn(async (request: CommandRequest) => {
+            requests.push(request);
+            if (request.arguments?.[0] === 'org' && request.arguments[1] === 'display') {
+                return successfulResult(request, {
+                    id: '00D000000000001',
+                    instanceUrl: 'https://example.scratch.my.salesforce.com'
+                });
+            }
+            if (request.arguments?.[0] === 'data') {
+                return successfulResult(request, { records: [{ Id: '00D000000000002', IsSandbox: true }] });
+            }
+            return successfulResult(request);
+        });
+
+        const exitCode = await runCli(
+            ['org', 'delete', '--project-dir', projectDirectory, '--target-org', 'scratch-org', '--yes'],
+            { stdout: () => undefined, stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(exitCode).toBe(4);
+        expect(requests.some((request) => request.arguments?.slice(0, 3).join(' ') === 'org delete scratch')).toBe(
+            false
+        );
     });
 
     it('requires --yes before inspecting or replacing a scratch org', async () => {
@@ -594,7 +636,7 @@ describe('org lifecycle', () => {
             { runCommand: runner }
         );
 
-        expect(exitCode).toBe(scenario === 'unauthenticated' ? 4 : 2);
+        expect(exitCode).toBe(scenario === 'unauthenticated' || scenario === 'inaccessible' ? 4 : 2);
         expect(requests.some((request) => request.arguments?.slice(0, 3).join(' ') === 'org delete scratch')).toBe(
             false
         );
