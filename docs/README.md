@@ -1,12 +1,18 @@
 # Dokumentasjon for Arbeidsforhold og Aa-registeret
 
-Start i [handboka](architecture/aaregisteret-handbok.md) for å forstå
-produktet, brukarvegane og korleis delane heng saman. Bruk kartet nedanfor
-når du har eit konkret spørsmål.
+Vel inngangen som passar det du skal gjere:
 
-**Ny i repoet?** Start i [utviklarhandboka](development/README.md) for
-oppsett, arbeidsflyt, testar og kommandoar. KI- og agentoppsettet har ei eiga
-[rettleiing](development/ki-og-agentar.md).
+- **Ny utviklar?** Følg [utviklarguiden](kom-i-gang.md) og
+  [scratch-org-rettleiinga](scratch-org-steg-for-steg.md).
+- **Installere eller bruke sf-project?** Start med
+  [sf-project steg for steg](sf-project-kom-i-gang.md). Du finn alle
+  kommandoane under **sf-project** i menyen.
+- **Forstå løysinga?** Les [produkt- og arkitekturhandboka](architecture/aaregisteret-handbok.md).
+- **Drifte eller levere?** Gå til [drift og leveranse](operations/workflows.md).
+- **Finne eldre materiale?** Bruk [arkivet](archive/README.md).
+
+Menyen deler vidare inn i mellom anna integrasjonar, brukarflater og testing.
+Bruk søk eller kartet nedanfor når du har eit konkret spørsmål.
 
 ## Finn fram etter behov
 
@@ -37,6 +43,8 @@ Diagram finst både direkte i Markdown og som eigne Mermaid-kjelder. Start med
 [produktbiletet](architecture/aaregisteret-handbok.md#det-store-biletet),
 [grupperte Flow-diagram](architecture/aareg-flow-diagrammer.md) eller
 [P360-flyten](integrations/p360/kodegjennomgang.md#ein-søknad-på-p360test).
+Bruk knappane ved eit diagram for å zoome og nullstille. Rull i diagramflata
+med mus, berøring eller piltastane for å sjå resten.
 
 | Område          | Sjølvstendige diagramkjelder                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,3 +86,11 @@ python3 -m venv .venv-docs
 Bygget ligg i `site/`. Mermaid blir lasta ned under bygging, kontrollert mot
 ein fast hash og servert lokalt saman med lisensen. GitHub Pages blir først
 oppdatert når deploy frå `main` er godkjend og fullført.
+
+For nettlesartesten av diagram og startguide treng du dessutan
+Node-avhengnadene frå `npm ci` og Chromium frå `npx playwright install chromium`.
+Etter dokumentasjonsbygget køyrer du:
+
+```shell
+node --test docs-site/tests/diagram-zoom.test.cjs
+```

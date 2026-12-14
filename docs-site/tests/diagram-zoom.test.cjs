@@ -1,0 +1,108 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require('@playwright/test');
+
+const root = path.resolve(process.env.DOCS_SITE_DIR || 'site');
+let browser;
+let server;
+let baseUrl;
+
+before(async () => {
+    server = http.createServer(async (request, response) => {
+        try {
+            const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+            let file = path.resolve(root, `.${pathname}`);
+            if (file !== root && !file.startsWith(`${root}${path.sep}`)) {
+                response.writeHead(403).end();
+                return;
+            }
+            if ((await fs.stat(file)).isDirectory()) file = path.join(file, 'index.html');
+            const extension = path.extname(file);
+            const contentType =
+                {
+                    '.html': 'text/html',
+                    '.js': 'application/javascript',
+                    '.css': 'text/css',
+                    '.svg': 'image/svg+xml',
+                    '.json': 'application/json'
+                }[extension] || 'application/octet-stream';
+            response.writeHead(200, { 'Content-Type': contentType }).end(await fs.readFile(file));
+        } catch (error) {
+            response.writeHead(error.code === 'ENOENT' ? 404 : 500).end();
+        }
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+    browser = await chromium.launch({ headless: true });
+});
+
+after(async () => {
+    if (browser) await browser.close();
+    if (server) await new Promise((resolve) => server.close(resolve));
+});
+
+for (const pagePath of ['/architecture/pakkeavhengigheiter/', '/architecture/pakkeoversikt.mmd/']) {
+    test(`diagrammet kan forstørrast og nullstillast: ${pagePath}`, async () => {
+        const page = await browser.newPage();
+        try {
+            await page.goto(`${baseUrl}${pagePath}`);
+            const viewport = page.getByRole('region', { name: /diagram/i }).first();
+            const diagram = viewport.locator('svg');
+            await diagram.waitFor({ state: 'visible', timeout: 15000 });
+            const initialWidth = await diagram.evaluate((element) => element.getBoundingClientRect().width);
+            const controls = page.getByRole('group', { name: 'Diagramkontrollar' }).first();
+            await controls.getByRole('button', { name: 'Zoom inn' }).focus();
+            await page.keyboard.press('Enter');
+            const zoomedWidth = await diagram.evaluate((element) => element.getBoundingClientRect().width);
+            assert.ok(zoomedWidth > initialWidth);
+            await controls.getByRole('button', { name: 'Zoom ut' }).click();
+            const reducedWidth = await diagram.evaluate((element) => element.getBoundingClientRect().width);
+            assert.ok(reducedWidth < zoomedWidth);
+            await controls.getByRole('button', { name: 'Zoom inn' }).click();
+            await controls.getByRole('button', { name: 'Nullstill zoom' }).click();
+            const resetWidth = await diagram.evaluate((element) => element.getBoundingClientRect().width);
+            assert.ok(Math.abs(resetWidth - initialWidth) < 1);
+        } finally {
+            await page.close();
+        }
+    });
+}
+
+test('mobilvising har zoom og rullbar diagramflate', async () => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+    try {
+        await page.goto(`${baseUrl}/architecture/pakkeavhengigheiter/`);
+        const viewport = page.getByRole('region', { name: /diagram/i }).first();
+        await viewport.locator('svg').waitFor({ state: 'visible', timeout: 15000 });
+        const zoom = page.getByRole('group', { name: 'Diagramkontrollar' }).first().getByRole('button', {
+            name: 'Zoom inn'
+        });
+        await zoom.tap();
+        await zoom.tap();
+        assert.ok(await viewport.evaluate((element) => element.scrollWidth > element.clientWidth));
+        await viewport.focus();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction((element) => element.scrollLeft > 0, await viewport.elementHandle());
+    } finally {
+        await page.close();
+    }
+});
+
+test('framsida leier nye utviklarar til ei samla rettleiing', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.goto(baseUrl);
+        await page.getByRole('link', { name: 'sf-project steg for steg' }).first().click();
+        assert.match(page.url(), /\/sf-project-kom-i-gang\/$/);
+        assert.equal(await page.getByRole('heading', { name: /Kom i gang med sf-project/ }).count(), 1);
+        const code = (await page.locator('pre').allTextContents()).join('\n');
+        for (const command of ['cd tools/salesforce-project-cli', 'npm run setup', 'cd ../..', 'sf-project --help']) {
+            assert.ok(code.includes(command), `Mangler kommandoen: ${command}`);
+        }
+    } finally {
+        await page.close();
+    }
+});

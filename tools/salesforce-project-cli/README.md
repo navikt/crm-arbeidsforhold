@@ -24,13 +24,18 @@ Use `npm run check` to combine docs validation with type-checking and the projec
 
 ## Installation
 
-Run setup from this directory:
+From the repository root, install and check the linked command:
 
 ```bash
+cd tools/salesforce-project-cli
 npm run setup
+cd ../..
+sf-project --help
 ```
 
-The single setup command installs dependencies, builds the CLI and web assets, reviews the host project's `sf-project.config.json`, and links the local `sf-project` executable. Every setting shows its current value and default value. Press Enter to preserve the current value; when a setting is missing, Enter uses the default.
+Setup installs dependencies, builds the CLI and web assets, writes the host project's `sf-project.config.json`, and links the local `sf-project` executable with `npm link`. It does not create, delete, or configure a Salesforce org. Every setting shows its current value and default value. Press Enter to preserve the current value; when a setting is missing, Enter uses the default.
+
+For prerequisites and a complete beginner walkthrough, see [sf-project steg for steg](https://navikt.github.io/crm-arbeidsforhold/sf-project-kom-i-gang/).
 
 From the host project root, use the linked executable. The setup flow places the project configuration in that root, and the CLI uses the current directory automatically:
 

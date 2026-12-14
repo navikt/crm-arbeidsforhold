@@ -9,6 +9,8 @@ erstattar ikkje Salesforce-reglane i `AGENTS.md` eller detaljdokumentasjonen.
 | Eg skal …                                       | Start her                                                                                                                                       |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Setje opp Mac, Linux eller Windows              | [Kom i gang](../kom-i-gang.md)                                                                                                                  |
+| Installere og prøve sf-project                  | [sf-project steg for steg](../sf-project-kom-i-gang.md) og [kommandoreferansen](../sf-project/docs/cli-reference.md)                            |
+| Setje opp ein scratch-org frå starten           | [Scratch-org: steg for steg](../scratch-org-steg-for-steg.md)                                                                                   |
 | Forstå kva eg kan endre og kven som eig pakkane | [Repositorystruktur](../architecture/repositorystruktur.md) og [utviklingsstandardar](../utviklingsstandarder.md)                               |
 | Finne kommandoen for ei lokal oppgåve           | [Kommandooversikta](../operations/kommandoar.md)                                                                                                |
 | Finne ut kva testar eg skal køyre               | [Testing og E2E](testing-og-e2e.md)                                                                                                             |

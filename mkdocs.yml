@@ -17,35 +17,44 @@ theme:
         - search.suggest
         - search.highlight
         - content.code.copy
+extra_css:
+    - assets/stylesheets/diagram-controls.css
+extra_javascript:
+    - assets/javascripts/diagram-controls.js
 nav:
     - Start: README.md
-    - Utviklarhandbok:
+    - Kom i gang:
           - Start her: development/README.md
-          - Kom i gang: kom-i-gang.md
+          - Installer utviklarverktøy: kom-i-gang.md
+          - 'Scratch-org: steg for steg': scratch-org-steg-for-steg.md
           - Arbeidsflyt og dokumentasjon: arbeidsflyt-og-dokumentasjon.md
           - Utviklingsstandardar: utviklingsstandarder.md
           - Kommandoar: operations/kommandoar.md
           - Testing og E2E: development/testing-og-e2e.md
-    - Salesforce Project CLI:
-          - Introduksjon: sf-project/README.md
-          - Dokumentasjonskart: sf-project/docs/README.md
-          - Kommandoreferanse: sf-project/docs/cli-reference.md
-          - Konfigurasjon: sf-project/docs/configuration.md
-          - Arbeidsflytar: sf-project/docs/workflows.md
-          - Terminalutskrift og eksempel: sf-project/docs/terminal-output.md
-          - Drift og feilsøking: sf-project/docs/operations-and-troubleshooting.md
-          - Utvikling og testing: sf-project/docs/development-and-testing.md
-          - Arkitektur: sf-project/docs/architecture.md
-          - Tidlegare funksjonalitet: sf-project/docs/legacy-behavior-matrix.md
-          - Portabilitet: sf-project/docs/portability-guide.md
-          - Pakking og uthenting: sf-project/docs/packaging-and-extraction.md
-          - Web-API: sf-project/docs/web-api.md
-          - Web-grensesnitt: sf-project/docs/web-frontend.md
-          - Dokumentasjonsstandard: sf-project/docs/documentation-standards.md
-          - Tryggleik: sf-project/SECURITY.md
-          - Arkitekturavgjerder:
-                - CLI og felles kjerne: sf-project/docs/adr/0001-cli-first-shared-application-core.md
-                - Trygge arbeidsflytar: sf-project/docs/adr/0002-safe-composable-org-workflows.md
+    - sf-project:
+          - 'Start her: steg for steg': sf-project-kom-i-gang.md
+          - Om sf-project: sf-project/README.md
+          - Bruk:
+                - Arbeidsflytar: sf-project/docs/workflows.md
+                - Terminalutskrift og eksempel: sf-project/docs/terminal-output.md
+                - Drift og feilsøking: sf-project/docs/operations-and-troubleshooting.md
+          - Referanse:
+                - Kommandoreferanse: sf-project/docs/cli-reference.md
+                - Konfigurasjon: sf-project/docs/configuration.md
+                - Web-API: sf-project/docs/web-api.md
+                - Web-grensesnitt: sf-project/docs/web-frontend.md
+                - Tidlegare funksjonalitet: sf-project/docs/legacy-behavior-matrix.md
+          - Utvikling:
+                - Dokumentasjonskart: sf-project/docs/README.md
+                - Utvikling og testing: sf-project/docs/development-and-testing.md
+                - Arkitektur: sf-project/docs/architecture.md
+                - Portabilitet: sf-project/docs/portability-guide.md
+                - Pakking og uthenting: sf-project/docs/packaging-and-extraction.md
+                - Dokumentasjonsstandard: sf-project/docs/documentation-standards.md
+                - Tryggleik: sf-project/SECURITY.md
+                - Arkitekturavgjerder:
+                      - CLI og felles kjerne: sf-project/docs/adr/0001-cli-first-shared-application-core.md
+                      - Trygge arbeidsflytar: sf-project/docs/adr/0002-safe-composable-org-workflows.md
     - KI og agentar:
           - Oversikt: development/ki-og-agentar.md
           - Full katalog: development/copilot-handbok.md
@@ -99,51 +108,34 @@ nav:
           - Oversikt: integrations/README.md
           - P360:
                 - Oversikt: integrations/p360/README.md
-                - Teknisk oversikt: integrations/p360/teknisk-oversikt.md
-                - Overordna rammeverk: integrations/p360/overordnet-rammeverk.md
-                - Steg for steg: integrations/p360/steg-for-steg-gjennomgang.md
-                - Frå innsending til arkivjobb: integrations/p360/kodegjennomgang.md
-                - Snapshot, kundekopi og arkivflyt: integrations/p360/innsending-snapshot-og-arkivflyt.md
-                - Inngangar og sideeffektar: integrations/p360/kartlegging-av-dagens-flytar.md
-                - Verifikasjonsplan: integrations/p360/inngangar-og-verifikasjonsplan.md
-                - Lagdelt struktur og namnestandard: integrations/p360/lagdelt-struktur-og-namnestandard.md
-                - Dependency injection og adapterval: integrations/p360/di-og-adapterval.md
-                - Vedleggsutval og innsendingsidentitet: integrations/p360/vedleggsutval-og-innsendingsidentitet-design.md
-                - SIF API-kontraktar: integrations/p360/sif-api-kontrakter.md
-                - SIF RPC-forståing: integrations/p360/sif-rpc-forstaelse.md
-                - SIF RPC-operasjonar: integrations/p360/sif-rpc-operasjonar.md
-                - SIF RPC-kontraktsoppslag: integrations/p360/sif-rpc-kontrakt-oppslag.md
-                - PDF og arkivformat: integrations/p360/pdf-og-arkivformat.md
-                - Felles brevmal og dokumentkjelde: integrations/p360/brevmal-og-dokumentkjelde.md
-                - Brevkonfigurasjon: integrations/p360/brevkonfigurasjon.md
-                - Aktivering, brytarar og migrering: integrations/p360/aktivering-og-migrering.md
-                - Migrering til P360: integrations/p360/migrering.md
-                - Credentials og callout: integrations/p360/credentials-og-callout.md
-                - Scratch-org brukarguide: integrations/p360/scratch-brukarguide.md
-                - Scratch-kontrakttest og interne val: integrations/p360/scratch-kontrakttest-og-interne-val.md
-                - Mock-flyt for brukartest: integrations/p360/user-testing-guide.md
-                - Scenariodekning: integrations/p360/scenario-testdekning.md
-                - Testlogg: integrations/p360/test-log.md
-          - P360 Jira og status:
-                - Jira-oversikt: context/p360/jira-oversikt.md
-                - Deloppgåver: context/p360/jira-deloppgaver.md
-                - Oppdateringsoversikt: context/p360/jira-oppdateringsoversikt.md
-                - Lokal implementasjonsstatus: context/p360/lokal-implementasjonsstatus.md
-                - GitHub issue-triage: context/p360/github-issue-triage.md
-                - Jira-status 2026-11-05: context/p360/jira-status-2026-11-05.md
-                - Jira-saker:
-                      - Oversikt: context/p360/jira/README.md
-                      - CRMAAREG-83 Teknisk grunnmur: context/p360/jira/crmaareg-83-teknisk-grunnmur.md
-                      - CRMAAREG-142 Kodeverk: context/p360/jira/crmaareg-142-kodeverk.md
-                      - CRMAAREG-180 Sikkerheit: context/p360/jira/crmaareg-180-sikkerheit.md
-                      - CRMAAREG-194 Sakssynk: context/p360/jira/crmaareg-194-sakssynk.md
-                      - CRMAAREG-215 Journalpost: context/p360/jira/crmaareg-215-journalpost.md
-                      - CRMAAREG-236 Filhandtering: context/p360/jira/crmaareg-236-filhandtering.md
-                      - CRMAAREG-254 External ID: context/p360/jira/crmaareg-254-external-id.md
-                      - CRMAAREG-267 Feilhandtering: context/p360/jira/crmaareg-267-feilhandtering.md
-                      - CRMAAREG-283 Logging: context/p360/jira/crmaareg-283-logging.md
-                      - CRMAAREG-295 Test: context/p360/jira/crmaareg-295-test.md
-                      - CRMAAREG-309 Dokumentasjon: context/p360/jira/crmaareg-309-dokumentasjon.md
+                - Forstå flyten:
+                      - Steg for steg: integrations/p360/steg-for-steg-gjennomgang.md
+                      - Teknisk oversikt: integrations/p360/teknisk-oversikt.md
+                      - Frå innsending til arkivjobb: integrations/p360/kodegjennomgang.md
+                      - Snapshot, kundekopi og arkivflyt: integrations/p360/innsending-snapshot-og-arkivflyt.md
+                      - Inngangar og sideeffektar: integrations/p360/kartlegging-av-dagens-flytar.md
+                      - Overordna rammeverk: integrations/p360/overordnet-rammeverk.md
+                - Design og kontraktar:
+                      - Lagdelt struktur og namnestandard: integrations/p360/lagdelt-struktur-og-namnestandard.md
+                      - Dependency injection og adapterval: integrations/p360/di-og-adapterval.md
+                      - Vedleggsutval og innsendingsidentitet: integrations/p360/vedleggsutval-og-innsendingsidentitet-design.md
+                      - SIF API-kontraktar: integrations/p360/sif-api-kontrakter.md
+                      - SIF RPC-forståing: integrations/p360/sif-rpc-forstaelse.md
+                      - SIF RPC-operasjonar: integrations/p360/sif-rpc-operasjonar.md
+                      - SIF RPC-kontraktsoppslag: integrations/p360/sif-rpc-kontrakt-oppslag.md
+                      - PDF og arkivformat: integrations/p360/pdf-og-arkivformat.md
+                      - Felles brevmal og dokumentkjelde: integrations/p360/brevmal-og-dokumentkjelde.md
+                      - Brevkonfigurasjon: integrations/p360/brevkonfigurasjon.md
+                - Oppsett og testing:
+                      - Aktivering, brytarar og migrering: integrations/p360/aktivering-og-migrering.md
+                      - Migrering til P360: integrations/p360/migrering.md
+                      - Credentials og callout: integrations/p360/credentials-og-callout.md
+                      - Verifikasjonsplan: integrations/p360/inngangar-og-verifikasjonsplan.md
+                      - Scratch-org brukarguide: integrations/p360/scratch-brukarguide.md
+                      - Scratch-kontrakttest og interne val: integrations/p360/scratch-kontrakttest-og-interne-val.md
+                      - Mock-flyt for brukartest: integrations/p360/user-testing-guide.md
+                      - Scenariodekning: integrations/p360/scenario-testdekning.md
+                      - Testlogg: integrations/p360/test-log.md
           - Altinn:
                 - Oversikt: integrations/altinn/README.md
                 - Ressursavgjerd og brukarflate: integrations/altinn/tilgangskjede-og-scenario.md
@@ -164,7 +156,6 @@ nav:
           - Testdata: testing/aaregisteret-testdata-strategi.md
           - Kontaktkopling i SIT og PROD: testing/kontaktkopling-verifisering-sit-prod.md
     - Drift og leveranse:
-          - 'Scratch-org: steg for steg': scratch-org-steg-for-steg.md
           - Workflowar:
                 - Oversikt: operations/workflows.md
                 - PR-validering: operations/workflows/pull_request-validation.md
@@ -182,6 +173,26 @@ nav:
           - Feilrapport kontaktkopling: operations/feilrapport-kontaktkopling-ved-innsending.md
     - Arkiv:
           - Oversikt: archive/README.md
+          - 'P360: historisk Jira og status':
+                - Jira-oversikt: context/p360/jira-oversikt.md
+                - Deloppgåver: context/p360/jira-deloppgaver.md
+                - Oppdateringsoversikt: context/p360/jira-oppdateringsoversikt.md
+                - Lokal implementasjonsstatus: context/p360/lokal-implementasjonsstatus.md
+                - GitHub issue-triage: context/p360/github-issue-triage.md
+                - Jira-status 2026-11-05: context/p360/jira-status-2026-11-05.md
+                - Jira-saker:
+                      - Oversikt: context/p360/jira/README.md
+                      - CRMAAREG-83 Teknisk grunnmur: context/p360/jira/crmaareg-83-teknisk-grunnmur.md
+                      - CRMAAREG-142 Kodeverk: context/p360/jira/crmaareg-142-kodeverk.md
+                      - CRMAAREG-180 Sikkerheit: context/p360/jira/crmaareg-180-sikkerheit.md
+                      - CRMAAREG-194 Sakssynk: context/p360/jira/crmaareg-194-sakssynk.md
+                      - CRMAAREG-215 Journalpost: context/p360/jira/crmaareg-215-journalpost.md
+                      - CRMAAREG-236 Filhandtering: context/p360/jira/crmaareg-236-filhandtering.md
+                      - CRMAAREG-254 External ID: context/p360/jira/crmaareg-254-external-id.md
+                      - CRMAAREG-267 Feilhandtering: context/p360/jira/crmaareg-267-feilhandtering.md
+                      - CRMAAREG-283 Logging: context/p360/jira/crmaareg-283-logging.md
+                      - CRMAAREG-295 Test: context/p360/jira/crmaareg-295-test.md
+                      - CRMAAREG-309 Dokumentasjon: context/p360/jira/crmaareg-309-dokumentasjon.md
           - Arkitektur:
                 - 'Flow org observation — 2026-11-15': archive/architecture/aareg-flow-org-observation-2026-11-15.md
                 - 'Flow-kjelder mot scratch-org — teljingsavstemming': archive/architecture/aareg-flow-org-source-reconciliation-2026-11-14.md
@@ -243,4 +254,4 @@ markdown_extensions:
           custom_fences:
               - name: mermaid
                 class: mermaid
-                format: !!python/name:pymdownx.superfences.fence_code_format
+                format: !!python/name:pymdownx.superfences.fence_div_format
