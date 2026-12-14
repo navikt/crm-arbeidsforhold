@@ -19,10 +19,6 @@ on:
 permissions:
     contents: read
 
-concurrency:
-    group: scratch-org-offline-${{ github.event.pull_request.number || github.ref }}
-    cancel-in-progress: true
-
 jobs:
     changes:
         name: Detect untested main changes
@@ -131,9 +127,7 @@ jobs:
                     npm --version
                     npm --prefix tools/salesforce-project-cli ci
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                    npm --prefix tools/salesforce-project-cli run test:core
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                    npm --prefix tools/salesforce-project-cli run build:core
+                    npm --prefix tools/salesforce-project-cli run check
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                   } catch {
                     "$_" | Tee-Object -FilePath "$env:RUNNER_TEMP/offline-runtime.log"
@@ -202,8 +196,7 @@ jobs:
                     node --version
                     jq --version
                     npm --prefix tools/salesforce-project-cli ci
-                    npm --prefix tools/salesforce-project-cli run test:core
-                    npm --prefix tools/salesforce-project-cli run build:core
+                    npm --prefix tools/salesforce-project-cli run check
                   } 2>&1 | tee "$RUNNER_TEMP/offline-runtime.log"
             - name: Node contracts outside pull requests
               id: node-tests
@@ -264,6 +257,8 @@ jobs:
                     bash --version
                     [[ "$(bash -c 'echo "${BASH_VERSINFO[0]}"')" == "3" ]] || { echo "Expected macOS system Bash 3.2 first on PATH."; exit 1; }
                     jq --version
+                    npm --prefix tools/salesforce-project-cli ci
+                    npm --prefix tools/salesforce-project-cli run check
                   } 2>&1 | tee "$RUNNER_TEMP/offline-runtime.log"
             - name: Offline regression with Bash 3.2
               id: shell-tests

@@ -33,7 +33,12 @@ describe('CLI exit codes', () => {
         expect(help).toContain('--coverage-check');
         expect(help).toContain('--plan-file <path>');
         expect(help).toContain('--no-fallback-to-create');
-        expect(help).toContain('--keychain-service, --keychain-account, and --skip-version-check are not supported');
+        expect(help).toContain('--keychain-service <service>');
+        expect(help).toContain('--keychain-account <account>');
+        expect(help).toContain('--skip-version-check is not supported');
+        expect(help).not.toContain(
+            '--keychain-service, --keychain-account, and --skip-version-check are not supported'
+        );
         expect(help).toContain('sf-project --help');
         expect(help).not.toContain('Commands:');
         expect(stderr).toEqual([]);

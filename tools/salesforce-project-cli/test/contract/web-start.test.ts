@@ -3,6 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli-app.js';
+import { loadProjectConfiguration } from '../../src/domain/config.js';
+import { createMockCommandRunner } from '../../src/infrastructure/mock-command-runner.js';
+import * as packageInstallKey from '../../src/infrastructure/package-install-key.js';
 import type { StartedWebServer, StartWebServerOptions } from '../../src/web/server.js';
 
 const temporaryDirectories: string[] = [];
@@ -15,6 +18,54 @@ afterEach(async () => {
 });
 
 describe('web start', () => {
+    it('passes explicit Keychain options to dashboard package operations', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-web-key-'));
+        temporaryDirectories.push(projectDirectory);
+        await writeFile(
+            path.join(projectDirectory, 'sfdx-project.json'),
+            JSON.stringify({
+                packageDirectories: [
+                    { path: 'force-app', dependencies: [{ package: 'fixture', versionNumber: '1.0.0.LATEST' }] },
+                    { path: 'fixture' }
+                ],
+                packageAliases: { fixture: '0Ho-fixture' }
+            })
+        );
+        const resolver = vi.spyOn(packageInstallKey, 'resolvePackageInstallKey').mockResolvedValue('fixture-key');
+        const start = vi.fn(async (options: StartWebServerOptions): Promise<StartedWebServer> => {
+            const result = await options.facade.execute(
+                { operationId: 'fixture', command: 'packages.install', payload: { targetOrg: 'mock-org' } },
+                () => undefined
+            );
+            expect(result).toBe(0);
+            return {
+                server: {} as never,
+                sessionToken: 'c'.repeat(64),
+                url: 'http://127.0.0.1:4312',
+                subscriberCount: () => 0,
+                close: async () => undefined
+            };
+        });
+        try {
+            expect(
+                await runCli(
+                    ['--keychain-service', 'fixture-service', 'web', 'start', '--project-dir', projectDirectory],
+                    { stdout: () => undefined, stderr: () => undefined },
+                    {
+                        startWebServer: start,
+                        environment: {},
+                        runCommand: createMockCommandRunner(await loadProjectConfiguration(projectDirectory))
+                    }
+                )
+            ).toBe(0);
+            expect(resolver).toHaveBeenCalledWith(
+                expect.objectContaining({ keychain: { service: 'fixture-service' } })
+            );
+        } finally {
+            resolver.mockRestore();
+        }
+    });
+
     it('starts on the configured loopback port without logging the session token', async () => {
         const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-web-'));
         temporaryDirectories.push(projectDirectory);
@@ -23,15 +74,13 @@ describe('web start', () => {
             JSON.stringify({ packageDirectories: [{ path: 'force-app' }] })
         );
         const sessionToken = 'a'.repeat(64);
-        const start = vi.fn(
-            async (): Promise<StartedWebServer> => ({
-                server: {} as never,
-                sessionToken,
-                url: 'http://127.0.0.1:4310',
-                subscriberCount: () => 0,
-                close: async () => undefined
-            })
-        );
+        const start = vi.fn(async (): Promise<StartedWebServer> => ({
+            server: {} as never,
+            sessionToken,
+            url: 'http://127.0.0.1:4310',
+            subscriberCount: () => 0,
+            close: async () => undefined
+        }));
         const stdout: string[] = [];
         const stderr: string[] = [];
 

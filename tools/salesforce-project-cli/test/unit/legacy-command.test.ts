@@ -136,7 +136,7 @@ describe('legacy scratch-org command adapter', () => {
         );
     });
 
-    it('routes legacy dependency checks and reports to the TypeScript command and rejects Keychain overrides', () => {
+    it('routes legacy dependency checks and reports to the TypeScript command', () => {
         expect(translateLegacyScratchOrgArgs(['--check-dependencies'], context)).toContain('dependencies');
         expect(translateLegacyScratchOrgArgs(['--apply-dependencies'], context)).toContain('--apply');
         expect(translateLegacyScratchOrgArgs(['--check-dependencies', '--report', 'report.md'], context)).toContain(
@@ -148,11 +148,19 @@ describe('legacy scratch-org command adapter', () => {
         expect(() => translateLegacyScratchOrgArgs(['--report', 'report.md'], context)).toThrow(
             'only supported with the legacy dependency-check modes'
         );
-        expect(() => translateLegacyScratchOrgArgs(['--keychain-service', 'package-key'], context)).toThrow(
-            'Keychain overrides are not supported'
-        );
         expect(() => translateLegacyScratchOrgArgs(['--skip-version-check'], context)).toThrow(
             'Version-check suppression is not supported'
+        );
+    });
+
+    it('forwards explicitly configured legacy Keychain selection', () => {
+        expect(
+            translateLegacyScratchOrgArgs(
+                ['--keychain-service', 'package-key', '--keychain-account', 'fixture-account', '--package-plan'],
+                context
+            )
+        ).toEqual(
+            expect.arrayContaining(['--keychain-service', 'package-key', '--keychain-account', 'fixture-account'])
         );
     });
 });

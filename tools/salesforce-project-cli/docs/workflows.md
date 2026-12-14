@@ -73,7 +73,7 @@ Install and update currently share one implementation:
 - equal version: skip
 - higher installed version: retain it; never downgrade
 
-Mutations run sequentially and stop at the first failure. A required key is read from the configured environment variable only when that package reaches a real install. Successful earlier installs followed by failure produce partial completion unless the failure is classified as authentication/authorization.
+Mutations run sequentially and stop at the first failure. A required key is resolved only when that package reaches a real install: a non-empty configured environment variable takes precedence over an explicitly configured macOS Keychain entry. Successful earlier installs followed by failure produce partial completion unless the failure is classified as authentication/authorization.
 
 Recognized transient transport failures retry with a fixed five-second delay for at most three attempts, using the shared classifier `isTransientCommandFailure`. Signatures are `TypeError: terminated`, `ECONNRESET`, `socket hang up`, `ETIMEDOUT`, `ENOTFOUND`, and `UND_ERR_`. Package, authorization, and unrecognized failures are single-attempt. Dry-run performs the installed and released version queries but issues no install commands and does not read the installation key.
 
@@ -176,4 +176,4 @@ Package installation, org creation and deletion, project configuration's post-st
 
 ## Legacy scope
 
-The Bash, Batch, PowerShell, and Node entry points are compatibility launchers for the TypeScript CLI. The [legacy behaviour matrix](legacy-behavior-matrix.md) lists deliberate differences: Keychain lookup, interactive version rewriting, browser launch, Batch source-push fallback, and arbitrary option forwarding are not carried forward. The dependency checker writes a static offline HTML report instead of the legacy interactive graph.
+The Bash, Batch, PowerShell, and Node entry points are compatibility launchers for the TypeScript CLI. The [legacy behaviour matrix](legacy-behavior-matrix.md) lists supported operations and deliberate differences. Keychain lookup is opt-in on macOS, and the dependency checker writes an interactive offline HTML graph with a static table fallback.

@@ -223,12 +223,17 @@ test('the broken shared scratch-org helper is removed in favour of the local and
 test('cheap checks cancel superseded runs per PR or branch without cancelling Salesforce validation', () => {
     const newestWins =
         /^concurrency:\n {2,4}group: \S+-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2,4}cancel-in-progress: true$/m;
-    for (const name of ['pull_request-lwc-validation.yml', 'docs-pages.yml', 'scratch-org-offline.yml']) {
+    for (const name of ['pull_request-lwc-validation.yml', 'docs-pages.yml']) {
         assert.match(readWorkflow(name), newestWins, name);
     }
     for (const name of ['pull_request-validation1.yml', 'salesforce-validation.yml', 'ci-reusable-scratch-org.yml']) {
         assert.doesNotMatch(readWorkflow(name), /cancel-in-progress: (true|\$\{\{)/, name);
     }
+});
+
+test('offline runs do not cancel earlier runs or queue a replacement', () => {
+    const source = readWorkflow('scratch-org-offline.yml');
+    assert.doesNotMatch(source.slice(0, source.indexOf('\njobs:')), /^concurrency:/m);
 });
 
 test('Linux offline PR tests do not duplicate the required Node contracts while push and manual runs retain them', () => {
@@ -322,16 +327,15 @@ test('offline jobs always publish summaries and preserve test failures', () => {
     assert.match(jobSection(source, 'changes'), /name: Summarize offline classification\n\s+if: always\(\)/);
 });
 
-test('Windows and Ubuntu offline jobs build and test sf-project before launcher contracts', () => {
+test('offline jobs build and test sf-project before launcher contracts', () => {
     const source = readWorkflow('scratch-org-offline.yml');
-    for (const job of ['windows', 'bash']) {
+    for (const job of ['windows', 'bash', 'macos-bash32']) {
         const section = jobSection(source, job);
         const install = section.indexOf('npm --prefix tools/salesforce-project-cli ci');
-        const tests = section.indexOf('npm --prefix tools/salesforce-project-cli run test:core');
-        const build = section.indexOf('npm --prefix tools/salesforce-project-cli run build:core');
+        const tests = section.indexOf('npm --prefix tools/salesforce-project-cli run check');
         const shellTests = section.indexOf('id: shell-tests');
         assert.ok(install >= 0 && install < tests, `${job}: CLI dependencies installed before tests`);
-        assert.ok(tests < build && build < shellTests, `${job}: CLI tests and build precede launcher contracts`);
+        assert.ok(tests < shellTests, `${job}: complete CLI checks precede launcher contracts`);
     }
 });
 

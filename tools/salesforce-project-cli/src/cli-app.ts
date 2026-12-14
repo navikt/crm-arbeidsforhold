@@ -34,6 +34,7 @@ import { runCommand, withDefaultTimeout } from './infrastructure/command-runner.
 import { createEventWriter, formatHeading } from './infrastructure/output.js';
 import { createMockCommandRunner, type MockScenario } from './infrastructure/mock-command-runner.js';
 import { createRedactingEventSink, createRedactor } from './infrastructure/redactor.js';
+import { resolvePackageInstallKey } from './infrastructure/package-install-key.js';
 import { classifySalesforceFailure } from './infrastructure/salesforce-errors.js';
 import { startWebServer, type StartWebServerOptions, type StartedWebServer } from './web/server.js';
 
@@ -65,6 +66,8 @@ Value options:
   --project-dir <path>                  Salesforce project directory
   -p, --project-file <path>              sfdx-project.json path
   --config <path>                        sf-project.config.json path
+  --keychain-service <service>           Opt in to macOS Keychain package-key lookup
+  --keychain-account <account>           Select the account for the configured Keychain service
   -d, --duration-days <1-30>             Scratch-org lifetime
   -f, --definition-file <path>           Scratch-org definition file
   -c, --community-name <name>            Experience Cloud community name
@@ -100,7 +103,8 @@ Modifiers:
 Special cases:
   --refresh-dependency-sources must be used alone; it does not create/delete orgs or install packages.
   --report is only valid with --check-dependencies or --apply-dependencies.
-  --keychain-service, --keychain-account, and --skip-version-check are not supported.
+  A non-empty configured package-key environment variable takes precedence over Keychain.
+  --skip-version-check is not supported.
 
 Use the sf-project executable for the current command interface:
   sf-project --help
@@ -625,19 +629,34 @@ export async function runCli(
         .option('--timeout <seconds>', 'Override the default per-command timeout, in seconds')
         .option('--config-file <path>', 'Use a specific sf-project configuration file')
         .option('--project-file <path>', 'Use a specific sfdx project file')
+        .option('--keychain-service <service>', 'Use a macOS Keychain service for package keys')
+        .option('--keychain-account <account>', 'Use a specific macOS Keychain account for package keys')
         .option('--no-config', 'Ignore sf-project.config.json');
-    const loadProjectConfiguration = (projectDirectory: string): Promise<ProjectConfiguration> => {
+    const loadProjectConfiguration = async (projectDirectory: string): Promise<ProjectConfiguration> => {
         const environment = cliDependencies.environment ?? process.env;
         const globalOptions = program.opts<{
             configFile?: string;
             projectFile?: string;
             noConfig?: boolean;
+            keychainService?: string;
+            keychainAccount?: string;
         }>();
-        return loadProjectConfigurationFromDisk(
+        const configuration = await loadProjectConfigurationFromDisk(
             projectDirectory,
             globalOptions.noConfig ? null : (globalOptions.configFile ?? environment.SF_PROJECT_CONFIG),
             globalOptions.projectFile ?? environment.PROJECT_FILE
         );
+        const service = globalOptions.keychainService ?? configuration.packageInstallKeychain?.service;
+        const account = globalOptions.keychainAccount ?? configuration.packageInstallKeychain?.account;
+        if (account !== undefined && service === undefined) {
+            throw new Error('--keychain-account requires --keychain-service or a configured Keychain service.');
+        }
+        return service === undefined
+            ? configuration
+            : {
+                  ...configuration,
+                  packageInstallKeychain: { service, ...(account === undefined ? {} : { account }) }
+              };
     };
     const eventWriters = new Map<boolean, ReturnType<typeof createEventWriter>>();
     const useColor = (): boolean => {
@@ -716,7 +735,8 @@ export async function runCli(
                 facade: createWebServiceFacade({
                     projectDirectory: options.projectDir,
                     environment,
-                    runCommand: cliDependencies.runCommand ?? runCommand
+                    runCommand: cliDependencies.runCommand ?? runCommand,
+                    services: { loadProjectConfiguration }
                 }),
                 host: '127.0.0.1',
                 port,
@@ -1649,8 +1669,8 @@ export async function runCli(
                     );
                 }
                 const installationKey = environment[configuration.packageInstallKeyEnvironmentVariable];
-                const redactor = createRedactor(installationKey === undefined ? [] : [installationKey]);
-                const emit = createRedactingEventSink(redactor, (event) => writeEvent(event, options.json));
+                let redactor = createRedactor(installationKey === undefined ? [] : [installationKey]);
+                const emit = (event: OperationEvent): void => writeEvent(redactor.redactValue(event), options.json);
                 emit({
                     kind: 'operation-started',
                     operationId,
@@ -1699,11 +1719,22 @@ export async function runCli(
                             });
                         }
                     } else {
+                        const coverageKey =
+                            !options.skipInstall && options.packageId !== undefined
+                                ? await resolvePackageInstallKey({
+                                      environmentVariable: configuration.packageInstallKeyEnvironmentVariable,
+                                      environment,
+                                      ...(configuration.packageInstallKeychain === undefined
+                                          ? {}
+                                          : { keychain: configuration.packageInstallKeychain })
+                                  })
+                                : undefined;
+                        if (coverageKey !== undefined) redactor = createRedactor([coverageKey]);
                         const summary = await runPackageCoverageCheck({
                             targetOrg: alias,
                             projectDirectory: configuration.projectDirectory,
                             ...(options.packageId === undefined ? {} : { packageId: options.packageId }),
-                            ...(installationKey === undefined ? {} : { installationKey }),
+                            ...(coverageKey === undefined ? {} : { installationKey: coverageKey }),
                             minimumCoverage,
                             testClass: testClass ?? '',
                             runAllTests,
@@ -1910,6 +1941,7 @@ export async function runCli(
                         installLatest: options.installLatest,
                         dryRun: options.dryRun,
                         environment,
+                        allowKeychain: !options.mock,
                         operationId,
                         emit,
                         runCommand: createEventCommandRunner(

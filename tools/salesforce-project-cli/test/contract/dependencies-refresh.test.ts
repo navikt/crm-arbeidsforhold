@@ -321,6 +321,32 @@ describe('dependencies refresh', () => {
         await lease.restore();
     });
 
+    it('joins an explicit restore with an in-flight signal restore', async () => {
+        const projectDirectory = await createProject({ forceignore: 'signal-safe\n' });
+        const signalTarget = new EventEmitter();
+        const lease = await disableForceignore(projectDirectory, 'signal-overlap', signalTarget);
+
+        signalTarget.emit('SIGINT');
+        await lease.restore();
+
+        await expect(readFile(path.join(projectDirectory, '.forceignore'), 'utf8')).resolves.toBe('signal-safe\n');
+        expect(signalTarget.listenerCount('SIGINT')).toBe(0);
+        expect(signalTarget.listenerCount('SIGTERM')).toBe(0);
+    });
+
+    it('reports an interrupted restoration failure rather than dropping the rejection', async () => {
+        const projectDirectory = await createProject({ forceignore: 'signal-safe\n' });
+        const signalTarget = new EventEmitter();
+        const reportError = vi.fn();
+        const lease = await disableForceignore(projectDirectory, 'signal-failure', signalTarget, reportError);
+        await writeFile(path.join(projectDirectory, '.forceignore.sf-project-signal-failure.backup'), 'tampered');
+
+        signalTarget.emit('SIGTERM');
+        await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce());
+        expect(reportError).toHaveBeenCalledWith(expect.any(Error));
+        await expect(lease.restore()).rejects.toThrow();
+    });
+
     it('retries a transient dependency retrieval failure before succeeding', async () => {
         const projectDirectory = await createProject();
         let sharedOneAttempts = 0;

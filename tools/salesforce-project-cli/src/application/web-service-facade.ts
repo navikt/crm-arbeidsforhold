@@ -245,8 +245,9 @@ export function createWebServiceFacade(options: CreateWebServiceFacadeOptions): 
                 runCommand: readCommandRunner
             }),
         execute: async (request, emit) => {
-            const configuration = await services.loadProjectConfiguration(options.projectDirectory);
             const mock = request.payload.mock === true;
+            const configuration = { ...(await services.loadProjectConfiguration(options.projectDirectory)) };
+            if (mock) delete configuration.packageInstallKeychain;
             const selectedCommandRunner = mock
                 ? createMockCommandRunner(
                       configuration,
@@ -302,6 +303,7 @@ export function createWebServiceFacade(options: CreateWebServiceFacadeOptions): 
                         installLatest: booleanValue(request, 'installLatest'),
                         dryRun: booleanValue(request, 'dryRun'),
                         environment,
+                        allowKeychain: !mock,
                         runCommand: operationCommandRunner
                     });
                 }

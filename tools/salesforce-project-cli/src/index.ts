@@ -82,6 +82,7 @@ export {
 } from './infrastructure/salesforce-errors.js';
 export { createRedactingEventSink, createRedactor } from './infrastructure/redactor.js';
 export type { Redactor } from './infrastructure/redactor.js';
+export type { KeychainLocation } from './infrastructure/package-install-key.js';
 export { createWebServiceFacade } from './application/web-service-facade.js';
 export type { CreateWebServiceFacadeOptions, WebApplicationServices } from './application/web-service-facade.js';
 export type { ClearDependencySourcesOptions } from './application/clear-dependency-sources.js';

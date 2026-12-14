@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import type { KeychainLocation } from '../infrastructure/package-install-key.js';
 import type { PackageDependency } from './packages.js';
 
 /** Built-in post-steps every project can select; a project may declare additional named steps. */
@@ -114,6 +115,10 @@ const toolConfigSchema = z
             })
             .default({ use: false, tag: 'dev', fallbackToCreate: true }),
         packageInstallKeyEnvironmentVariable: z.string().min(1).default('PACKAGE_INSTALL_KEY'),
+        packageInstallKeychain: z
+            .object({ service: z.string().min(1), account: z.string().min(1).optional() })
+            .strict()
+            .optional(),
         commandTimeouts: z
             .object({
                 readMs: z.number().int().positive().default(DEFAULT_COMMAND_TIMEOUTS.readMs),
@@ -216,6 +221,8 @@ export interface ProjectConfiguration {
     packageDependencies: PackageDependency[];
     /** Environment variable from which package installation keys are read. */
     packageInstallKeyEnvironmentVariable: string;
+    /** Optional explicit macOS Keychain location for a package key when the environment is empty. */
+    packageInstallKeychain?: KeychainLocation;
     /** Per-command timeout defaults; a CLI flag or explicit request value may override these. */
     commandTimeouts: CommandTimeouts;
     /** Absolute path to the scratch-org definition. */
@@ -409,6 +416,16 @@ export async function loadProjectConfiguration(
         unresolvedDependencyNames,
         packageDependencies,
         packageInstallKeyEnvironmentVariable: toolConfig.packageInstallKeyEnvironmentVariable,
+        ...(toolConfig.packageInstallKeychain === undefined
+            ? {}
+            : {
+                  packageInstallKeychain: {
+                      service: toolConfig.packageInstallKeychain.service,
+                      ...(toolConfig.packageInstallKeychain.account === undefined
+                          ? {}
+                          : { account: toolConfig.packageInstallKeychain.account })
+                  }
+              }),
         commandTimeouts: { ...toolConfig.commandTimeouts },
         scratchDefinition: path.resolve(resolvedProjectDirectory, toolConfig.scratchDefinition),
         scratchDurationDays: toolConfig.scratchDurationDays,

@@ -74,7 +74,7 @@ Run commands from a Salesforce DX project or pass `--project-dir <path>`. Packag
 }
 ```
 
-Keep installation keys in the configured environment variable. Do not place secrets, access tokens, auth URLs, or credentials in either configuration file.
+Keep installation keys in the configured environment variable or opt in to a macOS Keychain entry. Do not place secrets, access tokens, auth URLs, or credentials in either configuration file. See [Configuration](docs/configuration.md#environment-variables-and-secrets) for precedence and limitations.
 
 ## Commands
 
@@ -207,4 +207,4 @@ Prefer the new CLI for new automation. Typical mappings are:
 The Bash, Batch, PowerShell, and Node entry points are compatibility launchers. They translate supported legacy options and run the TypeScript CLI; they do not contain a second setup or dependency-check implementation. `--check-dependencies` and `--apply-dependencies` map to `sf-project dependencies check`.
 Their `--help` (or `help`) output lists the supported legacy modes and options; use the linked `sf-project` executable for the current subcommands. When invoking a launcher through npm, put `--` before its arguments, for example `npm run scratch-org -- --refresh-dependency-sources`.
 
-The dependency checker can write Markdown and standalone HTML reports with `--report <path>`. The legacy Node entry point keeps its default report path. The old interactive HTML graph is replaced by a static, offline report. macOS Keychain flags are intentionally unsupported: provide the configured package-key environment variable through an approved secret store instead. Other unsupported historical options fail explicitly rather than being ignored.
+The dependency checker can write Markdown and standalone offline HTML reports with `--report <path>`. The HTML includes an interactive dependency graph with keyboard navigation and a readable table fallback when JavaScript is unavailable. The legacy Node entry point keeps its default report path. The legacy Keychain service and account options are supported as explicit macOS opt-ins. Other unsupported historical options fail explicitly rather than being ignored.

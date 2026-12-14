@@ -1,6 +1,8 @@
 import { lstat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DependencyPreflightResult } from './dependency-preflight.js';
+import { dependencyGraphContent } from './dependency-graph.js';
+import { escapeHtml } from './html-escaping.js';
 
 export interface DependencyPreflightReportPaths {
     markdownPath: string;
@@ -11,19 +13,6 @@ export interface WriteDependencyPreflightReportsOptions {
     result: DependencyPreflightResult;
     projectFilePath: string;
     reportFilePath?: string;
-}
-
-function escapeHtml(value: string): string {
-    return value.replace(/[&<>"']/g, (character) => {
-        const entities: Record<string, string> = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
-        };
-        return entities[character]!;
-    });
 }
 
 function graphLines(result: DependencyPreflightResult): string[] {
@@ -88,11 +77,17 @@ function createMarkdown(result: DependencyPreflightResult, projectName: string, 
 
 function createHtml(result: DependencyPreflightResult, projectName: string): string {
     const status = result.valid ? 'Passed' : 'Action required';
+    const graph = dependencyGraphContent(result.graphs);
     const rows = result.graphs.flatMap((graph) =>
-        [...graph.nodes.values()].map(
-            (node) =>
-                `<tr><td>${escapeHtml(graph.directory)}</td><td>${escapeHtml(node.name)}</td><td>${escapeHtml(node.version)}</td><td>${escapeHtml(node.status)}</td><td>${escapeHtml(node.children.length ? `${node.children.length} direct requirements` : 'None')}</td></tr>`
-        )
+        [...graph.nodes.values()].map((node) => {
+            const requirements =
+                node.children.length > 0
+                    ? node.children.map((child) => graph.nodes.get(child)?.name ?? child).join(', ')
+                    : node.status === 'VERSION DIFF'
+                      ? 'Not expanded'
+                      : 'None in the inspected graph';
+            return `<tr><td>${escapeHtml(graph.directory)}</td><td>${escapeHtml(node.name)}</td><td>${escapeHtml(node.version)}</td><td>${escapeHtml(node.status)}</td><td>${escapeHtml(requirements)}</td></tr>`;
+        })
     );
     const findings = result.issues.map((issue) => {
         if (issue.type === 'order') return `Installation order issue in ${issue.directory}.`;
@@ -104,8 +99,10 @@ function createHtml(result: DependencyPreflightResult, projectName: string): str
         '<!doctype html>',
         '<html lang="en">',
         '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+        `<meta http-equiv="Content-Security-Policy" content="${graph.csp}">`,
         `<title>Package dependency check: ${escapeHtml(projectName)}</title>`,
         '<style>body{font:1rem/1.5 system-ui,sans-serif;margin:2rem auto;max-width:72rem;padding:0 1rem;color:#172b4d}table{border-collapse:collapse;width:100%}th,td{border:1px solid #9aa8b8;padding:.5rem;text-align:left}th{background:#edf2f7}.status{font-weight:700}</style>',
+        `<style>${graph.style}</style>`,
         '</head><body>',
         `<h1>Package dependency check</h1><p>Project: <code>${escapeHtml(projectName)}</code></p>`,
         `<p class="status">Result: ${status}</p>`,
@@ -114,8 +111,13 @@ function createHtml(result: DependencyPreflightResult, projectName: string): str
             ? `<ul>${findings.map((finding) => `<li>${escapeHtml(finding)}</li>`).join('')}</ul>`
             : '<p>No dependency issues were found.</p>',
         '<h2>Dependency graph</h2>',
+        '<p>Focus or hover a node to preview connections; click, Enter or Space locks it. Escape clears the selection. Arrow keys pan the focused graph.</p>',
+        '<p>Outgoing dependencies are solid blue; incoming dependants are dashed orange. Version-difference branches are not expanded.</p>',
+        graph.sections,
+        '<h2>Dependency inventory</h2>',
         '<table><thead><tr><th>Package directory</th><th>Package</th><th>Version</th><th>Status</th><th>Requirements</th></tr></thead>',
         `<tbody>${rows.length ? rows.join('') : '<tr><td colspan="5">No package dependencies found.</td></tr>'}</tbody></table>`,
+        `<script>${graph.script}</script>`,
         '</body></html>',
         ''
     ];

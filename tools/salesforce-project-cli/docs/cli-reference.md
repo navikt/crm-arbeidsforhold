@@ -25,15 +25,17 @@ The package is currently marked `private`; there is no publish or release script
 
 Global options must appear before the command:
 
-| Option                  | Default                    | Behavior                                                                                                               |
-| ----------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `--color`               | Color when stdout is a TTY | Force ANSI styling                                                                                                     |
-| `--no-color`            | Color when stdout is a TTY | Disable ANSI styling                                                                                                   |
-| `--verbose`             | `false`                    | Include sanitized diagnostic details (executed Salesforce CLI commands and their output)                               |
-| `--timeout <seconds>`   | `commandTimeouts` config   | Override the default per-command timeout, in seconds, for both read-only and mutating `sf` invocations in this process |
-| `--config-file <path>`  | `sf-project.config.json`   | Select a different project configuration file                                                                          |
-| `--project-file <path>` | `sfdx-project.json`        | Select a different Salesforce project manifest                                                                         |
-| `--no-config`           | `false`                    | Ignore `sf-project.config.json` and use CLI defaults                                                                   |
+| Option                         | Default                    | Behavior                                                                                                               |
+| ------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--color`                      | Color when stdout is a TTY | Force ANSI styling                                                                                                     |
+| `--no-color`                   | Color when stdout is a TTY | Disable ANSI styling                                                                                                   |
+| `--verbose`                    | `false`                    | Include sanitized diagnostic details (executed Salesforce CLI commands and their output)                               |
+| `--timeout <seconds>`          | `commandTimeouts` config   | Override the default per-command timeout, in seconds, for both read-only and mutating `sf` invocations in this process |
+| `--config-file <path>`         | `sf-project.config.json`   | Select a different project configuration file                                                                          |
+| `--project-file <path>`        | `sfdx-project.json`        | Select a different Salesforce project manifest                                                                         |
+| `--keychain-service <service>` | Absent                     | Opt in to macOS Keychain lookup when the configured environment key is empty or absent                                 |
+| `--keychain-account <account>` | Absent                     | Select an account for the configured Keychain service                                                                  |
+| `--no-config`                  | `false`                    | Ignore `sf-project.config.json` and use CLI defaults                                                                   |
 
 Every `sf` invocation runs with a bounded timeout instead of running unbounded: read-only inspection commands (`org display`, `org list`, `org status`) default to `commandTimeouts.readMs` (30 seconds), and mutating commands (`org create`, `org delete`, `project configure`, package operations, dependency retrieval) default to `commandTimeouts.mutationMs` (600 seconds). `--timeout` overrides both defaults for the current invocation; see [Configuration](configuration.md#sf-projectconfigjson) to change the project-wide defaults instead. A command that exceeds its timeout is reported as a normal step failure ("did not respond in time"), not a hang.
 
@@ -269,7 +271,7 @@ Removes non-preserved entries from configured dependency source roots. Dry-run v
 sf-project dependencies check [--project-dir <path>] [--project-file <path>] [--dev-hub <alias>] [--include-unreleased] [--latest] [--apply] [--dry-run] [--plan-file <path>] [--report <path.md>] [--json]
 ```
 
-Checks recursive package requirements, minimum versions, aliases, and install order. It reads Salesforce package metadata but does not mutate an org. `--apply` validates all safe manifest fixes before writing the manifest and a sibling backup; it never downgrades a selected package. `--plan-file` is written only after a valid check. `--report` writes a Markdown summary and a standalone HTML graph; the HTML is static and works offline.
+Checks recursive package requirements, minimum versions, aliases, and install order. It reads Salesforce package metadata but does not mutate an org. `--apply` validates all safe manifest fixes before writing the manifest and a sibling backup; it never downgrades a selected package. `--plan-file` is written only after a valid check. `--report` writes a Markdown summary and a standalone offline HTML graph. Select nodes by mouse or keyboard to trace connections; zoom, pan, fit, and a static table fallback are available.
 
 ### `dependencies recover`
 

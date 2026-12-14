@@ -10,7 +10,7 @@ The tool runs with the developer’s local filesystem access and Salesforce CLI 
 - authenticated org access for commands that inspect or mutate orgs
 - a valid Salesforce project with `sfdx-project.json`
 - `sfp` only when scratch-org pool use is configured
-- the configured package installation key environment variable only for packages marked as requiring a key
+- the configured package installation key environment variable, or an explicitly configured macOS Keychain entry, only for packages marked as requiring a key
 - installed Chrome for local Playwright E2E tests
 
 ## First diagnostic steps
@@ -88,7 +88,7 @@ Missing dependency roots are skipped. Retrieve runs sequentially and stops at th
 
 Planning fails when a dependency lacks a package alias or configured version, no released version matches, Salesforce JSON is malformed, or version queries fail. Correct `sfdx-project.json` or org access before mutation.
 
-A required installation key must exist in the configured environment variable. Do not print it while diagnosing. The tool redacts known secret values, but Salesforce CLI receives the key as a process argument and same-user process inspection remains a residual risk.
+A required installation key must exist in the configured environment variable or an explicitly configured macOS Keychain entry. The environment value takes precedence; Keychain lookup errors are reported explicitly. Do not print the key while diagnosing. The tool redacts known secret values, but Salesforce CLI receives the key as a process argument and same-user process inspection remains a residual risk.
 
 Recognized transient transport signatures retry up to three total attempts with five-second delays for package installation, org create/delete, project configuration's post-steps, remote source-tracking reset, and dependency retrieval. Other failures are not retried. Package mutations are ordered and stop on first failure; rerunning is normally safe because current and higher installed versions are skipped, but review the package summary and target org first.
 

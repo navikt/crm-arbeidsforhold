@@ -52,3 +52,7 @@ Rejected because it would add packaging and plugin lifecycle work before the cor
 - Complete the Bash, PowerShell, CMD, and npm parity inventory and migrate supported operations to thin adapters in a separately verified sequence.
 - Keep unsupported script operations documented in the legacy behavior matrix until equivalent core contracts exist.
 - Revisit plugin packaging only after the application API and workflow contracts are stable and separately approved.
+
+## Subsequent implementation note
+
+The original decision above records the migration state at acceptance. The compatibility entry points now delegate supported operations to the TypeScript CLI rather than retaining independent implementations. The current [legacy behaviour matrix](../legacy-behavior-matrix.md) records supported and unsupported behavior, including the restored opt-in macOS Keychain lookup and offline interactive dependency graph. Cross-platform and authenticated Salesforce verification must be reported separately from this historical decision.

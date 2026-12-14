@@ -28,6 +28,41 @@ const configuration: ProjectConfiguration = {
 };
 
 describe('web service facade', () => {
+    it('never forwards Keychain configuration to mock operations, including nested workflows', async () => {
+        const sharedConfiguration: ProjectConfiguration = {
+            ...configuration,
+            packageInstallKeychain: { service: 'fixture-service' },
+            workflows: { safe: [{ type: 'packages.install' }] }
+        };
+        const installPackages = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const configureProject = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const runConfiguredWorkflow = vi.fn(async () => EXIT_CODES.SUCCESS);
+        const facade = createWebServiceFacade({
+            projectDirectory: '/project',
+            services: {
+                loadProjectConfiguration: vi.fn(async () => sharedConfiguration),
+                installPackages,
+                configureProject,
+                runConfiguredWorkflow
+            }
+        });
+        for (const [command, payload] of [
+            ['packages.install', { mock: true, targetOrg: 'mock-org' }],
+            ['project.configure', { mock: true, alias: 'mock-org' }],
+            ['workflow.run', { mock: true, name: 'safe', alias: 'mock-org' }]
+        ] as const) {
+            expect(await facade.execute({ command, operationId: command, payload }, vi.fn())).toBe(EXIT_CODES.SUCCESS);
+        }
+        for (const service of [installPackages, configureProject, runConfiguredWorkflow]) {
+            expect(service).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    configuration: expect.not.objectContaining({ packageInstallKeychain: expect.anything() })
+                })
+            );
+        }
+        expect(sharedConfiguration.packageInstallKeychain).toEqual({ service: 'fixture-service' });
+    });
+
     it('blocks a live workflow containing dependency refresh before executing any step', async () => {
         const runConfiguredWorkflow = vi.fn(async () => EXIT_CODES.SUCCESS);
         const runCommand = vi.fn<CommandRunner>();

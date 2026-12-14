@@ -64,14 +64,18 @@ Missing `packageKeyConfig[packageName]` means the package requires an installati
 
 Run `sf-project config init --dry-run` to preview a starter file, then `sf-project config init` to write it. An existing file is preserved unless `--force` is provided; unmanaged top-level keys remain. The interactive setup also keeps an existing file unless the user explicitly chooses to update it. For CI or a first bootstrap that must not prompt, use `npm run sf-project:setup:defaults` from the repository root or pass `--non-interactive` to `scripts/setup-project.mjs`.
 
-The setup asks for project-specific values and offers portable defaults. It never asks for or writes package installation keys. Keep those keys in the configured environment variable, an approved secret store, or a platform credential manager. On macOS, Keychain can be used for one-command export:
+The setup asks for project-specific values and offers portable defaults. It never asks for or writes package installation keys. Keep those keys in the configured environment variable or explicitly configure a macOS Keychain location:
 
-```bash
-security add-generic-password -a "$USER" -s PACKAGE_INSTALL_KEY -w
-PACKAGE_INSTALL_KEY="$(security find-generic-password -a "$USER" -s PACKAGE_INSTALL_KEY -w)" npm run sf-project -- packages install --target-org my-org
+```json
+{
+    "packageInstallKeychain": {
+        "service": "my-package-key",
+        "account": "my-key-account"
+    }
+}
 ```
 
-The Keychain command is an operator convenience; the CLI still receives the secret through the environment for that process. Do not commit the value or place it in this JSON file.
+The service is required and the account is optional. These are entry identifiers, not the key itself. Do not commit secrets or place them in this JSON file.
 
 The complete implemented schema is:
 
@@ -96,6 +100,8 @@ The complete implemented schema is:
 | `pool.devHub`                                    | Non-empty string             | Salesforce `target-dev-hub`       | Optional explicit Dev Hub alias or username; falls back to `sf config get target-dev-hub --json`                                                            |
 | `pool.fallbackToCreate`                          | Boolean                      | `true`                            | Create directly when pool availability cannot be established                                                                                                |
 | `packageInstallKeyEnvironmentVariable`           | Non-empty string             | `PACKAGE_INSTALL_KEY`             | Name of the environment variable holding installation keys                                                                                                  |
+| `packageInstallKeychain.service`                 | Non-empty string             | Absent                            | Explicit macOS Keychain service to use when the environment variable is empty or absent                                                                     |
+| `packageInstallKeychain.account`                 | Non-empty string             | Absent                            | Optional account for the configured Keychain service                                                                                                        |
 | `commandTimeouts.readMs`                         | Positive integer             | `30000`                           | Default timeout, in milliseconds, for read-only inspection commands (`org display`, `org list`, `org status`, `config get`)                                 |
 | `commandTimeouts.mutationMs`                     | Positive integer             | `600000`                          | Default timeout, in milliseconds, for mutating commands (org create/delete, project configure and its post-steps, package operations, dependency retrieval) |
 | `dependencySourcePolicy.preserveRootFiles`       | Non-empty string array       | `["README.md"]`                   | Root entry names retained during dependency cleanup                                                                                                         |
@@ -222,14 +228,16 @@ The loader validates shape but does not check that scratch definition, data plan
 
 ## Environment variables and secrets
 
-The value of `packageInstallKeyEnvironmentVariable` names the sole supported secret source. For example, the default configuration reads `PACKAGE_INSTALL_KEY` from the process environment when a package requiring a key is actually installed.
+The value of `packageInstallKeyEnvironmentVariable` names the preferred secret source. For example, the default configuration reads `PACKAGE_INSTALL_KEY` from the process environment when a package requiring a key is actually installed.
 
 ```bash
 export PACKAGE_INSTALL_KEY='<provided-through-an-approved-secret-channel>'
 sf-project packages install --target-org feature-org --dry-run
 ```
 
-Dry-run package mutation does not read the key. Real installation fails if a required key is absent. The value is marked as secret for command-output redaction, but Salesforce CLI currently receives it as an argument, so it may remain visible to same-user process inspection. No Keychain, keyring, config-file secret, or alternate provider is implemented. Never put keys, access tokens, auth URLs, credentials, or personal data in either JSON file.
+If the environment value is absent or empty, `packageInstallKeychain` opts in to a macOS Keychain lookup. The global options `--keychain-service <service>` and `--keychain-account <account>` override the configured identifiers; put them before the command. An account requires a service from an option or configuration. On Linux and Windows, set the environment variable instead: a requested Keychain lookup fails explicitly. A missing, empty, denied, or failed Keychain lookup also fails explicitly. Mock package operations and dry-run package mutation do not read Keychain.
+
+Real installation fails if a required key is absent. The value is marked as secret for command-output redaction, but Salesforce CLI currently receives it as an argument, so it may remain visible to same-user process inspection. Never put keys, access tokens, auth URLs, credentials, or personal data in either JSON file.
 
 ## Command overrides
 

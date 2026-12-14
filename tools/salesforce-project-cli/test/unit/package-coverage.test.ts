@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runCli } from '../../src/cli-app.js';
+import * as packageInstallKey from '../../src/infrastructure/package-install-key.js';
 
 const temporaryDirectories: string[] = [];
 
@@ -37,6 +38,70 @@ function result(
 }
 
 describe('post-package coverage check', () => {
+    it('uses the configured Keychain key when installing a coverage package', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-coverage-key-'));
+        temporaryDirectories.push(projectDirectory);
+        await writeFile(
+            path.join(projectDirectory, 'sfdx-project.json'),
+            JSON.stringify({ packageDirectories: [{ path: 'force-app' }] })
+        );
+        await writeFile(
+            path.join(projectDirectory, 'sf-project.config.json'),
+            JSON.stringify({ packageInstallKeychain: { service: 'fixture-service' } })
+        );
+        const resolver = vi.spyOn(packageInstallKey, 'resolvePackageInstallKey').mockResolvedValue('fixture-key');
+        const requests: CommandRequest[] = [];
+        const runCommand = async (request: CommandRequest): Promise<CommandResult> => {
+            requests.push(request);
+            if (request.arguments?.includes('display')) {
+                return result(
+                    request,
+                    JSON.stringify({
+                        status: 0,
+                        result: {
+                            alias: 'scratch-org',
+                            username: 'test@example.test',
+                            orgType: 'scratch',
+                            connectedStatus: 'Connected'
+                        }
+                    })
+                );
+            }
+            if (request.arguments?.includes('query')) {
+                return result(
+                    request,
+                    JSON.stringify({ status: 0, result: { records: [{ covered: 80, uncovered: 20 }] } })
+                );
+            }
+            return result(request, '{"status":0,"result":{}}');
+        };
+        try {
+            const exitCode = await runCli(
+                [
+                    'coverage',
+                    'check',
+                    '--project-dir',
+                    projectDirectory,
+                    '--target-org',
+                    'scratch-org',
+                    '--package-id',
+                    '04t-fixture',
+                    '--skip-deploy',
+                    '--json'
+                ],
+                { stdout: () => undefined, stderr: () => undefined },
+                { runCommand, environment: {} }
+            );
+            expect(exitCode).toBe(0);
+            expect(resolver).toHaveBeenCalledOnce();
+            expect(requests.find((request) => request.arguments?.includes('04t-fixture'))?.secretValues).toEqual([
+                'fixture-key'
+            ]);
+        } finally {
+            resolver.mockRestore();
+        }
+    });
+
     it('emits only JSON events for a completed coverage check', async () => {
         const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-coverage-json-'));
         temporaryDirectories.push(projectDirectory);

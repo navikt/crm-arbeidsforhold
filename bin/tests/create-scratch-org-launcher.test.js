@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const { getLauncher, main } = require('../create-scratch-org');
@@ -122,4 +123,58 @@ test('main uses an injected launcher resolver independently of installed build a
 
     assert.equal(resolved, true);
     assert.equal(result, 0);
+});
+
+test('resolves built and fallback launchers and reports missing prerequisites in isolation', () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-project launcher ')));
+    try {
+        const bin = path.join(root, 'bin');
+        const project = path.join(root, 'tools', 'salesforce-project-cli');
+        fs.mkdirSync(bin, { recursive: true });
+        fs.copyFileSync(path.join(__dirname, '../create-scratch-org.js'), path.join(bin, 'create-scratch-org.js'));
+        const isolated = require(path.join(bin, 'create-scratch-org.js'));
+        const forwarded = ['--project-dir', 'project with spaces æøå'];
+        const errors = [];
+        let exitCode;
+        let spawned = false;
+        assert.equal(
+            isolated.main({
+                forwardedArgs: forwarded,
+                spawn: () => {
+                    spawned = true;
+                },
+                writeError: (message) => errors.push(message),
+                setExitCode: (code) => {
+                    exitCode = code;
+                }
+            }),
+            127
+        );
+        assert.equal(exitCode, 127);
+        assert.equal(spawned, false);
+        assert.match(errors.join('\n'), /not built/);
+
+        const tsx = path.join(project, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+        fs.mkdirSync(path.dirname(tsx), { recursive: true });
+        fs.writeFileSync(tsx, '');
+        assert.deepEqual(isolated.getLauncher(process.platform, forwarded).args, [
+            tsx,
+            path.join(project, 'src', 'cli.ts'),
+            'compat',
+            'scratch-org',
+            ...forwarded
+        ]);
+
+        const built = path.join(project, 'dist', 'cli.js');
+        fs.mkdirSync(path.dirname(built), { recursive: true });
+        fs.writeFileSync(built, '');
+        assert.deepEqual(isolated.getLauncher(process.platform, forwarded).args, [
+            built,
+            'compat',
+            'scratch-org',
+            ...forwarded
+        ]);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
 });

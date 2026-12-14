@@ -199,6 +199,22 @@ function addGlobalOptions(translated: string[], options: LegacyOptions, context:
     appendFlag(globalOptions, options, 'color', '--color');
     appendFlag(globalOptions, options, 'no-color', '--no-color');
     appendValueOrEnvironment(globalOptions, options, context, 'config', 'SF_PROJECT_CONFIG', '--config-file');
+    appendValueOrEnvironment(
+        globalOptions,
+        options,
+        context,
+        'keychain-service',
+        'PACKAGE_INSTALL_KEYCHAIN_SERVICE',
+        '--keychain-service'
+    );
+    appendValueOrEnvironment(
+        globalOptions,
+        options,
+        context,
+        'keychain-account',
+        'PACKAGE_INSTALL_KEYCHAIN_ACCOUNT',
+        '--keychain-account'
+    );
     if (context.environment.PROJECT_FILE !== undefined) {
         globalOptions.push('--project-file', context.environment.PROJECT_FILE);
     }
@@ -331,11 +347,6 @@ export function translateLegacyScratchOrgArgs(arguments_: readonly string[], con
     }
     if (options.flags.has('help')) return ['--help'];
 
-    if (options.values.has('keychain-service') || options.values.has('keychain-account')) {
-        throw new Error(
-            'Keychain overrides are not supported by the sf-project compatibility entry point; use the configured environment variable.'
-        );
-    }
     if (options.flags.has('skip-version-check')) {
         throw new Error('Version-check suppression is not supported by the sf-project compatibility entry point.');
     }

@@ -20,8 +20,14 @@ import type { CommandResult } from '../infrastructure/command-runner.js';
 import type { CommandRunner } from './refresh-dependencies.js';
 import { PACKAGE_INSTALL_STATUS_PROBE_TIMEOUT_MS, pollPackageInstall } from './package-install-poller.js';
 import { withProgressHeartbeat } from '../infrastructure/progress-heartbeat.js';
-import { classifySalesforceFailure, describeCommandFailure, isTransientCommandFailure } from '../infrastructure/salesforce-errors.js';
+import {
+    classifySalesforceFailure,
+    describeCommandFailure,
+    isTransientCommandFailure
+} from '../infrastructure/salesforce-errors.js';
 import { packagePlanStatus, summarizePackagePlan } from './package-plan-logic.js';
+import { resolvePackageInstallKey } from '../infrastructure/package-install-key.js';
+import { createRedactingEventSink, createRedactor } from '../infrastructure/redactor.js';
 
 /** Inputs and injected dependencies for resolving a package plan. */
 export interface PlanPackagesOptions {
@@ -47,6 +53,8 @@ export interface MutatePackagesOptions extends PlanPackagesOptions {
     dryRun: boolean;
     /** Environment used to resolve required package installation keys. */
     environment: Readonly<Record<string, string | undefined>>;
+    /** Set to false for fixture-backed operations that must never consult the host Keychain. */
+    allowKeychain?: boolean;
 }
 
 interface SalesforceVersionRecord {
@@ -184,7 +192,6 @@ async function querySelectedVersion(
         : selectConfiguredVersion(versions, dependency.configuredVersion);
 }
 
-
 function emitPlanItem(options: PlanPackagesOptions, item: PackagePlanItem, total: number): void {
     options.emit({
         kind: 'package-result',
@@ -229,7 +236,9 @@ async function queryInstalledPackages(
         ...(options.signal === undefined ? {} : { signal: options.signal })
     });
     if (result.timedOut) {
-        throw new InstalledPackagesQueryTimeoutError(result.error ?? result.stderr ?? 'Installed packages query timed out');
+        throw new InstalledPackagesQueryTimeoutError(
+            result.error ?? result.stderr ?? 'Installed packages query timed out'
+        );
     }
     if (result.failed || result.exitCode !== 0) {
         throw new Error(result.error ?? result.stderr ?? 'Failed to query installed packages');
@@ -395,9 +404,18 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
         }
 
         const installationKey = item.dependency.requiresInstallationKey
-            ? options.environment[options.configuration.packageInstallKeyEnvironmentVariable]
+            ? await resolvePackageInstallKey({
+                  environmentVariable: options.configuration.packageInstallKeyEnvironmentVariable,
+                  environment: options.environment,
+                  ...(options.allowKeychain === false || options.configuration.packageInstallKeychain === undefined
+                      ? {}
+                      : { keychain: options.configuration.packageInstallKeychain })
+              })
             : undefined;
-        if (item.dependency.requiresInstallationKey && installationKey === undefined) {
+        if (
+            item.dependency.requiresInstallationKey &&
+            (installationKey === undefined || installationKey.length === 0)
+        ) {
             throw new Error(
                 `Package ${item.dependency.packageName} requires ${options.configuration.packageInstallKeyEnvironmentVariable}`
             );
@@ -416,11 +434,20 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
         arguments_.push('--wait', '0');
         arguments_.push('--json');
         const stepId = `install:${item.dependency.packageName}`;
+        const redactor = createRedactor(installationKey === undefined ? [] : [installationKey]);
+        const safeEmit = createRedactingEventSink(redactor, options.emit);
+        const safeRunner: CommandRunner = async (request) => {
+            try {
+                return redactor.redactValue(await options.runCommand(request));
+            } catch (error) {
+                throw new Error(redactor.redactError(error));
+            }
+        };
         // Surfaced in the heartbeat message so a retried install reads as a fresh attempt, not a stall.
         let currentAttempt = 1;
         const result = await withProgressHeartbeat(
             {
-                emit: options.emit,
+                emit: safeEmit,
                 operationId: options.operationId,
                 stepId,
                 step: 'Install package',
@@ -428,7 +455,7 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
                     `Installing ${item.dependency.packageName} (${elapsedSeconds}s, attempt ${currentAttempt}/3)`
             },
             async () => {
-                const submitResult = await options.runCommand({
+                const submitResult = await safeRunner({
                     executable: 'sf',
                     arguments: arguments_,
                     cwd: options.configuration.projectDirectory,
@@ -441,7 +468,7 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
                         shouldRetry: isRetryablePackageInstallFailure,
                         onRetry: (failure, nextAttempt, delayMs) => {
                             currentAttempt = nextAttempt;
-                            options.emit({
+                            safeEmit({
                                 kind: 'retrying',
                                 operationId: options.operationId,
                                 timestamp: new Date().toISOString(),
@@ -470,7 +497,7 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
 
                 const deadline = Date.now() + options.configuration.commandTimeouts.mutationMs;
                 return pollPackageInstall({
-                    runCommand: options.runCommand,
+                    runCommand: safeRunner,
                     requestId,
                     ...(targetOrg === undefined ? {} : { targetOrg }),
                     projectDirectory: options.configuration.projectDirectory,
@@ -478,7 +505,7 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
                     packageName: item.dependency.packageName,
                     stepId,
                     operationId: options.operationId,
-                    emit: options.emit,
+                    emit: safeEmit,
                     deadline,
                     ...(options.signal === undefined ? {} : { signal: options.signal }),
                     isInstalled: async () => {
@@ -488,7 +515,9 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
                                 PACKAGE_INSTALL_STATUS_PROBE_TIMEOUT_MS
                             );
                             const installed = installedPackages.get(item.dependency.packageName);
-                            return installed !== undefined && comparePackageVersions(installed, item.selectedVersion) === 0;
+                            return (
+                                installed !== undefined && comparePackageVersions(installed, item.selectedVersion) === 0
+                            );
                         } catch (error) {
                             if (error instanceof InstalledPackagesQueryTimeoutError) return false;
                             throw error;
@@ -500,7 +529,7 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
 
         let completedAfterTimeout = false;
         if (result.timedOut) {
-            options.emit({
+            safeEmit({
                 kind: 'progress',
                 operationId: options.operationId,
                 timestamp: new Date().toISOString(),
@@ -520,7 +549,7 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
 
         if ((result.failed || result.exitCode !== 0) && !completedAfterTimeout) {
             summary.failed += 1;
-            options.emit({
+            safeEmit({
                 kind: 'package-result',
                 operationId: options.operationId,
                 timestamp: new Date().toISOString(),
@@ -546,7 +575,7 @@ async function mutatePackages(options: MutatePackagesOptions): Promise<ExitCode>
         completedInstalls += 1;
         const status = item.status === 'missing' ? 'installed' : 'updated';
         summary[status] += 1;
-        options.emit({
+        safeEmit({
             kind: 'package-result',
             operationId: options.operationId,
             timestamp: new Date().toISOString(),

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli-app.js';
 import { loadProjectConfiguration } from '../../src/domain/config.js';
+import * as packageInstallKey from '../../src/infrastructure/package-install-key.js';
 import type { CommandRequest, CommandResult } from '../../src/infrastructure/command-runner.js';
 import { createMockCommandRunner } from '../../src/infrastructure/mock-command-runner.js';
 
@@ -122,6 +123,167 @@ function createRunner(installed: unknown[] = []) {
 }
 
 describe('packages install and update', () => {
+    it('resolves a configured Keychain key only for a protected package that needs installation', async () => {
+        const projectDirectory = await createProject();
+        await writeFile(
+            path.join(projectDirectory, 'sf-project.config.json'),
+            JSON.stringify({
+                packageInstallKeyEnvironmentVariable: 'TEST_PACKAGE_KEY',
+                packageInstallKeychain: { service: 'fixture-service', account: 'fixture-account' }
+            })
+        );
+        const { requests, runner } = createRunner();
+        const resolver = vi.spyOn(packageInstallKey, 'resolvePackageInstallKey').mockResolvedValue('fixture-key');
+
+        try {
+            const exitCode = await runCli(
+                ['packages', 'install', '--project-dir', projectDirectory, '--target-org', 'scratch-org', '--json'],
+                { stdout: () => undefined, stderr: () => undefined },
+                { runCommand: runner, environment: {} }
+            );
+            expect(exitCode).toBe(0);
+            expect(resolver).toHaveBeenCalledOnce();
+            expect(resolver).toHaveBeenCalledWith(
+                expect.objectContaining({ keychain: { service: 'fixture-service', account: 'fixture-account' } })
+            );
+            const protectedRequest = requests.find((request) => request.arguments?.includes('04t-protected'));
+            expect(protectedRequest?.secretValues).toEqual(['fixture-key']);
+        } finally {
+            resolver.mockRestore();
+        }
+    });
+
+    it('redacts a resolved key from install errors and retry events', async () => {
+        const projectDirectory = await createProject();
+        const { runner } = createRunner();
+        const resolver = vi.spyOn(packageInstallKey, 'resolvePackageInstallKey').mockResolvedValue('fixture-key');
+        const stdout: string[] = [];
+        const stderr: string[] = [];
+        const failingRunner = async (request: CommandRequest): Promise<CommandResult> => {
+            if (request.arguments?.includes('04t-protected')) {
+                const failed = commandResult(request, {}, { failed: true, exitCode: 1, stderr: 'fixture-key' });
+                request.retry?.onRetry?.(failed, 2, 0);
+                return failed;
+            }
+            return runner(request);
+        };
+        try {
+            const exitCode = await runCli(
+                ['packages', 'install', '--project-dir', projectDirectory, '--target-org', 'scratch-org', '--json'],
+                { stdout: (line) => stdout.push(line), stderr: (line) => stderr.push(line) },
+                { runCommand: failingRunner, environment: {} }
+            );
+            expect(exitCode).toBe(5);
+            expect([...stdout, ...stderr].join('\n')).not.toContain('fixture-key');
+        } finally {
+            resolver.mockRestore();
+        }
+    });
+
+    it('uses the opt-in key provider in named workflows but never during their dry run', async () => {
+        const projectDirectory = await createProject();
+        await writeFile(
+            path.join(projectDirectory, 'sf-project.config.json'),
+            JSON.stringify({
+                packageInstallKeyEnvironmentVariable: 'TEST_PACKAGE_KEY',
+                packageInstallKeychain: { service: 'fixture-service' },
+                workflows: { 'packages-only': [{ type: 'packages.update' }] }
+            })
+        );
+        const { runner } = createRunner();
+        const resolver = vi.spyOn(packageInstallKey, 'resolvePackageInstallKey').mockResolvedValue('fixture-key');
+        const output = { stdout: () => undefined, stderr: () => undefined };
+        try {
+            const arguments_ = [
+                'workflow',
+                'run',
+                'packages-only',
+                '--project-dir',
+                projectDirectory,
+                '--target-org',
+                'scratch-org',
+                '--json'
+            ];
+            expect(await runCli([...arguments_, '--dry-run'], output, { runCommand: runner, environment: {} })).toBe(0);
+            expect(resolver).not.toHaveBeenCalled();
+            expect(await runCli(arguments_, output, { runCommand: runner, environment: {} })).toBe(0);
+            expect(resolver).toHaveBeenCalledOnce();
+        } finally {
+            resolver.mockRestore();
+        }
+    });
+
+    it('never accesses Keychain when package operations use mock fixtures', async () => {
+        const projectDirectory = await createProject();
+        await writeFile(
+            path.join(projectDirectory, 'sf-project.config.json'),
+            JSON.stringify({
+                packageInstallKeyEnvironmentVariable: 'TEST_PACKAGE_KEY',
+                packageInstallKeychain: { service: 'fixture-service' }
+            })
+        );
+        const resolver = vi.spyOn(packageInstallKey, 'resolvePackageInstallKey').mockResolvedValue(undefined);
+        try {
+            const exitCode = await runCli(
+                ['packages', 'install', '--project-dir', projectDirectory, '--mock', '--json'],
+                { stdout: () => undefined, stderr: () => undefined },
+                { environment: {} }
+            );
+            expect(exitCode).toBe(5);
+            expect(resolver).toHaveBeenCalledOnce();
+            expect(resolver).toHaveBeenCalledWith(expect.not.objectContaining({ keychain: expect.anything() }));
+        } finally {
+            resolver.mockRestore();
+        }
+    });
+
+    it('applies explicit legacy Keychain selection to the package operation', async () => {
+        const projectDirectory = await createProject();
+        const { runner } = createRunner();
+        const resolver = vi.spyOn(packageInstallKey, 'resolvePackageInstallKey').mockResolvedValue('fixture-key');
+        try {
+            const exitCode = await runCli(
+                [
+                    'compat',
+                    'scratch-org',
+                    '--update-packages',
+                    '--project-dir',
+                    projectDirectory,
+                    '--alias',
+                    'scratch-org',
+                    '--keychain-service',
+                    'fixture-service',
+                    '--keychain-account',
+                    'fixture-account'
+                ],
+                { stdout: () => undefined, stderr: () => undefined },
+                { runCommand: runner, environment: {} }
+            );
+            expect(exitCode).toBe(0);
+            expect(resolver).toHaveBeenCalledWith(
+                expect.objectContaining({ keychain: { service: 'fixture-service', account: 'fixture-account' } })
+            );
+        } finally {
+            resolver.mockRestore();
+        }
+    });
+
+    it('treats an empty configured environment value as a missing package key', async () => {
+        const projectDirectory = await createProject();
+        const { requests, runner } = createRunner();
+        const stdout: string[] = [];
+
+        const exitCode = await runCli(
+            ['packages', 'install', '--project-dir', projectDirectory, '--target-org', 'scratch-org', '--json'],
+            { stdout: (line) => stdout.push(line), stderr: () => undefined },
+            { runCommand: runner, environment: { TEST_PACKAGE_KEY: '' } }
+        );
+
+        expect(exitCode).toBe(5);
+        expect(requests.filter((request) => request.arguments?.includes('--installation-key'))).toHaveLength(0);
+        expect(stdout.join('\n')).toContain('TEST_PACKAGE_KEY');
+    });
+
     it('reports completed installs when a later package needs a missing key', async () => {
         const projectDirectory = await createProject();
         const stdout: string[] = [];
