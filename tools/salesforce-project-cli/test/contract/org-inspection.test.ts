@@ -116,6 +116,34 @@ describe('org inspection', () => {
         });
     });
 
+    it.each([
+        ['devhub@example.test', 'devhub@example.test'],
+        ['00D000000000001', null]
+    ])(
+        'reports a Dev Hub username from display value %s without mistaking an ID for a username',
+        async (devHubId, expected) => {
+            const projectDirectory = await createProject();
+            const runner = vi.fn(async (request: CommandRequest) =>
+                request.arguments?.[0] === 'config'
+                    ? successfulResult(request, [])
+                    : successfulResult(request, {
+                          instanceUrl: 'https://example.scratch.my.salesforce.com',
+                          connectedStatus: 'Connected',
+                          devHubId
+                      })
+            );
+            const stdout: string[] = [];
+
+            await runCli(
+                ['org', 'info', 'scratch-org', '--project-dir', projectDirectory, '--json'],
+                { stdout: (line) => stdout.push(line), stderr: () => undefined },
+                { runCommand: runner }
+            );
+
+            expect(JSON.parse(stdout[0] ?? '').org.devHubUsername).toBe(expected);
+        }
+    );
+
     it('authenticates scratch orgs without a display connection status only after verifying their identity', async () => {
         const projectDirectory = await createProject();
         const orgId = '00D000000000001';

@@ -266,6 +266,7 @@ function normalizeDisplayOrg(
 ): OrgInfo {
     const summary = normalizeOrg(record, classification === 'scratch' ? 'scratchOrgs' : 'display', now);
     const orgType = classification ?? summary.orgType;
+    const devHubId = stringValue(record, 'devHubId');
     return {
         ...summary,
         alias: summary.alias ?? alias,
@@ -278,7 +279,7 @@ function normalizeDisplayOrg(
         apiVersion: stringValue(record, 'apiVersion'),
         edition: stringValue(record, 'edition'),
         createdDate: stringValue(record, 'createdDate', 'created'),
-        devHubUsername: stringValue(record, 'devHubUsername')
+        devHubUsername: stringValue(record, 'devHubUsername') ?? (devHubId?.includes('@') ? devHubId : null)
     };
 }
 
