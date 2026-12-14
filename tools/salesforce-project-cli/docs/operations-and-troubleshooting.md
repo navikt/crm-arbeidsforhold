@@ -41,7 +41,7 @@ Verbose mode prints sanitized attempted command lines. JSON mode emits NDJSON su
 Use `org list`, `org status`, or `org info` to inspect normalized state without exposing instance URLs. Remember the target rules:
 
 - `org status` without an alias uses Salesforce CLI `target-org`
-- create/delete/configure use explicit alias options, then `defaultOrgAlias`
+- create/delete/configure/workflow use explicit alias options, then `defaultOrgAlias`; `org replace` requires an explicit target
 - package operations use explicit target, then `defaultOrgAlias`, then Salesforce CLI resolution
 - dependency refresh omits `--target-org` when none is provided
 
@@ -96,7 +96,7 @@ Recognized transient transport signatures retry up to three total attempts with 
 
 Pool use requires `sfp` and a resolvable Dev Hub. The resolver prefers `--pool-devhub`, then `pool.devHub`, then Salesforce CLI `target-dev-hub`. Pool listing failure returns a classified error. Empty or unparseable availability either falls back to direct creation or fails according to configuration.
 
-Direct creation warns and continues when preliminary same-alias deletion fails. Confirm the resulting alias and Salesforce default after creation. If org acquisition succeeded but package/post-step setup failed, exit `5` means the org remains and needs inspection; the workflow does not roll it back.
+Creation fails before acquisition if the requested alias or username is already in use; it never deletes the existing org. Use `org replace --target-org <alias> --yes` only when deliberate replacement is intended. If a named workflow acquires an org and a later package or post-step fails, exit `5` means the org remains and needs inspection; the workflow does not roll it back.
 
 ## Project configuration failures
 

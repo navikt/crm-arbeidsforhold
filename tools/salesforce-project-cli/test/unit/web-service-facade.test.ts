@@ -20,6 +20,7 @@ const configuration: ProjectConfiguration = {
     permissionSets: [],
     dummyDataPlan: null,
     communityName: null,
+    workflows: {},
     coverage: { minimumPercent: 75, testClass: null, classNamePattern: '%' },
     postSteps: ['deploy'],
     customPostSteps: [],
@@ -89,6 +90,7 @@ describe('web service facade', () => {
             installPackages: vi.fn(async () => EXIT_CODES.SUCCESS),
             updatePackages: vi.fn(async () => EXIT_CODES.SUCCESS),
             createOrg: vi.fn(async () => EXIT_CODES.SUCCESS),
+            runConfiguredWorkflow: vi.fn(async () => EXIT_CODES.SUCCESS),
             deleteOrg: vi.fn(async () => EXIT_CODES.SUCCESS),
             configureProject: vi.fn(async () => EXIT_CODES.SUCCESS),
             listOrgs: vi.fn(async () => ({ orgs: [] })),
@@ -123,6 +125,19 @@ describe('web service facade', () => {
             ['packages.install', { installLatest: false, dryRun: true }],
             ['packages.update', { installLatest: false, dryRun: true }],
             ['org.create', { alias: 'scratch', dryRun: true }],
+            [
+                'workflow.run',
+                {
+                    name: 'scratch-setup',
+                    alias: 'scratch',
+                    durationDays: 14,
+                    postSteps: ['deploy'],
+                    usePool: false,
+                    poolTag: 'dev',
+                    fallbackToCreate: true,
+                    dryRun: true
+                }
+            ],
             ['org.delete', { alias: 'scratch', confirmed: true, dryRun: true }],
             ['project.configure', { dryRun: true }]
         ] as const;
@@ -149,6 +164,16 @@ describe('web service facade', () => {
         expect(services.installPackages).toHaveBeenCalledWith(expect.not.objectContaining({ targetOrg: 'undefined' }));
         expect(services.updatePackages).toHaveBeenCalledWith(expect.not.objectContaining({ targetOrg: 'undefined' }));
         expect(services.createOrg).toHaveBeenCalledOnce();
+        expect(services.runConfiguredWorkflow).toHaveBeenCalledWith(
+            expect.objectContaining({
+                workflowName: 'scratch-setup',
+                alias: 'scratch',
+                durationDays: 14,
+                postSteps: ['deploy'],
+                usePool: false,
+                dryRun: true
+            })
+        );
         expect(services.deleteOrg).toHaveBeenCalledOnce();
         expect(services.configureProject).toHaveBeenCalledOnce();
         expect(services.configureProject).toHaveBeenCalledWith(expect.not.objectContaining({ alias: 'undefined' }));
@@ -204,7 +229,10 @@ describe('web service facade', () => {
         const emit = vi.fn();
 
         await expect(
-            facade.execute({ operationId: 'operation-output', command: 'org.create', payload: { alias: 'scratch' } }, emit)
+            facade.execute(
+                { operationId: 'operation-output', command: 'org.create', payload: { alias: 'scratch' } },
+                emit
+            )
         ).resolves.toBe(EXIT_CODES.SUCCESS);
 
         expect(emit).toHaveBeenCalledWith(
@@ -221,7 +249,11 @@ describe('web service facade', () => {
             expect.objectContaining({ kind: 'progress', message: '[stderr] A harmless warning', diagnostic: true })
         );
         expect(emit).toHaveBeenCalledWith(
-            expect.objectContaining({ kind: 'progress', message: 'Finished: sf (exit code 0, 12 ms)', diagnostic: true })
+            expect.objectContaining({
+                kind: 'progress',
+                message: 'Finished: sf (exit code 0, 12 ms)',
+                diagnostic: true
+            })
         );
         expect(emit.mock.calls.flat()).not.toContain('secret-value');
     });

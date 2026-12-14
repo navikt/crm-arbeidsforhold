@@ -21,10 +21,17 @@ export type {
     PoolConfiguration,
     PostStep,
     CustomPostStep,
-    DummyUsersConfiguration
+    DummyUsersConfiguration,
+    WorkflowStep
 } from './domain/config.js';
-export { configureProject, createOrg, deleteOrg } from './application/org-workflow.js';
-export type { ConfigureProjectOptions, CreateOrgOptions, DeleteOrgOptions } from './application/org-workflow.js';
+export { runConfiguredWorkflow, type RunConfiguredWorkflowOptions } from './application/configured-workflow.js';
+export { configureProject, createOrg, deleteOrg, replaceOrg } from './application/org-workflow.js';
+export type {
+    ConfigureProjectOptions,
+    CreateOrgOptions,
+    DeleteOrgOptions,
+    ReplaceOrgOptions
+} from './application/org-workflow.js';
 export { getOrgInfo, getOrgStatus, listOrgs, renderOrgInfo, renderOrgSummary } from './application/org-inspection.js';
 export type {
     AuthStatus,

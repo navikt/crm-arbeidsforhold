@@ -36,6 +36,13 @@ jobs:
               with:
                   node-version: '22'
 
+            - name: Test and build sf-project CLI
+              working-directory: tools/salesforce-project-cli
+              run: |
+                  npm ci
+                  npm run test:core
+                  npm run build:core
+
             - name: Install Salesforce CLI
               run: npm install --global @salesforce/cli@2.158.7
 
@@ -125,8 +132,9 @@ jobs:
                   command_token="$(node -e 'console.log(require("node:crypto").randomUUID())')"
                   echo "::stop-commands::$command_token"
                   status=0
-                  node bin/package-dependencies.js --include-unreleased --dev-hub ci-devhub \
-                    --plan-file "$plan_file" --no-color || status=$?
+                  node tools/salesforce-project-cli/dist/cli.js --no-color dependencies check \
+                    --project-dir "$GITHUB_WORKSPACE" --include-unreleased --dev-hub ci-devhub \
+                    --plan-file "$plan_file" || status=$?
                   echo "::$command_token::"
                   if ((status != 0)); then
                     echo "needs_replacement=true" >> "$GITHUB_OUTPUT"

@@ -52,7 +52,7 @@ function successfulResult(request: CommandRequest, result: unknown = {}): Comman
 }
 
 describe('org lifecycle', () => {
-    it('creates an explicit scratch org before package installation and selected post steps', async () => {
+    it('creates an explicit scratch org without deleting, installing packages, or running post steps', async () => {
         const projectDirectory = await createProject();
         const requests: CommandRequest[] = [];
         const runner = vi.fn(async (request: CommandRequest) => {
@@ -70,8 +70,6 @@ describe('org lifecycle', () => {
                 'explicit-org',
                 '--duration-days',
                 '7',
-                '--post-steps',
-                'deploy',
                 '--json'
             ],
             { stdout: () => undefined, stderr: () => undefined },
@@ -80,7 +78,7 @@ describe('org lifecycle', () => {
 
         expect(exitCode).toBe(0);
         expect(requests.map((request) => [request.executable, ...(request.arguments ?? [])])).toEqual([
-            ['sf', 'org', 'delete', 'scratch', '--no-prompt', '--target-org', 'explicit-org'],
+            ['sf', 'org', 'list', '--json'],
             [
                 'sf',
                 'org',
@@ -93,14 +91,11 @@ describe('org lifecycle', () => {
                 '7',
                 '--alias',
                 'explicit-org'
-            ],
-            ['sf', 'package', 'installed', 'list', '--target-org', 'explicit-org', '--json'],
-            ['sf', 'project', 'deploy', 'start', '--target-org', 'explicit-org', '--ignore-conflicts'],
-            ['sf', 'project', 'reset', 'tracking', '--target-org', 'explicit-org', '--no-prompt', '--json']
+            ]
         ]);
     });
 
-    it('deletes the alias before fetching an available org from the configured pool', async () => {
+    it('does not delete an existing alias before fetching an available org from the configured pool', async () => {
         const projectDirectory = await createProject({
             pool: { use: true, tag: 'team-dev', devHub: 'dev-hub', fallbackToCreate: true }
         });
@@ -120,8 +115,8 @@ describe('org lifecycle', () => {
         );
 
         expect(exitCode).toBe(0);
-        expect(requests.slice(0, 3).map((request) => [request.executable, ...(request.arguments ?? [])])).toEqual([
-            ['sf', 'org', 'delete', 'scratch', '--no-prompt', '--target-org', 'configured-org'],
+        expect(requests.map((request) => [request.executable, ...(request.arguments ?? [])])).toEqual([
+            ['sf', 'org', 'list', '--json'],
             ['sfp', 'pool', 'list', '--tag', 'team-dev', '-a', '--targetdevhubusername', 'dev-hub'],
             [
                 'sfp',
@@ -136,7 +131,26 @@ describe('org lifecycle', () => {
                 '--setdefaultusername'
             ]
         ]);
-        expect(requests.some((request) => request.arguments?.includes('create'))).toBe(false);
+    });
+
+    it('fails without mutation when the requested alias already exists', async () => {
+        const projectDirectory = await createProject();
+        const requests: CommandRequest[] = [];
+        const runner = vi.fn(async (request: CommandRequest) => {
+            requests.push(request);
+            return successfulResult(request, {
+                scratchOrgs: [{ alias: 'configured-org', username: 'user@example.test', orgId: '00D000000000001' }]
+            });
+        });
+
+        const exitCode = await runCli(
+            ['org', 'create', '--project-dir', projectDirectory, '--json'],
+            { stdout: () => undefined, stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(exitCode).toBe(2);
+        expect(requests.map((request) => request.arguments)).toEqual([['org', 'list', '--json']]);
     });
 
     it('falls back to scratch creation on a pool miss when enabled', async () => {
@@ -181,6 +195,9 @@ describe('org lifecycle', () => {
         const requests: CommandRequest[] = [];
         const runner = vi.fn(async (request: CommandRequest) => {
             requests.push(request);
+            if (request.arguments?.[0] === 'org' && request.arguments[1] === 'list') {
+                return successfulResult(request);
+            }
             return { ...successfulResult(request), stdout: 'Unused Scratch Orgs in the Pool : 0' };
         });
 
@@ -204,14 +221,7 @@ describe('org lifecycle', () => {
         expect(exitCode).toBe(1);
         expect(requests).toHaveLength(2);
         expect(requests[0]?.executable).toBe('sf');
-        expect(requests[0]?.arguments).toEqual([
-            'org',
-            'delete',
-            'scratch',
-            '--no-prompt',
-            '--target-org',
-            'configured-org'
-        ]);
+        expect(requests[0]?.arguments).toEqual(['org', 'list', '--json']);
         expect(requests[1]?.executable).toBe('sfp');
     });
 
@@ -447,8 +457,11 @@ describe('org lifecycle', () => {
         expect(stdout.map((line) => JSON.parse(line))).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ kind: 'org-summary', acquisition: 'create', dryRun: true }),
-                expect.objectContaining({ kind: 'post-step-result', postStep: 'deploy', status: 'run', dryRun: true }),
-                expect.objectContaining({ kind: 'post-step-result', postStep: 'data', status: 'skipped', dryRun: true })
+                expect.objectContaining({
+                    kind: 'progress',
+                    stepId: 'org-create-alias',
+                    message: expect.stringContaining('Would verify')
+                })
             ])
         );
     });
@@ -480,6 +493,66 @@ describe('org lifecycle', () => {
             ['sf', 'org', 'display', '--target-org', 'scratch-org', '--json'],
             ['sf', 'config', 'get', 'target-org', '--json'],
             ['sf', 'org', 'delete', 'scratch', '--no-prompt', '--target-org', 'scratch-org']
+        ]);
+    });
+
+    it('requires --yes before inspecting or replacing a scratch org', async () => {
+        const projectDirectory = await createProject();
+        const runner = vi.fn(async (request: CommandRequest) => successfulResult(request));
+
+        const exitCode = await runCli(
+            ['org', 'replace', '--project-dir', projectDirectory, '--target-org', 'scratch-org'],
+            { stdout: () => undefined, stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(exitCode).toBe(2);
+        expect(runner).not.toHaveBeenCalled();
+    });
+
+    it('requires an explicit target for org replacement even when a default alias is configured', async () => {
+        const projectDirectory = await createProject();
+        const runner = vi.fn(async (request: CommandRequest) => successfulResult(request));
+
+        const exitCode = await runCli(
+            ['org', 'replace', '--project-dir', projectDirectory, '--yes'],
+            { stdout: () => undefined, stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(exitCode).toBe(2);
+        expect(runner).not.toHaveBeenCalled();
+    });
+
+    it('replaces only the explicitly confirmed verified scratch org', async () => {
+        const projectDirectory = await createProject();
+        const requests: CommandRequest[] = [];
+        const runner = vi.fn(async (request: CommandRequest) => {
+            requests.push(request);
+            if (request.arguments?.[0] === 'org' && request.arguments[1] === 'display') {
+                return successfulResult(request, {
+                    alias: 'scratch-org',
+                    orgType: 'Scratch Org',
+                    instanceUrl: 'https://example.scratch.my.salesforce.com',
+                    connectedStatus: 'Connected'
+                });
+            }
+            return successfulResult(request);
+        });
+
+        const exitCode = await runCli(
+            ['org', 'replace', '--project-dir', projectDirectory, '--target-org', 'scratch-org', '--yes'],
+            { stdout: () => undefined, stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(exitCode).toBe(0);
+        expect(requests.map((request) => request.arguments?.slice(0, 3))).toEqual([
+            ['org', 'display', '--target-org'],
+            ['config', 'get', 'target-org'],
+            ['org', 'delete', 'scratch'],
+            ['org', 'list', '--json'],
+            ['org', 'create', 'scratch']
         ]);
     });
 
@@ -550,153 +623,58 @@ describe('org lifecycle', () => {
         );
     });
 
-    it('returns partial completion when a post step fails after org creation', async () => {
+    it('does not configure the project after creating a scratch org', async () => {
         const projectDirectory = await createProject();
-        const runner = vi.fn(async (request: CommandRequest) => {
-            if (request.arguments?.[0] === 'project') {
-                return { ...successfulResult(request), exitCode: 1, failed: true, error: 'deploy failed' };
-            }
-            return successfulResult(request, request.arguments?.[0] === 'package' ? [] : {});
-        });
-
-        const exitCode = await runCli(
-            ['org', 'create', '--project-dir', projectDirectory],
-            { stdout: () => undefined, stderr: () => undefined },
-            { runCommand: runner }
-        );
-
-        expect(exitCode).toBe(5);
-    });
-
-    it('maps scratch creation authentication failure to exit 4', async () => {
-        const projectDirectory = await createProject();
-        const runner = vi.fn(async (request: CommandRequest) => ({
-            ...successfulResult(request),
-            exitCode: 1,
-            failed: true,
-            stderr: 'Authorization failed for the Dev Hub'
-        }));
-
-        const exitCode = await runCli(
-            ['org', 'create', '--project-dir', projectDirectory],
-            { stdout: () => undefined, stderr: () => undefined },
-            { runCommand: runner }
-        );
-
-        expect(exitCode).toBe(4);
-    });
-
-    it('retains exit 4 when authentication fails after scratch acquisition', async () => {
-        const projectDirectory = await createProject();
-        const runner = vi.fn(async (request: CommandRequest) => {
-            if (request.arguments?.[0] === 'package') return successfulResult(request, []);
-            if (request.arguments?.[0] === 'project') {
-                return {
-                    ...successfulResult(request),
-                    exitCode: 1,
-                    failed: true,
-                    stderr: 'INSUFFICIENT_ACCESS: user is not authorized'
-                };
-            }
-            return successfulResult(request);
-        });
-
-        const exitCode = await runCli(
-            ['org', 'create', '--project-dir', projectDirectory],
-            { stdout: () => undefined, stderr: () => undefined },
-            { runCommand: runner }
-        );
-
-        expect(exitCode).toBe(4);
-    });
-
-    it('clears dependencies before acquisition and refreshes them last only when requested', async () => {
-        const projectDirectory = await createProject({ postSteps: [] });
-        const dependencyDirectory = path.join(projectDirectory, 'shared-package');
-        await mkdir(path.join(dependencyDirectory, 'main'), { recursive: true });
-        await writeFile(path.join(dependencyDirectory, 'README.md'), 'keep');
-        await writeFile(path.join(dependencyDirectory, 'main', 'stale.xml'), 'remove');
-        await writeFile(
-            path.join(projectDirectory, 'sfdx-project.json'),
-            JSON.stringify({
-                packageDirectories: [
-                    { path: 'force-app', dependencies: [{ package: 'shared-package', versionNumber: '1.0.0.1' }] },
-                    { path: 'shared-package' }
-                ],
-                packageAliases: { 'shared-package': '0Ho-shared' },
-                packageKeyConfig: { 'shared-package': false }
-            })
-        );
         const requests: CommandRequest[] = [];
         const runner = vi.fn(async (request: CommandRequest) => {
             requests.push(request);
-            if (!request.arguments?.includes('delete')) {
-                await expect(access(path.join(dependencyDirectory, 'main', 'stale.xml'))).rejects.toThrow();
-            }
-            if (request.arguments?.[1] === 'installed') return successfulResult(request, []);
-            if (request.arguments?.[1] === 'version') {
-                return successfulResult(request, [
-                    {
-                        MajorVersion: 1,
-                        MinorVersion: 0,
-                        PatchVersion: 0,
-                        BuildNumber: 1,
-                        SubscriberPackageVersionId: '04t-shared'
-                    }
-                ]);
-            }
-            if (request.arguments?.[1] === 'install' && request.arguments?.[2] === 'report') {
-                return successfulResult(request, { Status: 'SUCCESS' });
-            }
-            if (request.arguments?.[1] === 'install') {
-                return successfulResult(request, { Id: '0Hf-shared-request', Status: 'IN_PROGRESS' });
+            if (request.arguments?.[0] === 'project') {
+                return { ...successfulResult(request), exitCode: 1, failed: true, error: 'deploy failed' };
             }
             return successfulResult(request);
         });
 
         const exitCode = await runCli(
-            [
-                'org',
-                'create',
-                '--project-dir',
-                projectDirectory,
-                '--clear-dependency-sources',
-                '--refresh-dependency-sources'
-            ],
+            ['org', 'create', '--project-dir', projectDirectory],
             { stdout: () => undefined, stderr: () => undefined },
             { runCommand: runner }
         );
 
         expect(exitCode).toBe(0);
-        expect(requests.at(-1)?.arguments).toEqual([
-            'project',
-            'retrieve',
-            'start',
-            '--target-org',
-            'configured-org',
-            '-n',
-            'shared-package'
+        expect(requests.map((request) => request.arguments?.slice(0, 2))).toEqual([
+            ['org', 'list'],
+            ['org', 'create']
         ]);
     });
 
-    it('returns partial completion when package resolution fails after org acquisition', async () => {
-        const projectDirectory = await createProject({ postSteps: [] });
-        await writeFile(
-            path.join(projectDirectory, 'sfdx-project.json'),
-            JSON.stringify({
-                packageDirectories: [
-                    { path: 'force-app', dependencies: [{ package: 'shared-package', versionNumber: '1.0.0.1' }] },
-                    { path: 'shared-package' }
-                ],
-                packageAliases: { 'shared-package': '0Ho-shared' },
-                packageKeyConfig: { 'shared-package': false }
-            })
-        );
+    it('maps scratch creation authentication failure to exit 4', async () => {
+        const projectDirectory = await createProject();
         const runner = vi.fn(async (request: CommandRequest) => {
-            if (request.arguments?.[1] === 'installed') return successfulResult(request, []);
-            if (request.arguments?.[1] === 'version') {
-                return { ...successfulResult(request), exitCode: 1, failed: true, error: 'version lookup failed' };
+            if (request.arguments?.[0] === 'org' && request.arguments[1] === 'list') {
+                return successfulResult(request);
             }
+            return {
+                ...successfulResult(request),
+                exitCode: 1,
+                failed: true,
+                stderr: 'Authorization failed for the Dev Hub'
+            };
+        });
+
+        const exitCode = await runCli(
+            ['org', 'create', '--project-dir', projectDirectory],
+            { stdout: () => undefined, stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(exitCode).toBe(4);
+    });
+
+    it('does not install packages after scratch acquisition', async () => {
+        const projectDirectory = await createProject();
+        const requests: CommandRequest[] = [];
+        const runner = vi.fn(async (request: CommandRequest) => {
+            requests.push(request);
             return successfulResult(request);
         });
 
@@ -706,41 +684,24 @@ describe('org lifecycle', () => {
             { runCommand: runner }
         );
 
-        expect(exitCode).toBe(5);
+        expect(exitCode).toBe(0);
+        expect(requests.some((request) => request.arguments?.[0] === 'package')).toBe(false);
     });
 
-    it('validates pool prerequisites before explicitly requested dependency cleanup', async () => {
-        const projectDirectory = await createProject({ pool: { use: true, tag: 'dev', fallbackToCreate: true } });
-        const dependencyDirectory = path.join(projectDirectory, 'shared-package');
-        await mkdir(path.join(dependencyDirectory, 'main'), { recursive: true });
-        await writeFile(path.join(dependencyDirectory, 'main', 'stale.xml'), 'keep on invalid input');
-        await writeFile(
-            path.join(projectDirectory, 'sfdx-project.json'),
-            JSON.stringify({
-                packageDirectories: [
-                    { path: 'force-app', dependencies: [{ package: 'shared-package' }] },
-                    { path: 'shared-package' }
-                ]
-            })
-        );
-        const runner = vi.fn(async (request: CommandRequest) => successfulResult(request));
+    it('rejects dependency-refresh flags on org create before invoking Salesforce commands', async () => {
+        const projectDirectory = await createProject();
+        const runner = vi.fn(async (request: CommandRequest) => {
+            return successfulResult(request);
+        });
 
         const exitCode = await runCli(
-            ['org', 'create', '--project-dir', projectDirectory, '--clear-dependency-sources'],
+            ['org', 'create', '--project-dir', projectDirectory, '--refresh-dependency-sources'],
             { stdout: () => undefined, stderr: () => undefined },
             { runCommand: runner }
         );
 
         expect(exitCode).toBe(2);
-        expect(runner).toHaveBeenLastCalledWith({
-            executable: 'sf',
-            arguments: ['config', 'get', 'target-dev-hub', '--json'],
-            cwd: projectDirectory,
-            onStdoutLine: expect.any(Function),
-            onStderrLine: expect.any(Function),
-            timeoutMs: 600_000
-        });
-        await expect(access(path.join(dependencyDirectory, 'main', 'stale.xml'))).resolves.toBeUndefined();
+        expect(runner).not.toHaveBeenCalled();
     });
 
     it('retries scratch org creation on a recognized transient transport failure', async () => {
@@ -768,17 +729,7 @@ describe('org lifecycle', () => {
         const stdout: string[] = [];
 
         const exitCode = await runCli(
-            [
-                'org',
-                'create',
-                '--project-dir',
-                projectDirectory,
-                '--alias',
-                'retry-org',
-                '--post-steps',
-                'none',
-                '--json'
-            ],
+            ['org', 'create', '--project-dir', projectDirectory, '--alias', 'retry-org', '--json'],
             { stdout: (line) => stdout.push(line), stderr: () => undefined },
             { runCommand: runner }
         );

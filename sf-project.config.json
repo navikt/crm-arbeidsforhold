@@ -30,6 +30,9 @@
         ]
     },
     "postSteps": ["deploy", "permsets", "data", "community", "altinn-scenario-users"],
+    "workflows": {
+        "scratch-setup": [{ "type": "org.create" }, { "type": "project.configure" }]
+    },
     "pool": {
         "use": false,
         "tag": "dev",

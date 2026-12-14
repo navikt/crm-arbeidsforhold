@@ -3,23 +3,28 @@
  * Command output is redacted before emission, and handlers return stable exit codes without terminating the process.
  */
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { Command, CommanderError } from 'commander';
 import { ZodError } from 'zod';
 import { clearDependencySources } from './application/clear-dependency-sources.js';
 import { runDoctor } from './application/doctor.js';
+import { initializeProjectConfiguration } from './application/config-initializer.js';
+import { runConfiguredWorkflow } from './application/configured-workflow.js';
 import { recoverForceignoreTransaction } from './application/forceignore-transaction.js';
 import { getOrgInfo, getOrgStatus, listOrgs, renderOrgInfo, renderOrgSummary } from './application/org-inspection.js';
 import { isOrgMutationConfirmed, mutationConfirmationToken } from './domain/org-policy.js';
-import { configureProject, createOrg, deleteOrg } from './application/org-workflow.js';
+import { configureProject, createOrg, deleteOrg, replaceOrg } from './application/org-workflow.js';
 import { installPackages, planPackages, updatePackages } from './application/package-operations.js';
 import { updateProjectPackageVersions } from './application/project-version-update.js';
+import { runDependencyPreflight } from './application/dependency-preflight-workflow.js';
 import { runPackageCoverageCheck } from './application/package-coverage.js';
+import { translateLegacyScratchOrgArgs } from './application/legacy-command.js';
 import { refreshDependencies, type CommandRunner } from './application/refresh-dependencies.js';
 import { createWebServiceFacade } from './application/web-service-facade.js';
 import {
     BUILTIN_POST_STEPS,
     DEFAULT_COMMAND_TIMEOUTS,
-    loadProjectConfiguration,
+    loadProjectConfiguration as loadProjectConfigurationFromDisk,
     type PostStep,
     type ProjectConfiguration
 } from './domain/config.js';
@@ -47,6 +52,19 @@ interface ClearOptions {
     json: boolean;
 }
 
+interface DependencyCheckOptions {
+    projectDir: string;
+    projectFile?: string;
+    devHub?: string;
+    includeUnreleased: boolean;
+    latest: boolean;
+    apply: boolean;
+    dryRun: boolean;
+    planFile?: string;
+    report?: string;
+    json: boolean;
+}
+
 interface RefreshOptions extends ClearOptions {
     targetOrg?: string;
 }
@@ -62,14 +80,11 @@ interface OrgCreateOptions extends ClearOptions {
     alias?: string;
     targetOrg?: string;
     durationDays?: string;
-    postSteps?: string;
+    scratchDefinition?: string;
     usePool?: boolean;
     poolTag?: string;
     poolDevhub?: string;
     fallbackToCreate?: boolean;
-    clearDependencySources?: boolean;
-    refreshDependencySources?: boolean;
-    yes?: boolean;
 }
 
 interface OrgDeleteOptions extends ClearOptions {
@@ -77,6 +92,33 @@ interface OrgDeleteOptions extends ClearOptions {
     targetOrg?: string;
     yes?: boolean;
     confirmMutation?: string;
+}
+
+interface OrgReplaceOptions extends ClearOptions {
+    alias?: string;
+    targetOrg?: string;
+    durationDays?: string;
+    scratchDefinition?: string;
+    yes?: boolean;
+}
+
+interface WorkflowRunOptions extends ClearOptions {
+    alias?: string;
+    targetOrg?: string;
+    durationDays?: string;
+    scratchDefinition?: string;
+    usePool?: boolean;
+    poolTag?: string;
+    poolDevhub?: string;
+    fallbackToCreate?: boolean;
+    postSteps?: string;
+    skipPackages?: boolean;
+    fullDeploy?: boolean;
+    installLatest?: boolean;
+    communityName?: string;
+    dummyDataPlan?: string;
+    permissionSets?: string;
+    yes?: boolean;
 }
 
 interface OrgReadOptions {
@@ -97,12 +139,34 @@ interface ProjectConfigureOptions extends ClearOptions {
     skipPackages?: boolean;
     fullDeploy?: boolean;
     refreshDependencySources?: boolean;
+    installLatest?: boolean;
+    communityName?: string;
+    dummyDataPlan?: string;
+    permissionSets?: string;
+    scratchDefinition?: string;
     confirmMutation?: string;
 }
 
 interface DoctorCliOptions {
     projectDir: string;
     json: boolean;
+}
+
+interface ConfigInitOptions extends ClearOptions {
+    alias?: string;
+    durationDays?: string;
+    scratchDefinition?: string;
+    postSteps?: string;
+    skipPackages?: boolean;
+    installLatest?: boolean;
+    communityName?: string;
+    dummyDataPlan?: string;
+    permissionSets?: string;
+    usePool?: boolean;
+    poolTag?: string;
+    poolDevhub?: string;
+    fallbackToCreate?: boolean;
+    force?: boolean;
 }
 
 /** Replaceable runtime dependencies for embedding or testing the CLI without process-global side effects. */
@@ -260,6 +324,38 @@ function parsePostSteps(value: string | undefined, configuration: ProjectConfigu
     return postSteps as PostStep[];
 }
 
+interface ProjectConfigurationOverrides {
+    communityName?: string;
+    dummyDataPlan?: string;
+    permissionSets?: string;
+    scratchDefinition?: string;
+}
+
+function withConfigurationOverrides(
+    configuration: ProjectConfiguration,
+    projectDirectory: string,
+    overrides: ProjectConfigurationOverrides
+): ProjectConfiguration {
+    return {
+        ...configuration,
+        ...(overrides.communityName === undefined ? {} : { communityName: overrides.communityName }),
+        ...(overrides.dummyDataPlan === undefined
+            ? {}
+            : { dummyDataPlan: path.resolve(projectDirectory, overrides.dummyDataPlan) }),
+        ...(overrides.permissionSets === undefined
+            ? {}
+            : {
+                  permissionSets: overrides.permissionSets
+                      .split(/[,\s]+/)
+                      .map((permissionSet) => permissionSet.trim())
+                      .filter(Boolean)
+              }),
+        ...(overrides.scratchDefinition === undefined
+            ? {}
+            : { scratchDefinition: path.resolve(projectDirectory, overrides.scratchDefinition) })
+    };
+}
+
 function emitPackageFailure(
     emit: (event: OperationEvent) => void,
     operationId: string,
@@ -309,6 +405,19 @@ export async function runCli(
     output: CliOutput,
     cliDependencies: CliDependencies = {}
 ): Promise<number> {
+    if (argv[0] === 'compat' && argv[1] === 'scratch-org') {
+        try {
+            const translated = translateLegacyScratchOrgArgs(argv.slice(2), {
+                projectDirectory: process.cwd(),
+                environment: cliDependencies.environment ?? process.env
+            });
+            return runCli(translated, output, cliDependencies);
+        } catch (error) {
+            output.stderr(error instanceof Error ? error.message : String(error));
+            return EXIT_CODES.INVALID_INPUT_OR_CONFIG;
+        }
+    }
+
     const projectDirectoryIndex = argv.indexOf('--project-dir');
     const normalizedArgv =
         projectDirectoryIndex === 0 && argv[1] !== undefined ? [...argv.slice(2), '--project-dir', argv[1]] : argv;
@@ -321,16 +430,33 @@ export async function runCli(
     });
     program.name('sf-project');
     program
+        .option('--color', 'Force terminal styling')
         .option('--no-color', 'Disable terminal styling')
         .option('--verbose', 'Include sanitized diagnostic details', false)
-        .option('--timeout <seconds>', 'Override the default per-command timeout, in seconds');
+        .option('--timeout <seconds>', 'Override the default per-command timeout, in seconds')
+        .option('--config-file <path>', 'Use a specific sf-project configuration file')
+        .option('--project-file <path>', 'Use a specific sfdx project file')
+        .option('--no-config', 'Ignore sf-project.config.json');
+    const loadProjectConfiguration = (projectDirectory: string): Promise<ProjectConfiguration> => {
+        const environment = cliDependencies.environment ?? process.env;
+        const globalOptions = program.opts<{
+            configFile?: string;
+            projectFile?: string;
+            noConfig?: boolean;
+        }>();
+        return loadProjectConfigurationFromDisk(
+            projectDirectory,
+            globalOptions.noConfig ? null : (globalOptions.configFile ?? environment.SF_PROJECT_CONFIG),
+            globalOptions.projectFile ?? environment.PROJECT_FILE
+        );
+    };
     const eventWriters = new Map<boolean, ReturnType<typeof createEventWriter>>();
     const writeEvent = (event: OperationEvent, json: boolean): void => {
         const globalOptions = program.opts<{ color: boolean; verbose: boolean; timeout?: string }>();
         let writer = eventWriters.get(json);
         if (writer === undefined) {
             writer = createEventWriter({
-                color: output.isTTY === true && globalOptions.color !== false,
+                color: globalOptions.color === true || (output.isTTY === true && globalOptions.color !== false),
                 verbose: globalOptions.verbose,
                 json,
                 output
@@ -478,25 +604,23 @@ export async function runCli(
         .option('--alias <alias>', 'Scratch org alias')
         .option('--target-org <alias>', 'Scratch org alias')
         .option('--duration-days <days>', 'Scratch org duration in days')
+        .option('--scratch-definition <path>', 'Scratch org definition file')
         .option('--use-pool', 'Fetch a scratch org from an sfp pool')
+        .option('--no-use-pool', 'Do not fetch a scratch org from a pool')
         .option('--pool-tag <tag>', 'sfp pool tag')
         .option('--pool-devhub <alias>', 'Dev Hub alias for sfp pool commands')
         .option('--fallback-to-create', 'Create a scratch org when the pool is empty')
         .option('--no-fallback-to-create', 'Fail when the pool is empty')
-        .option('--post-steps <steps>', 'Comma-separated post steps')
-        .option('--clear-dependency-sources', 'Clear dependency source directories before org acquisition')
-        .option('--refresh-dependency-sources', 'Retrieve dependency sources after project setup')
         .option('--dry-run', 'Plan without mutating an org', false)
         .option('--json', 'Emit newline-delimited JSON events', false)
-        .option('--yes', 'Confirm eligible destructive actions', false)
         .action(async (options: OrgCreateOptions) => {
             const operationId = randomUUID();
             const operation = 'org.create';
             const startedAt = Date.now();
-            const configuration = await loadProjectConfiguration(options.projectDir);
+            const loadedConfiguration = await loadProjectConfiguration(options.projectDir);
+            const configuration = withConfigurationOverrides(loadedConfiguration, options.projectDir, options);
             const alias = requireAlias(options, configuration);
             const durationDays = parseDurationDays(options.durationDays, configuration);
-            const postSteps = parsePostSteps(options.postSteps, configuration);
             const emit = createRedactingEventSink(createRedactor(), (event) => writeEvent(event, options.json));
             emit({
                 kind: 'operation-started',
@@ -509,17 +633,13 @@ export async function runCli(
                 configuration,
                 alias,
                 durationDays,
-                postSteps,
                 usePool: options.usePool ?? configuration.pool.use,
                 poolTag: options.poolTag ?? configuration.pool.tag,
                 ...((options.poolDevhub ?? configuration.pool.devHub) === undefined
                     ? {}
                     : { poolDevHub: options.poolDevhub ?? configuration.pool.devHub }),
                 fallbackToCreate: options.fallbackToCreate ?? configuration.pool.fallbackToCreate,
-                clearDependencySources: options.clearDependencySources ?? false,
-                refreshDependencySources: options.refreshDependencySources ?? false,
                 dryRun: options.dryRun,
-                environment: cliDependencies.environment ?? process.env,
                 operationId,
                 emit,
                 runCommand: createEventCommandRunner(
@@ -539,6 +659,107 @@ export async function runCli(
                 operation,
                 timestamp: new Date().toISOString(),
                 exitCode: orgExitCode,
+                durationMs: Date.now() - startedAt,
+                dryRun: options.dryRun
+            });
+        });
+
+    org.command('replace')
+        .option('--project-dir <path>', 'Salesforce project root', process.cwd())
+        .option('--alias <alias>', 'Scratch org alias')
+        .option('--target-org <alias>', 'Scratch org alias')
+        .option('--duration-days <days>', 'Scratch org duration in days')
+        .option('--scratch-definition <path>', 'Scratch org definition file')
+        .option('--dry-run', 'Plan without deleting or creating an org', false)
+        .option('--json', 'Emit newline-delimited JSON events', false)
+        .option('--yes', 'Confirm deleting and recreating the exact target scratch org', false)
+        .action(async (options: OrgReplaceOptions) => {
+            const operationId = randomUUID();
+            const operation = 'org.replace';
+            const startedAt = Date.now();
+            const loadedConfiguration = await loadProjectConfiguration(options.projectDir);
+            const configuration = withConfigurationOverrides(loadedConfiguration, options.projectDir, options);
+            const alias = options.alias ?? options.targetOrg;
+            if (alias === undefined) {
+                throw new CommanderError(
+                    EXIT_CODES.INVALID_INPUT_OR_CONFIG,
+                    'sf-project.replaceRequiresExplicitTarget',
+                    'org replace requires --alias or --target-org to identify the exact scratch org'
+                );
+            }
+            const durationDays = parseDurationDays(options.durationDays, configuration);
+            const emit = createRedactingEventSink(createRedactor(), (event) => writeEvent(event, options.json));
+            emit({
+                kind: 'operation-started',
+                operationId,
+                operation,
+                timestamp: new Date().toISOString(),
+                dryRun: options.dryRun
+            });
+            const eventCommandRunner = createEventCommandRunner(
+                withDefaultTimeout(
+                    cliDependencies.runCommand ?? runCommand,
+                    resolveTimeoutMs(configuration.commandTimeouts.mutationMs, program.opts<{ timeout?: string }>())
+                ),
+                operationId,
+                emit,
+                program.opts<{ verbose: boolean }>().verbose
+            );
+            let replaceExitCode: ExitCode;
+            if (!options.yes && !options.dryRun) {
+                output.stderr(`Replacing scratch org ${alias} requires --yes; no org was changed.`);
+                replaceExitCode = EXIT_CODES.INVALID_INPUT_OR_CONFIG;
+            } else if (options.dryRun) {
+                replaceExitCode = await replaceOrg({
+                    configuration,
+                    alias,
+                    durationDays,
+                    usePool: false,
+                    poolTag: configuration.pool.tag,
+                    fallbackToCreate: true,
+                    classification: 'scratch',
+                    confirmed: options.yes ?? false,
+                    dryRun: true,
+                    operationId,
+                    emit,
+                    runCommand: eventCommandRunner
+                });
+            } else {
+                const inspected = await getOrgInfo({
+                    projectDirectory: options.projectDir,
+                    alias,
+                    runCommand: eventCommandRunner
+                });
+                if (inspected.org.authStatus !== 'authenticated') {
+                    replaceExitCode = EXIT_CODES.AUTH_OR_AUTHORIZATION_FAILURE;
+                    output.stderr(`Cannot verify scratch org ${alias}; no org was changed.`);
+                } else if (inspected.org.orgType !== 'scratch') {
+                    replaceExitCode = EXIT_CODES.INVALID_INPUT_OR_CONFIG;
+                    output.stderr(`org replace is restricted to verified scratch orgs; ${alias} was not changed.`);
+                } else {
+                    replaceExitCode = await replaceOrg({
+                        configuration,
+                        alias,
+                        durationDays,
+                        usePool: false,
+                        poolTag: configuration.pool.tag,
+                        fallbackToCreate: true,
+                        classification: inspected.org.orgType,
+                        confirmed: true,
+                        dryRun: false,
+                        operationId,
+                        emit,
+                        runCommand: eventCommandRunner
+                    });
+                }
+            }
+            exitCode = replaceExitCode;
+            emit({
+                kind: 'operation-completed',
+                operationId,
+                operation,
+                timestamp: new Date().toISOString(),
+                exitCode: replaceExitCode,
                 durationMs: Date.now() - startedAt,
                 dryRun: options.dryRun
             });
@@ -597,18 +818,18 @@ export async function runCli(
                     inspected.org.authStatus === 'unauthenticated' || inspected.org.authStatus === 'expired'
                         ? EXIT_CODES.AUTH_OR_AUTHORIZATION_FAILURE
                         : await deleteOrg({
-                            configuration,
-                            alias,
-                            classification: inspected.org.orgType,
-                            confirmed: options.yes ?? false,
-                            ...(options.confirmMutation === undefined
-                                ? {}
-                                : { confirmation: options.confirmMutation }),
-                            dryRun: false,
-                            operationId,
-                            emit,
-                            runCommand: eventCommandRunner
-                        });
+                              configuration,
+                              alias,
+                              classification: inspected.org.orgType,
+                              confirmed: options.yes ?? false,
+                              ...(options.confirmMutation === undefined
+                                  ? {}
+                                  : { confirmation: options.confirmMutation }),
+                              dryRun: false,
+                              operationId,
+                              emit,
+                              runCommand: eventCommandRunner
+                          });
             }
             exitCode = deleteExitCode;
             emit({
@@ -622,7 +843,152 @@ export async function runCli(
             });
         });
 
+    program
+        .command('workflow')
+        .description('Run a named workflow from sf-project.config.json')
+        .command('run <name>')
+        .option('--project-dir <path>', 'Salesforce project root', process.cwd())
+        .option('--alias <alias>', 'Target org alias')
+        .option('--target-org <alias>', 'Target org alias')
+        .option('--duration-days <days>', 'Scratch org duration in days')
+        .option('--scratch-definition <path>', 'Scratch org definition file')
+        .option('--use-pool', 'Fetch a scratch org from an sfp pool')
+        .option('--no-use-pool', 'Do not fetch a scratch org from a pool')
+        .option('--pool-tag <tag>', 'sfp pool tag')
+        .option('--pool-devhub <alias>', 'Dev Hub alias for sfp pool commands')
+        .option('--fallback-to-create', 'Create a scratch org when the pool is empty')
+        .option('--no-fallback-to-create', 'Fail when the pool is empty')
+        .option('--post-steps <steps>', 'Comma-separated post steps')
+        .option('--skip-packages', 'Skip package resolution and installation')
+        .option('--full-deploy', 'Deploy all local source')
+        .option('--install-latest', 'Select latest released package versions')
+        .option('--community-name <name>', 'Override the configured community name')
+        .option('--dummy-data-plan <path>', 'Override the configured data plan')
+        .option('--permission-sets <names>', 'Comma-separated permission sets')
+        .option('--dry-run', 'Show workflow steps without mutating orgs or files', false)
+        .option('--json', 'Emit newline-delimited JSON events', false)
+        .option('--yes', 'Confirm destructive steps against the exact target', false)
+        .action(async (name: string, options: WorkflowRunOptions) => {
+            const operationId = randomUUID();
+            const operation = 'workflow.run';
+            const startedAt = Date.now();
+            const loadedConfiguration = await loadProjectConfiguration(options.projectDir);
+            const configuration = withConfigurationOverrides(loadedConfiguration, options.projectDir, options);
+            const workflowSteps = configuration.workflows[name];
+            if (
+                workflowSteps?.some((step) => step.type === 'org.replace') &&
+                options.alias === undefined &&
+                options.targetOrg === undefined
+            ) {
+                throw new CommanderError(
+                    EXIT_CODES.INVALID_INPUT_OR_CONFIG,
+                    'sf-project.workflowReplaceRequiresExplicitTarget',
+                    `Workflow ${name} contains org.replace; provide --alias or --target-org to identify the exact scratch org`
+                );
+            }
+            const alias = requireAlias(options, configuration);
+            const emit = createRedactingEventSink(createRedactor(), (event) => writeEvent(event, options.json));
+            emit({
+                kind: 'operation-started',
+                operationId,
+                operation,
+                timestamp: new Date().toISOString(),
+                dryRun: options.dryRun
+            });
+            const workflowExitCode = await runConfiguredWorkflow({
+                configuration,
+                workflowName: name,
+                alias,
+                dryRun: options.dryRun,
+                confirmed: options.yes ?? false,
+                environment: cliDependencies.environment ?? process.env,
+                ...(options.durationDays === undefined
+                    ? {}
+                    : { durationDays: parseDurationDays(options.durationDays, configuration) }),
+                ...(options.usePool === undefined ? {} : { usePool: options.usePool }),
+                ...(options.poolTag === undefined ? {} : { poolTag: options.poolTag }),
+                ...(options.poolDevhub === undefined ? {} : { poolDevHub: options.poolDevhub }),
+                ...(options.fallbackToCreate === undefined ? {} : { fallbackToCreate: options.fallbackToCreate }),
+                ...(options.postSteps === undefined
+                    ? {}
+                    : { postSteps: parsePostSteps(options.postSteps, configuration) }),
+                ...(options.skipPackages === undefined ? {} : { skipPackages: options.skipPackages }),
+                ...(options.fullDeploy === undefined ? {} : { fullDeploy: options.fullDeploy }),
+                ...(options.installLatest === undefined ? {} : { installLatest: options.installLatest }),
+                operationId,
+                emit,
+                runCommand: createEventCommandRunner(
+                    withDefaultTimeout(
+                        cliDependencies.runCommand ?? runCommand,
+                        resolveTimeoutMs(configuration.commandTimeouts.mutationMs, program.opts<{ timeout?: string }>())
+                    ),
+                    operationId,
+                    emit,
+                    program.opts<{ verbose: boolean }>().verbose
+                )
+            });
+            exitCode = workflowExitCode;
+            emit({
+                kind: 'operation-completed',
+                operationId,
+                operation,
+                timestamp: new Date().toISOString(),
+                exitCode: workflowExitCode,
+                durationMs: Date.now() - startedAt,
+                dryRun: options.dryRun
+            });
+        });
+
     const project = program.command('project');
+    const config = program.command('config');
+    config
+        .command('init')
+        .option('--project-dir <path>', 'Salesforce project root', process.cwd())
+        .option('--alias <alias>', 'Default scratch org alias')
+        .option('--duration-days <days>', 'Scratch org duration in days')
+        .option('--scratch-definition <path>', 'Scratch org definition file')
+        .option('--post-steps <steps>', 'Comma-separated post steps')
+        .option('--community-name <name>', 'Community name')
+        .option('--dummy-data-plan <path>', 'Dummy data plan')
+        .option('--permission-sets <names>', 'Comma-separated permission sets')
+        .option('--use-pool', 'Enable scratch org pool use')
+        .option('--no-use-pool', 'Disable scratch org pool use')
+        .option('--pool-tag <tag>', 'Scratch org pool tag')
+        .option('--pool-devhub <alias>', 'Dev Hub alias for pool commands')
+        .option('--fallback-to-create', 'Create a scratch org when the pool is empty')
+        .option('--no-fallback-to-create', 'Fail when the pool is empty')
+        .option('--force', 'Update an existing config while preserving unmanaged keys', false)
+        .option('--dry-run', 'Preview the generated configuration without writing it', false)
+        .action(async (options: ConfigInitOptions) => {
+            const loadedConfiguration = await loadProjectConfiguration(options.projectDir);
+            const configuration = withConfigurationOverrides(loadedConfiguration, options.projectDir, options);
+            const effectiveConfiguration: ProjectConfiguration = {
+                ...configuration,
+                ...(options.alias === undefined ? {} : { defaultOrgAlias: options.alias }),
+                scratchDurationDays: parseDurationDays(options.durationDays, configuration),
+                pool: {
+                    ...configuration.pool,
+                    ...(options.usePool ? { use: true } : {}),
+                    ...(options.poolTag === undefined ? {} : { tag: options.poolTag }),
+                    ...(options.poolDevhub === undefined ? {} : { devHub: options.poolDevhub }),
+                    ...(options.fallbackToCreate === undefined ? {} : { fallbackToCreate: options.fallbackToCreate })
+                }
+            };
+            const globalOptions = program.opts<{ configFile?: string }>();
+            const result = await initializeProjectConfiguration({
+                projectDirectory: options.projectDir,
+                ...(globalOptions.configFile === undefined ? {} : { configurationFile: globalOptions.configFile }),
+                configuration: effectiveConfiguration,
+                force: options.force ?? false,
+                dryRun: options.dryRun
+            });
+            output.stdout(
+                options.dryRun
+                    ? `Dry-run: would write ${result.filePath}:\n${result.contents.trimEnd()}`
+                    : `Wrote ${result.filePath}`
+            );
+        });
+
     project
         .command('configure')
         .option('--project-dir <path>', 'Salesforce project root', process.cwd())
@@ -630,7 +996,16 @@ export async function runCli(
         .option('--target-org <alias>', 'Target org alias')
         .option('--post-steps <steps>', 'Comma-separated post steps')
         .option('--skip-packages', 'Skip package resolution and installation; run only the selected post-steps', false)
-        .option('--full-deploy', 'Delete local source tracking before the deploy step so all local source is deployed', false)
+        .option(
+            '--full-deploy',
+            'Delete local source tracking before the deploy step so all local source is deployed',
+            false
+        )
+        .option('--install-latest', 'Select latest released package versions', false)
+        .option('--community-name <name>', 'Override the configured community name')
+        .option('--dummy-data-plan <path>', 'Override the configured data plan')
+        .option('--permission-sets <names>', 'Comma-separated permission sets')
+        .option('--scratch-definition <path>', 'Override the scratch org definition path')
         .option('--refresh-dependency-sources', 'Retrieve dependency sources after project setup')
         .option('--dry-run', 'Plan without mutating an org', false)
         .option('--json', 'Emit newline-delimited JSON events', false)
@@ -639,7 +1014,8 @@ export async function runCli(
             const operationId = randomUUID();
             const operation = 'project.configure';
             const startedAt = Date.now();
-            const configuration = await loadProjectConfiguration(options.projectDir);
+            const loadedConfiguration = await loadProjectConfiguration(options.projectDir);
+            const configuration = withConfigurationOverrides(loadedConfiguration, options.projectDir, options);
             const alias = requireAlias(options, configuration);
             const postSteps = parsePostSteps(options.postSteps, configuration);
             const emit = createRedactingEventSink(createRedactor(), (event) => writeEvent(event, options.json));
@@ -668,6 +1044,7 @@ export async function runCli(
                 postSteps,
                 skipPackages: options.skipPackages ?? false,
                 fullDeploy: options.fullDeploy ?? false,
+                installLatest: options.installLatest ?? false,
                 refreshDependencySources: options.refreshDependencySources ?? false,
                 dryRun: options.dryRun,
                 environment: cliDependencies.environment ?? process.env,
@@ -696,6 +1073,143 @@ export async function runCli(
         });
 
     const dependencies = program.command('dependencies');
+    dependencies
+        .command('check')
+        .option('--project-dir <path>', 'Salesforce project root', process.cwd())
+        .option('--project-file <path>', 'Salesforce project manifest', process.env.PROJECT_FILE)
+        .option('--dev-hub <alias-or-username>', 'Salesforce Dev Hub')
+        .option('--include-unreleased', 'Include unreleased package versions', false)
+        .option('--latest', 'Select the latest eligible version regardless of configured version', false)
+        .option('--apply', 'Back up and apply safe manifest fixes', false)
+        .option('--dry-run', 'Check dependencies without applying fixes', false)
+        .option('--plan-file <path>', 'Write the validated package version plan')
+        .option('--report <path>', 'Write Markdown and standalone HTML dependency reports')
+        .option('--json', 'Emit newline-delimited JSON events', false)
+        .action(async (options: DependencyCheckOptions) => {
+            const operationId = randomUUID();
+            const operation = 'dependencies.check';
+            const startedAt = Date.now();
+            const dryRun = !options.apply || options.dryRun;
+            const redactor = createRedactor();
+            const emit = createRedactingEventSink(redactor, (event) => writeEvent(event, options.json));
+            const globalOptions = program.opts<{ verbose: boolean; timeout?: string; projectFile?: string }>();
+
+            emit({
+                kind: 'operation-started',
+                operationId,
+                operation,
+                timestamp: new Date().toISOString(),
+                dryRun
+            });
+
+            let checkExitCode: ExitCode = EXIT_CODES.SUCCESS;
+            try {
+                if (options.apply && options.dryRun) {
+                    throw new CommanderError(
+                        EXIT_CODES.INVALID_INPUT_OR_CONFIG,
+                        'sf-project.conflictingDependencyOptions',
+                        '--apply cannot be combined with --dry-run.'
+                    );
+                }
+                const environment = cliDependencies.environment ?? process.env;
+                const projectFilePath = globalOptions.projectFile ?? options.projectFile ?? environment.PROJECT_FILE;
+                const devHub = options.devHub ?? environment.SF_TARGET_DEV_HUB;
+                const result = await runDependencyPreflight({
+                    projectDirectory: options.projectDir,
+                    ...(projectFilePath === undefined ? {} : { projectFilePath }),
+                    ...(options.planFile === undefined ? {} : { planFilePath: options.planFile }),
+                    ...(options.report === undefined ? {} : { reportFilePath: options.report }),
+                    ...(devHub === undefined ? {} : { devHub }),
+                    includeUnreleased: options.includeUnreleased,
+                    latest: options.latest,
+                    apply: options.apply,
+                    runCommand: createEventCommandRunner(
+                        withDefaultTimeout(
+                            cliDependencies.runCommand ?? runCommand,
+                            resolveTimeoutMs(DEFAULT_COMMAND_TIMEOUTS.readMs, globalOptions)
+                        ),
+                        operationId,
+                        emit,
+                        globalOptions.verbose
+                    ),
+                    progress: (message) =>
+                        emit({
+                            kind: 'progress',
+                            operationId,
+                            timestamp: new Date().toISOString(),
+                            stepId: 'dependencies:check',
+                            step: 'Check dependencies',
+                            message
+                        })
+                });
+                const { preflight } = result;
+                if (result.reportPaths !== undefined) {
+                    emit({
+                        kind: 'progress',
+                        operationId,
+                        timestamp: new Date().toISOString(),
+                        stepId: 'dependencies:check:report',
+                        step: 'Write dependency reports',
+                        message: `Markdown report: ${result.reportPaths.markdownPath}; HTML report: ${result.reportPaths.htmlPath}`
+                    });
+                }
+                const issueCount = preflight.issues.length;
+                if (preflight.valid) {
+                    emit({
+                        kind: 'progress',
+                        operationId,
+                        timestamp: new Date().toISOString(),
+                        stepId: 'dependencies:check:summary',
+                        step: 'Check dependencies',
+                        message: result.applied
+                            ? `Dependency checks passed; manifest fixes applied. Backup: ${result.backupPath}`
+                            : `Dependency checks passed${result.planFilePath === undefined ? '' : `; plan written to ${result.planFilePath}`}`
+                    });
+                } else {
+                    const message = `Dependency checks found ${issueCount} issue(s); review the manifest before package setup.`;
+                    checkExitCode = EXIT_CODES.OPERATION_FAILURE;
+                    output.stderr(redactor.redact(message));
+                    emit({
+                        kind: 'step-failed',
+                        operationId,
+                        timestamp: new Date().toISOString(),
+                        stepId: 'dependencies:check',
+                        step: 'Check dependencies',
+                        exitCode: checkExitCode,
+                        durationMs: Date.now() - startedAt,
+                        error: message,
+                        nextAction: options.apply
+                            ? 'Review unresolved package requirements and run the check again.'
+                            : 'Review the dependency issues or rerun with --apply to propose safe fixes.'
+                    });
+                }
+            } catch (error) {
+                checkExitCode = classifySalesforceFailure(error, EXIT_CODES.OPERATION_FAILURE);
+                const message = redactor.redactError(error);
+                output.stderr(message);
+                emit({
+                    kind: 'step-failed',
+                    operationId,
+                    timestamp: new Date().toISOString(),
+                    stepId: 'dependencies:check',
+                    step: 'Check dependencies',
+                    exitCode: checkExitCode,
+                    durationMs: Date.now() - startedAt,
+                    error: message
+                });
+            }
+            exitCode = checkExitCode;
+            emit({
+                kind: 'operation-completed',
+                operationId,
+                operation,
+                timestamp: new Date().toISOString(),
+                exitCode: checkExitCode,
+                durationMs: Date.now() - startedAt,
+                dryRun
+            });
+        });
+
     dependencies
         .command('clear')
         .option('--project-dir <path>', 'Salesforce project root', process.cwd())

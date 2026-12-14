@@ -208,9 +208,9 @@ test('CLI reports no Salesforce or LWC work for a tooling-only diff', (t) => {
 });
 
 for (const file of [
-    'bin/package-dependency-report.js',
-    'bin/tests/package-dependency-report.dom.test.cjs',
-    'bin/tests/package-dependency-report.jest.config.cjs',
+    'tools/salesforce-project-cli/src/application/dependency-report.ts',
+    'tools/salesforce-project-cli/test/unit/dependency-report.test.ts',
+    'bin/tests/package-dependencies.test.js',
     'sf-project.config.json'
 ]) {
     test(`CLI runs dependency report tests without unrelated LWC tests for ${file}`, (t) => {

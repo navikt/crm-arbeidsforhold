@@ -19,6 +19,7 @@ This handbook describes the current implementation of `@navikt/salesforce-projec
 ## Governing and historical documents
 
 - [ADR-0001: CLI-first tool with shared application core](adr/0001-cli-first-shared-application-core.md) records the accepted architecture decision.
+- [ADR-0002: Safe and composable Salesforce project workflows](adr/0002-safe-composable-org-workflows.md) records focused org commands, refresh-only behavior, and validated workflow composition.
 - [Legacy behaviour matrix](legacy-behavior-matrix.md) records implemented, corrected, deferred, and intentionally omitted behavior from the former scripts.
 - [Documentation and engineering standards](documentation-standards.md) defines how this module documents source code, public contracts, architecture, operations, releases, and workflows.
 - [Security policy](../SECURITY.md) defines the local trust boundary, implemented controls, residual risks, and reporting expectations.
@@ -41,6 +42,7 @@ This handbook describes the current implementation of `@navikt/salesforce-projec
 | [Web frontend](web-frontend.md)                                       | Dashboard state, forms, policy behavior, Aksel, accessibility, and responsive layout          |
 | [Workflows](workflows.md)                                             | Ordering, side effects, dry runs, and composed operation behavior                             |
 | [ADR-0001](adr/0001-cli-first-shared-application-core.md)             | Accepted architecture decision: CLI-first tool with a shared application core                 |
+| [ADR-0002](adr/0002-safe-composable-org-workflows.md)                 | Accepted decision: safe org lifecycle commands and config-driven workflow composition         |
 | [Security policy](../SECURITY.md)                                     | Local trust boundary, implemented controls, residual risks, and reporting expectations        |
 
 ## Validation boundary

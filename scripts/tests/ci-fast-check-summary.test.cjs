@@ -48,7 +48,7 @@ function fixture(t) {
 test('reports actual results for all PR fast checks without Salesforce fixture output', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 467\n# pass 460\n# fail 2\n# skipped 5\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write('ci-lwc-jest.json', f.jest(269, 0, 1, 40));
     const result = f.run({ NODE_OUTCOME: 'failure' });
     assert.equal(result.status, 0, result.stderr);
@@ -87,7 +87,7 @@ test('distinguishes unnecessary checks from checks blocked by an earlier failure
 test('reports failing Jest counts even when later checks cannot run', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 4\n# pass 4\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(7, 1, 0, 0));
+    f.write('ci-dependency-vitest.json', f.jest(7, 1, 0, 0));
     const result = f.run({
         DEPENDENCY_OUTCOME: 'failure',
         LWC_OUTCOME: 'skipped',
@@ -103,7 +103,7 @@ test('reports failing Jest counts even when later checks cannot run', (t) => {
 test('does not present missing or invalid successful Jest results as a success', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write('ci-lwc-jest.json', '{invalid');
     const result = f.run();
     assert.notEqual(result.status, 0);
@@ -114,7 +114,7 @@ test('does not present missing or invalid successful Jest results as a success',
 test('summarizes Jest suites, failures and slowest tests directly in the report', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 4\n# pass 4\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(1, 1, 1, 1, [
@@ -151,7 +151,7 @@ test('summarizes Jest suites, failures and slowest tests directly in the report'
 test('redacts sensitive values and escapes markup in failure details', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(0, 1, 0, 0, [
@@ -264,7 +264,7 @@ test('includes actionable Node and Prettier failures in the summary', (t) => {
 test('reports Jest startup errors when no structured results were produced', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.log', 'Configuration error: Jest could not load its config.\n');
+    f.write('ci-dependency-vitest.log', 'Configuration error: Jest could not load its config.\n');
     const result = f.run({
         DEPENDENCY_OUTCOME: 'failure',
         LWC_OUTCOME: 'skipped',
@@ -279,7 +279,7 @@ test('reports Jest startup errors when no structured results were produced', (t)
 test('reports a suite that fails before its tests can execute', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(0, 0, 0, 0, [
@@ -299,7 +299,7 @@ test('reports a suite that fails before its tests can execute', (t) => {
 test('uses portable separators for Windows-style suite paths', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(1, 0, 0, 1, [
@@ -318,7 +318,7 @@ test('uses portable separators for Windows-style suite paths', (t) => {
 test('redacts Salesforce auth URLs and compound credential values in test diagnostics', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(0, 1, 0, 0, [
@@ -355,7 +355,7 @@ test('redacts unlabelled JWTs in Jest assertion diagnostics before truncation', 
     const jwt = `${'a'.repeat(30)}.${'b'.repeat(30)}.${'c'.repeat(30)}`;
     const shortJwt = `eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.${'d'.repeat(20)}-`;
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(0, 1, 0, 0, [
@@ -385,7 +385,7 @@ test('redacts unlabelled JWTs in Jest assertion diagnostics before truncation', 
 test('redacts escaped and percent-encoded credentials in Jest diagnostics', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(0, 1, 0, 0, [
@@ -420,7 +420,7 @@ test('redacts escaped and percent-encoded credentials in Jest diagnostics', (t) 
 test('redacts encoded environment secrets without hiding unrelated encoded diagnostics', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.log',
         'Configuration error: fake%2Fknown%2Bvalue\nAPI result: fake-second-key\nExpected 80%25 coverage\n'
@@ -442,7 +442,7 @@ test('redacts multiline environment secrets in Jest output', (t) => {
         const secret = `fixture-multiline-first${newline}fixture-multiline-last`;
         const f = fixture(t);
         f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
         f.write('ci-lwc-jest.log', `Received: ${secret}`);
         const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: secret });
         assert.equal(result.status, 0, result.stderr);
@@ -461,7 +461,7 @@ for (const [description, secret, diagnostic] of [
     test(`redacts multiline secret fragments in Jest output with ${description}`, (t) => {
         const f = fixture(t);
         f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
         f.write('ci-lwc-jest.log', `Received: ${diagnostic}`);
         const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: secret });
         assert.equal(result.status, 0, result.stderr);
@@ -474,7 +474,7 @@ for (const [description, secret, diagnostic] of [
 test('only redacts multiline secret fragments of at least eight characters', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write('ci-lwc-jest.log', 'Received: 12345678 and short');
     const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: '12345678\nshort' });
     assert.equal(result.status, 0, result.stderr);
@@ -492,7 +492,7 @@ test('redacts UTF-8 encoded environment secrets in Jest output', (t) => {
     for (const [secret, message, leaked] of cases) {
         const f = fixture(t);
         f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
         f.write('ci-lwc-jest.log', message);
         const result = f.run({ LWC_OUTCOME: 'failure', FAKE_REVIEW_SECRET: secret });
         assert.equal(result.status, 0, result.stderr);
@@ -510,7 +510,7 @@ test('redacts overlapping environment secrets in Jest output', (t) => {
     ]) {
         const f = fixture(t);
         f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
         f.write('ci-lwc-jest.log', message);
         const result = f.run({
             LWC_OUTCOME: 'failure',
@@ -525,7 +525,7 @@ test('redacts overlapping environment secrets in Jest output', (t) => {
 test('redacts environment secrets split across lines', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write('ci-lwc-jest.log', 'Failure: fake/kn\n  own+value\n');
     const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: 'fake/known+value' });
     assert.equal(result.status, 0, result.stderr);
@@ -553,7 +553,7 @@ test('redacts labelled and encoded environment secrets split across lines', (t) 
     for (const [secret, message, leaked] of cases) {
         const f = fixture(t);
         f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
         f.write('ci-lwc-jest.log', message);
         const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: secret });
         assert.equal(result.status, 0, result.stderr);
@@ -573,7 +573,7 @@ test('redacts nested and multiline credentials even when repeatedly encoded', (t
     for (const message of messages) {
         const f = fixture(t);
         f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
         f.write('ci-lwc-jest.log', message);
         const result = f.run({ LWC_OUTCOME: 'failure' });
         assert.equal(result.status, 0, result.stderr);
@@ -596,7 +596,7 @@ test('redacts wrapped credentials absent from the environment', (t) => {
     for (const message of messages) {
         const f = fixture(t);
         f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-        f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+        f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
         f.write('ci-lwc-jest.log', message);
         const result = f.run({ LWC_OUTCOME: 'failure', TEST_SECRET: '' });
         assert.equal(result.status, 0, result.stderr);
@@ -609,7 +609,7 @@ test('redacts wrapped credentials absent from the environment', (t) => {
 test('redacts encoded secrets appearing before a wrapped credential', (t) => {
     const f = fixture(t);
     f.write('ci-node-tests.log', '# tests 1\n# pass 1\n# fail 0\n# skipped 0\n');
-    f.write('ci-dependency-jest.json', f.jest(8, 0, 0, 1));
+    f.write('ci-dependency-vitest.json', f.jest(8, 0, 0, 1));
     f.write(
         'ci-lwc-jest.json',
         f.jest(0, 1, 0, 0, [

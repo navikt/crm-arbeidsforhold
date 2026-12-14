@@ -52,11 +52,16 @@ jobs:
               id: node-tests
               shell: bash
               run: npm run test:node 2>&1 | tee "$RUNNER_TEMP/ci-node-tests.log"
+            - name: Install sf-project CLI dependencies
+              id: cli-install
+              if: steps.changes.outputs.dependency_report != 'false'
+              shell: bash
+              run: npm ci --prefix tools/salesforce-project-cli 2>&1 | tee "$RUNNER_TEMP/ci-cli-install.log"
             - name: Dependency report tests
               id: dependency-tests
               if: steps.changes.outputs.dependency_report != 'false'
               shell: bash
-              run: npm run test:dependency-report -- --json --outputFile="$RUNNER_TEMP/ci-dependency-jest.json" 2>&1 | tee "$RUNNER_TEMP/ci-dependency-jest.log"
+              run: npm run test:dependency-report -- --reporter=json --outputFile="$RUNNER_TEMP/ci-dependency-vitest.json" 2>&1 | tee "$RUNNER_TEMP/ci-dependency-vitest.log"
             - name: LWC Jest tests
               id: lwc-tests
               if: steps.changes.outputs.lwc == 'true'
@@ -83,6 +88,7 @@ jobs:
                   CHANGES_OUTCOME: ${{ steps.changes.outcome }}
                   NODE_SETUP_OUTCOME: ${{ steps.node-setup.outcome }}
                   INSTALL_OUTCOME: ${{ steps.install.outcome }}
+                  CLI_INSTALL_OUTCOME: ${{ steps.cli-install.outcome }}
                   NODE_OUTCOME: ${{ steps.node-tests.outcome }}
                   DEPENDENCY_OUTCOME: ${{ steps.dependency-tests.outcome }}
                   DEPENDENCY_REQUIRED: ${{ steps.changes.outputs.dependency_report }}

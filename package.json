@@ -10,7 +10,7 @@
         "verify:changed": "node scripts/verify-changed.cjs",
         "worktree:status": "node scripts/worktree-status.cjs",
         "test:scratch-org:powershell": "pwsh -NoLogo -NoProfile -File bin/tests/create-scratch-org.Tests.ps1 && pwsh -NoLogo -NoProfile -File bin/tests/post-package-coverage-check.Tests.ps1",
-        "test:dependency-report": "jest --config bin/tests/package-dependency-report.jest.config.cjs --runInBand",
+        "test:dependency-report": "npm --prefix tools/salesforce-project-cli run test:core -- --run test/unit/dependency-preflight.test.ts test/unit/dependency-preflight-provider.test.ts test/unit/dependency-preflight-workflow.test.ts test/unit/dependency-report.test.ts test/unit/legacy-command.test.ts",
         "test:unit": "sfdx-lwc-jest",
         "test:unit:watch": "sfdx-lwc-jest --watch",
         "test:unit:debug": "sfdx-lwc-jest --debug",

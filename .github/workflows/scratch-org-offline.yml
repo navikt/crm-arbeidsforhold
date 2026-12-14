@@ -10,6 +10,7 @@ on:
             - 'package-lock.json'
             - 'sfdx-project.json'
             - 'sf-project.config.json'
+            - 'tools/salesforce-project-cli/**'
             - '.github/workflows/scratch-org-offline.yml'
     push:
         branches: [main]
@@ -54,6 +55,7 @@ jobs:
                   if git diff --quiet --no-renames "$base" "$HEAD_SHA" -- \
                     bin/ ':(glob)scripts/*.cjs' scripts/tests/ \
                     package.json package-lock.json sfdx-project.json sf-project.config.json \
+                    tools/salesforce-project-cli/ \
                     .github/workflows/scratch-org-offline.yml; then
                     echo "offline=false" >> "$GITHUB_OUTPUT"
                   else
@@ -127,6 +129,12 @@ jobs:
                     git rev-parse HEAD
                     node --version
                     npm --version
+                    npm --prefix tools/salesforce-project-cli ci
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    npm --prefix tools/salesforce-project-cli run test:core
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    npm --prefix tools/salesforce-project-cli run build:core
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                   } catch {
                     "$_" | Tee-Object -FilePath "$env:RUNNER_TEMP/offline-runtime.log"
                     throw
@@ -193,6 +201,9 @@ jobs:
                     bash --version
                     node --version
                     jq --version
+                    npm --prefix tools/salesforce-project-cli ci
+                    npm --prefix tools/salesforce-project-cli run test:core
+                    npm --prefix tools/salesforce-project-cli run build:core
                   } 2>&1 | tee "$RUNNER_TEMP/offline-runtime.log"
             - name: Node contracts outside pull requests
               id: node-tests

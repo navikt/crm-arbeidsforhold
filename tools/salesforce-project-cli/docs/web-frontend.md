@@ -41,7 +41,9 @@ A dedicated panel shows the resolved project directory, current branch, working-
 
 ## Command form
 
-Scratch-org creation has its own dedicated panel next to the project overview, showing the alias field and the effective duration, pool, and post-step values that will be submitted. The generic command form below it exposes the remaining server operations:
+Scratch-org setup has its own dedicated panel next to the project overview. It submits the `scratch-setup` workflow from `sf-project.config.json`, with the alias and setup values shown in the panel. The separate `org.create` command in the generic command form only acquires an org; use the workflow panel or `project.configure` to run project setup.
+
+The generic command form below it exposes the remaining server operations:
 
 - `packages.plan` (initial selection)
 - `packages.install`

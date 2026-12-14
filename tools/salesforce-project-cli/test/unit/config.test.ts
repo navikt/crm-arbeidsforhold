@@ -176,6 +176,94 @@ describe('project configuration', () => {
         });
     });
 
+    it('loads explicitly selected project and configuration files and can bypass tool configuration', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-config-'));
+        temporaryDirectories.push(projectDirectory);
+        const customProjectFile = path.join(projectDirectory, 'project.custom.json');
+        const customConfigurationFile = path.join(projectDirectory, 'tooling.custom.json');
+        await writeFile(customProjectFile, JSON.stringify({ packageDirectories: [{ path: 'force-app' }] }));
+        await writeFile(customConfigurationFile, JSON.stringify({ communityName: 'Custom community' }));
+        await writeFile(path.join(projectDirectory, 'sf-project.config.json'), 'invalid');
+
+        const selected = await loadProjectConfiguration(projectDirectory, 'tooling.custom.json', 'project.custom.json');
+        const withoutToolConfiguration = await loadProjectConfiguration(projectDirectory, null, 'project.custom.json');
+
+        expect(selected.communityName).toBe('Custom community');
+        expect(withoutToolConfiguration.communityName).toBeNull();
+    });
+
+    it('loads named workflows made only from supported operation steps', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-config-'));
+        temporaryDirectories.push(projectDirectory);
+        await writeFile(
+            path.join(projectDirectory, 'sfdx-project.json'),
+            JSON.stringify({ packageDirectories: [{ path: 'force-app' }] })
+        );
+        await writeFile(
+            path.join(projectDirectory, 'sf-project.config.json'),
+            JSON.stringify({
+                workflows: {
+                    'scratch-setup': [
+                        { type: 'org.create' },
+                        { type: 'project.configure', postSteps: ['deploy'], skipPackages: false },
+                        { type: 'dependencies.refresh' }
+                    ]
+                }
+            })
+        );
+
+        const configuration = await loadProjectConfiguration(projectDirectory);
+
+        expect(configuration.workflows).toEqual({
+            'scratch-setup': [
+                { type: 'org.create' },
+                { type: 'project.configure', postSteps: ['deploy'], skipPackages: false },
+                { type: 'dependencies.refresh' }
+            ]
+        });
+    });
+
+    it('rejects arbitrary commands and unknown workflow operations', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-config-'));
+        temporaryDirectories.push(projectDirectory);
+        await writeFile(
+            path.join(projectDirectory, 'sfdx-project.json'),
+            JSON.stringify({ packageDirectories: [{ path: 'force-app' }] })
+        );
+        await writeFile(
+            path.join(projectDirectory, 'sf-project.config.json'),
+            JSON.stringify({
+                workflows: {
+                    unsafe: [{ type: 'command.run', executable: 'rm', arguments: ['-rf', '.'] }]
+                }
+            })
+        );
+
+        await expect(loadProjectConfiguration(projectDirectory)).rejects.toThrow();
+    });
+
+    it('validates workflow post-steps even when project post-steps are empty', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-config-'));
+        temporaryDirectories.push(projectDirectory);
+        await writeFile(
+            path.join(projectDirectory, 'sfdx-project.json'),
+            JSON.stringify({ packageDirectories: [{ path: 'force-app' }] })
+        );
+        await writeFile(
+            path.join(projectDirectory, 'sf-project.config.json'),
+            JSON.stringify({
+                postSteps: [],
+                workflows: {
+                    'scratch-setup': [{ type: 'project.configure', postSteps: ['unknown-step'] }]
+                }
+            })
+        );
+
+        await expect(loadProjectConfiguration(projectDirectory)).rejects.toThrow(
+            'workflow scratch-setup references an unknown post-step: unknown-step'
+        );
+    });
+
     it('loads project-specific coverage thresholds and filters', async () => {
         const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-config-'));
         temporaryDirectories.push(projectDirectory);

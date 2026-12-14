@@ -1,16 +1,20 @@
+const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
-function getLauncher(platform, forwardedArgs) {
-    const isWindows = platform === 'win32';
-    const scriptPath = path.resolve(__dirname, isWindows ? 'create-scratch-org.ps1' : 'create-scratch-org.sh');
-    const normalizedArgs = forwardedArgs.map((argument) =>
-        /^--?h(elp)?$/i.test(argument) ? (isWindows ? '-Help' : '--help') : argument
-    );
-
+function getLauncher(_platform, forwardedArgs) {
+    const packageDirectory = path.resolve(__dirname, '../tools/salesforce-project-cli');
+    const builtCli = path.join(packageDirectory, 'dist/cli.js');
+    const tsxCli = path.join(packageDirectory, 'node_modules/tsx/dist/cli.mjs');
+    const hasBuiltCli = fs.existsSync(builtCli);
+    const hasTsx = fs.existsSync(tsxCli);
+    const args = hasBuiltCli
+        ? [builtCli, 'compat', 'scratch-org', ...forwardedArgs]
+        : [tsxCli, path.join(packageDirectory, 'src/cli.ts'), 'compat', 'scratch-org', ...forwardedArgs];
     return {
-        command: isWindows ? 'pwsh.exe' : 'bash',
-        args: isWindows ? ['-NoProfile', '-File', scriptPath, ...normalizedArgs] : [scriptPath, ...normalizedArgs]
+        command: process.execPath,
+        args,
+        available: hasBuiltCli || hasTsx
     };
 }
 
@@ -24,11 +28,17 @@ function main({
     }
 } = {}) {
     const launcher = getLauncher(platform, forwardedArgs);
+    if (!launcher.available) {
+        writeError('sf-project is not built. Run npm --prefix tools/salesforce-project-cli run build:core first.');
+        setExitCode(127);
+        return 127;
+    }
     const result = spawn(launcher.command, launcher.args, { stdio: 'inherit' });
 
     if (result.error) {
-        const guidance = platform === 'win32' ? ' Install PowerShell 7 LTS and ensure pwsh.exe is on PATH.' : '';
-        writeError(`Unable to start ${launcher.command}: ${result.error.message}.${guidance}`);
+        writeError(
+            `Unable to start sf-project: ${result.error.message}. Build or install tools/salesforce-project-cli first.`
+        );
         setExitCode(1);
         return 1;
     }

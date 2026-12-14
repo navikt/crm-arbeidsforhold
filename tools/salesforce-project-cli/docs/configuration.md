@@ -1,6 +1,6 @@
 # Configuration
 
-Every command that loads project configuration requires `sfdx-project.json` in the resolved project root. `sf-project.config.json` is optional. Values are normalized once into absolute paths and typed workflow settings.
+Every command that loads project configuration requires a Salesforce project manifest. By default, the CLI reads `sfdx-project.json` and optionally `sf-project.config.json` from the project root. Use global `--project-file <path>` or `--config-file <path>` to select another file, or `--no-config` to use built-in defaults. Values are normalized once into absolute paths and typed workflow settings.
 
 Adopting this tool in a project shaped differently than `crm-arbeidsforhold`? See the [portability guide](portability-guide.md) for the minimal configuration and which defaults are required versus repository-specific conveniences.
 
@@ -62,7 +62,7 @@ Missing `packageKeyConfig[packageName]` means the package requires an installati
 
 ## `sf-project.config.json`
 
-Run `npm run sf-project:setup` from the Salesforce project root to create this file interactively. The setup keeps an existing file unless the user explicitly chooses to update it. For CI or a first bootstrap that must not prompt, use `npm run sf-project:setup:defaults` from the repository root or pass `--non-interactive` to `scripts/setup-project.mjs`.
+Run `sf-project config init --dry-run` to preview a starter file, then `sf-project config init` to write it. An existing file is preserved unless `--force` is provided; unmanaged top-level keys remain. The interactive setup also keeps an existing file unless the user explicitly chooses to update it. For CI or a first bootstrap that must not prompt, use `npm run sf-project:setup:defaults` from the repository root or pass `--non-interactive` to `scripts/setup-project.mjs`.
 
 The setup asks for project-specific values and offers portable defaults. It never asks for or writes package installation keys. Keep those keys in the configured environment variable, an approved secret store, or a platform credential manager. On macOS, Keychain can be used for one-command export:
 
@@ -75,30 +75,31 @@ The Keychain command is an operator convenience; the CLI still receives the secr
 
 The complete implemented schema is:
 
-| Field                                            | Type                       | Default                           | Meaning                                                                                                                                                     |
-| ------------------------------------------------ | -------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`                                  | Literal `1`                | `1`                               | Configuration contract version                                                                                                                              |
-| `defaultOrgAlias`                                | Non-empty string           | None                              | Default target for create, delete, configure, and package operations                                                                                        |
-| `scratchDefinition`                              | Non-empty string           | `config/project-scratch-def.json` | Scratch definition path                                                                                                                                     |
-| `scratchDurationDays`                            | Integer `1..30`            | `14`                              | Scratch-org lifetime                                                                                                                                        |
-| `permissionSets`                                 | Non-empty string array     | `[]`                              | Permission sets assigned by the `permsets` post-step                                                                                                        |
-| `dummyDataPlan`                                  | Non-empty string or `null` | `null`                            | Data tree import plan; `null` disables configured data import                                                                                               |
-| `communityName`                                  | Non-empty string or `null` | `null`                            | Experience Cloud community to publish                                                                                                                       |
-| `dummyUsers`                                     | Object                     | Absent                            | Users imported and assigned permission sets by the `data` post-step; see below                                                                              |
-| `coverage.minimumPercent`                        | Number `0..100`            | `75`                              | Minimum aggregate coverage required by `sf-project coverage check`                                                                                          |
-| `coverage.testClass`                             | Non-empty string or `null` | `null`                            | Apex test class to run; `null` means run all tests                                                                                                          |
-| `coverage.classNamePattern`                      | Non-empty string           | `%`                               | SOQL `LIKE` pattern for aggregate Apex coverage rows                                                                                                        |
-| `postSteps`                                      | Non-empty string array     | `["deploy"]`                      | Selected project configuration steps: built-in step names or declared `customPostSteps[].name` values                                                       |
-| `customPostSteps`                                | Array of step objects      | `[]`                              | Project-declared post-steps beyond `deploy`/`permsets`/`data`/`community`; see below                                                                        |
-| `pool.use`                                       | Boolean                    | `false`                           | Try `sfp` pool acquisition                                                                                                                                  |
-| `pool.tag`                                       | Non-empty string           | `dev`                             | Pool tag                                                                                                                                                    |
-| `pool.devHub`                                    | Non-empty string           | Salesforce `target-dev-hub`       | Optional explicit Dev Hub alias or username; falls back to `sf config get target-dev-hub --json`                                                            |
-| `pool.fallbackToCreate`                          | Boolean                    | `true`                            | Create directly when pool availability cannot be established                                                                                                |
-| `packageInstallKeyEnvironmentVariable`           | Non-empty string           | `PACKAGE_INSTALL_KEY`             | Name of the environment variable holding installation keys                                                                                                  |
-| `commandTimeouts.readMs`                         | Positive integer           | `30000`                           | Default timeout, in milliseconds, for read-only inspection commands (`org display`, `org list`, `org status`, `config get`)                                 |
-| `commandTimeouts.mutationMs`                     | Positive integer           | `600000`                          | Default timeout, in milliseconds, for mutating commands (org create/delete, project configure and its post-steps, package operations, dependency retrieval) |
-| `dependencySourcePolicy.preserveRootFiles`       | Non-empty string array     | `["README.md"]`                   | Root entry names retained during dependency cleanup                                                                                                         |
-| `dependencySourcePolicy.requireLocalDirectories` | Boolean                    | `true`                            | When `false`, a dependency with no matching package directory is reported in `unresolvedDependencyNames` instead of failing configuration loading           |
+| Field                                            | Type                         | Default                           | Meaning                                                                                                                                                     |
+| ------------------------------------------------ | ---------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`                                  | Literal `1`                  | `1`                               | Configuration contract version                                                                                                                              |
+| `defaultOrgAlias`                                | Non-empty string             | None                              | Default target for create, delete, configure, workflow, and package operations; never used by `org replace`                                                 |
+| `scratchDefinition`                              | Non-empty string             | `config/project-scratch-def.json` | Scratch definition path                                                                                                                                     |
+| `scratchDurationDays`                            | Integer `1..30`              | `14`                              | Scratch-org lifetime                                                                                                                                        |
+| `permissionSets`                                 | Non-empty string array       | `[]`                              | Permission sets assigned by the `permsets` post-step                                                                                                        |
+| `dummyDataPlan`                                  | Non-empty string or `null`   | `null`                            | Data tree import plan; `null` disables configured data import                                                                                               |
+| `communityName`                                  | Non-empty string or `null`   | `null`                            | Experience Cloud community to publish                                                                                                                       |
+| `workflows`                                      | Map of non-empty step arrays | `{}`                              | Named sequences of validated built-in operations; no arbitrary commands are allowed                                                                         |
+| `dummyUsers`                                     | Object                       | Absent                            | Users imported and assigned permission sets by the `data` post-step; see below                                                                              |
+| `coverage.minimumPercent`                        | Number `0..100`              | `75`                              | Minimum aggregate coverage required by `sf-project coverage check`                                                                                          |
+| `coverage.testClass`                             | Non-empty string or `null`   | `null`                            | Apex test class to run; `null` means run all tests                                                                                                          |
+| `coverage.classNamePattern`                      | Non-empty string             | `%`                               | SOQL `LIKE` pattern for aggregate Apex coverage rows                                                                                                        |
+| `postSteps`                                      | Non-empty string array       | `["deploy"]`                      | Selected project configuration steps: built-in step names or declared `customPostSteps[].name` values                                                       |
+| `customPostSteps`                                | Array of step objects        | `[]`                              | Project-declared post-steps beyond `deploy`/`permsets`/`data`/`community`; see below                                                                        |
+| `pool.use`                                       | Boolean                      | `false`                           | Try `sfp` pool acquisition                                                                                                                                  |
+| `pool.tag`                                       | Non-empty string             | `dev`                             | Pool tag                                                                                                                                                    |
+| `pool.devHub`                                    | Non-empty string             | Salesforce `target-dev-hub`       | Optional explicit Dev Hub alias or username; falls back to `sf config get target-dev-hub --json`                                                            |
+| `pool.fallbackToCreate`                          | Boolean                      | `true`                            | Create directly when pool availability cannot be established                                                                                                |
+| `packageInstallKeyEnvironmentVariable`           | Non-empty string             | `PACKAGE_INSTALL_KEY`             | Name of the environment variable holding installation keys                                                                                                  |
+| `commandTimeouts.readMs`                         | Positive integer             | `30000`                           | Default timeout, in milliseconds, for read-only inspection commands (`org display`, `org list`, `org status`, `config get`)                                 |
+| `commandTimeouts.mutationMs`                     | Positive integer             | `600000`                          | Default timeout, in milliseconds, for mutating commands (org create/delete, project configure and its post-steps, package operations, dependency retrieval) |
+| `dependencySourcePolicy.preserveRootFiles`       | Non-empty string array       | `["README.md"]`                   | Root entry names retained during dependency cleanup                                                                                                         |
+| `dependencySourcePolicy.requireLocalDirectories` | Boolean                      | `true`                            | When `false`, a dependency with no matching package directory is reported in `unresolvedDependencyNames` instead of failing configuration loading           |
 
 Each `customPostSteps` entry has:
 
@@ -110,6 +111,30 @@ Each `customPostSteps` entry has:
 | `label`      | Non-empty string | No                   | Human-readable label shown in interactive output; defaults to the step name                                          |
 
 A `postSteps` entry that matches neither a built-in step nor a declared `customPostSteps[].name` fails configuration loading, and a `customPostSteps` name that collides with a built-in step name or repeats another custom name also fails configuration loading.
+
+Each workflow is a non-empty array of strict, typed step objects. Supported `type` values are:
+
+| Type                   | Optional fields                                                       | Behavior                                                                        |
+| ---------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `org.create`           | None                                                                  | Create or fetch a new scratch org; fails if the alias is already in use.        |
+| `org.replace`          | None                                                                  | Destructive; invocation must include `--yes` and target a verified scratch org. |
+| `packages.install`     | `installLatest: boolean`                                              | Install configured dependency versions.                                         |
+| `packages.update`      | `installLatest: boolean`                                              | Update missing or older configured dependencies.                                |
+| `project.configure`    | `postSteps: string[]`, `skipPackages: boolean`, `fullDeploy: boolean` | Install packages unless skipped, then execute configured post-steps.            |
+| `dependencies.refresh` | None                                                                  | Refresh local dependency source folders from the selected org.                  |
+
+Unknown step types and extra fields are rejected during configuration loading. Workflow definitions cannot contain executable names or shell command strings. `project.configure.postSteps`, when supplied, must reference a built-in or declared project post-step. The invocation-time target and org mutation policy still apply; configuration cannot authorize destructive operations.
+
+```json
+{
+    "workflows": {
+        "scratch-setup": [{ "type": "org.create" }, { "type": "project.configure" }],
+        "refresh-dependencies": [{ "type": "dependencies.refresh" }]
+    }
+}
+```
+
+Run a plan first with `sf-project workflow run scratch-setup --dry-run`. Workflows stop at the first failed step. If an earlier step has changed org or local state, failure is reported as partial completion; there is no automatic rollback.
 
 The optional `dummyUsers` object extends the `data` post-step. After the data plan is imported, users from the file that do not already exist in the target org (matched by `Username`) are imported with `ProfileId` resolved by profile name. `profileName` is the fallback; `profileAssignments` can override it for username groups. A username may occur in only one profile group. Each permission-set assignment group is applied through `sf org assign permset --on-behalf-of`. Existing assignments are tolerated, so the step can be re-run. A missing user file or profile is reported as a warning; users whose profile is missing are skipped.
 

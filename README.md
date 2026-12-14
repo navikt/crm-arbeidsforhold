@@ -32,30 +32,20 @@ Det lenker videre til detaljreglene for Apex, LWC og metadata.
 
 ## Scratch-org
 
-Bruk `npm run scratch-org` fra prosjektroten for å hente eller opprette et
-scratch-org, installere pakkeavhengigheter og kjøre konfigurerte post-steg.
-Du trenger Salesforce CLI, godkjent Dev Hub-tilgang og sikker tilgang til
-installasjonsnøkkelen. Mac/Linux krever Bash og `jq`; Windows krever PowerShell 7 LTS.
-Repoet har pool aktivert, som også krever `sfp`.
+Salesforce-prosjektoperasjonar går gjennom TypeScript-CLI-en `sf-project`.
+Bygg og køyr den frå repo-rota:
 
-**Start med hjelp.** Avhengighetskontroll og dry-run kan kontakte Salesforce.
-Fullt oppsett kan erstatte eksisterende scratch-org og endre metadata, data og
-tilgang. Avklar mål og få godkjenning før disse operasjonene.
+```bash
+npm --prefix tools/salesforce-project-cli install
+npm --prefix tools/salesforce-project-cli run build:core
+node tools/salesforce-project-cli/dist/cli.js doctor
+node tools/salesforce-project-cli/dist/cli.js dependencies refresh --project-dir . --target-org crm-arbeidsforhold
+```
 
-| Plattform / terminal   | Hjelp (offline)                  | Avhengighetskontroll (etter godkjenning)      |
-| ---------------------- | -------------------------------- | --------------------------------------------- |
-| Mac (macOS) – Bash     | `npm run scratch-org -- --help`  | `npm run scratch-org -- --check-dependencies` |
-| Linux – Bash           | `npm run scratch-org -- --help`  | `npm run scratch-org -- --check-dependencies` |
-| Windows – PowerShell 7 | `npm run scratch-org '--' -Help` | `npm run scratch-org '--' -CheckDependencies` |
-| Windows – CMD          | `npm run scratch-org -- -Help`   | `npm run scratch-org -- -CheckDependencies`   |
-
-Etter godkjenning starter **`npm run scratch-org`** fullt oppsett på alle tre
-operativsystemene. npm velger Bash på Mac/Linux og PowerShell på Windows;
-flaggene følger derfor plattformen.
-
-Se **[scratch-org-guiden](bin/README.md)** for første oppsett, konfigurasjon,
-pool, nøkler og feilsøking. Alle flagg og flere eksempler finnes i
-[kommandoreferansen](bin/COMMANDS.md).
+`bin/create-scratch-org.sh`, `.ps1` og `.bat` er bakoverkompatible startarar,
+ikkje eigne operasjonsmotorar. Start med [kortguiden](bin/README.md) eller
+[kommandovegvisaren](bin/COMMANDS.md). `sf-project.config.json` held
+prosjektspesifikke standardinnstillingar.
 
 ## Finn frem
 
@@ -99,9 +89,8 @@ Se [reglene for endringsfilteret](scripts/README.md#behovsstyrte-ci-sjekkar).
 
 Relevante push til `main` starter pakkeoppretting **og installasjonsvalidering i SIT**.
 Direkte kildedeploy til dev er bare manuell, fra `main`.
-Den delte scratch-org-helperen er blokkert av kjente feil; bruk den dokumenterte
-lokale flyten etter godkjenning. Se [hele workflowoversikten](docs/operations/workflows.md)
-for triggere, ansvar og manglende godkjenningsvern.
+Sjå [workflowoversikta](docs/operations/workflows.md) for triggarar, ansvar og
+godkjenningsvern.
 
 ## Kode, avhengigheter og bidrag
 
@@ -126,8 +115,9 @@ heller ikke via Dev Hub. Native verktøygodkjenninger gjelder fortsatt.
 Se [miljøreglene](docs/utviklingsstandarder.md#org--og-miljøsikkerhet).
 Testtilgang, innloggingsdetaljer, nøkler og personopplysninger hører ikke hjemme i repoet.
 
-Den valgfrie [Salesforce Project CLI-en](tools/salesforce-project-cli/README.md)
-har egen installasjon og webflate. Den kreves ikke for vanlig utvikling eller scratch-org-skriptene.
+[Salesforce Project CLI-en](tools/salesforce-project-cli/README.md) er
+operasjonsmotoren for scratch-org- og pakkeverktøya. Ho har eiga dokumentasjon
+og valfri lokal webflate.
 
 ## Eierskap og ansvar
 

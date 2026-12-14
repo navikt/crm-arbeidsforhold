@@ -21,6 +21,7 @@ export type WebOperationCommand =
     | 'packages.install'
     | 'packages.update'
     | 'org.create'
+    | 'workflow.run'
     | 'org.delete'
     | 'project.configure';
 
@@ -173,6 +174,7 @@ const ALLOWED_COMMANDS = new Set<WebOperationCommand>([
     'packages.install',
     'packages.update',
     'org.create',
+    'workflow.run',
     'org.delete',
     'project.configure'
 ]);
@@ -319,7 +321,14 @@ function validPayload(command: WebOperationCommand, payload: Record<string, unkn
         case 'packages.install':
         case 'packages.update':
             return (
-                hasOnlyKeys(payload, ['targetOrg', 'installLatest', 'dryRun', 'confirmMutation', 'mock', 'mockScenario']) &&
+                hasOnlyKeys(payload, [
+                    'targetOrg',
+                    'installLatest',
+                    'dryRun',
+                    'confirmMutation',
+                    'mock',
+                    'mockScenario'
+                ]) &&
                 optionalString(payload, 'targetOrg') &&
                 optionalBoolean(payload, 'installLatest') &&
                 optionalBoolean(payload, 'dryRun') &&
@@ -332,15 +341,38 @@ function validPayload(command: WebOperationCommand, payload: Record<string, unkn
                 hasOnlyKeys(payload, [
                     'alias',
                     'durationDays',
+                    'usePool',
+                    'poolTag',
+                    'poolDevHub',
+                    'fallbackToCreate',
+                    'dryRun'
+                ]) &&
+                requiredString(payload, 'alias') &&
+                (payload.durationDays === undefined ||
+                    (Number.isInteger(payload.durationDays) &&
+                        Number(payload.durationDays) >= 1 &&
+                        Number(payload.durationDays) <= 30)) &&
+                optionalBoolean(payload, 'usePool') &&
+                optionalString(payload, 'poolTag') &&
+                optionalString(payload, 'poolDevHub') &&
+                optionalBoolean(payload, 'fallbackToCreate') &&
+                optionalBoolean(payload, 'dryRun')
+            );
+        case 'workflow.run':
+            return (
+                hasOnlyKeys(payload, [
+                    'name',
+                    'alias',
+                    'durationDays',
                     'postSteps',
                     'usePool',
                     'poolTag',
                     'poolDevHub',
                     'fallbackToCreate',
-                    'clearDependencySources',
-                    'refreshDependencySources',
+                    'confirmed',
                     'dryRun'
                 ]) &&
+                requiredString(payload, 'name') &&
                 requiredString(payload, 'alias') &&
                 (payload.durationDays === undefined ||
                     (Number.isInteger(payload.durationDays) &&
@@ -351,8 +383,7 @@ function validPayload(command: WebOperationCommand, payload: Record<string, unkn
                 optionalString(payload, 'poolTag') &&
                 optionalString(payload, 'poolDevHub') &&
                 optionalBoolean(payload, 'fallbackToCreate') &&
-                optionalBoolean(payload, 'clearDependencySources') &&
-                optionalBoolean(payload, 'refreshDependencySources') &&
+                optionalBoolean(payload, 'confirmed') &&
                 optionalBoolean(payload, 'dryRun')
             );
         case 'org.delete':
@@ -479,9 +510,11 @@ export async function startWebServer(options: StartWebServerOptions): Promise<St
         const replaceIndex =
             safeEvent.kind === 'progress' && safeEvent.heartbeat === true
                 ? operation.events.findIndex(
-                    (existing) =>
-                        existing.kind === 'progress' && existing.heartbeat === true && existing.stepId === safeEvent.stepId
-                )
+                      (existing) =>
+                          existing.kind === 'progress' &&
+                          existing.heartbeat === true &&
+                          existing.stepId === safeEvent.stepId
+                  )
                 : -1;
         if (replaceIndex === -1) {
             operation.events.push(safeEvent);

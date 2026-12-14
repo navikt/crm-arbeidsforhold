@@ -2,7 +2,7 @@
 
 `@navikt/salesforce-project-cli` is a CLI-first Node.js 22 application. The command-line adapter and the loopback web adapter share the same application services and domain contracts. The React dashboard is built separately and communicates with the core only through HTTP and Server-Sent Events (SSE).
 
-The accepted decision and alternatives are recorded in [ADR-0001](adr/0001-cli-first-shared-application-core.md). Migration scope is tracked in the [legacy behaviour matrix](legacy-behavior-matrix.md).
+The shared-core decision is recorded in [ADR-0001](adr/0001-cli-first-shared-application-core.md); safe org lifecycle and workflow composition are recorded in [ADR-0002](adr/0002-safe-composable-org-workflows.md). Migration scope is tracked in the [legacy behaviour matrix](legacy-behavior-matrix.md).
 
 ## Module map
 
