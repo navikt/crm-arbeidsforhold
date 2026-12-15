@@ -37,6 +37,7 @@ describe('c-aareg-application-basis', () => {
         };
         element.readOnly = true;
         element.organizationType = 'Municipality';
+        element.enhancedPicklistBehavior = true;
 
         document.body.appendChild(element);
         getObjectInfo.emit({ defaultRecordTypeId: '012000000000000AAA' });
@@ -70,6 +71,7 @@ describe('c-aareg-application-basis', () => {
 
         element.record = { uuid: 'test-uuid' };
         element.organizationType = 'Municipality';
+        element.enhancedPicklistBehavior = true;
         document.body.appendChild(element);
         await flushPromises();
 
@@ -100,6 +102,21 @@ describe('c-aareg-application-basis', () => {
         expect(element.shadowRoot.querySelector('[data-id="purpose"]').options).toHaveLength(1);
     });
 
+    it('keeps the existing picklist UI when the shared feature is off', async () => {
+        const element = createElement('c-aareg-application-basis', {
+            is: Aareg_applicationBasis
+        });
+
+        element.record = { uuid: 'legacy-mode' };
+        element.organizationType = 'Municipality';
+        document.body.appendChild(element);
+        await flushPromises();
+
+        expect(element.shadowRoot.querySelector('[role="status"]')).toBeNull();
+        expect(element.shadowRoot.querySelector('[data-id="legal-basis"]').disabled).toBe(false);
+        expect(element.shadowRoot.querySelector('[data-id="purpose"]').disabled).toBe(false);
+    });
+
     it('renders picklist labels and values from Salesforce picklist metadata', async () => {
         const changeEvents = [];
         const element = createElement('c-aareg-application-basis', {
@@ -113,6 +130,7 @@ describe('c-aareg-application-basis', () => {
             PurposeMunicipality__c: 'purpose-value'
         };
         element.organizationType = 'Municipality';
+        element.enhancedPicklistBehavior = true;
         document.body.appendChild(element);
 
         getObjectInfo.emit({ defaultRecordTypeId: '012000000000000AAA' });
@@ -162,6 +180,7 @@ describe('c-aareg-application-basis', () => {
 
         element.record = { uuid: 'test-uuid' };
         element.organizationType = 'Municipality';
+        element.enhancedPicklistBehavior = true;
         document.body.appendChild(element);
 
         getObjectInfo.error({ body: { message: 'Object metadata unavailable' } }, 500);
@@ -183,6 +202,7 @@ describe('c-aareg-application-basis', () => {
         });
         element.record = { uuid: 'category-test' };
         element.organizationType = category;
+        element.enhancedPicklistBehavior = true;
         element.addEventListener('applicationbasischange', (event) => changeEvents.push(event.detail));
         document.body.appendChild(element);
 
@@ -287,6 +307,7 @@ describe('c-aareg-application-basis', () => {
 
         element.record = { uuid: 'test-uuid' };
         element.organizationType = 'Municipality';
+        element.enhancedPicklistBehavior = true;
         document.body.appendChild(element);
 
         getPicklistValuesByRecordType.error({ body: { message: 'Metadata unavailable' } }, 500);

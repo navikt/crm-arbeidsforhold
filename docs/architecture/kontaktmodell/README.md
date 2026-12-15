@@ -25,7 +25,10 @@ Spesifikasjonen gjeld føre alt anna i denne mappa.
   tenestene har ikkje eige rolleval. Sjå [inngangsportal.md](inngangsportal.md).
 - Deretter søkbar organisasjonsveljar på namn og organisasjonsnummer, fylt frå Altinn.
 - E-post per organisasjon blir lagra i eit eige kontaktpunkt, ikkje på ACR. Sjå [ADR-0007](../../adr/0007-kontaktpunkt-i-eige-objekt.md).
-- Alt nytt ligg bak brytarar, og den gamle modellen blir skriven vidare til opprydninga.
+- Runtime-endringane ligg bak `AAREG_ContactModel_Master` og eigne underflagg; alle flagga er av i kjeldekoden.
+  Admin-status og migreringsoperasjonar har eigne løyve og er ikkje stengde av masterporten.
+- Kontaktmodellens Salesforce-dataflyt og P360-arkivering er separate, men P360-brev les `RelatedContact__c`.
+  Koordiner migreringane og samanlikn arkivinnhald før ei kombinert køyring. Sjå [utrulling](utrulling.md).
 
 ## Arkiv
 

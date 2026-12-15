@@ -29,6 +29,7 @@ private class AAREG_ContactModelRecipientTest {
     private static void setFlags(Boolean legacyOff, Boolean contextAddress) {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.LEGACY_MATCHING_OFF => legacyOff,
                 AAREG_ContactModelGate.CONTEXT_ADDRESS => contextAddress
             },

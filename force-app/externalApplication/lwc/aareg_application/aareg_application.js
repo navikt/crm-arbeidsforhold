@@ -5,6 +5,7 @@ import processApplication from '@salesforce/apex/AAREG_ApplicationController.pro
 import getLastUsedOrganizationInformation from '@salesforce/apex/AAREG_ApplicationController.getLastUsedOrganizationInformation';
 import getDraftApplication from '@salesforce/apex/AAREG_ApplicationController.getDraftApplication';
 import getAccountNameByOrgNumber from '@salesforce/apex/AAREG_ApplicationController.getAccountNameByOrgNumber';
+import isApplicationBasisBehaviorEnabled from '@salesforce/apex/AAREG_ContactModelPortalController.isApplicationBasisBehaviorEnabled';
 import deleteDraftRecord from '@salesforce/apex/AAREG_ApplicationController.deleteDraftRecord';
 import saveAsDraft from '@salesforce/apex/AAREG_ApplicationController.saveAsDraft';
 import getUserRights from '@salesforce/apex/AAREG_CommunityUtils.getUserRights';
@@ -28,6 +29,7 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
     requestError = '';
     lastUsedOrganization;
     organizationType;
+    applicationBasisFeatureEnabled = false;
     isLoaded = false;
     fileData = { base64: null, filename: null };
     error;
@@ -107,6 +109,12 @@ export default class Aareg_application extends NavigationMixin(LightningElement)
 
     async init() {
         try {
+            try {
+                this.applicationBasisFeatureEnabled = await isApplicationBasisBehaviorEnabled();
+            } catch (error) {
+                console.error(error);
+            }
+
             // get the organization info for the current user
             let orgInfo = await getLastUsedOrganizationInformation({ userId: this.currentUser });
             this.organization = orgInfo;

@@ -6,6 +6,15 @@ utrulling er trygg. Opplysningar om Experience-deploy må vurderast mot den
 [gjeldande nettstaddokumentasjonen](../../surfaces/aaregisteret-nettstad.md) og
 godkjend runbook før bruk.
 
+**Supersedert flaggstatus:** Vurderinga nedanfor kom før den felles
+`AAREG_ContactModel_Master`-porten og `AAREG_ContactModel_ApplicationBasis`.
+Talet «ni» og konklusjonen i den historiske analysen er ikkje gjeldande
+implementasjonsoversikt. Bruk den noverande
+[utrullingsrunbooken](utrulling.md) og
+[gammal/ny-verifiseringa](../../testing/portal-gammal-ny-verifisering.md)
+for gjeldande kjeldeåtferd. Produksjonstilstand er framleis ikkje stadfesta
+av denne dokumentasjonen.
+
 Kan branchen `kontaktmodell/analyse-og-forslag` gå til produksjon utan at dagens åtferd endrar seg, og deretter
 slåast på med brytarar? Denne vurderinga byggjer på kjeldekoden og scratch-orgen. Produksjon er ikkje undersøkt:
 agentar har ikkje tilgang dit.

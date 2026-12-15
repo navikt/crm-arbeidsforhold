@@ -8,13 +8,14 @@ export default class Aareg_applicationBasis extends LightningElement {
     @api record;
     @api readOnly;
     @api organizationType;
+    @api enhancedPicklistBehavior = false;
     @track purposeOptions = [];
     @track legalBasisOptions = [];
     labels = {
         picklistLoading: picklistLoadingLabel,
         picklistError: picklistErrorLabel
     };
-    isPicklistLoading = true;
+    isPicklistLoading = false;
     picklistMetadataError = false;
     purposeFieldName;
     legalBasisFieldName;
@@ -29,6 +30,7 @@ export default class Aareg_applicationBasis extends LightningElement {
 
     connectedCallback() {
         this.setPicklistFieldNames();
+        this.isPicklistLoading = this.enhancedPicklistBehavior && !this.isOtherOrganizationType;
         this.init();
     }
 
@@ -66,17 +68,18 @@ export default class Aareg_applicationBasis extends LightningElement {
 
     get hasMetadataError() {
         return (
+            this.enhancedPicklistBehavior &&
             !this.isOtherOrganizationType &&
             Boolean((this.basisCodeInfo && this.basisCodeInfo.error) || this.picklistMetadataError)
         );
     }
 
     get showPicklistLoading() {
-        return this.isPicklistLoading && !this.hasMetadataError;
+        return this.enhancedPicklistBehavior && this.isPicklistLoading && !this.hasMetadataError;
     }
 
     get picklistsDisabled() {
-        return this.readOnly || this.isPicklistLoading || this.hasMetadataError;
+        return this.readOnly || (this.enhancedPicklistBehavior && (this.isPicklistLoading || this.hasMetadataError));
     }
 
     get showOtherInput() {
@@ -148,6 +151,33 @@ export default class Aareg_applicationBasis extends LightningElement {
                 return;
             }
 
+            if (!this.enhancedPicklistBehavior) {
+                this.legalBasisOptions = data.picklistFieldValues[this.legalBasisFieldName].values.map((arr) => ({
+                    ...arr
+                }));
+
+                this.legalBasisOptions.forEach((el, index) => {
+                    if (el.value === this.applicationBasis[this.legalBasisFieldName]) {
+                        this.legalBasisOptions.splice(index, 1);
+                        this.legalBasisOptions.unshift(el);
+                    }
+                });
+                this.purposeData = data.picklistFieldValues[this.purposeFieldName];
+
+                if (this.applicationBasis[this.legalBasisFieldName]) {
+                    let key = this.purposeData.controllerValues[this.applicationBasis[this.legalBasisFieldName]];
+                    this.purposeOptions = this.purposeData.values.filter((opt) => opt.validFor.includes(key));
+
+                    this.purposeOptions.forEach((el, index) => {
+                        if (el.value === this.applicationBasis[this.purposeFieldName]) {
+                            this.purposeOptions.splice(index, 1);
+                            this.purposeOptions.unshift(el);
+                        }
+                    });
+                }
+                return;
+            }
+
             const picklistFieldValues = data.picklistFieldValues || {};
             const legalBasisPicklist = picklistFieldValues[this.legalBasisFieldName];
             const purposePicklist = picklistFieldValues[this.purposeFieldName];
@@ -204,8 +234,10 @@ export default class Aareg_applicationBasis extends LightningElement {
                 this.purposeOptions = [];
             }
         } else if (error) {
-            this.picklistMetadataError = true;
-            this.isPicklistLoading = false;
+            if (this.enhancedPicklistBehavior) {
+                this.picklistMetadataError = true;
+                this.isPicklistLoading = false;
+            }
             console.error(error);
         }
     }
@@ -244,11 +276,16 @@ export default class Aareg_applicationBasis extends LightningElement {
     /*************** Change handlers ***************/
 
     handleLegalBasisChange(event) {
-        const key = this.purposeData && this.purposeData.controllerValues[event.target.value];
-        this.purposeOptions =
-            key === undefined || !this.purposeData
-                ? []
-                : this.purposeData.values.filter((opt) => opt.validFor.includes(key));
+        if (this.enhancedPicklistBehavior) {
+            const key = this.purposeData && this.purposeData.controllerValues[event.target.value];
+            this.purposeOptions =
+                key === undefined || !this.purposeData
+                    ? []
+                    : this.purposeData.values.filter((opt) => opt.validFor.includes(key));
+        } else {
+            let key = this.purposeData.controllerValues[event.target.value];
+            this.purposeOptions = this.purposeData.values.filter((opt) => opt.validFor.includes(key));
+        }
         this.applicationBasis[this.legalBasisFieldName] = event.target.value;
 
         if (event.target.value === 'Annet - oppgi i tekstfelt under') {

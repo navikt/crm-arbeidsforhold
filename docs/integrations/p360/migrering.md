@@ -45,6 +45,27 @@ hendingstida manglar. Hendingar på grensedatoen er ikkje med.
 Dokumenta får den opphavlege datoen frå hendinga, ikkje migreringsdatoen. Søknaden blir arkivert med det
 dokumentsettet han har når jobben køyrer. Tidlegare innsendingsrundar blir ikkje rekonstruerte.
 
+## Samspel med kontaktmodellmigreringa
+
+P360-migreringa og kontaktmodellmigreringa er separate operasjonar. P360-migreringa køyrer
+`P360_MigrationEnqueueBatch` og handterer arkivjobbar; kontaktmodellmigreringa køyrer
+`AAREG_ContactMigrationBatch` og koplar klasse A-søknader til domenekontaktar, ACR, kontaktpunkt og
+`Submitter`-deltakingar. Kontaktmodellflagga køyrer ikkje P360-batchen, og P360-brytaren styrer ikkje
+kontaktmodell-`APPLY`.
+
+Operasjonane deler likevel kjeldedata. P360-arkivbrevet blir bygd når arkivjobben blir prosessert, frå gjeldande
+søknad og gjeldande `RelatedContact__c`-rader. Kontaktmodell-`APPLY` kan opprette eller oppdatere ei
+`RelatedContact__c`-rad med innsendarrolle og e-posten frå søknaden. Ei P360-jobb som er køyrd i kø, har derfor
+ikkje nødvendigvis fryst kontaktinnhaldet. Dersom kontaktmodellmigreringa skjer før P360-arbeidaren prosesserer
+jobben, kan den genererte historiske P360-fila innehalde andre kontaktopplysningar enn ho ville hatt før
+kontaktmodell-`APPLY`.
+
+Før kombinert migrering skal produkteigar fastsetje rekkjefølgja og kva kontaktinnhald som er venta i arkivet.
+Samanlikn brevinnhaldet før og etter kontaktmodell-`APPLY` i godkjend testoppsett; ikkje bruk berre køstatus eller
+kontaktmodellens `VERIFY` som bevis på P360-dokumentlikskap. Fullført P360-arkivering blir ikkje endra når
+kontaktmodellflagga seinare blir slått av. P360-prosessering kan sende dokument eksternt; følg ekstern
+integrasjonsgodkjenning og denne runbooken før aktivering.
+
 ## Rekkjefølgje
 
 Sekvensnøkkelen har forma:

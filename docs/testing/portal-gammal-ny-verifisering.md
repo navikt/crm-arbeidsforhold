@@ -52,30 +52,63 @@ endringane. Ikkje køyr checkout eller deploy av heile ein gammal versjon for
 
 ## Brytarar og kjende hol
 
-Kontaktmodellen har ni brytarar i
-[AAREG_ContactModelGate](../../force-app/contactModel/classes/AAREG_ContactModelGate.cls).
-[Operatørskriptet](../../scripts/contact-model.cjs) set alle ni, sjølv om
-eldre rettleiingar omtalar fem. `phase dark` og `flags off` gjeld desse ni,
-ikkje alle nye funksjonar i heile løysinga.
+Kontaktmodellen har elleve brytarar i
+[AAREG_ContactModelGate](../../force-app/contactModel/classes/AAREG_ContactModelGate.cls): ei felles masterport,
+dei ni opphavlege kontaktmodellflagga og `AAREG_ContactModel_ApplicationBasis` for den utvida picklist-åtferda.
+Alle er av i kjeldekoden. Alle underflagg er effektive berre når masterporten òg er på. Manglande flagg, feil eller
+manglande pilotløyve gir av. [Operatørskriptet](../../scripts/contact-model.cjs) set alle elleve.
 
-| Område                                     | Eksisterande mekanisme                                      | Attståande kontroll                                                                         |
-| ------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Nye roller, ny førsteside og profil        | Kontaktmodellbrytarar og pilotløyve.                        | Må også respektere den felles brytaren; test av, på, ikkje-pilot og direkte URL.            |
-| Eksisterande orgveljar på gammal heimeside | Eksisterande produksjonsfunksjonalitet, utanfor isoleringa. | Skal fungere uendra med felles brytar både av og på; ingen tilbakeføring til oktoberkode.   |
-| Kontaktpunkt og kontaktkopling             | ShadowWrite, ContextAddress og LegacyMatchingOff.           | Ingen nye skrivingar når relevante brytarar er av; kontroll etter på → av.                  |
-| Søknadsskjema og lagring                   | Delar av flyten brukar kontaktmodellbrytarar.               | Endringane frå 9. desember og issue 1165 er ikkje isolerte som ein eigen gammal/ny-variant. |
-| P360 og kundebrevkopi                      | Eigne brytarar.                                             | Verifiser separat; kontaktmodell av er ikkje bevis på at P360 eller e-post er av.           |
-| Avtaler og meldingar                       | Nokre portalflater er endra etter kontaktmodell-leveransen. | Kartlegg serverkall, radtilgang og sideeffektar før gammal/ny-likskap blir godkjend.        |
+`phase dark` set alle elleve av. `phase shadow` slår på master og skuggeskriving, men held brukarfunksjonane av.
+`phase pilot`, `phase broad` og `phase switch` følgjer fasetabellen i
+[utrullingsrunbooken](../architecture/kontaktmodell/utrulling.md). Bruk `phase` for å sjå utrullingsstega;
+`flags off|pilot|all` set alle flagga likt og er ikkje same som ein faseprofil.
+
+| Område                                     | Kva som er bak porten no                                                                  | Attståande kontroll                                                                                                |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Nye roller, ny førsteside og profil        | Masterport pluss eigne flagg og pilotløyve.                                               | Manuell av/på-, ikkje-pilot- og direkte-URL-test er ikkje dokumentert som køyrd.                                   |
+| Eksisterande orgveljar på gammal heimeside | Produksjonsorgveljaren står utanfor den nye masterporten.                                 | Kontroller at han er synleg både i `phase dark` og `phase pilot`; ikkje rull tilbake oktoberendringa.              |
+| Kontaktpunkt og kontaktkopling             | `ShadowWrite`, `ContextAddress` og `LegacyMatchingOff` er under masterporten.             | Kontroller nye skrivingar og mottakar etter på → av. Slå av er ikkje datarollback.                                 |
+| Søknadsskjema / issue #1165                | `ApplicationBasis` pluss masterport styrer utvida picklist-lasting og metadatafeilvising. | Dette er ikkje ein full tilbakeføring av alle eldre endringar i skjema, innsending eller payload frå 9. desember.  |
+| P360 og kundebrevkopi                      | Eigne P360-brytarar og eiga cutoff; dei blir ikkje sette av kontaktmodellfasane.          | P360 les gjeldande `RelatedContact__c` når brevet blir generert. Koordiner rekkjefølgja med kontaktmodell-`APPLY`. |
+| Avtaler og meldingar                       | Har eigne sider, serverkall og eventuelle integrasjonsbrytarar.                           | Kontaktmodell av er ikkje bevis for at alle avtale-/meldingsendringar eller sideeffektar er av.                    |
 
 Gamle og nye flytar skal begge ha nødvendig autorisasjon og personvern.
 Ein funksjonsbrytar skal ikkje gjenopne ei utrygg tilgangsgrense.
-Eventuelle nødvendige avvik frå original funksjonalitet må førast eksplisitt.
+Eventuelle nødvendige avvik frå original funksjonalitet må førast eksplisitt. Admin-status og
+kontaktmodellmigreringa er ikkje styrte av masterporten; dei krev eigne admin-/migreringsløyve.
 
 Den eksisterande orgveljaren må ikkje forvekslast med
 `AAREG_ContactModel_OrgSelector`, som høyrer til den nye kontaktmodellflyten.
-Den felles brytaren må sperre nye serverkall og nye skrivingar/sideeffektar,
-ikkje berre skjule rollene eller førstesida. Dei ni delbrytarane utgjer ikkje
-i seg sjølve ein implementert felles av/på-brytar.
+Den felles brytaren sperrar runtime-underflagg på serversida, ikkje berre synleg UI. Data som er oppretta medan
+funksjonane var på, blir verande når brytaren blir slått av.
+
+## Sjå tilstandane før og etter migrering
+
+| Tilstand                | Kontaktmodell / brukarflate                                                                                              | Data som kan endrast                                                                                                                                 | P360                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `phase dark`            | Gammal portalvariant; `ApplicationBasis` brukar legacy-picklist-vising. Den eksisterande orgveljaren er framleis synleg. | Ingen nye skuggeskrivingar frå innsending. Eksisterande kontaktmodellrader blir ikkje sletta.                                                        | Berre P360 sine eigne innstillingar styrer P360.                                 |
+| `phase shadow`          | Brukarflata er framleis gammal.                                                                                          | Nye innsendingar kan lage/gjenbruke domenekontakt, ACR, kontaktpunkt og `Submitter`-deltaking. Historiske saker blir ikkje migrerte av dette steget. | P360 blir ikkje endra; cutoff og prosessering er uavhengige.                     |
+| `phase pilot` / `broad` | Nye portal-/profilflater og utvida picklist-åtferd for pilot / alle.                                                     | Skuggeskriving held fram.                                                                                                                            | P360-flagg og jobbar blir ikkje endra.                                           |
+| Kontaktmodell `PLAN`    | Ingen brukarflateendring.                                                                                                | Klassifiserer innsendte søknader A–E og lagrar planresultat; endrar ikkje domenedata.                                                                | Ingen P360-jobbar blir lagde i kø av kontaktmodellbatchen.                       |
+| Kontaktmodell `APPLY`   | Ingen ny UI-endring i seg sjølv.                                                                                         | Koplar berre klasse A og lagrar backup; klasse B–E blir ikkje endra. Gamle kontaktar blir ikkje sletta.                                              | Kan endre `RelatedContact__c`-data som seinare P360-brev les.                    |
+| P360-migrering          | Avhengig av P360-prosesseringsport, cutoff og migreringsmerke.                                                           | Køyrer P360-arkivjobbar for hendingar før cutoff; dette er ikkje kontaktmodellmigrering.                                                             | Berre vellykka arkivering i P360 er bevis på at dokumentet er eksternt arkivert. |
+
+### Kva som finst før og etter kvar migrering
+
+| Datastraum    | Før                                                                                                                                                                | Etter vellykka operasjon                                                                                                                                                                                                                                 | Kva av/på ikkje gjer                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kontaktmodell | Historiske `Application__c`-postar og eksisterande `RelatedContact__c`; ikkje alle søknader har domenekontakt, ACR eller kontaktpunkt.                             | `PLAN` klassifiserer A–E utan domenedataendring. `APPLY` koplar A: domenekontakt med portalbrukarens identitetsnøkkel, ACR, organisasjonskontaktpunkt frå søknadens e-post og `Submitter`-deltaking. B–E står uendra. Gamle kontaktar blir ikkje sletta. | `phase dark` eller master av fjernar ikkje data frå ein tidlegare APPLY eller skuggeskriving.                                                          |
+| P360          | Historiske søknads-, vedtaks-, avtale- og avslutningshendingar ligg i Salesforce fram til cutoff. P360-jobbstatus og ekstern arkivering må vurderast kvar for seg. | P360-batchen legg arkivjobbar i kø. Når prosesseringa er aktiv og kvart eksternt svar er stadfesta, blir jobbar `Succeeded`; P360-saksnummer kan bli lagra på `Access_Request__c`. Kjelderadene i Salesforce blir ikkje sletta av denne migreringa.      | Kontaktmodellflagga endrar ikkje P360-cutoff, kø, migreringsmerke eller P360-dokument som alt er sende. P360-brytaren endrar ikkje kontaktmodellrader. |
+
+P360-arkivbrev blir bygd frå gjeldande søknad og `RelatedContact__c` når P360-jobben blir prosessert. Kontaktmodell-`APPLY`
+kan derfor endre kontaktlista i eit historisk brev dersom ho skjer før P360-arbeidaren. Samkøyr ikkje desse
+migreringane utan fastsett rekkjefølgje og kontroll av generert brev. Sjå
+[P360-migreringsrettleiinga](../integrations/p360/migrering.md) og detaljtesten i
+[manuelle testskript, del 16](../architecture/kontaktmodell/testing/manuelle-testskript.md).
+
+Kontaktmodell-`ROLLBACK` er ikkje verifisert som trygg; følg funnet
+[#1229](https://github.com/navikt/crm-arbeidsforhold/issues/1229) før du planlegg å bruke det.
+Manuelle scenario og P360-til-P360-mottak er ikkje køyrde i denne verifiseringa.
 
 ## Testdata for alle skjemavariantane
 

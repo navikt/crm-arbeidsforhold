@@ -4,6 +4,23 @@ Runbook for [K10 #1235](https://github.com/navikt/crm-arbeidsforhold/issues/1235
 [spesifikasjonen](../../../.github/specs/aareg-contact-model.md#9-utrulling), og skjerminga i
 [ADR-0008](../../adr/0008-skjerming-i-kontaktmodellen.md).
 
+## Implementert flagg- og datatilgang
+
+Kontaktmodellen har elleve `Feature_Flag__mdt`-postar: ei felles masterport, ni opphavlege kontaktmodellflagg og
+`AAREG_ContactModel_ApplicationBasis` for dei utvida picklist-tilstandane i søknadsskjemaet. Alle postane er av i
+kjeldekoden. Ein underfunksjon er berre aktiv når masterporten og hennar eige flagg er på, og brukaren oppfyller
+eventuelt pilotkravet. Manglande flagg eller feil gir av.
+
+`AAREG_ContactModelGate` brukar `FeatureToggleBase` frå avhengigheita `feature-toggle` til å lese flaggpostane.
+Porten kombinerer sjølv master, `Is_Enabled__c` og `FeatureManagement.checkPermission`, slik at admin-API-et også kan
+vise skilnaden mellom konfigurert status og effektiv status for brukaren. Han brukar `getFeatureFlag()`, men ikkje
+`FeatureToggleBase.isFeatureEnabled()`.
+
+`FeatureToggleBase` lastar flagga gjennom `CustomMetadataDAO` frå avhengigheita `custom-metadata-dao`. I
+produksjonskoden er DAO-en dermed brukt gjennom Feature Toggle-rammeverket; testfabrikken
+`AAREG_ContactModelTestDataFactory` fyller i tillegg DAO-ens testkart direkte. Begge rammeverka er altså i bruk,
+men DAO-en blir ikkje kalla direkte av produksjonsporten.
+
 ## Ansvar og godkjenning
 
 | Miljø                        | Kven utfører          | Godkjenning                                                   |
@@ -15,24 +32,36 @@ Runbook for [K10 #1235](https://github.com/navikt/crm-arbeidsforhold/issues/1235
 
 ## Fasar
 
-Kvar fase har ein fast brytarprofil. Funksjonell tilbakerulling betyr å setje profilen til førre fase;
-den gamle modellen blir skriven heilt til fase 7. Det gjenopprettar ikkje i seg sjølv migreringsdata.
-Sjå åtvaringa om migreringsrollback under før APPLY.
+Kvar fase har ein fast profil. `Master` må vere på før noko underflagg kan vere aktivt. `User-flagg` omfattar
+`OrgSelector`, `Profile`, `ContextAddress`, inngangsportalen og rollene, i tillegg til `ApplicationBasis`.
+`phase`-profilane i skriptet set desse verdiane:
 
-| Fase         | `ShadowWrite` | `OrgSelector`, `Profile`, `ContextAddress` | `LegacyMatchingOff` | Kommando i scratch        |
-| ------------ | ------------- | ------------------------------------------ | ------------------- | ------------------------- |
-| 1 Mørk       | av            | av                                         | av                  | `phase dark`              |
-| 2 Skugge     | alle          | av                                         | av                  | `phase shadow`            |
-| 3 Migrering  | alle          | av                                         | av                  | `plan`, `apply`, `verify` |
-| 4 Pilot      | alle          | pilot                                      | av                  | `phase pilot`             |
-| 5 Brei       | alle          | alle                                       | av                  | `phase broad`             |
-| 6 Skifte     | alle          | alle                                       | alle                | `phase switch`            |
-| 7 Opprydding | Eiga sak      | Eiga sak                                   | Eiga sak            | Ingen                     |
+| Fase         | `Master` | `ShadowWrite` | User-flagg, inkl. `ApplicationBasis` | `LegacyMatchingOff` | Kommando i scratch        |
+| ------------ | -------- | ------------- | ------------------------------------ | ------------------- | ------------------------- |
+| 1 Mørk       | av       | av            | av                                   | av                  | `phase dark`              |
+| 2 Skugge     | alle     | alle          | av                                   | av                  | `phase shadow`            |
+| 3 Migrering  | alle     | alle          | av                                   | av                  | `plan`, `apply`, `verify` |
+| 4 Pilot      | alle     | alle          | pilot                                | av                  | `phase pilot`             |
+| 5 Brei       | alle     | alle          | alle                                 | av                  | `phase broad`             |
+| 6 Skifte     | alle     | alle          | alle                                 | alle                | `phase switch`            |
+| 7 Opprydding | Eiga sak | Eiga sak      | Eiga sak                             | Eiga sak            | Ingen                     |
+
+`phase shadow` gjer skuggeskriving global, men viser ikkje den nye portal- eller picklist-åtferda.
+`phase pilot` gjer brukarfunksjonane, inkludert `ApplicationBasis`, tilgjengelege for pilotløyvet.
+`phase broad` gjer dei globale. `phase switch` slår i tillegg på `LegacyMatchingOff`.
+
+`flags off|pilot|all` set alle elleve postar til same omfang. Det er ikkje det same som ein utrullingsfase:
+til dømes set `flags pilot` også masterporten og `ShadowWrite` til pilot, medan `phase pilot` held desse to globale.
+Bruk `phase` når du vil teste den dokumenterte utrullingsrekkjefølgja.
+
+Funksjonell tilbakerulling betyr å setje runtime-profilen til førre fase; data som alt er skrivne, blir ikkje
+automatisk rulla tilbake. Admin-status og migreringsoperasjonar er ikkje styrte av masterporten. Dei krev eigne
+admin-/migreringsløyve, slik at ein kan kontrollere og handsame data medan runtime-funksjonane er av.
 
 Kommandoane blir køyrde med `npm run contact-model -- <kommando>` og
 `AAREG_SCRATCH_ORG_ID=<verifisert org-ID>`. Skriptet stoppar på alle andre org-ar. I SIT2 og produksjon blir
-`Feature_Flag__mdt`-postane endra i Setup eller med ein godkjend deploy av dei ni aktuelle postane, med same verdiar
-som i tabellen. «Pilot» betyr `Required_Custom_Permission__c = AAREG_ContactModelPilot`, som blir gitt med
+`Feature_Flag__mdt`-postane endra i Setup eller med ein godkjend deploy av dei elleve aktuelle postane, med same
+verdiar som i tabellen. «Pilot» betyr `Required_Custom_Permission__c = AAREG_ContactModelPilot`, som blir gitt med
 permission set `AAREG_ContactModel_Pilot`.
 
 Brytarane for inngangsportalen (`EntryPortal`, `RoleEmployer`, `RolePartner` og `RolePrivate`) følgjer kolonna
@@ -72,6 +101,28 @@ ikkje resultata frå alle delvise DML-operasjonar, så like `rolledBack`- og
 `linked`-tal beviser ikkje at data er gjenoppretta. Avklar og rett
 [det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
 før APPLY eller tilbakerulling når gjenoppretting er nødvendig.
+
+Kontaktmodellmigreringa les innsendte `Application__c`-postar (`Casehandler_Status__c != NULL`) og koplar berre
+klasse A. Ho opprettar eller gjenbrukar domenekontakt, ACR, kontaktpunkt frå søknadens e-post og
+`Submitter`-deltaking. Klasse B–E blir ikkje endra. Gamle kontaktar og historiske postar blir ikkje sletta.
+Migreringa er ei eiga admin-operasjon og krev `AAREG_ContactModelMigrate`; ho er ikkje slått av med `Master`.
+
+## Kontaktmodellmigrering og P360
+
+P360 har ei separat migrering med eiga `Migration_Cutoff__c`, `Migration_Completed__c` og
+`P360_Archive_Processing`-brytar. Kontaktmodellfasane endrar ikkje desse verdiane, og
+`AAREG_ContactMigrationBatch` køyrer ikkje P360-migreringa.
+
+Migreringane deler likevel datagrunnlag. Kontaktmodell-`APPLY` kallar `AAREG_ContactModelService.recordSubmissions`,
+som opprettar eller oppdaterer `RelatedContact__c` med innsendarrolle og e-posten frå søknaden. P360 byggjer
+arkivbrev frå gjeldande søknad og `RelatedContact__c` når arkivjobben blir prosessert; kølegging av P360-jobben
+frys ikkje dette innhaldet. Difor kan kontaktmodell-`APPLY` før P360-arbeidaren køyrer endre kontaktopplysningane i
+eit historisk P360-brev. Kontroller og godkjenn rekkjefølgja og brevinnhaldet før ei kombinert migrering.
+
+Ei P360-arkivering som alt er stadfesta i P360 blir ikkje endra når kontaktmodellflagga blir slått av eller
+kontaktmodellmigreringa blir køyrd. P360-rollback og kontaktmodell-`ROLLBACK` er to ulike handlingar; ingen av dei
+skal reknast som trygg utan den relevante, verifiserte rollback-planen. Sjå [P360-migreringsrettleiinga](../../integrations/p360/migrering.md)
+for cutoff, køjobbane, ekstern effekt og eigne kontrollar.
 
 ## 4 Pilot
 

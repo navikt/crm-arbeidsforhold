@@ -345,6 +345,7 @@ private class AAREG_ContactModelShieldingTest {
     static void shieldedPortalUserHasNoProfileOrRoleFirstStart() {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.PROFILE => true,
                 AAREG_ContactModelGate.ORG_SELECTOR => true
             },

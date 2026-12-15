@@ -61,6 +61,7 @@ private class AAREG_MessageUploadServiceTest {
     private static void enablePortal(String rightsDecision) {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.ENTRY_PORTAL => true,
                 AAREG_ContactModelGate.ROLE_EMPLOYER => true
             },
@@ -204,7 +205,10 @@ private class AAREG_MessageUploadServiceTest {
     static void disabledPilotCreatesNoBatch() {
         User minimumAccessUser = AAREG_ContactModelTestDataFactory.createMinimumAccessUser('NoUpload', null);
         AAREG_ContactModelTestDataFactory.setFlags(
-            new Map<String, Boolean>{ AAREG_ContactModelGate.ENTRY_PORTAL => false },
+            new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
+                AAREG_ContactModelGate.ENTRY_PORTAL => false
+            },
             null
         );
         Boolean rejected = false;
