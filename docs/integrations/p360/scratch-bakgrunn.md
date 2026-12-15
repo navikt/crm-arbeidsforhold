@@ -135,6 +135,12 @@ Løysinga er ein liten privat lesar, `ArchiveSourceReader`, inne i `AAREG_Applic
 - les berre den eine søknaden jobben peikar på, og vedlegga til han
 - kan ikkje kallast frå andre klassar.
 
+**Dagens kjelde:** På `main` er lesaren skild ut som den offentlege klassen
+`AAREG_LetterSourceReader`, som blir brukt av fleire klassar. Han les i
+systemmodus utan sharing, avgrensa til éin record-ID per spørring. Kallaren må
+autorisere ID-en før lesing; dette er tilgangskode som krev særskild review.
+Kjeldekoden viser ikkje kva som er installert eller kven som har tilgang i eit org.
+
 Alternativet var å gi den tekniske brukaren «View All» på søknader, tilgangsførespurnader og filer. Det gir mykje breiare tilgang til persondata.
 
 > Dette er tilgangskode (raud sone). Ho må gjennomgåast av eit menneske og ha ein tryggleiksgjennomgang før commit eller PR.
