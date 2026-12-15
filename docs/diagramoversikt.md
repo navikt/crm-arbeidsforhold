@@ -106,6 +106,9 @@ forklarer føresetnadene og grensene.
 - [P360 Jira-avhengnader](context/p360/diagrams/p360-jira-dependencies.mmd)
 - [Altinn-scenario](integrations/altinn/diagrams/consumer-scenarios.mmd)
 
+P360-diagrammet viser eit historisk arbeidsbilete. Statusane i diagrammet er
+ikkje oppdatert Jira-status; kontroller sakene direkte før bruk.
+
 Altinn-diagrammet viser korleis controller og hjelpeklasse brukar ein fabrikk:
 fabrikken vurderer scenario-policy og brukarsetting før integrasjonsfasaden
 vel vanleg provider eller ein godkjend scenario-provider. Scenario-provider
