@@ -18,6 +18,8 @@ classes/
     dto/
   exception/
   codetable/
+  job/
+  view/
 ```
 
 ## Plasseringsregel
@@ -65,6 +67,14 @@ Inneheld P360-spesifikke feilklassar.
 ### codetable
 
 Slår opp P360-kodeverk (`P360_Code_Table_Value__mdt`) via `P360_ICodeTableService`.
+
+### job
+
+Opprettar, planlegg og handsamar arkivjobbar.
+
+### view
+
+Hentar P360-saksinformasjon til vising.
 
 ## Reglar
 
