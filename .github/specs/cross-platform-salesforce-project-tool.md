@@ -6,6 +6,11 @@ github-epic: 1021
 
 # Cross-platform Salesforce project tool
 
+This specification preserves the original proposed scope and is not the current
+command reference. In particular, `sf-project project deploy` below is not an
+available command. See the [CLI reference](../../tools/salesforce-project-cli/docs/cli-reference.md)
+for implemented commands and their effects.
+
 ## Problem statement
 
 Scratch-org creation and package maintenance are currently split across Bash, Batch, PowerShell and JavaScript. Behaviour differs by operating system, feedback is primarily unstructured terminal output, and the implementations are tightly coupled to this repository.

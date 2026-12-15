@@ -30,7 +30,7 @@ skriven heilt til fase 7, så ingen fase krev datamigrering for å rullast tilba
 
 Kommandoane blir køyrde med `npm run contact-model -- <kommando>` og
 `AAREG_SCRATCH_ORG_ID=<verifisert org-ID>`. Skriptet stoppar på alle andre org-ar. I SIT2 og produksjon blir
-`Feature_Flag__mdt`-postane endra i Setup eller med ein godkjend deploy av berre dei fem postane, med same verdiar
+`Feature_Flag__mdt`-postane endra i Setup eller med ein godkjend deploy av dei ni aktuelle postane, med same verdiar
 som i tabellen. «Pilot» betyr `Required_Custom_Permission__c = AAREG_ContactModelPilot`, som blir gitt med
 permission set `AAREG_ContactModel_Pilot`.
 

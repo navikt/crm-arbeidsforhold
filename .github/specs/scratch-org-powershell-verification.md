@@ -14,6 +14,10 @@ status: implemented-local-validation
 ## Oppdatert leveransestatus
 
 Avklaringane og scope-baselinen nedanfor er historikk frå spesifikasjonsarbeidet.
+Dei omtaler ein tidlegare sjølvstendig PowerShell-implementasjon. Dei
+noverande Bash-, PowerShell- og CMD-startarane vidaresender til den Node-baserte
+`sf-project`-startaren; bruk [CLI-referansen](../../tools/salesforce-project-cli/docs/cli-reference.md)
+og [kompatibilitetsmatrisa](../../bin/COMPATIBILITY.md) for gjeldande åtferd.
 Brukaren har seinare godkjent CI-endringa; portable PowerShell-testar og
 repositoryets Windows offline-workflow er implementerte. Eiga grøn køyring er
 [40043090089](https://github.com/navikt/crm-arbeidsforhold/actions/runs/40043090089)

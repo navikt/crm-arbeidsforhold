@@ -1,5 +1,10 @@
 # Runbook: utrulling av kontaktmodellen (første versjon etter 0.318.0)
 
+**Historisk leveranseplan:** Dette er ikkje bevis på at stega er utførte eller ei
+oppdatert rettleiing for seinare utrullingar. Samanlikn særleg stega for
+Experience-sidene med [gjeldande nettstaddokumentasjon](../surfaces/aaregisteret-nettstad.md)
+og lag ein godkjend runbook for den aktuelle leveransen.
+
 Denne runbooken gjeld leveransen frå `v0.318.0` til `main` med
 [#1238](https://github.com/navikt/crm-arbeidsforhold/pull/1238) og
 [#1310](https://github.com/navikt/crm-arbeidsforhold/pull/1310). Kontaktmodellen, inngangsportalen og

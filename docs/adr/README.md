@@ -58,7 +58,7 @@ ADR-er navngis med løpenummer og kort tittel.
 
 ## Repo-lokal konvensjon
 
-ADR-er bruker én felles, løpende nummerserie på tvers av beslutningsområder. Nummeret beskriver dokumentrekkefølge, ikke et eget faglig spor. Nye ADR-er får neste ledige nummer; per 2026-10-04 er neste nummer `ADR-0006`.
+ADR-er bruker én felles, løpende nummerserie på tvers av beslutningsområder. Nummeret beskriver dokumentrekkefølge, ikke et eget faglig spor. Nye ADR-er får neste ledige nummer; kontroller listen over og filene i mappen før du velger nummer.
 
 Gyldige statusverdier for nye ADR-er er:
 
@@ -70,6 +70,9 @@ Gyldige statusverdier for nye ADR-er er:
 Malens seksjoner (`Status`, `Dato`, `Kontekst`, `Beslutning`, `Alternativer vurdert`, `Konsekvenser` og `Oppfølging`) er obligatoriske for nye ADR-er. Eksisterende speilkopier omskrives ikke retroaktivt i repoet uten at Confluence-kilden oppdateres samtidig.
 
 ## Avvik funnet ved speiling
+
+Dette er historiske merknader frå speilinga. Tilvisinga til neste ledige
+nummer nedanfor er ikkje oppdatert; bruk registeret over i staden.
 
 **Nummerserien er ikke entydig.** Confluence-indekssiden bruker «ADR-0001 Funksjonsbasert repositorystruktur innenfor force-app» som eksempel på navngiving, men den speilede ADR-0001 heter «Etablere felles arkitekturprinsipp, lagdeling og namnestandard». Det er uklart om eksempelet er fiktivt, om det finnes en eldre ADR-0001, eller om repositorystruktur-dokumentet var ment å være ADR-0001.
 

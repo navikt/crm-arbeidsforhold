@@ -50,6 +50,7 @@ The generic command form below it exposes the remaining server operations:
 - `packages.update`
 - `dependencies.clear`
 - `dependencies.refresh`
+- `org.create`
 - `project.configure`
 
 Org deletion is a separate destructive action and alert dialog.
@@ -71,7 +72,7 @@ These remain CLI or API capabilities.
 
 ## Read-only policy
 
-The server remains authoritative. The dashboard uses the selected org’s `mutationPolicy` to constrain forms and force dry-run behavior for explicitly selected read-only targets. Production and unknown orgs are presented as read-only. A user cannot turn confirmation or UI state into server authorization.
+The server remains authoritative. The dashboard uses the selected org’s `mutationPolicy` to constrain forms and force dry-run behavior for explicitly selected read-only targets. Production and unknown orgs are presented as read-only. The web API also supports an exact command-and-target policy override for requests that supply it; the dashboard restriction must not be interpreted as an absolute API restriction. An override does not grant authorization under repository or organizational rules.
 
 If a command omits its target, the server may resolve configured defaults independently. For operational clarity, select or enter a target explicitly before real mutation.
 

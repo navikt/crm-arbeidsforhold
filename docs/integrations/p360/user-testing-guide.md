@@ -133,19 +133,27 @@ Deployment er ein org-mutasjon og skal køyrast som eksplisitt godkjend handling
 
 ## Steg 1: Slå på eksplisitt mock
 
-For godkjend ikkje-produksjonstest må feature-flagget og mock-transporten aktiverast kvar for seg:
+Runneren kontrollerer ikkje sjølv at aliaset er den rette scratch-orgen.
+Verifiser mål og scratch-type uavhengig før køyring. Han set
+`Migration_Completed__c` til `true`, startar den vanlege scheduleren og kan
+dermed ta andre kvalifiserte jobbar enn dei testen opprettar. Han let også
+mock-transporten stå på. Bruk berre ei avklart, isolert kø og avtal kontroll
+og tilbakeføring av innstillingar og testdata før du startar.
 
-- I Setup under Custom Metadata Types, set `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c` til `true`.
-- I Setup under Custom Settings, `P360 Integration Setting`, set `Use Mock Transport` til `true`.
-- `Named Credential Name` kan stå tomt i mock-modus
+For ein avklart ikkje-produksjonstest må feature-flagget og mock-transporten
+aktiverast kvar for seg. Med prosesseringsflagget av:
 
-Eller køyr den repo-eigde smoke-runneren:
+1. I Setup under Custom Settings, `P360 Integration Setting`, set `Use Mock Transport` til `true`.
+   `Named Credential Name` kan stå tomt i mock-modus.
+2. Kontroller at mock-innstillinga faktisk er aktiv, og at ingen uønskte jobbar
+   kan bli behandla. Set deretter `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c`
+   til `true` under Custom Metadata Types.
 
-```bash
-npm run test:p360:mock
-```
-
-Runneren opprettar også testdata, dispatchar scheduler og verifiserer sluttstatus. Det skal ikkje gjere eit live callout.
+Køyr smoke-runneren éin gong i [steg 3](#steg-3-køyr-smoke-scriptet). Han
+opprettar testdata, dispatchar scheduleren og verifiserer sluttstatus.
+Sjølve mock-flyten skal ikkje gjere eit live callout. Før du eventuelt set
+mock-innstillinga tilbake, slå av prosesseringsflagget og kontroller at
+arbeidarar er ferdige. Følg den avtalte oppryddingsplanen.
 
 ## Steg 2: Køyr fokuserte testar
 
@@ -219,18 +227,11 @@ Forklaring:
 
 ## Steg 5: Verifiser idempotens
 
-Køyr smoke-scriptet fleire gonger og query same felt. Kvar ny ContentVersion får ein ny ApplicationAttachment-nøkkel, men same servicekall med same `(ApplicationId, ContentVersionId)` skal gjenbruke eksisterande jobb.
-
-Kontroller duplikat per nøkkel:
-
-```bash
-sf data query \
-  --target-org crm-arbeidsforhold \
-  --query "SELECT Idempotency_Key__c, COUNT(Id) jobCount FROM P360_Archive_Job__c GROUP BY Idempotency_Key__c HAVING COUNT(Id) > 1" \
-  --result-format table
-```
-
-Forventa resultat er ingen rader.
+Smoke-runneren kontrollerer duplikatnøklar for søknaden han nettopp oppretta.
+Ei ny køyring opprettar ei ny søknad og ny ContentVersion; ho beviser derfor
+ikkje gjenbruk for same hending. Bruk `P360_ArchiveJobServiceTest` frå steg 2
+for den isolerte testen av gjentekne servicekall. Ingen av desse kontrollane
+beviser at samtidige kall eller eksterne P360-duplikat blir handterte.
 
 ## Steg 6: Forstå feilstiar
 
@@ -253,7 +254,8 @@ sf data query \
 
 Mock-modus er eksplisitt og fell ikkje automatisk tilbake frå ekte transport. Når testen er ferdig:
 
-- set `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c` til `false` etter testen slik at P360-triggerar, scheduler og workerar stoppar;
+- set `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c` til `false` og kontroller at påbyrja
+  arbeidarar er ferdige; ein worker som alt har passert flaggkontrollen, kan fullføre;
 - scratch org som berre skal brukast lokalt: la `Use Mock Transport` stå `true`;
 - org som skal klargjerast for ekte integrasjon: set `Use Mock Transport` til `false` først når auth, Named Credential og P360-kontrakt er stadfesta.
 

@@ -128,94 +128,10 @@ Før oppsett:
    pakker, deploye metadata og endre data eller tilgang. En eksisterende org
    erstattes bare gjennom en eksplisitt erstatningskommando med bekreftelse.
 
-Velg plattform nedenfor. **Hjelp er offline. Avhengighetskontroll og dry-run kan
-kontakte Salesforce og skrive lokale rapporter.** Fullt oppsett endrer org-et.
-Eksemplene er ikke dokumentasjon på gjennomførte eller godkjente org-operasjoner.
-Ved agentkjøring må hver kommando i eksemplene avklares separat før den kjøres.
-
-<details>
-<summary><strong>Mac (macOS)</strong></summary>
-
-Offline hjelp:
-
-```bash
-npm run scratch-org -- --help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```bash
-npm run scratch-org -- --check-dependencies
-npm run scratch-org -- --dry-run
-npm run scratch-org
-```
-
-</details>
-
-<details>
-<summary><strong>Linux</strong></summary>
-
-Offline hjelp:
-
-```bash
-npm run scratch-org -- --help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```bash
-npm run scratch-org -- --check-dependencies
-npm run scratch-org -- --dry-run
-npm run scratch-org
-```
-
-</details>
-
-<details>
-<summary><strong>Windows – PowerShell 7</strong></summary>
-
-Offline hjelp; merk det siterte npm-skilletegnet:
-
-```powershell
-npm run scratch-org '--' -Help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```powershell
-npm run scratch-org '--' -CheckDependencies
-npm run scratch-org '--' -DryRun
-npm run scratch-org
-```
-
-Direkte PowerShell-alternativ for hjelp:
-
-```powershell
-pwsh -NoProfile -File .\bin\create-scratch-org.ps1 -Help
-```
-
-</details>
-
-<details>
-<summary><strong>Windows – CMD</strong></summary>
-
-Offline hjelp:
-
-```cmd
-bin\create-scratch-org.bat -Help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```cmd
-bin\create-scratch-org.bat -CheckDependencies
-bin\create-scratch-org.bat -DryRun
-bin\create-scratch-org.bat
-```
-
-CMD-filen starter Node og viderefører argumenter og exitkode.
-
-</details>
+Følg [sf-project steg for steg](sf-project-kom-i-gang.md) for installasjon,
+dry-run og oppsett. Dry-run kan gjøre lesende Salesforce-kall; selve oppsettet
+oppretter og endrer org-et. For agentkjøring gjelder reglene i
+[AGENTS.md](../AGENTS.md).
 
 Ikke bruk GitHub-helperen for scratch-org før de kjente feilene i den delte
 implementasjonen er løst. Se [workflowbegrensningene](operations/workflows.md#kjente-begrensninger).

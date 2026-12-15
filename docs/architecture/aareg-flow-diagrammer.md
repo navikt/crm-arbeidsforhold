@@ -12,6 +12,11 @@ Diagramma samlar dei 37 Flow-definisjonane i fire forretningsområde. Dei utfyll
 
 ## 1. Søknad, saksbehandling og avgjerd
 
+Innsending opprettar søknad og kan opprette kontakt. Saksbehandlaren endrar
+status; ved behov for meir informasjon blir svar frå brukaren følgt av ny
+behandling. Når avgjerda er fullført, kan ei godkjenning føre til avtale;
+avgjerdsvarsel blir kølagt.
+
 ```mermaid
 flowchart TD
     Submit[Ekstern søknad blir oppretta] --> AfterInsert[AAREGApplicationAfterInsertPopulateApplicationFields]
@@ -46,6 +51,10 @@ flowchart TD
 
 ## 2. Avtale og distribusjonstilgang
 
+Godkjenning kan opprette avtale. Ei aktiv avtale med tilgangsval kan utløyse
+oppretting av distribusjonstilgang. Revisjon og deaktivering har eigne
+flytar; ved deaktivering avgjer valet om tilgang skal behaldast eller fjernast.
+
 ```mermaid
 flowchart TD
     Approved[Godkjend avgjerd] --> DecisionFlow[AAREG_Decision_Completed]
@@ -66,6 +75,10 @@ flowchart TD
 ```
 
 ## 3. Henvending, tråd og støtte
+
+Ei henvending kan opprette kontakt og tråd. Tråden blir kopla til konto og
+eigar; meldingar og brukarstøttehandlingar kan køleggje varsel. Ved lukking
+blir tråden inaktiv, og utkast har ei eiga planlagd opprydding.
 
 ```mermaid
 flowchart TD
@@ -91,6 +104,9 @@ flowchart TD
 
 ## 4. Delte subflows og feilhandsaming
 
+Søknads-, avtale- og støtteflytar kan kalle delte subflows for oppgåver og
+SMS. Feilbaner kan gå til felles feilhandsaming eller kort feillogging.
+
 ```mermaid
 flowchart TD
     Caller[Applikasjons-, avtale- eller støtte-Flow] -->|Subflow call| CreateTask[AAREG_subflowCreateTask]
@@ -102,6 +118,12 @@ flowchart TD
 ## Ende-til-ende-sekvens: søknad til avgjerd
 
 Sekvensen viser hovudbana frå innsending til avgjerd. P360-arkivering er ikkje del av denne Flow-bana; sjå den separate [P360-kartlegginga](../integrations/p360/kartlegging-av-dagens-flytar.md).
+
+Representanten sender søknaden i portalen, og controlleren lagrar han.
+Flytar fyller ut felt og kan opprette kontakt. Saksbehandlaren kan be om meir
+informasjon; svaret fører søknaden tilbake til behandling og kølegg varsel.
+Ved godkjenning eller delvis godkjenning blir avtale og avgjerdsdokument
+oppretta og distribusjon kølagd. Ved avslag blir søknaden fullført utan avtale.
 
 ```mermaid
 sequenceDiagram

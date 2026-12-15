@@ -80,6 +80,22 @@ class LinkRewritingTest(unittest.TestCase):
             "../SECURITY.md",
         )
 
+    def test_links_to_cli_handbook_sources_open_generated_pages(self):
+        self.assertEqual(
+            hooks.rewrite_link(
+                "../tools/salesforce-project-cli/docs/cli-reference.md#dependencies-refresh",
+                "sf-project-kom-i-gang.md",
+            ),
+            "sf-project/docs/cli-reference.md#dependencies-refresh",
+        )
+        self.assertEqual(
+            hooks.rewrite_link(
+                "../../tools/salesforce-project-cli/docs/cli-reference.md",
+                "development/README.md",
+            ),
+            "../sf-project/docs/cli-reference.md",
+        )
+
     def test_cli_source_and_repository_links_point_to_github(self):
         self.assertEqual(
             hooks.rewrite_link("src/index.ts#L1", "sf-project/README.md"),

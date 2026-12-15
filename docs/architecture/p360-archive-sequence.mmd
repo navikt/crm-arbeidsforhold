@@ -31,4 +31,4 @@ sequenceDiagram
         end
     end
 
-    Note over Adapter,Client: The worker builds ApplicationDocument requests. An injected client can receive them, but the default RPC client is not implemented.
+    Note over Adapter,Client: The worker builds ApplicationDocument requests. The default RPC client can send HTTP through a configured Named Credential; external connectivity is not established by this diagram.

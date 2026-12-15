@@ -14,7 +14,7 @@ rolle. Ho har éi privat e-postadresse og éi adresse per organisasjon, utan fal
 | [Utrulling](utrulling.md)                                             | Fasar, brytarprofilar, sjekkliste og tilbakerulling.      |
 | [Produksjonsisolering](produksjonsisolering.md)                       | Vilkår for å installere i produksjon med brytarane av.    |
 | [Inngangsportal](inngangsportal.md)                                   | Rolleval på forsida, rollesider og tilgangskontroll.      |
-| [Claude-brief](claude-brief.md)                                       | Grunnlag for wireframes og diagram.                       |
+| [Claude-brief](claude-brief.md)                                       | Historisk grunnlag for wireframes og diagram.             |
 | [Testing](testing/README.md)                                          | Automatiske testar, operatørrettleiing og testskript.     |
 
 Spesifikasjonen gjeld føre alt anna i denne mappa.
@@ -24,7 +24,7 @@ Spesifikasjonen gjeld føre alt anna i denne mappa.
 - Rolle først, på forsida: «Arbeidsgiver», «Samarbeidspartner» eller «Privatperson». Søknaden og dei andre
   tenestene har ikkje eige rolleval. Sjå [inngangsportal.md](inngangsportal.md).
 - Deretter søkbar organisasjonsveljar på namn og organisasjonsnummer, fylt frå Altinn.
-- E-post per organisasjon blir lagra på ACR i eigne `AAREG_`-felt.
+- E-post per organisasjon blir lagra i eit eige kontaktpunkt, ikkje på ACR. Sjå [ADR-0007](../../adr/0007-kontaktpunkt-i-eige-objekt.md).
 - Alt nytt ligg bak brytarar, og den gamle modellen blir skriven vidare til opprydninga.
 
 ## Arkiv

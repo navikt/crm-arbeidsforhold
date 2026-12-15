@@ -54,7 +54,7 @@ Når du køyrer `sf-project --help`, skal du sjå ei liste over kommandoar.
 Får du «command not found», opne ein ny terminal og prøv igjen. Dersom
 `npm link` manglar tilgang, bruk Nav sine godkjende installasjonskanalar;
 ikkje omgå tilgangssperrer. Sjå elles
-[feilsøking](sf-project/docs/operations-and-troubleshooting.md).
+[feilsøking](../tools/salesforce-project-cli/docs/operations-and-troubleshooting.md).
 
 ## 3. Prøv trygge kommandoar
 
@@ -78,14 +78,18 @@ Dette steget er for deg som skal arbeide mot Salesforce. Du treng Salesforce
 CLI 2.158.7, godkjend Dev Hub-tilgang og installasjonsnøkkelen for pakkane.
 Be Tech Lead om tilgang, aliaset for Dev Hub og nøkkelen gjennom godkjend kanal.
 
-1. Logg inn på Dev Hub i nettlesaren. Byt ut `<devhub-alias>` med aliaset du
+1. Logg inn på Dev Hub i nettlesaren. Byt ut `SETT_INN_DEVHUB_ALIAS` med aliaset du
    fekk frå teamet. Kommandoen set denne Dev Hub-en som standard lokalt.
 
     ```shell
-    sf org login web --set-default-dev-hub --alias <devhub-alias>
+    sf org login web --set-default-dev-hub --alias "SETT_INN_DEVHUB_ALIAS"
     ```
 
-    Dette er ei menneskeleg innlogging. Agentar skal ikkje bruke Dev Hub.
+    Dette er ei menneskeleg innlogging. For agentar gjeld
+    [miljøreglane](../AGENTS.md#org-safety): tilgang til ein ikkje-produksjons-
+    Dev Hub krev godkjenning for mål og handling før kvar kommando;
+    produksjonstilknytt Dev Hub skal aldri brukast av agentar. Agentar skal
+    ikkje endre Salesforce-innlogging eller autentiseringstilstand.
 
 2. Legg installasjonsnøkkelen i terminalen utan å skrive han i kommandoen.
    Lim han inn når du blir beden om det.
@@ -157,12 +161,12 @@ Les planen først. Den andre kommandoen tømer og hentar
 avhengnadsmappene på nytt frå orgen. Han kan dermed overskrive lokale
 endringar der, men opprettar eller slettar ikkje org, installerer ikkje pakkar
 og køyrer ikkje org-oppsett. Sjå
-[kommandoreferansen](sf-project/docs/cli-reference.md#dependencies-refresh)
+[kommandoreferansen](../tools/salesforce-project-cli/docs/cli-reference.md#dependencies-refresh)
 for detaljar.
 
 ## Finn meir
 
-- [Alle kommandoar og alternativ](sf-project/docs/cli-reference.md)
-- [Konfigurasjon i sf-project.config.json](sf-project/docs/configuration.md)
-- [Set saman arbeidsflytar](sf-project/docs/workflows.md)
-- [Feilsøking og drift](sf-project/docs/operations-and-troubleshooting.md)
+- [Alle kommandoar og alternativ](../tools/salesforce-project-cli/docs/cli-reference.md)
+- [Konfigurasjon i sf-project.config.json](../tools/salesforce-project-cli/docs/configuration.md)
+- [Set saman arbeidsflytar](../tools/salesforce-project-cli/docs/workflows.md)
+- [Feilsøking og drift](../tools/salesforce-project-cli/docs/operations-and-troubleshooting.md)

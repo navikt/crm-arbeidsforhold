@@ -16,7 +16,7 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 
 ## Bekreftet i repoet
 
-- Salesforce kommuniserer direkte med Public 360 uten integrasjonsplattform eller mellomvare.
+- Arkitekturen legg opp til direkte kommunikasjon med Public 360 utan integrasjonsplattform eller mellomvare; faktisk kommunikasjon må verifiserast i miljøet.
 - SIF RPC er transportlaget. Forretningslogikk skal ligge i Salesforce-use case og integrasjonslag.
 - MVP-kandidaten i Jira-/repo-materialet er `DocumentService/CreateDocument` for journalpost-/dokumentmetadata.
 - Salesforce skal bruke constructor injection mot `P360_IArchiveAdapter` og `P360_IRpcClient`.
@@ -34,16 +34,18 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 
 ## Operasjoner som er nevnt
 
-| Tjeneste          | Operasjon                              | Fase         | Status                                                         |
-| ----------------- | -------------------------------------- | ------------ | -------------------------------------------------------------- |
-| `CaseService`     | `CreateCase`, `UpdateCase`, `GetCases` | MVP/recovery | PDF-avleidde DTO-ar finst; runtime manglar                     |
-| `DocumentService` | `CreateDocument`, `GetDocuments`       | MVP/recovery | PDF-avleidde DTO-ar finst; runtime manglar                     |
-| `FileService`     | `Upload`                               | MVP-kandidat | Filparameter finst; transport manglar                          |
-| `SupportService`  | `GetCodeTableRows`                     | Senere fase  | Ikke implementer før kodeverk- og responskontrakt er bekreftet |
-| Ikke bekreftet    | `GetEntitiesExternalIds`               | Senere fase  | Tjeneste, request, response og recovery-strategi mangler       |
-| Ikke bekreftet    | `UploadStream`                         | Senere fase  | Storfilstrategi og transportkontrakt mangler                   |
+| Tjeneste          | Operasjon                              | Fase         | Status                                                                      |
+| ----------------- | -------------------------------------- | ------------ | --------------------------------------------------------------------------- |
+| `CaseService`     | `CreateCase`, `UpdateCase`, `GetCases` | MVP/recovery | Adapter og oppslag finst i kjelda; ekstern kontrakt må verifiserast         |
+| `DocumentService` | `CreateDocument`, `GetDocuments`       | MVP/recovery | Adapter og dokumentoppslag finst i kjelda; ekstern kontrakt må verifiserast |
+| `FileService`     | `Upload`                               | MVP-kandidat | Filparameter finst; separat `Upload`-flyt er ikkje stadfesta her            |
+| `SupportService`  | `GetCodeTableRows`                     | Senere fase  | Ikke implementer før kodeverk- og responskontrakt er bekreftet              |
+| Ikke bekreftet    | `GetEntitiesExternalIds`               | Senere fase  | Tjeneste, request, response og recovery-strategi mangler                    |
+| Ikke bekreftet    | `UploadStream`                         | Senere fase  | Storfilstrategi og transportkontrakt mangler                                |
 
-## Dette trenger vi bekreftet før implementasjon
+<span id="dette-trenger-vi-bekreftet-før-implementasjon"></span>
+
+## Dette trenger vi bekreftet for ekstern bruk
 
 ### Operasjon og endpoint
 
@@ -98,7 +100,7 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 
 ## Forespurt kontraktpakke
 
-For å starte en ekte `CreateDocument`-implementasjon trenger teamet en versjonert, ikke-hemmelig kontraktpakke med:
+For å verifisere og eventuelt aktivere den eksisterande `CreateDocument`-implementasjonen trenger teamet en versjonert, ikke-hemmelig kontraktpakke med:
 
 1. operasjons- og endpointbeskrivelse for testmiljø
 2. request- og response-eksempler
@@ -122,4 +124,6 @@ For å starte en ekte `CreateDocument`-implementasjon trenger teamet en versjone
 
 ## Arbeidsregel
 
-Inntil kontraktpakken er bekrefta, kan vi vidareutvikle intern jobb-, worker- og retrylogikk bak eksisterande adaptergrense. Vi skal ikkje implementere eller anta ekte RPC-envelope, mapping, auth-header eller P360-feilkodar.
+Inntil kontraktpakken er bekrefta, må eksisterande RPC-envelope, mapping,
+auth-header og P360-feilkodar ikkje reknast som miljøverifiserte. Vidare
+arbeid skal skilje intern kode og mocktestar frå ekstern kontraktsverifikasjon.

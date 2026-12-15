@@ -53,7 +53,7 @@ docs/                 handbook, ADR, and migration matrix
 | `npm run build:web`     | Build the Vite frontend into `web-dist/`                                                   |
 | `npm run build:core`    | Build the CLI/library with tsup into `dist/`                                               |
 | `npm run build`         | Build web, then core                                                                       |
-| `npm run check`         | Type-check, run both Vitest suites, then build                                             |
+| `npm run check`         | Validate TypeDoc, type-check, run both Vitest suites, then build                           |
 | `npm run test:e2e`      | Run Playwright against the deterministic fake server                                       |
 | `npm run test:pack`     | Build, pack, install production-only into a temporary project, and smoke-test the artifact |
 

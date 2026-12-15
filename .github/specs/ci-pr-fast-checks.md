@@ -6,6 +6,11 @@ github-issue: https://github.com/navikt/crm-arbeidsforhold/issues/1431
 
 # PR fast checks and summary isolation
 
+> Historical terminology: the dependency-report suite now runs in Vitest, not
+> Jest. The requirements and evidence below retain the original specification;
+> use the current workflow and [testing guide](../../docs/development/testing-og-e2e.md)
+> for today's commands.
+
 ## Purpose
 
 Keep pull-request feedback fast, deterministic, and readable while ensuring

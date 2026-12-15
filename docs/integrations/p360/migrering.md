@@ -96,6 +96,13 @@ vedtaksdato brukar `CreatedDate`, som i sekvensnøkkelen.
 
 ## Prosedyre
 
+> **Ekstern effekt:** Når prosesseringa blir slått på, kan jobbane sende
+> dokument til P360. Kontroller mål, datagrunnlag og mottakar, og avklar
+> test- og tilbakeføringsplan før aktivering. Agentar treng eiga godkjenning
+> for live eksterne integrasjonar, også frå scratch-org; kvar agentkommando
+> mot andre ikkje-produksjonsorg krev fersk godkjenning av mål og handling.
+> Agentar skal aldri aksessere produksjon.
+
 Føresetnader: pakka er installert med `P360_Archive_Processing` av, og P360-tilkoplinga er sett opp og røyktesta.
 Utføraren treng anten aktiv Full admin-tildeling og `AAREG_Migration_Run` med P360-senteret på, eller opprettingstilgang
 til `P360_Archive_Job__c` og rett til å køyre anonym Apex.
@@ -174,14 +181,18 @@ ut `Manual_Release_Type__c`, `Manual_Release_Reason__c`, `Manual_Released_By__c`
 
 ## Rollback
 
-- Stopp arkiveringa ved å slå av `P360_Archive_Processing`. Påbyrja jobbar blir lagde tilbake som `Pending`.
-- Uarkiverte migreringsjobbar kan slettast. Batchen kan køyrast på nytt seinare.
+- Slå av `P360_Archive_Processing` for å stanse nye claim. Ein worker som ser flagget av ved start,
+  legg claima jobbar tilbake som `Pending`. Ein worker som alt har passert kontrollen, kan likevel
+  fullføre; følg med på køyringar og resultat før vidare tiltak.
+- Vurder uarkiverte migreringsjobbar etter ein godkjend oppryddings- og rollbackplan. Ikkje slett
+  jobbar utan å kontrollere avhengnader og eventuell ekstern effekt. Batchen kan køyrast på nytt seinare.
 - Dokument som alt er sende, blir verande i P360. Retting der skjer i P360 etter arkivrutinane.
 - Fjernar du migreringsmerket, blir live-jobbane haldne att på nytt.
 
 ## Produksjonstryggleik
 
-- Installasjonen endrar ingenting så lenge `P360_Archive_Processing` er av.
+- Flagget er ikkje eit vern mot alle endringar frå ein pakkeinstallasjon; kontroller metadata,
+  innstillingar og konsekvensar separat før installasjon.
 - Batchen les søknader, vedtak og avtaler i systemmodus. `run()`, `start()` og `execute()` kontrollerer tilgang til å
   opprette arkivjobbar; andre får `P360_ContractException`.
 - Batchen loggar ikkje persondata. Ved feil blir berre statuskoden rapportert.

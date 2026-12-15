@@ -2,7 +2,7 @@
 
 Denne mappa inneheld all metadata og kode som høyrer til Public 360-integrasjonen for Aa-registeret.
 
-P360-området eig den interne grunnmuren for arkivering frå Salesforce til Public 360. DTO-ar, kontraktgrenser, metadata, frigivingsvern, idempotens og første jobbopprettingsslice er implementerte. Mapping, autentisering, RPC-transport, worker og brukarflate er framleis planlagde.
+P360-området eig grunnmuren for arkivering frå Salesforce til Public 360. Kjeldekoden inneheld mellom anna mapping, RPC-klient og jobbhandtering. Det er ikkje i seg sjølv bevis for at autentisering, ekstern kontrakt eller aktivering er verifisert i eit miljø.
 
 ## Innhald
 
@@ -49,7 +49,8 @@ Det betyr ansvar for:
 - P360-relatert brukarflate
 - P360-relatert metadata og konfigurasjon
 
-Implementert status og flytdiagram er dokumentert i `docs/integrations/p360/teknisk-oversikt.md`.
+Sjå [P360-oversikta](../../../docs/integrations/p360/README.md) for status og
+[teknisk oversikt](../../../docs/integrations/p360/teknisk-oversikt.md) for flytdiagram og avgrensingar.
 
 ## Skal ikkje
 

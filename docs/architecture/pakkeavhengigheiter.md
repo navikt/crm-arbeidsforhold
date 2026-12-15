@@ -29,9 +29,10 @@ eller eit nytt arkitekturvedtak.
 | [package-dependencies.js](../../bin/package-dependencies.js) | Implementasjonen av minimumskontroll, rapport og autofiks             |
 
 Versjonstabellen og sambandsdiagrammet nedanfor er eit **datert øyeblikksbilete**
-frå desse kjeldene. `LATEST` kan seinare bli løyst til eit anna bygg. Bruk manifestet
-og ein fersk, godkjend metadata-sjekk for ei ny køyring; ikkje kopier denne tabellen
-til manifestet som ei oppgraderingsliste.
+frå desse kjeldene. Både deklarerte versjonsseriar og løysinga av `LATEST` kan
+ha endra seg sidan rapporten. Bruk manifestet og ein fersk, godkjend
+metadata-sjekk for ei ny køyring; ikkje kopier denne tabellen til manifestet
+som ei oppgraderingsliste.
 
 Rapporten viste:
 
@@ -133,27 +134,27 @@ flowchart LR
 Lenkjene i første kolonne går til kvar pakke si lokale README. Desse mappene
 er pakkeeigde referansar og skal ikkje endrast som del av vanleg produktarbeid.
 
-| Pakke                                                                          | Deklarert serie i manifestet | Vald i rapporten 2026-10-24 |
-| ------------------------------------------------------------------------------ | ---------------------------- | --------------------------- |
-| [platform-data-model](../../platform-data-model/README.md)                     | `0.1.49.LATEST`              | `0.1.49.3`                  |
-| [custom-metadata-dao](../../custom-metadata-dao/README.md)                     | `0.1.49.LATEST`              | `0.1.49.3`                  |
-| [custom-permission-helper](../../custom-permission-helper/README.md)           | `0.1.49.LATEST`              | `0.1.49.3`                  |
-| [feature-toggle](../../feature-toggle/README.md)                               | `0.1.50.LATEST`              | `0.1.50.3`                  |
-| [record-type-cache](../../record-type-cache/README.md)                         | `0.1.17.LATEST`              | `0.1.17.3`                  |
-| [crm-platform-base](../../crm-platform-base/README.md)                         | `0.311.0.LATEST`             | `0.311.0.1`                 |
-| [crm-platform-reporting](../../crm-platform-reporting/README.md)               | `0.47.0.LATEST`              | `0.47.0.2`                  |
-| [crm-shared-flowComponents](../../crm-shared-flowComponents/README.md)         | `0.4.0.LATEST`               | `0.4.0.3`                   |
-| [crm-henvendelse-base](../../crm-henvendelse-base/README.md)                   | `0.42.0.LATEST`              | `0.42.0.1`                  |
-| [crm-platform-integration](../../crm-platform-integration/README.md)           | `0.176.0.LATEST`             | `0.176.0.1`                 |
-| [crm-platform-access-control](../../crm-platform-access-control/README.md)     | `0.179.0.LATEST`             | `0.179.0.1`                 |
-| [crm-thread-view](../../crm-thread-view/README.md)                             | `0.8.0.LATEST`               | `0.8.0.1`                   |
-| [crm-shared-timeline](../../crm-shared-timeline/README.md)                     | `1.45.0.LATEST`              | `1.45.0.3`                  |
-| [crm-community-base](../../crm-community-base/README.md)                       | `0.146.0.LATEST`             | `0.146.0.1`                 |
-| [crm-platform-email-scheduling](../../crm-platform-email-scheduling/README.md) | `1.8.0.LATEST`               | `1.8.0.2`                   |
-| [crm-journal-utilities](../../crm-journal-utilities/README.md)                 | `0.55.0.LATEST`              | `0.55.0.1`                  |
-| [crm-shared-user-notification](../../crm-shared-user-notification/README.md)   | `0.27.0.LATEST`              | `0.27.0.2`                  |
-| [crm-platform-oppgave](../../crm-platform-oppgave/README.md)                   | `0.84.0.LATEST`              | `0.84.0.1`                  |
-| [crm-henvendelse](../../crm-henvendelse/README.md)                             | `0.209.0.LATEST`             | `0.209.0.2`                 |
+| Pakke                                                                          | Deklarert serie 2026-10-24 | Vald i rapporten 2026-10-24 |
+| ------------------------------------------------------------------------------ | -------------------------- | --------------------------- |
+| [platform-data-model](../../platform-data-model/README.md)                     | `0.1.49.LATEST`            | `0.1.49.3`                  |
+| [custom-metadata-dao](../../custom-metadata-dao/README.md)                     | `0.1.49.LATEST`            | `0.1.49.3`                  |
+| [custom-permission-helper](../../custom-permission-helper/README.md)           | `0.1.49.LATEST`            | `0.1.49.3`                  |
+| [feature-toggle](../../feature-toggle/README.md)                               | `0.1.50.LATEST`            | `0.1.50.3`                  |
+| [record-type-cache](../../record-type-cache/README.md)                         | `0.1.17.LATEST`            | `0.1.17.3`                  |
+| [crm-platform-base](../../crm-platform-base/README.md)                         | `0.311.0.LATEST`           | `0.311.0.1`                 |
+| [crm-platform-reporting](../../crm-platform-reporting/README.md)               | `0.47.0.LATEST`            | `0.47.0.2`                  |
+| [crm-shared-flowComponents](../../crm-shared-flowComponents/README.md)         | `0.4.0.LATEST`             | `0.4.0.3`                   |
+| [crm-henvendelse-base](../../crm-henvendelse-base/README.md)                   | `0.42.0.LATEST`            | `0.42.0.1`                  |
+| [crm-platform-integration](../../crm-platform-integration/README.md)           | `0.176.0.LATEST`           | `0.176.0.1`                 |
+| [crm-platform-access-control](../../crm-platform-access-control/README.md)     | `0.179.0.LATEST`           | `0.179.0.1`                 |
+| [crm-thread-view](../../crm-thread-view/README.md)                             | `0.8.0.LATEST`             | `0.8.0.1`                   |
+| [crm-shared-timeline](../../crm-shared-timeline/README.md)                     | `1.45.0.LATEST`            | `1.45.0.3`                  |
+| [crm-community-base](../../crm-community-base/README.md)                       | `0.146.0.LATEST`           | `0.146.0.1`                 |
+| [crm-platform-email-scheduling](../../crm-platform-email-scheduling/README.md) | `1.8.0.LATEST`             | `1.8.0.2`                   |
+| [crm-journal-utilities](../../crm-journal-utilities/README.md)                 | `0.55.0.LATEST`            | `0.55.0.1`                  |
+| [crm-shared-user-notification](../../crm-shared-user-notification/README.md)   | `0.27.0.LATEST`            | `0.27.0.2`                  |
+| [crm-platform-oppgave](../../crm-platform-oppgave/README.md)                   | `0.84.0.LATEST`            | `0.84.0.1`                  |
+| [crm-henvendelse](../../crm-henvendelse/README.md)                             | `0.209.0.LATEST`           | `0.209.0.2`                 |
 
 ## Kva dei ulike pakkane bidreg med
 

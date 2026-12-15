@@ -9,9 +9,11 @@ stateDiagram-v2
     Failed --> InProgress: Gate på - nytt claim etter 1m / 5m / 15m / 1t
     InProgress --> ManualReview: Ikkje retrybar eller maks 5 forsøk
     InProgress --> Pending: Worker ser gate av - claim og forsøk tilbakeført
+    ManualReview --> Pending: Autorisert Admin-retry for ikkje-migreringsjobb
+    Failed --> Pending: Autorisert Admin-retry for ikkje-migreringsjobb
     note right of ManualReview
-        Manuell frigiving til Pending er målmodell,
-        ikkje implementert handling.
+        Admin-retry krev flagg, løyve og grunngiving.
+        Forsøksteljaren blir ikkje nullstilt.
     end note
     note right of InProgress
         Ingen recovery av utløpt lease

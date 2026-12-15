@@ -13,6 +13,12 @@ Brukerflater er det mennesker møter direkte, enten de er NAV-ansatte eller ekst
 
 Vi skiller mellom interne og eksterne brukerflater.
 
+## Finn brukarflata
+
+- [Aa-registeret-nettstaden](aaregisteret-nettstad.md): ekstern nettstad og Nav-dekoratør.
+- [Admin-appen](aareg-admin-app.md): historisk plan og seinare kode for den interne flata.
+- [Admin-kommandosenteret](arbeidsforhold-admin-kommandosenter.md): oppgåver og status.
+
 ## Interne flater
 
 Interne flater er brukerflater for NAV-ansatte, for eksempel saksbehandlere og støttepersonell.
@@ -51,7 +57,7 @@ Eksempel:
 
 ## Sider i repoet
 
-- [Aa-register Admin: plan](aareg-admin-app.md)
+- [Aa-register Admin: plan og implementasjon](aareg-admin-app.md)
 - [Aa-registeret-nettstaden og Nav-dekoratøren](aaregisteret-nettstad.md)
 - [Gjennomgang av CRMAAREG-323 mot crm-arbeidsforhold](../context/ekstern-brukerflate/crmaareg-323-gjennomgang.md)
 - [Prompt: harmoniser Jira-saker under CRMAAREG-323](../context/ekstern-brukerflate/prompt-harmoniser-jira.md)

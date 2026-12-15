@@ -123,7 +123,8 @@ Skjerma personar ser alltid dagens forside (ADR-0008).
 Bundlen `Aa_registeret1` ligg i `force-app/unpackagable-with-auto-deploy/experiences`. Han har dekoratøren frå SIT2,
 `c:aaregEntryPortal` i `views/home.json` og rutene og visingane for `arbeidsgiver`, `samarbeidspartner` og
 `privatperson`. Han er unnateken frå `**/experiences` i `.forceignore`. Derfor blir han med i
-`sf project deploy start --source-dir force-app`, og han blir deploya automatisk til SIT2 og PROD saman med pakka.
+`sf project deploy start --source-dir force-app`. Dei lokale deploy-workflowane sender òg denne mappa til den delte
+deploy-workflowen; dette viser ikkje at deploy eller publisering faktisk er gjennomført i eit miljø.
 Replacements i `sfdx-project.json` byter dekoratørmiljøet `"Dev"` til `"Prod"` når workflowen set
 `DEPLOY_DESTINATION=PROD`. Same vilkår slår av dev- og testpostane i CSP-lista i `config/aaRegisteret.json`
 (`*.dev.nav.no`, `dekoratoren.ekstern.dev.nav.no`, `login.ekstern.dev.nav.no`, `navtest.boost.ai` og

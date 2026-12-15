@@ -91,6 +91,34 @@ test('mobilvising har zoom og rullbar diagramflate', async () => {
     }
 });
 
+test('fleire diagram på same side blir viste og kan zoomast uavhengig', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.goto(`${baseUrl}/architecture/aareg-flow-diagrammer/`);
+        await page.waitForFunction(
+            () => {
+                const diagrams = [...document.querySelectorAll('.mermaid')];
+                return diagrams.length > 1 && diagrams.every((diagram) => diagram.querySelector('svg'));
+            },
+            null,
+            { timeout: 15000 }
+        );
+        const viewports = page.getByRole('region', { name: /diagram/i });
+        const controls = page.getByRole('group', { name: 'Diagramkontrollar' });
+        assert.ok((await viewports.count()) > 1);
+        assert.equal(await controls.count(), await viewports.count());
+        const first = viewports.nth(0).locator('svg');
+        const second = viewports.nth(1).locator('svg');
+        const firstWidth = await first.evaluate((element) => element.getBoundingClientRect().width);
+        const secondWidth = await second.evaluate((element) => element.getBoundingClientRect().width);
+        await controls.nth(0).getByRole('button', { name: 'Zoom inn' }).click();
+        assert.ok((await first.evaluate((element) => element.getBoundingClientRect().width)) > firstWidth);
+        assert.equal(await second.evaluate((element) => element.getBoundingClientRect().width), secondWidth);
+    } finally {
+        await page.close();
+    }
+});
+
 test('framsida leier nye utviklarar til ei samla rettleiing', async () => {
     const page = await browser.newPage();
     try {
@@ -102,6 +130,29 @@ test('framsida leier nye utviklarar til ei samla rettleiing', async () => {
         for (const command of ['cd tools/salesforce-project-cli', 'npm run setup', 'cd ../..', 'sf-project --help']) {
             assert.ok(code.includes(command), `Mangler kommandoen: ${command}`);
         }
+        await page.getByRole('link', { name: 'Alle kommandoar og alternativ' }).click();
+        assert.match(page.url(), /\/sf-project\/docs\/cli-reference\/$/);
+    } finally {
+        await page.close();
+    }
+});
+
+test('gamle avsnittslenkjer viser veg til arkivert og oppdelt innhald', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.goto(`${baseUrl}/integrations/altinn/implementation-plan/#summary`);
+        await page.locator('a[href*="implementation-plan-2026-10"][href$="#summary"]').click();
+        assert.match(page.url(), /\/archive\/altinn\/implementation-plan-2026-10\/#summary$/);
+        assert.equal(await page.locator('#summary').count(), 1);
+
+        await page.goto(
+            `${baseUrl}/integrations/p360/scratch-brukarguide/#manuell-tilbakefylling-av-eldre-kvitteringar`
+        );
+        await page
+            .locator('a[href*="scratch-test-steg"][href$="#manuell-tilbakefylling-av-eldre-kvitteringar"]')
+            .click();
+        assert.match(page.url(), /\/scratch-test-steg\/#manuell-tilbakefylling-av-eldre-kvitteringar$/);
+        assert.equal(await page.locator('#manuell-tilbakefylling-av-eldre-kvitteringar').count(), 1);
     } finally {
         await page.close();
     }

@@ -2,6 +2,12 @@
 
 Status: forslag til godkjenning (3.12.2026). Bygg vidare på [Admin-app: plan](aareg-admin-app.md) og den godkjende spesifikasjonen [aareg-admin-app](../../.github/specs/aareg-admin-app.md).
 
+Dette er eit planutkast frå 3. desember, ikkje ein statusrapport for dagens
+implementasjon. Den seinare [ADR-0011](../adr/0011-redigerbar-konfigurasjon-med-overstyringspostar.md)
+foreslår overstyringspostar i staden for Metadata API frå Apex; ADR-en er
+framleis merkt som foreslått. Kontroller gjeldande spesifikasjonar og kode
+før planen blir brukt.
+
 ## 1. Kva er problemet?
 
 Arbeidsforhold Admin viser i dag drift, saksreise, integrasjonsmonitor, konfigurasjon, løyve og opprydding. Appen er berre lesbar, og den manglar fleire ting:

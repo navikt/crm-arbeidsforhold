@@ -47,7 +47,21 @@ Jira-oppdateringar i same kontekstmappe er også historiske og er merkte slik.
 | [Scratch-testlogg, 2026-10-15](operations/scratch-testlogg-2026-10-15.md)                                        | Tidlegare testdata, tilstand og oppfølging    |
 | [Experience Cloud-diagnose, 2026-10-28](operations/experience-cloud-console-2026-10-28.md)                       | Daterte konsollfunn                           |
 | [`[HELPER] Create Scratch Org`](workflows/helper_create-scratch-org.md)                                          | Fjerna workflow og den gamle skildringa       |
+| [Pilot for gjenbrukbar scratch-org](operations/reusable-scratch-org-pilot-steg-8-10.md)                          | Historiske pilotsteg, ikkje dagens CI-drift   |
 | [Tryggleiksgjennomgang av docs-pages, 2026-11-15](workflows/security-review-docs-pages-2026-11-15.md)            | Historisk vurdering av éin workflow           |
+| [Altinn-plan](altinn/implementation-plan-2026-10.md) og [avklaringsrunde](altinn/avklaringsrunde-2026-10.md)     | Tidlegare plan og designavklaringar           |
+
+## Kontaktmodell
+
+[Historisk grunnlag for kontaktmodellen](../architecture/kontaktmodell/arkiv/README.md)
+samlar tidlegare analysar, skisser og vurderingar. Filene ligg framleis på dei
+opphavlege stiane, slik at eksisterande lenkjer fungerer.
+
+Den [historiske designbriefen](../architecture/kontaktmodell/claude-brief.md),
+[produksjonsvurderinga](../architecture/kontaktmodell/produksjonsisolering.md)
+og [leveranseplanen etter 0.318.0](../operations/utrulling-kontaktmodell.md)
+ligg òg på dei opphavlege stiane. Dei er ikkje fasit for dagens modell eller
+miljø.
 
 Gamle lenkjer kan peike til ei kort vidarevising. For ei ny observasjon må
 resultat, dato, mål, versjon, trygg evidens og eventuelt oppryddingsbehov

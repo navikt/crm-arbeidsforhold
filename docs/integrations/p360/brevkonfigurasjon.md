@@ -25,7 +25,7 @@ Sjå også [Felles brevmal og dokumentkjelde](brevmal-og-dokumentkjelde.md) og [
 **Avveging:** Standardteksten ligg i kode, og CMDT-postane overstyrer berre. Det er to grunnar til det:
 
 1. Ein pakkeoppgradering skriv over CMDT-postar som ligg i pakka. Viss alle tekstane låg i CMDT, kunne ein oppgradering endre eller fjerne tekst utan at nokon merka det.
-2. Med null postar blir breva byte-identiske med i dag. Endringa er difor trygg å deploye før nokon konfigurerer noko.
+2. Utan aktive postar brukar motoren standardoppsettet frå kode. Kontroller likevel resultatet og sideeffektane før deploy; det er ikkje i seg sjølv bevis for at dokumenta er byte-identiske med ei tidlegare utgåve.
 
 Ulempa er at standardteksten berre kan endrast med kodeendring. Ein overstyring i CMDT kan likevel byte all tekst.
 
@@ -163,7 +163,7 @@ Rikteksten i vilkår, klage, informasjon og webtilgang kjem frå vedtaksposten o
 
 1. Lag eller endre ein post under `force-app/integration/p360/customMetadata/AAREG_Letter_Element.<Namn>.md-meta.xml`.
 2. Deploy til scratch-org og køyr `AAREG_LetterLayoutTest`. Testen `everyActiveLetterElementIsValid` sjekkar alle aktive postar.
-3. Opne brevet med `AAREG_LetterPDF` (kundekanal) eller lag eit arkivdokument i scratch-org, og kontroller resultatet.
+3. Opne brevet med `AAREG_LetterPDF` (kundekanal) eller test arkivdokumentet i ein isolert mock. Kontroller at inga ordinær kø eller live P360-tilkopling blir påverka; sjå [testrettleiinga](user-testing-guide.md).
 4. Send endringa gjennom pull request. Konfigurasjonen følgjer pakka til SIT2 og produksjon.
 
 Validering frå Apex, til dømes i Execute Anonymous i scratch-org. Metoden brukar SOQL, slik at teksten ikkje blir avkorta til 255 teikn:

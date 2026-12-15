@@ -116,7 +116,7 @@ Køyr frå repo-rota etter at `main` er oppdatert. Byt ut plasshaldaren med den
 eksisterande Dev Hub-aliasen som du kontrollerte lokalt:
 
 ```sh
-npm run ci-org:replace -- --target-dev-hub <existing-dev-hub-alias>
+npm run ci-org:replace -- --target-dev-hub "SETT_INN_DEVHUB_ALIAS"
 ```
 
 Aliasar med mellomrom må stå i hermeteikn, til dømes

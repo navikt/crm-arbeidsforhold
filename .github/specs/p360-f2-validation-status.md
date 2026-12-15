@@ -9,6 +9,11 @@ github-issue: 1006
 
 # P360 F2 validation status
 
+> Historical F2 slice: the transport and adapter boundaries described below
+> are not a statement of today's implementation. See the
+> [P360 technical overview](../../docs/integrations/p360/teknisk-oversikt.md)
+> for current source and the limits of environment verification.
+
 ## Current implementation status
 
 The P360 F2 skeleton boundaries are implemented and focused-test validated. The code intentionally stops before the unresolved external P360/SIF transport contract.

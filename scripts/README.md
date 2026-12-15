@@ -1,9 +1,12 @@
 # Verktøy i `scripts/`
 
-Dette dokumentet dekkjer alle filer under `scripts/`, inkludert anonyme Apex-filer
-og testane for verktøya. Kommandoane er meinte køyrde frå prosjektrota med mindre
-anna er sagt. Les åtvaringane før du køyrer Salesforce-kommandoar: to av Apex-filene
-endrar org-data eller innstillingar, og røykprøva brukar eit fast org-alias.
+Dette dokumentet omtalar eit utval verktøy under `scripts/`, mellom anna
+anonyme Apex-filer og testar. Fleire verktøy er omtalte i
+[scratch-org-guiden](../docs/scratch-org-steg-for-steg.md) og dei relevante
+drifts- og integrasjonsrettleiingane. Kommandoane er meinte køyrde frå
+prosjektrota med mindre anna er sagt. Les åtvaringane før du køyrer
+Salesforce-kommandoar: Apex-filene kan endre org-data eller innstillingar,
+og røykprøva brukar eit fast org-alias.
 
 ## Oversikt
 
@@ -357,10 +360,11 @@ Salesforce-køyring.
 
 ### `apex/activateMock.apex`
 
-Køyring med ein eksplisitt godkjend org-alias:
+Køyring med ein verifisert og godkjend org-alias. Byt ut plasshaldaren før du
+køyrer:
 
 ```sh
-sf apex run --target-org <godkjent-ikkje-produksjonsalias> \
+sf apex run --target-org "SETT_INN_GODKJENT_ALIAS" \
   --file scripts/apex/activateMock.apex
 ```
 
@@ -377,10 +381,11 @@ Fila må ikkje køyrast mot produksjon eller ein delt org utan særskild godkjen
 
 ### `apex/p360MockArchiveFlow.apex`
 
-Fila blir normalt kalla av `p360-mock-smoke.sh`. Manuell køyring:
+Fila blir normalt kalla av `p360-mock-smoke.sh`. For manuell køyring, byt ut
+plasshaldaren med verifisert og godkjend mål:
 
 ```sh
-sf apex run --target-org <godkjent-ikkje-produksjonsalias> \
+sf apex run --target-org "SETT_INN_GODKJENT_ALIAS" \
   --file scripts/apex/p360MockArchiveFlow.apex
 ```
 
@@ -463,6 +468,6 @@ Salesforce-køyring og Apex-validering må godkjennast og planleggjast separat.
 
 ## Relatert dokumentasjon
 
-- [Pre-commit og lokal validering i rot-README-en](../README.md#pre-commit-på-windows-linux-og-macos)
+- [Lokal validering i rot-README-en](../README.md#lokal-validering)
 - [P360-brukartestguide](../docs/integrations/p360/user-testing-guide.md)
 - [Offline arbeidsflyt for lokale skript](../.github/workflows/scratch-org-offline.yml)

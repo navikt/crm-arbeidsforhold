@@ -1,8 +1,10 @@
 # Aktivering, brytarar og migrering
 
-Status: brytarane er implementerte i [PR #1326](https://github.com/navikt/crm-arbeidsforhold/pull/1326).
-Migreringa ([#1343](https://github.com/navikt/crm-arbeidsforhold/issues/1343)) og dei konfigurerbare
-dokumenta ([#1342](https://github.com/navikt/crm-arbeidsforhold/issues/1342)) kjem i eigne PR-ar.
+Status: repoet inneheld kode for brytarane, migrering og brevkonfigurasjon.
+Oppgåvene for [migrering](https://github.com/navikt/crm-arbeidsforhold/issues/1343)
+og [konfigurerbare dokument](https://github.com/navikt/crm-arbeidsforhold/issues/1342)
+følgjer det vidare arbeidet. At kode finst i repoet, viser ikkje at ho er
+installert, aktivert eller verifisert i eit bestemt miljø.
 
 ## Mål
 
@@ -15,11 +17,12 @@ Begge brytarane er postar i `Feature_Flag__mdt`. Dei ligg i pakka med `Is_Enable
 
 | Brytar                         | Styrer                                                                                                                              | Når han er av                                                                                                 |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `P360_Archive_Processing`      | Oppretting og prosessering av arkivjobbar mot P360                                                                                  | Ingen jobbar blir oppretta eller sende. Påbyrja jobbar blir lagde tilbake som `Pending`.                      |
+| `P360_Archive_Processing`      | Oppretting og prosessering av arkivjobbar mot P360                                                                                  | Nye claim blir stoppa. Ein worker som ser flagget av ved start, legg claima jobbar tilbake som `Pending`.     |
 | `AAREG_Customer_Letter_Copies` | Kundekopiar av søknad, avtale og avslutning, nedlastingslenker i portalen, sida `AAREG_LetterPDF` og vedtaks-PDF frå felles brevmal | Ingen kopiar blir lagra eller viste. Vedtaks-PDF-en blir laga med den gamle sida `AAREG_decisionInternalPDF`. |
 
 Begge brytarane gjeld for heile orgen og stengjer ved feil. Ein brytar med `Required_Custom_Permission__c` blir
 rekna som av, fordi jobbane ikkje køyrer som sluttbrukaren. Det same gjeld når posten manglar eller ikkje kan lesast.
+Ein worker som alt har passert kontrollen, kan likevel fullføre og sende kall.
 
 Klassane er `P360_ArchiveProcessingGate` og `AAREG_CustomerLetterCopyGate`.
 
@@ -64,13 +67,19 @@ Kvart steg er ei eiga avgjerd. Steg 3–5 krev migreringa i
 7. I ein seinare release: slett `AAREG_decisionPDF` og `DecisionController` etter
    [runbooken](../../operations/aareg-decisionpdf-sletting-runbook.md).
 
-Rollback er å slå av brytaren. Ingen data må rullast tilbake. Sendte dokument blir verande i P360.
+Ved rollback: slå av aktuell brytar og følg med på køyringar som alt er starta.
+Vurder køar, innstillingar og eventuelle dataendringar etter den godkjende
+rollbackplanen. Sendte dokument blir verande i P360; sjå
+[migreringsrettleiinga](migrering.md#rollback).
 
 ## Produksjonstryggleik
 
-- Begge brytarane er av i pakka. Ei installasjon endrar ingen oppførsel for brukarane.
+- Begge brytarane er av i pakkekjelda. Ei installasjon kan likevel endre metadata
+  eller innstillingar; verifiser konsekvensane for målmiljøet separat.
 - Den gamle vedtaks-PDF-en er urørd og blir brukt så lenge kundebrevbrytaren er av.
-- Kundekopiar blir lagra i ein eigen asynkron jobb. Ein feil i kopien stoppar aldri innsending eller avtaleendring.
+- Kundekopiar blir lagra i ein eigen asynkron jobb. Ugyldig brevkonfigurasjon
+  kan likevel stoppe innsending ved oppretting av snapshot; sjå
+  [feilsituasjonar](brevkonfigurasjon.md#feilsituasjonar).
 - Sida `AAREG_LetterPDF` sjekkar lesetilgang til posten før ho viser noko.
 - Agentar skal aldri aksessere produksjon. Team Platforce godkjenner endringar i produksjon og verifiserer dei.
 
@@ -87,7 +96,8 @@ Testane set brytarane med `P360_TestDataFactory.setArchiveProcessingEnabled` og
 
 Felt og tekstar i søknads-, vedtaks- og avtalebreva kan styrast med Custom Metadata utan kodeendring.
 Utan konfigurasjon blir breva like som før. Sjå [Brevkonfigurasjon](brevkonfigurasjon.md) for felt, variantar og
-endringsprosedyre. Ein ugyldig brevkonfigurasjon sender aldri noko til P360; arkivjobben går til `Manual Review`.
+endringsprosedyre. Ugyldig konfigurasjon blir handtert ulikt ved innsending og
+arkivjobb; sjå feilskildringa der. Andre jobbar kan framleis vere aktive.
 
 ## Migrering
 

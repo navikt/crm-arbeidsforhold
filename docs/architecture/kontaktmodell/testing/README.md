@@ -18,8 +18,11 @@ Krava og klassane A–E står i [spesifikasjonen](../../../../.github/specs/aare
 3. `npm ci` og `npx playwright install chromium`.
 4. Orgen er sett opp etter [operatørrettleiinga](operatorrettleiing.md#første-oppsett).
 
+Finn org-ID-en med `sf org display --target-org crm-arbeidsforhold`, kontroller at målet er
+rett scratch-org, og erstatt plasshaldaren før du køyrer:
+
 ```bash
-export AAREG_SCRATCH_ORG_ID=<org-ID frå «sf org display --target-org crm-arbeidsforhold»>
+export AAREG_SCRATCH_ORG_ID="SET_INN_ORG_ID"
 ```
 
 ## Automatiske testar

@@ -45,6 +45,15 @@ def rewrite_link(target, page_uri):
     if repo_path == ".." or repo_path.startswith("../"):
         raise ValueError(f"Link leaves repository: {target} in {page_uri}")
 
+    cli_path = (ROOT / repo_path).resolve()
+    if cli_path.is_file() and (
+        cli_path in (CLI_ROOT / "README.md", CLI_ROOT / "SECURITY.md")
+        or cli_path.is_relative_to(CLI_ROOT / "docs") and cli_path.suffix == ".md"
+    ):
+        destination = f"sf-project/{cli_path.relative_to(CLI_ROOT).as_posix()}"
+        link = posixpath.relpath(destination, posixpath.dirname(page_uri) or ".")
+        return urlunsplit(("", "", quote(link, safe="/"), parts.query, parts.fragment))
+
     if repo_path == PDF or not repo_path.startswith("docs/"):
         kind = "tree" if (ROOT / repo_path).is_dir() else "blob"
         suffix = "/" if parts.path.endswith("/") and not repo_path.endswith("/") else ""

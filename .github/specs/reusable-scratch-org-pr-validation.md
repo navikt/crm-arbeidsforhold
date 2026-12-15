@@ -6,6 +6,11 @@ github-epic: https://github.com/navikt/crm-arbeidsforhold/issues/1267
 
 # PR-validering på gjenbrukbar scratch-org
 
+> Dette er den opphavlege planen og kravgrunnlaget. Problembeskrivinga under
+> skildrar utgangspunktet før arbeidet, ikkje nødvendigvis dagens CI.
+> Sjå [workflowoversikta](../../docs/operations/workflows.md) og dei faktiske
+> workflow-filene for gjeldande drift.
+
 ## Problem
 
 `[PR] Validate` lagar ein ny scratch-org for kvar PR som endrar Salesforce-kjelde,

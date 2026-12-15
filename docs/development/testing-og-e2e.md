@@ -32,7 +32,7 @@ Utan `--base` samanliknar verifieren arbeidskopien med `HEAD`; `--base`
 inkluderer i tillegg commitane på branchen sidan den git-referansen. Hent berre
 oppdaterte Git-referansar når det er godkjent. Køyr helst éi Node-testfil eller éin Jest-test først. `npm test` køyrer
 Node-kontraktstestane før LWC Jest; `test:dependency-report` er ei separat
-Jest/jsdom-suite. `verify:changed` vel lokale kontrollar ut frå staged,
+Vitest-suite. `verify:changed` vel lokale kontrollar ut frå staged,
 unstaged og untracked filer. Han køyrer aldri Salesforce CLI.
 
 `verify:changed` har tre utfall:

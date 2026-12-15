@@ -3,8 +3,12 @@
 Status: vedteke 2026-11-15, under arbeid. Spec:
 [Aa-register Admin på `P360Test`](https://github.com/navikt/crm-arbeidsforhold/blob/807fdcf12f3f281beb780173d0db427cf7fa0142/.github/specs/aareg-admin-app.md).
 
-Denne planen omtalar både funksjonar på `main` og vidare arbeid på
-`P360Test`. Scratch-testlaben og saksreisa er ikkje del av `main`.
+Dette er ein historisk plan som omtalar både dåverande `main` og vidare
+arbeid på `P360Test`. `main` inneheld no kjelde for saksreisa; det er ikkje
+bevis på at funksjonen er installert eller aktivert i eit org. Scratch-
+testverktøya ligg utanfor pakken. Sjå òg
+[kommandosenterplanen](arbeidsforhold-admin-kommandosenter.md) og dei
+aktuelle spesifikasjonane før vidare arbeid.
 
 ## 1. Kva er problemet?
 
@@ -39,10 +43,10 @@ Ingen stad svarar på dei tre spørsmåla ein faktisk har:
 ## 3. Prinsipp
 
 1. **Bygg vidare på det som finst.** Den pakkeeigde appen `Arbeidsforhold_Admin` er nesten tom: berre heimeside, e-postmalar, dashboard og rapportar. Han blir utvida. API-namnet blir ikkje endra. Om etiketten skal endrast til «Aa-register Admin», er eit eige vedtak.
-2. **Les, ikkje skriv, i pakka.** Den pakkeeigde delen viser og forklarer. Han endrar ikkje domenedata, startar ikkje integrasjonar og omgår ikkje tilgangskontroll.
+2. **Opphavleg plan: les, ikkje skriv, i pakka.** Seinare arbeid omfattar også tilgangsstyrte handlingar, mellom anna kølegging av P360-migrering. Sjå [kommandosenterplanen](arbeidsforhold-admin-kommandosenter.md) og aktuell kode.
 3. **Testverktøy blir berre i scratch.** Alt som lagar testdata, simulerer P360 eller nullstiller data ligg under `scripts/scratch/` og blir aldri pakka.
 4. **Standard Salesforce før eigen kode.** Bruk listevisingar, rapportar, dashboard, dynamiske relaterte lister og `flexipage:richText` først. Lag LWC berre der standarden ikkje kan svare på spørsmålet, til dømes saksreisa.
-5. **Ingen nye eksterne kall.** Appen les Salesforce-data. Han kontaktar ikkje P360, Altinn, distribusjonstenesta, KRR eller andre tenester.
+5. **Opphavleg plan: ingen nye eksterne kall.** Seinare P360-saksvising har kode for oppslag mot P360. Installasjon, tilgang og faktisk kall må verifiserast separat.
 6. **Forklar i GUI-et.** Kvar side skal seie kva ein ser på, kva som er normalt og kva ein bør gjere vidare.
 
 ## 4. Arkitektur
@@ -323,10 +327,10 @@ Flyten:
    Scratch-orgar blir aldri rekna som miljø.
 2. Knappen «Lag verifikasjon for SIT2 (n)» lagar ein JSON-eksport med alle komponentar som er fjerna, ikkje
    finst i miljøet og manglar verifikasjon der. Eksporten inneheld berre miljø, dato og komponentnamn.
-3. Lagre eksporten som fil og køyr:
+3. Lagre eksporten som fil. Byt ut plasshaldarane med GitHub-brukarnamn og evidenslenkje før du køyrer:
 
     ```bash
-    npm run metadata:verify -- --from eksport.json --by <github-brukar> --evidence <lenkje til PR, issue eller køyring>
+    npm run metadata:verify -- --from eksport.json --by "SETT_INN_GITHUB_BRUKAR" --evidence "SETT_INN_EVIDENSLENKJE"
     ```
 
     Enkeltkomponentar kan registrerast med `--env SIT2 --type ApexClass --name <namn> [--date YYYY-MM-DD]`. Skriptet
@@ -421,7 +425,10 @@ Epic: [#1186](https://github.com/navikt/crm-arbeidsforhold/issues/1186).
 
 ## 10. Status (15.11.2026)
 
-Alt under er verifisert i scratch-orgen `crm-arbeidsforhold`. Koden ligg berre i den lokale arbeidskopien og er ikkje committa. Issuane står opne til endringa er merga via PR.
+Dette er eit historisk statusnotat frå 15.11.2026, ikkje bevis for dagens
+orgtilstand eller issuestatus. Då vart resultata under rapporterte frå
+scratch-orgen `crm-arbeidsforhold`, medan koden framleis berre låg i
+arbeidskopien.
 
 | Fase | Status               | Evidens                                                                                                 |
 | ---- | -------------------- | ------------------------------------------------------------------------------------------------------- |

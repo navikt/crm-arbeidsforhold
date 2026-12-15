@@ -4,20 +4,27 @@ The executable name is `sf-project`. It requires Node.js 22 or newer and delegat
 
 ## Installation and invocation
 
-From this module:
+To install the `sf-project` command from this module:
 
 ```bash
-npm ci
-npm run build
-npm run dev -- --help
+npm run setup
 ```
 
-`npm run dev -- <arguments>` runs `tsx src/cli.ts`. A built or installed package exposes `sf-project` through `dist/cli.js`:
+This installs dependencies, builds the CLI and web interface, updates project
+configuration, and links the command into npm's global executable directory.
+See the [step-by-step guide](../../../docs/sf-project-kom-i-gang.md) for
+prerequisites and the complete sequence from the project root.
+
+After setup, from the project root:
 
 ```bash
 sf-project --help
 sf-project doctor --project-dir /path/to/project
 ```
+
+For development without linking, `npm run dev -- <arguments>` runs
+`tsx src/cli.ts` from the module. Building alone creates `dist/cli.js`; it does
+not add `sf-project` to the shell's PATH.
 
 The package is currently marked `private`; there is no publish or release script. `npm run test:pack` is the supported independent-package smoke test, not a publication command.
 
@@ -39,12 +46,12 @@ Global options must appear before the command:
 
 Every `sf` invocation runs with a bounded timeout instead of running unbounded: read-only inspection commands (`org display`, `org list`, `org status`) default to `commandTimeouts.readMs` (30 seconds), and mutating commands (`org create`, `org delete`, `project configure`, package operations, dependency retrieval) default to `commandTimeouts.mutationMs` (600 seconds). `--timeout` overrides both defaults for the current invocation; see [Configuration](configuration.md#sf-projectconfigjson) to change the project-wide defaults instead. A command that exceeds its timeout is reported as a normal step failure ("did not respond in time"), not a hang.
 
-Real deletion first inspects the org and succeeds only for an authenticated scratch org with `--yes`. A non-scratch override requires `--confirm-mutation "MUTATE org.delete <alias>"`. Dry-run does not require confirmation or org inspection. Real replacement follows the same scratch-only safety boundary and requires an explicit target plus `--yes`.
+Real deletion first inspects the org. By default, it requires an authenticated scratch org and `--yes`. The CLI also accepts the exact non-scratch policy override `--confirm-mutation "MUTATE org.delete <alias>"`; the underlying command is still `sf org delete scratch`. An override is not authorization to disregard repository or organizational rules. Dry-run does not require confirmation or org inspection. Real replacement requires an authenticated scratch org, an explicit target, and `--yes`.
 
 ```bash
 sf-project --no-color --verbose packages plan --target-org my-scratch-org
 sf-project --timeout 120 org create --alias slow-network-org
-sf-project org delete --alias sandbox-org --confirm-mutation "MUTATE org.delete sandbox-org"
+sf-project org delete --alias my-scratch-org --dry-run
 ```
 
 ## Commands
@@ -99,19 +106,21 @@ Displays normalized org details plus API version, edition, creation date, and De
 sf-project org create [options]
 ```
 
-| Option                    | Default or precedence                    |
-| ------------------------- | ---------------------------------------- |
-| `--project-dir <path>`    | Current directory                        |
-| `--alias <alias>`         | First alias choice                       |
-| `--target-org <alias>`    | Second alias choice                      |
-| `--duration-days <days>`  | Config value, then `14`; integer `1..30` |
-| `--use-pool`              | `pool.use`                               |
-| `--pool-tag <tag>`        | `pool.tag`                               |
-| `--pool-devhub <alias>`   | `pool.devHub`                            |
-| `--fallback-to-create`    | `pool.fallbackToCreate`                  |
-| `--no-fallback-to-create` | Override fallback to `false`             |
-| `--dry-run`               | `false`                                  |
-| `--json`                  | `false`                                  |
+| Option                        | Default or precedence                      |
+| ----------------------------- | ------------------------------------------ |
+| `--project-dir <path>`        | Current directory                          |
+| `--alias <alias>`             | First alias choice                         |
+| `--target-org <alias>`        | Second alias choice                        |
+| `--duration-days <days>`      | Config value, then `14`; integer `1..30`   |
+| `--scratch-definition <path>` | Override the configured scratch definition |
+| `--use-pool`                  | `pool.use`                                 |
+| `--no-use-pool`               | Override pool use to `false`               |
+| `--pool-tag <tag>`            | `pool.tag`                                 |
+| `--pool-devhub <alias>`       | `pool.devHub`                              |
+| `--fallback-to-create`        | `pool.fallbackToCreate`                    |
+| `--no-fallback-to-create`     | Override fallback to `false`               |
+| `--dry-run`                   | `false`                                    |
+| `--json`                      | `false`                                    |
 
 Alias precedence is `--alias`, `--target-org`, then `defaultOrgAlias`. Creation checks that the alias is unused and fails before creation if an org already has that alias or username. It never deletes an existing org, installs packages, or configures the project. Use a named workflow to chain acquisition with package installation and project configuration.
 
@@ -124,7 +133,7 @@ sf-project workflow run scratch-setup --target-org feature-org --dry-run
 ### `org replace`
 
 ```text
-sf-project org replace [--project-dir <path>] [--alias <alias>] [--target-org <alias>] [--duration-days <days>] [--dry-run] [--json] [--yes]
+sf-project org replace [--project-dir <path>] [--alias <alias>] [--target-org <alias>] [--duration-days <days>] [--scratch-definition <path>] [--dry-run] [--json] [--yes]
 ```
 
 Deletes and recreates the exact target. A real replacement requires `--yes` before inspecting or mutating the org, and proceeds only when the target is authenticated and classified as a scratch org. Replacement does not install packages or run post-steps. If deletion succeeds but creation fails, the command returns partial completion (`5`); the deleted org cannot be restored automatically. Dry-run reports the intended replacement without contacting Salesforce.
@@ -152,12 +161,18 @@ Add a named array under the `workflows` object in `sf-project.config.json`. Supp
 ### `workflow run`
 
 ```text
-sf-project workflow run <name> [--project-dir <path>] [--alias <alias>] [--target-org <alias>] [--dry-run] [--json] [--yes]
+sf-project workflow run <name> [--project-dir <path>] [--alias <alias>] [--target-org <alias>]
+  [--duration-days <days>] [--scratch-definition <path>] [--use-pool | --no-use-pool]
+  [--pool-tag <tag>] [--pool-devhub <alias>] [--fallback-to-create | --no-fallback-to-create]
+  [--post-steps <steps>] [--skip-packages] [--full-deploy] [--install-latest]
+  [--community-name <name>] [--dummy-data-plan <path>] [--permission-sets <names>]
+  [--dry-run] [--json] [--yes]
 ```
 
 Runs the named workflow from `sf-project.config.json` in declaration order. Supported step types are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. Steps call the shared application services directly; configuration cannot provide arbitrary commands. `org.replace` requires invocation-time `--yes`. A failing step stops later steps; if an earlier step changed state, the workflow reports partial completion (`5`). Dry-run reports workflow steps without mutation; operations that normally query Salesforce may still perform read-only queries.
 
 Human-readable output separates workflow steps from configuration post-steps. In a dry run, `PLAN` denotes a proposed post-step, not a completed change. Use `--json` for structured events.
+Step-specific configuration can take precedence over invocation options for `project.configure`; see [Workflows](workflows.md#named-workflows).
 
 ```bash
 sf-project workflow run scratch-setup --dry-run
@@ -167,7 +182,11 @@ sf-project workflow run scratch-setup --target-org feature-org
 ### `config init`
 
 ```text
-sf-project config init [--project-dir <path>] [--alias <alias>] [--duration-days <days>] [--scratch-definition <path>] [--post-steps <steps>] [--force] [--dry-run]
+sf-project config init [--project-dir <path>] [--alias <alias>] [--duration-days <days>]
+  [--scratch-definition <path>] [--post-steps <steps>] [--community-name <name>]
+  [--dummy-data-plan <path>] [--permission-sets <names>] [--use-pool | --no-use-pool]
+  [--pool-tag <tag>] [--pool-devhub <alias>] [--fallback-to-create | --no-fallback-to-create]
+  [--force] [--dry-run]
 ```
 
 Creates `sf-project.config.json` from project defaults and supplied overrides.
@@ -186,7 +205,7 @@ sf-project config init --alias local-scratch --force
 sf-project org delete [--project-dir <path>] [--alias <alias>] [--target-org <alias>] [--dry-run] [--json] [--yes] [--confirm-mutation <text>]
 ```
 
-Alias precedence is `--alias`, `--target-org`, then `defaultOrgAlias`. A real deletion first inspects the org and succeeds only for an authenticated, policy-allowed scratch org with `--yes`. Dry-run does not require `--yes` or org inspection, but still evaluates deletion policy as scratch.
+Alias precedence is `--alias`, `--target-org`, then `defaultOrgAlias`. A real deletion first inspects the org. The default policy requires an authenticated scratch org and `--yes`; the explicit non-scratch policy override is described above. Dry-run does not require `--yes` or org inspection, but still evaluates deletion policy as scratch.
 
 ```bash
 sf-project org delete --alias feature-org --dry-run
@@ -196,7 +215,11 @@ sf-project org delete --alias feature-org --yes
 ### `project configure`
 
 ```text
-sf-project project configure [--project-dir <path>] [--alias <alias>] [--target-org <alias>] [--post-steps <steps>] [--skip-packages] [--full-deploy] [--refresh-dependency-sources] [--dry-run] [--json] [--confirm-mutation <text>]
+sf-project project configure [--project-dir <path>] [--alias <alias>] [--target-org <alias>]
+  [--post-steps <steps>] [--skip-packages] [--full-deploy] [--install-latest]
+  [--community-name <name>] [--dummy-data-plan <path>] [--permission-sets <names>]
+  [--scratch-definition <path>] [--refresh-dependency-sources] [--dry-run] [--json]
+  [--confirm-mutation <text>]
 ```
 
 Alias and post-step precedence match `org create`. The command installs configured packages, executes selected post-steps, and optionally refreshes dependency sources. Use `dependencies refresh` when the intent is only to refresh local dependency source folders.
@@ -209,7 +232,7 @@ When `force-app` contains `experiences` directories, the `deploy` post-step depl
 sf-project project configure --target-org feature-org --post-steps data,permsets --skip-packages
 ```
 
-`--full-deploy` makes the `deploy` step run `sf project delete tracking --target-org <alias> --no-prompt` first. The deploy then sends all local source (within `.forceignore` and package-directory scope) instead of only tracked changes. Use it when the org is missing metadata but a normal deploy reports "No changes to deploy". Only local tracking files change; org data is untouched.
+`--full-deploy` makes the `deploy` step run `sf project delete tracking --target-org <alias> --no-prompt` first, deleting local tracking information. The deploy then sends all local source (within `.forceignore` and package-directory scope) instead of only tracked changes. Use it when the org is missing metadata but a normal deploy reports "No changes to deploy". The full operation deploys metadata and resets source tracking after the selected post-steps; it is not a local-only operation.
 
 ```bash
 sf-project project configure --target-org feature-org --post-steps deploy --skip-packages --full-deploy
@@ -218,10 +241,10 @@ sf-project project configure --target-org feature-org --post-steps deploy --skip
 ### `packages plan`
 
 ```text
-sf-project packages plan [--project-dir <path>] [--target-org <alias-or-username>] [--install-latest] [--dry-run] [--json]
+sf-project packages plan [--project-dir <path>] [--target-org <alias-or-username>] [--install-latest] [--dry-run] [--mock] [--mock-scenario <scenario>] [--json]
 ```
 
-This command is read-only regardless of `--dry-run`. It queries installed and released package versions and emits the selected action. `--install-latest` ignores the configured version family and selects the greatest released version.
+This command is read-only regardless of `--dry-run`. It queries installed and released package versions and emits the selected action. `--install-latest` ignores the configured version family and selects the greatest released version. `--mock` uses local fixtures instead of Salesforce; `--mock-scenario` selects `success`, `failure`, `timeout`, `retry`, or `partial` and defaults to `success`.
 
 ### `packages check-versions`
 
@@ -234,22 +257,23 @@ Checks each dependency's latest released major/minor/patch against `sfdx-project
 ### `packages install`
 
 ```text
-sf-project packages install [--project-dir <path>] [--target-org <alias-or-username>] [--install-latest] [--dry-run] [--mock] [--json]
+sf-project packages install [--project-dir <path>] [--target-org <alias-or-username>] [--install-latest] [--dry-run] [--mock] [--mock-scenario <scenario>] [--json] [--confirm-mutation <text>]
 ```
 
 Installs missing packages and upgrades older packages in declaration order. It skips equal versions and never downgrades a higher installed version. Dry-run still performs read-only Salesforce queries. Real installation is restricted to scratch orgs. For another org, the exact token `MUTATE packages.install <alias-or-username>` is required.
 
 `--mock` uses deterministic local Salesforce command fixtures and never starts `sf` or mutates an org. Mock mode is shown in human output and included in the `operation-started` JSON event. It can be combined with `--dry-run`; ordinary `--dry-run` remains a real read-only planning mode.
+`--mock-scenario` selects `success`, `failure`, `timeout`, `retry`, or `partial`; it defaults to `success`.
 
 Each install submits `sf package install --wait 0`. Polling checks `sf package installed list` first, with a short per-probe timeout, so an already-installed exact version finishes immediately. Only when that check does not find the package does the tool call `sf package install report --request-id <0Hf...>`, also with a short per-probe timeout. The overall polling period is bounded by `commandTimeouts.mutationMs` (default 10 minutes), and a heartbeat progress line (`Installing <package> (Ns, attempt A/3)`) is emitted every 15 seconds while the request is in flight. If the overall period expires, the tool performs a final installed-package check and accepts the operation only when the exact selected package version is present; otherwise it reports the timeout as a failure.
 
 ### `packages update`
 
 ```text
-sf-project packages update [--project-dir <path>] [--target-org <alias-or-username>] [--install-latest] [--dry-run] [--json] [--confirm-mutation <text>]
+sf-project packages update [--project-dir <path>] [--target-org <alias-or-username>] [--install-latest] [--dry-run] [--mock] [--mock-scenario <scenario>] [--json] [--confirm-mutation <text>]
 ```
 
-The current implementation has the same behavior as `packages install`: install missing, upgrade older, skip equal, and retain higher versions. Real updates are restricted to scratch orgs. For another org, the exact token `MUTATE packages.update <alias-or-username>` is required.
+The current implementation has the same behavior and mock scenarios as `packages install`: install missing, upgrade older, skip equal, and retain higher versions. Real updates are restricted to scratch orgs. For another org, the exact token `MUTATE packages.update <alias-or-username>` is required.
 
 ### `coverage check`
 
@@ -321,11 +345,11 @@ When a workflow step throws an error, the CLI emits a failed step, a workflow su
 |  `4` | Authentication or authorization failure |
 |  `5` | Partial completion requiring attention  |
 
-Commander validation, malformed JSON configuration, and schema errors map to `2`. Missing files can map to `3`. Salesforce failures are classified when possible. Package or retrieve failure after earlier successful mutations uses `5` unless authentication classification is more specific. `org create` also uses `5` when acquisition succeeded but later configuration failed, except authentication/authorization remains `4`.
+Commander validation, malformed JSON configuration, and schema errors map to `2`. Missing files can map to `3`. Salesforce failures are classified when possible. Package or retrieve failure after earlier successful mutations uses `5` unless authentication classification is more specific. In a named workflow, a failed step returns `5` when an earlier or the failing step changed state, including when creation succeeded before project configuration failed. Standalone `org create` does not run project configuration.
 
 ## Destructive confirmation
 
-- Real `org delete` requires `--yes`, an authenticated inspection result, and scratch classification.
+- Real `org delete` requires an authenticated inspection result and `--yes` for a scratch org. The non-scratch override described above requires its exact confirmation token.
 - Dry-run `org delete` does not require `--yes`.
 - Web deletion uses a separate `confirmed: true` payload contract and a target-naming alert dialog.
 - `org replace` requires `--yes` and an explicit `--alias` or `--target-org`; it will not fall back to `defaultOrgAlias`.

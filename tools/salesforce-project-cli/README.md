@@ -160,7 +160,7 @@ GET /api/v1/operations/:id/events
 
 The events endpoint uses Server-Sent Events and replays retained events before streaming live events. Operation and event history is bounded in memory and is discarded when the process exits.
 
-`POST /api/v1/operations` accepts only `dependencies.clear`, `dependencies.refresh`, `packages.plan`, `packages.install`, `packages.update`, `org.create`, `org.delete`, and `project.configure`. Payloads reject unknown fields. Mutations against production or unknown orgs are rejected; dry runs remain available. `POST /api/v1/operations/:id/cancel` returns a conflict response unless the injected service facade supports cancellation.
+`POST /api/v1/operations` accepts only `dependencies.clear`, `dependencies.refresh`, `packages.plan`, `packages.install`, `packages.update`, `org.create`, `org.delete`, and `project.configure`. Payloads reject unknown fields. Mutations against production or unknown orgs are rejected; dry runs remain available. `POST /api/v1/operations/:id/cancel` signals cancellation for a running operation; an unknown or finished operation returns a conflict response. Cancellation does not roll back completed side effects, so inspect the final result and target state before retrying.
 
 Every POST requires both `Authorization: Bearer <session-token>` and an `Origin` header matching the loopback `Host` exactly. Responses and retained events redact Salesforce access tokens and configured installation keys, and omit auth-file and environment fields. The server does not expose raw command environments or Salesforce credentials.
 

@@ -121,17 +121,17 @@ If a later step fails after an earlier step has succeeded, the workflow returns 
 }
 ```
 
-Add new entries inside the existing `workflows` object; workflow names must be unique and each value must contain at least one supported step. After editing `sf-project.config.json`, run `sf-project workflow list` to confirm it is available, then preview it before execution:
+Add new entries inside the existing `workflows` object; workflow names must be unique and each value must contain at least one supported step. After editing `sf-project.config.json`, run `sf-project workflow list` to confirm it is available, then replace the placeholder with the verified scratch alias and preview it before execution:
 
 ```bash
-sf-project workflow run deploy-existing-scratch --dry-run --target-org <scratch-alias>
+sf-project workflow run deploy-existing-scratch --dry-run --target-org "SET_IN_SCRATCH_ALIAS"
 ```
 
 `project.configure` uses configured `postSteps` unless its workflow step supplies a `postSteps` list. These may include `customPostSteps` declared separately in project configuration; workflow steps themselves cannot define an executable or argument vector. Set `skipPackages: true` when a preceding `packages.install` step already handled packages.
 
 ## Org deletion
 
-A real CLI deletion resolves and inspects the target before calling the delete service. Unauthenticated or expired inspection returns `4`. The service requires `--yes`, scratch classification, and a non-dry-run request before invoking deletion. Other classifications require the exact command-and-org override token.
+A real CLI deletion resolves and inspects the target before calling the delete service. Unauthenticated, expired, or inaccessible inspection returns `4`. By default, deletion requires `--yes` and scratch classification. Other classifications require the exact command-and-org override token; the invoked Salesforce command is still `sf org delete scratch`. The token does not replace repository or organizational authorization.
 
 Dry-run skips org inspection and confirmation but still supplies scratch classification to the deletion policy. The web API independently requires `confirmed: true` for a real delete and preauthorizes the target through current org status.
 

@@ -13,9 +13,9 @@ npm run contact-model -- <modus> [argument]
 | `status`                | Viser brytarane, dei fem siste køyringane og tal på kontaktpunkt og deltakingar.              |
 | `setup`                 | Tildeler `AAREG_ContactModel_Admin` og `AAREG_ContactModel_Pilot` og set opp primærkontoen.   |
 | `seed`                  | Lagar syntetiske personar, portalbrukarar og søknader for klassane A–E.                       |
-| `flags off\|pilot\|all` | Set alle fem brytarane i scratch. Repoet held alltid brytarane av.                            |
+| `flags off\|pilot\|all` | Set alle ni brytarane i scratch. Repoet held brytarane av.                                    |
 | `phase <fase>`          | Set brytarprofilen for ein utrullingsfase: `dark`, `shadow`, `pilot`, `broad` eller `switch`. |
-| `plan`                  | Klassifiserer søknadene utan å endre data.                                                    |
+| `plan`                  | Klassifiserer søknadene utan å endre dei, men lagrar køyring og resultatpostar.               |
 | `apply`                 | Koplar klasse A og tek backup av alle verdiar som blir endra.                                 |
 | `verify`                | Kontrollerer at siste APPLY framleis stemmer.                                                 |
 | `rollback`              | Set tilbake verdiane frå siste APPLY.                                                         |
@@ -25,15 +25,19 @@ minutt, og skriv ut resultatet per klasse.
 
 ## Første oppsett
 
+Dette føreset at pakkane er installerte i den verifiserte scratch-orgen. Sjå
+planen før du deployar; deployen endrar metadata i orgen:
+
 ```bash
-sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages --dry-run
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages
 npm run contact-model -- setup
 npm run contact-model -- seed
 npm run contact-model -- flags pilot
 npm run contact-model -- status
 ```
 
-«Min profil» ligg i Experience-nettstaden, som ikkje blir deploya med `force-app`. Sjå
+«Min profil» ligg i Experience-nettstaden, som òg må publiserast etter deploy. Sjå
 [Deploy av nettstaden](#deploy-av-nettstaden).
 
 ## Brytarar
@@ -65,12 +69,13 @@ manuell vurdering, kontaktpunkt og roller.
 ## Deploy av nettstaden
 
 Bundlen ligg i `force-app/unpackagable-with-auto-deploy/experiences` og er unnateken frå `**/experiences` i
-`.forceignore`. Ho blir med når scratch-orgen blir sett opp med `force-app`, og blir deploya automatisk til SIT2 og
-PROD saman med pakka. Komponentane må finnast i orgen før bundlen blir deploya. Deploy derfor heile `force-app` i
-scratch, og publiser nettstaden:
+`.forceignore`. Komponentane må finnast i orgen før bundlen blir deploya. `sf-project` deployar derfor
+resten av kjelda først og Experience-bundlen etterpå. For ein eksisterande scratch-org med pakkane
+installerte, gjennomgå planen og publiser deretter nettstaden:
 
 ```bash
-sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages --dry-run
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages
 sf community publish --name "Aa-registeret" --target-org crm-arbeidsforhold
 ```
 

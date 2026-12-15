@@ -62,7 +62,7 @@ Missing `packageKeyConfig[packageName]` means the package requires an installati
 
 ## `sf-project.config.json`
 
-Run `sf-project config init --dry-run` to preview a starter file, then `sf-project config init` to write it. An existing file is preserved unless `--force` is provided; unmanaged top-level keys remain. The interactive setup also keeps an existing file unless the user explicitly chooses to update it. For CI or a first bootstrap that must not prompt, use `npm run sf-project:setup:defaults` from the repository root or pass `--non-interactive` to `scripts/setup-project.mjs`.
+Run `sf-project config init --dry-run` to preview a starter file, then `sf-project config init` to write it. This command is non-interactive and does not contact Salesforce. An existing file is preserved unless `--force` is provided; unmanaged top-level keys remain. The separate `npm run setup` in the CLI directory prompts when run in an interactive terminal and writes the project configuration. For a non-interactive bootstrap from that directory, use `npm run setup:project -- --project-dir ../.. --non-interactive`. Review the generated workflow before running it: creating the configuration does not run its steps.
 
 The setup asks for project-specific values and offers portable defaults. It never asks for or writes package installation keys. Keep those keys in the configured environment variable or explicitly configure a macOS Keychain location:
 

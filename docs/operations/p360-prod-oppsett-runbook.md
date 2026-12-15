@@ -105,10 +105,14 @@ Legg desse stega inn i den faste sandbox-refresh-sjekklista.
 ## Rollback
 
 1. Slå av `P360_Archive_Processing` dersom han er på.
-2. Set `Named_Credential_Name__c` til tom. Nye jobbar går då til
-   `Manual Review` med `P360_ConfigException` og kallar ikkje P360.
+2. Set `Named_Credential_Name__c` til tom. Standardklienten kan då ikkje
+   starte nye kall utan ei gyldig innstilling; kontroller òg vald klient og
+   køyringar som alt har passert flagg- eller konfigurasjonskontrollen.
 3. Fjern principal-tilgangen frå `P360 RPC Callout Access`.
 4. Roter klienthemmelegheit og P360-nøklar dersom dei kan vere eksponerte.
+
+Å slå av flagget stoppar ikkje nødvendigvis ein worker som alt køyrer. Følg
+med på køyringar og eventuell ekstern effekt før rollback blir rekna som fullført.
 
 ## Evidens
 

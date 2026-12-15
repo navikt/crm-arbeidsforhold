@@ -1,6 +1,9 @@
 # Felles brevmal og dokumentkjelde
 
 Status: vedteken 2026-12-03. Gjeld søknad, vedtak, avtale og avslutning av avtale.
+Kundekopiar er styrte av `AAREG_Customer_Letter_Copies`, som er av i
+repoet som standard. Kode i repoet dokumenterer ikkje kva som er aktivert i
+eit bestemt org.
 
 ## Bakgrunn
 
@@ -16,7 +19,7 @@ referansar, kontaktperson, databehandlar, brevdato, merknad om elektronisk godkj
 | Kjelde            | Éin HTML-mal i Apex (`P360_HtmlDocument` og dokumentklassane). P360 får HTML-en. Visualforce-sida gjengir same HTML som PDF til kunden. |
 | Utsjånad          | Eigen mal etter Aksel: Source Sans 3 med reservefontar, Aksel-typografiskala og fargetokens, Nav-logo og standard brevhovud.            |
 | Nye kundedokument | Søknadskopi, avtale og avslutning av avtale skal kunne lastast ned i portalen.                                                          |
-| Gamal side        | `AAREG_decisionPDF` og `DecisionController` er ubrukte og blir fjerna etter runbook.                                                    |
+| Gamal side        | `AAREG_decisionPDF` og `DecisionController` er lagde tilbake. Eventuell seinare sletting følgjer runbooken.                             |
 
 ## Brevhovud
 
@@ -57,8 +60,9 @@ P360 sin konvertering nyttar Source Sans 3 dersom fonten finst på konverterings
 
 ## Kundekopiar i portalen
 
-Kunden kan laste ned søknad, vedtak, avtale og avslutning av avtale som PDF. Alle fire blir laga av
-`AAREG_LetterPDF` frå same HTML som P360 får.
+Når kundekopibrytaren er på og nødvendige tilgangar er på plass, kan kunden
+laste ned søknad, vedtak, avtale og avslutning av avtale som PDF. Dei nye
+kopiane blir laga av `AAREG_LetterPDF` frå same HTML som P360 får.
 
 | Dokument   | Lagra når                                     | Knapp i portalen                       | `LetterKind__c` |
 | ---------- | --------------------------------------------- | -------------------------------------- | --------------- |
@@ -83,8 +87,11 @@ Kunden kan laste ned søknad, vedtak, avtale og avslutning av avtale som PDF. Al
 
 ## Sletting av gamal side
 
-`AAREG_decisionPDF`, `DecisionController` og `DecisionControllerTest` er fjerna frå repoet og sletta i scratch-org.
-Sjå [runbooken](../../operations/aareg-decisionpdf-sletting-runbook.md) for SIT2 og produksjon.
+`AAREG_decisionPDF`, `DecisionController` og `DecisionControllerTest` finst
+i repoet. Ei tidlegare sletting er utsett og metadataa er lagde tilbake.
+Sjekk faktisk måltilstand og føresetnadene i
+[runbooken](../../operations/aareg-decisionpdf-sletting-runbook.md) før
+seinare sletting; tidlegare scratch-evidens seier ikkje kva som finst i eit org no.
 
 ## Avgrensingar
 

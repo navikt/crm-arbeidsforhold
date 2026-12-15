@@ -6,14 +6,14 @@ og testscenarioa; dei er ikkje bevis på at eit live Altinn-kall har lykkast.
 
 ## Les dette først
 
-| Eg vil                                            | Start her                                                                                                                     |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Forstå rå rettar, produktrespons og synlege panel | [Tilgangskjede og scenario](tilgangskjede-og-scenario.md)                                                                     |
-| Teste utan ekte Altinn                            | [Testguide](test-guide.md) og [syntetisk testdatastrategi](../../testing/aaregisteret-testdata-strategi.md)                   |
-| Sjå forventa brukarvegar og negative testar       | [Scenario-testplan](../../testing/aaregisteret-scenario-testplan.md)                                                          |
-| Sjå tidlegare gjennomgangar og testresultat       | [Arkivert scenariogjennomgang](../../archive/altinn/altinn-scenario-gjennomgang-2026-10.md) og [testlogg](altinn-test-log.md) |
-| Sjå tidlegare plan og designavklaringar           | [Gjennomføringsplan](implementation-plan.md) og [avklaringar](grill.md)                                                       |
-| Sjå bestillinga til crm-platform-integration      | [Overlevering til integrasjonspakka](package-agent-handoff.md)                                                                |
+| Eg vil                                            | Start her                                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forstå rå rettar, produktrespons og synlege panel | [Tilgangskjede og scenario](tilgangskjede-og-scenario.md)                                                                                   |
+| Teste utan ekte Altinn                            | [Testguide](test-guide.md) og [syntetisk testdatastrategi](../../testing/aaregisteret-testdata-strategi.md)                                 |
+| Sjå forventa brukarvegar og negative testar       | [Scenario-testplan](../../testing/aaregisteret-scenario-testplan.md)                                                                        |
+| Sjå tidlegare gjennomgangar og testresultat       | [Arkivert scenariogjennomgang](../../archive/altinn/altinn-scenario-gjennomgang-2026-10.md) og [testlogg](altinn-test-log.md)               |
+| Sjå tidlegare plan og designavklaringar           | [Gjennomføringsplan](../../archive/altinn/implementation-plan-2026-10.md) og [avklaringar](../../archive/altinn/avklaringsrunde-2026-10.md) |
+| Sjå bestillinga til crm-platform-integration      | [Overlevering til integrasjonspakka](package-agent-handoff.md)                                                                              |
 
 ## Korleis grensene heng saman
 

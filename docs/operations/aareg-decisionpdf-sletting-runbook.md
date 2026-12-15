@@ -1,13 +1,15 @@
 # Runbook: sletting av AAREG_decisionPDF og DecisionController
 
-Status: fjerna frå repoet og verifisert i scratch-org. SIT2 og produksjon står att.
+Status: metadataa finst i repoet, og slettinga er utsett. Ei tidlegare
+scratch-verifisering gjeld ikkje automatisk tilstanden etter at metadataa
+vart lagde tilbake. Tilstanden i kvart org må kontrollerast på nytt.
 
 > **Utsett til seinare release:** Sida og kontrollaren er lagde tilbake i repoet. Den nye vedtaks-PDF-en ligg bak brytaren
 > `AAREG_Customer_Letter_Copies`, og den gamle løysinga må finnast så lenge brytaren er av. Køyr slettinga
 > i SIT2 og produksjon først i ein release etter at brytaren er på i produksjon. Sjå
 > [Aktivering, brytarar og migrering](../integrations/p360/aktivering-og-migrering.md).
 
-Saka er [#1341](https://github.com/navikt/crm-arbeidsforhold/issues/1341). Bakgrunnen er at kundeversjonen av vedtaket no blir laga frå den felles brevmalen, sjå [Brevmal og dokumentkjelde](../integrations/p360/brevmal-og-dokumentkjelde.md) og [#1330](https://github.com/navikt/crm-arbeidsforhold/issues/1330). Den gamle Visualforce-sida for vedtaket er derfor ikkje i bruk.
+Saka er [#1341](https://github.com/navikt/crm-arbeidsforhold/issues/1341). Bakgrunnen er at kundeversjonen av vedtaket kan lagast frå den felles brevmalen, sjå [Brevmal og dokumentkjelde](../integrations/p360/brevmal-og-dokumentkjelde.md) og [#1330](https://github.com/navikt/crm-arbeidsforhold/issues/1330). Faktisk bruk av den gamle sida må vurderast i målmiljøet før ei eventuell sletting.
 
 Dette dokumentet følgjer den generelle [runbooken for metadataopprydding](salesforce-metadata-cleanup-runbook.md). Det skal ikkje innehalde org-ID-ar, credentials eller persondata.
 
@@ -21,7 +23,8 @@ Dette dokumentet følgjer den generelle [runbooken for metadataopprydding](sales
 | `ApexClass`  | `DecisionController`     | `force-app/externalApplicationDecision/classes/DecisionController.cls`     | Berre brukt som controller for `AAREG_decisionPDF`.                    |
 | `ApexClass`  | `DecisionControllerTest` | `force-app/externalApplicationDecision/classes/DecisionControllerTest.cls` | Testar berre `DecisionController` og `AAREG_decisionPDF`.              |
 
-Ingen metadata blir omdøypte. Mappa `force-app/externalApplicationDecision/` blir borte frå repoet fordi ho berre inneheldt desse klassane.
+Ingen metadata er planlagde omdøypte. Ei framtidig sletting av klassane må
+òg vurdere mappa `force-app/externalApplicationDecision/` og innhaldet hennar.
 
 Permission set-et `AAREG_CommunityPermission` mistar to tilgangar i same endring:
 
@@ -68,7 +71,16 @@ Desse blir **ikkje** sletta og skal framleis finnast etterpå:
 
 ## Destructive deployment
 
-Lag ei mellombels pakke utanfor repoet.
+**Ikkje køyr dette no:** Slettinga er utsett, og gjeldande
+`AAREG_CommunityPermission` i repoet inneheld framleis begge tilgangane.
+Før ein seinare sletting må den godkjende endringa fjerne dei to oppføringane
+frå permission set-kjelda, medan dei andre rettane blir bevarte og reviewa.
+`package.xml` nedanfor vel permission set-et frå prosjektkjelda; manifestet
+aleine fjernar ikkje tilgangane.
+
+Når føresetnadene er oppfylte, lag manifestfila og destructive-manifestet i
+ei mellombels mappe utanfor repoet. Erstatt `<tmp>` og `<verifisert-mål>` med
+faktiske verdiar; dei er plasshaldarar, ikkje køyrbare shell-argument.
 
 `package.xml`:
 
@@ -119,12 +131,12 @@ Fjern `--dry-run` når resultatet er `Succeeded`. I SIT2 gjeld same kommando ett
 2. Spørjingane i steg 4 under førehandskontrollen returnerer 0 rader.
 3. `AAREG_LetterPDF`, `AAREG_LetterPdfController` og `AAREG_decisionInternalPDF` finst framleis.
 4. Køyr `AAREG_LetterPdfControllerTest` og `AAREG_ApplicationDecisionPDFFileSerTest`. Begge skal vere grøne.
-5. Fatt eit testvedtak. Kunden skal få ein vedtaks-PDF med `LetterKind__c = DECISION`.
+5. Bruk eit godkjent, syntetisk testvedtak og kontroller at kunde-PDF-en har `LetterKind__c = DECISION`. Avklar og isoler eventuelle eksterne effektar før testen.
 6. Registrer verifikasjonen i fana «Metadata og opprydding» i Arbeidsforhold Admin, sjå [kapittel 5.11](../surfaces/aareg-admin-app.md#511-metadata-og-opprydding).
 
 ## Feil og rollback
 
-Rollback er å gjenopprette dei seks filene og dei to permission set-oppføringane frå commit-en før slettinga. Deploy dei deretter som vanleg metadata. Den nye vedtaks-PDF-en er ikkje avhengig av den gamle sida, så rollback påverkar ikkje kundeflyten.
+Rollback er å gjenopprette dei seks filene og dei to permission set-oppføringane frå commit-en før slettinga. Deploy dei deretter som vanleg metadata etter gjeldande godkjenning. Den nye vedtaks-PDF-en er ikkje avhengig av den gamle sida, men kundeflyten må verifiserast etter rollback.
 
 Stopp dersom førehandskontrollen finn andre avhengigheiter eller lenkjer. Registrer funnet i [#1341](https://github.com/navikt/crm-arbeidsforhold/issues/1341) før neste forsøk.
 

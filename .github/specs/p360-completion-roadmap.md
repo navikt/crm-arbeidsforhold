@@ -5,6 +5,13 @@ status: proposed
 
 # P360 completion roadmap
 
+> Historical planning baseline: implementation has continued since this
+> roadmap was written. Statements below about missing transport, mapping and
+> other open work describe that baseline, not the current source or a current
+> environment check. See the [P360 technical overview](../../docs/integrations/p360/teknisk-oversikt.md)
+> and [verification plan](../../docs/integrations/p360/inngangar-og-verifikasjonsplan.md)
+> for the current documentation and remaining verification.
+
 ## Outcome
 
 Complete the agreed Salesforce-to-Public 360 archive flows without guessing external contracts or changing current application behavior before explicit activation. The implementation must be supportable, testable, observable, recoverable, and independently deployable from production activation.

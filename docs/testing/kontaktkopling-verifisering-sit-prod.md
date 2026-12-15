@@ -21,11 +21,12 @@ godkjenning av mål og handling, og skal aldri bruke PROD.
 | --------------------------------- | ---------------------------------------------- | -------------------------------- |
 | `Casehandler_Status__c`           | `New`                                          | —                                |
 | `Contact__c` (Kontakt)            | Fylt, og kontaktens e-post = søknadens e-post  | Feil 1 (direkte innsending)      |
-| `IsEmailConfirmationSent__c`      | `true`                                         | Kontaktflyten køyrde ikkje       |
+| `IsEmailConfirmationSent__c`      | `true`                                         | Kontaktflyten kan ha feila       |
 | `ApplicationDeadlineForReply__c`  | Fylt                                           | Tekstflyten køyrde ikkje         |
 | `AA_register_application_text__c` | Inneheld gjeldande e-post til varslingskontakt | Feil 2 (utkast med endra e-post) |
 
-Søknadsteksten blir ikkje lenger kontrollert av Apex-testane fordi han varierer
+Flagget `IsEmailConfirmationSent__c` er ikkje bevis på at e-posten er levert;
+kontroller innboksen separat. Søknadsteksten blir ikkje lenger kontrollert av Apex-testane fordi han varierer
 i byggjeorgen for pakken. Kontroller han difor alltid i SIT. Svarfristen blir
 òg sett av `AAREG_updateDeadlineDate` og beviser ikkje åleine at tekstflyten
 køyrde.
@@ -74,18 +75,21 @@ Rettinga er verifisert i SIT når steg 1–6 er som forventa.
 ### Kontrollspørjing i SIT (valfri)
 
 Køyr i Developer Console eller _sf data query_ av ein person med tilgang.
-Spørjinga hentar berre status og ID-ar, ikkje e-post eller namn.
+Byt ut plasshaldaren med søknadsnummeret til ein syntetisk testsøknad du
+sjølv nettopp oppretta. Spørjinga hentar berre status, søknadsnummer og ID-ar,
+ikkje e-post eller personnamn. Gjenta eventuelt for kvar eigd testsøknad.
 
 ```sql
 SELECT Name, Casehandler_Status__c, Contact__c, IsEmailConfirmationSent__c,
        ApplicationDeadlineForReply__c, CreatedDate
 FROM Application__c
-WHERE CreatedDate = TODAY AND Status__c != 'Draft'
+WHERE Name = 'SETT_INN_TESTSOKNADSNUMMER'
+  AND CreatedDate = TODAY AND Status__c != 'Draft'
 ORDER BY CreatedDate DESC
 ```
 
 Forventa etter rettinga: `Contact__c`, `IsEmailConfirmationSent__c = true` og
-`ApplicationDeadlineForReply__c` er fylte for alle innsende søknader.
+`ApplicationDeadlineForReply__c` er fylte for den valde testsøknaden.
 
 ## PROD
 
@@ -129,8 +133,8 @@ WHERE ApplicationSubmittedDate__c = LAST_N_DAYS:365
   AND Status__c != 'Draft'
 ```
 
-Del berre tala. Dersom dei to første tala er om lag like store, stadfestar det
-at feilen gjeld direkte innsendingar.
+Del berre tala. Liknande tal kan vere ein indikasjon, men stadfestar ikkje
+åleine årsaka eller kva innsendingstype som er råka.
 
 ### Kontroll av éin råka søknad (valfri)
 
@@ -194,6 +198,6 @@ Legg dette i PR-en eller Issue-en:
 | Miljø | Pakkeversjon | Dato | Kontroll                    | Resultat (fylt/tomt, tal, ok/feil) | Utført av |
 | ----- | ------------ | ---- | --------------------------- | ---------------------------------- | --------- |
 | SIT   |              |      | Del 1 reprodusert           |                                    |           |
-| SIT   |              |      | Del 2 steg 1–7              |                                    |           |
+| SIT   |              |      | Del 2 steg 1–6              |                                    |           |
 | PROD  |              |      | Omfang før installasjon     |                                    |           |
 | PROD  |              |      | Spørjing etter installasjon |                                    |           |

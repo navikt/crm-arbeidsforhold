@@ -1,13 +1,17 @@
 # P360 credentials og callout
 
-Dette dokumentet viser korleis NKS og Avvik kallar Public 360 i dag, kva
+Dette dokumentet viser ei tidlegare kartlegging av korleis NKS og Avvik kallar Public 360, kva
 Aa-registeret treng, og korleis eit kall går frå arkivjobb til P360.
 
 Kartlegginga er gjord med lesetilgang i SIT2 og med lesekommandoar som eit
 menneske køyrde i produksjon. Ingen hemmelege verdiar er henta eller
-dokumenterte.
+dokumenterte. Miljøtabellen er eit historisk augneblinksbilete, ikkje ei
+stadfesting av dagens oppsett. Få tilstanden kontrollert av ein autorisert
+person før oppsett eller endringar blir planlagde.
 
-## Dagens oppsett
+<span id="dagens-oppsett"></span>
+
+## Kartlagt oppsett
 
 | Miljø | Named Credential           | Endepunkt                      | External Credential    | Principal           | Principal-tilgang                                                 |
 | ----- | -------------------------- | ------------------------------ | ---------------------- | ------------------- | ----------------------------------------------------------------- |
@@ -25,7 +29,8 @@ Felles for alle:
   krev.
 - NKS vel Named Credential gjennom `NKS_NewsArchiveSettings__c.CalloutName__c`.
   Avvik har namnet hardkoda i Apex.
-- Aa-registeret har ingen P360-credentials i SIT2 eller produksjon.
+- Ved kartlegginga vart det ikkje funne P360-credentials for Aa-registeret i
+  SIT2 eller produksjon.
 
 ## Aa-registeret sitt oppsett
 
@@ -108,8 +113,10 @@ Desse kjem frå Named Credential og External Credential.
 | Read timeout                      | `P360_TimeoutException`        | `Manual Review`. Sjekk P360 før nytt forsøk |
 | `Successful=false` eller anna 4xx | `P360_ContractException`       | `Manual Review`                             |
 
-Retry blir gjort opptil fem gonger med 1, 5, 15, 60 og 360 minutt mellom
-forsøka.
+Ved retrybar feil tillèt workeren fem forsøk totalt. I normal automatisk
+flyt er ventetidene mellom forsøka 1, 5, 15 og 60 minutt; den femte
+listeverdien på 360 minutt blir ikkje brukt med den gjeldande grensa. Ved femte
+feil går jobben til `Manual Review`.
 
 ## Body-format
 

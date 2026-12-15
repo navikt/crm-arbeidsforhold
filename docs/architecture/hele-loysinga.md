@@ -375,9 +375,9 @@ Kanttilfelle som er synlege i koden:
 
 ## 8. Hovudflyt E: P360-arkivering
 
-P360 er den mest eksplisitt lagdelte delen av løysinga. Diagrammet viser
-kjelde på `P360Test`; søknadsinngangen og førespurnadsbygginga er ikkje
-automatisk tilgjengelege på `main` eller i eit org.
+P360 er ein lagdelt del av løysinga. `main` har innsendingskopling,
+arkivjobbar og HTTP-klient, men kjeldekode beviser ikkje kva som er
+installert eller aktivert i eit org, eller at P360 har godkjent kontrakten.
 
 ```mermaid
 flowchart LR
@@ -403,21 +403,20 @@ flowchart LR
     ArchBuild --> ArchAdapter
     ArchFactory --> ArchStub
     ArchFactory --> ArchAdapter --> ArchClient
-    ArchClient -.->|"ikkje implementert live"| ArchExternal
+    ArchClient -.->|"ekstern kontrakt må verifiserast"| ArchExternal
 ```
 
 ### 8.1 Steg for steg
 
-1. På `P360Test` ber innsending om ein søknadsjobb. Direkte filpublisering og
-   frigiving av vedtak har eigne inngangar.
+1. Innsending ber om ein søknadsjobb. Andre hendingar har eigne inngangar.
 2. Prosesseringsporten må vere open. Vedtaksfrigiving har i tillegg eige
    vern og permission.
 3. Jobbservicen opprettar eller gjenbruker ei `P360_Archive_Job__c`-rad.
 4. Claim-servicen tek ein lease og aukar forsøksteljaren.
-5. Workeren byggjer ei førespurnad for søknadsdokument, og factory vel
-   suksess-stub eller arkivadapter med vald RPC-klient.
-6. Adapteren kan be om `CreateCase` og `CreateDocument`; standard
-   RPC-klient er ikkje implementert for ekte transport.
+5. Workeren kan byggje førespurnader for søknad, vedtak og avtale. Factory
+   vel suksess-stub eller arkivadapter med vald RPC-klient.
+6. Adapteren kan be om `CreateCase` og `CreateDocument`; standardklienten
+   kan sende HTTP-førespurnader gjennom ein konfigurert Named Credential.
 7. Workeren klassifiserer resultat og kjende integrasjonsfeil.
 
 ### 8.2 Status og avgrensing
@@ -442,12 +441,11 @@ Forfallen `Failed` går direkte til `In Progress` ved nytt claim. Ein utgått
 er ikkje ein ferdig standardfunksjon. Ein suksess-stub kan gi `Succeeded`
 utan at noko er sendt til P360.
 
-Workeren tek med eit tekstsamandrag og siste versjon av lenkja filer, ikkje
-eit frose brukarvalt innsendingssett. Andre jobbtypar har ikkje tilsvarande
-dokumentbygging. Endeleg mapping, filstrategi, autentisering, ekstern
-transport og godkjenning frå P360 står att. Sjå
-[P360 teknisk oversikt](../integrations/p360/teknisk-oversikt.md) for
-greinforskjellar, kjeldepeikarar og testgrenser.
+Innsendingsflyten kan bruke eit snapshot for å bevare innhald og filversjonar;
+sjå [snapshot og arkivflyt](../integrations/p360/innsending-snapshot-og-arkivflyt.md).
+Ekstern kontrakt, miljøoppsett og godkjenning frå P360 må vurderast separat.
+[P360-oversikta](../integrations/p360/README.md) skil aktuell kjelde frå
+historiske greingjennomgangar og testresultat.
 
 ## 9. Sikkerheit, tilgang og datagrense
 

@@ -9,9 +9,10 @@ github-epic: 1075
 ## Current user documentation
 
 This specification records the original output contract and subsequent
-PowerShell extension. Later dependency-check output/reporting adds live metadata
-heartbeats, grouped findings, an ASCII dependency tree, full and per-package
-Mermaid diagrams, and a local interactive HTML/SVG explorer.
+PowerShell extension, not the current independent script implementations.
+The Bash, PowerShell and CMD entry points now forward to the Node-based
+compatibility launcher. Current dependency reporting includes a local
+interactive HTML/SVG explorer.
 See the maintained [usage guide](../../bin/README.md),
 [command reference](../../bin/COMMANDS.md) and
 [verification matrix](../../bin/COMPATIBILITY.md) for those surfaces and their

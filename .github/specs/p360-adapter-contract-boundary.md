@@ -9,6 +9,11 @@ github-issue: 1001
 
 # P360 adapter contract boundary
 
+> Historical boundary slice: the adapter now has an RPC-backed path, so the
+> valid-request behaviour below is not the current implementation. See the
+> [P360 technical overview](../../docs/integrations/p360/teknisk-oversikt.md)
+> for the current source and the limits of environment verification.
+
 ## Problem statement
 
 The archive adapter must validate requests locally and make the unresolved external P360 contract boundary explicit instead of attempting an unconfirmed transport call.

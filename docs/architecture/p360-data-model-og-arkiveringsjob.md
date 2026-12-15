@@ -205,6 +205,12 @@ Idempotensnøkkelen skal vere unik på `P360_Archive_Job__c`. Aa-register-nummer
 
 Retry skal alltid gjenbruke jobben med same idempotensnøkkel. Det skal ikkje opprettast ein ny jobb for same arkiveringshending.
 
+Tabellen viser nøkkelforma for den første søknadsjobben. I den nyare
+innsendingsflyten blir jobb for same snapshot-ID gjenbrukt, medan nye
+snapshot får forsøkt oppretta jobbar med nummererte nøklar. Sjå
+[snapshot- og arkivflyten](../integrations/p360/innsending-snapshot-og-arkivflyt.md);
+samtidige innsendingar og køleggingsfeil krev eiga verifikasjon.
+
 ### Søknad og vedlegg under same P360-sak
 
 Når `ApplicationDocument` blir arkivert, skal hovudsøknaden og alle relevante vedlegg arkiverast under same P360-saksnummer. `Access_Request__c` er den felles Salesforce-konteksten for søknad og vedlegg, og P360 case ID/number skal hentast eller opprettast før dokumenthendingane blir sende.
@@ -268,6 +274,9 @@ Ei ny dokumentversjon eller ei ny arkiveringshending skal få ein ny idempotensn
 
 ### Frigivingsvalidering for vedtak
 
+Dette er eit målkrav, ikkje ei skildring av eksisterande komplettheitskontroll.
+Kjeldekoden handhevar frigivingsvern, men ikkje heile minimumssettet nedanfor.
+
 `Ready_For_P360_Archive__c` kan berre setjast til `true` når eit felles minimumssett er oppfylt, og når eventuelle tilleggskrav for den aktuelle vedtakstypen er oppfylte.
 
 Det felles minimumssettet skal minst omfatte:
@@ -304,8 +313,10 @@ Retrybare feil er mellombelse timeoutar, nettverksfeil, rate limiting og mellomb
 
 ### Manuell frigiving
 
-Dette avsnittet er forslag til framtidig åtferd, ikkje ein implementert
-manuell frigivingsfunksjon.
+Dette avsnittet er forslag til framtidig åtferd, ikkje ei skildring av den
+eksisterande Admin-retryhandlinga. Ho kan setje kvalifiserte jobbar tilbake
+til `Pending`, men oppfyller ikkje dermed alle forslaga nedanfor. Sjå
+[faktisk jobbstatus](../integrations/p360/teknisk-oversikt.md#jobbstatus-og-retry).
 
 `Manual Review` kan berre frigivast eksplisitt av autoriserte interne roller:
 
@@ -328,11 +339,12 @@ Ved frigiving skal `Attempt_Count__c`, tidlegare feilkode og feilmelding bevaras
 ## Arkiveringsreglar
 
 Reglane nedanfor beskriv målsemantikken. Dei er ikkje alle implementerte
-eller godkjende. På `P360Test` ber søknadsinnsending om ein
-`ApplicationDocument`-jobb, og direkte filpublisering og vedtaksfrigiving kan
-opprette jobbar når `P360_Archive_Processing` er på. Dette beviser ikkje eit
-komplett innsendingssett eller fungerande ekstern arkivering. Ein automatisk
-`AgreementDocument`-inngang er ikkje stadfesta.
+eller godkjende. Kjelda på `main` inneheld inngangar for innsending,
+filpublisering, vedtaksfrigiving og avtalehendingar. Avtaletriggeren ber om
+arkivjobb ved oppretting og ved overgang til `Deactivated`; sjølve
+jobbopprettinga er styrt av `P360_Archive_Processing` og relevante
+føresetnader. Kode i repoet beviser ikkje at noko er aktivert i eit org,
+eller at ekstern arkivering har lukkast.
 
 - Utkast skal ikkje opprette arkiveringsjobb.
 - Ved innsending kan ein jobb av typen `ApplicationDocument` opprettast når produkteigar har stadfesta nøyaktig innsendingstidspunkt og nødvendige data.
