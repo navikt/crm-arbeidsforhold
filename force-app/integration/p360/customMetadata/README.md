@@ -37,7 +37,10 @@ Feature_Flag.AAREG_Customer_Letter_Copies.md-meta.xml
 P360_Code_Table_Value.*.md-meta.xml
 ```
 
-P360-kodeverkrecordane inneheld berre godkjende, ikkje-sensitive standardverdiar frå P360-avklaringa. Dei brukar `Salesforce_Key__c = Default` som eksplisitt standardprofil. Manglande eller blanke P360-verdiar er ikkje oppretta som tomme records.
+P360-kodeverkrecordane inneheld godkjende, ikkje-sensitive verdiar frå P360-avklaringa.
+Dei fleste brukar `Salesforce_Key__c = Default` som standardprofil. Dokumentkategori
+brukar `Incoming` og `Outgoing`, og kontaktrolle brukar `Sender` og `Recipient`.
+Manglande eller blanke P360-verdiar er ikkje oppretta som tomme records.
 
 ## Eigarskap
 
