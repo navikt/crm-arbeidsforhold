@@ -517,7 +517,7 @@ kva som finst. `npm run admin:scratch -- reset` fjernar det `testlab` laga.
 | Ny terminalfane                | Set `AAREG_SCRATCH_ORG_ID` på nytt (steg 5).                                                                                                                                         |
 | Du har deploya flaggmetadata   | Kontroller flagga med `npm run contact-model -- status`. Vel fase på nytt dersom deployen endra dei.                                                                                 |
 | Deploy av berre din endring    | `sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold`                                                                                                     |
-| Orgen er utløpt                | Kontroller utløpsdatoen med `sf-project org info`. Start på nytt frå steg 4 ved behov.                                                                                               |
+| Orgen er utløpt                | Kontroller utløpsdatoen med `sf-project org info crm-arbeidsforhold`. Start på nytt frå steg 4 ved behov.                                                                            |
 | Endringar i Experience Builder | Hent dei inn i Git før neste deploy, elles blir dei overskrivne. Sjå [nettstadguiden](surfaces/aaregisteret-nettstad.md).                                                            |
 | Vil køyre `dummy-data` på nytt | Ikkje køyr blindt på nytt: det kan gi duplikat. Undersøk eksisterande data og [rettleiinga](../dummy-data/README.md) først. Ikkje erstatt orgen utan at det er ønskjeleg og avklart. |
 
