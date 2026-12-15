@@ -31,12 +31,18 @@ public with sharing class AAREG_ContactModelTestDataFactory {
     }
 
     /**
-     * Enables or disables only the shadow write flag.
+     * Enables the shared gate and enables or disables shadow writing.
      *
      * @param enabled Whether shadow writing is on.
      */
     public static void setShadowWrite(Boolean enabled) {
-        setFlags(new Map<String, Boolean>{ AAREG_ContactModelGate.SHADOW_WRITE => enabled }, null);
+        setFlags(
+            new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
+                AAREG_ContactModelGate.SHADOW_WRITE => enabled
+            },
+            null
+        );
     }
 
     /**

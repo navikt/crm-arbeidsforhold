@@ -12,13 +12,22 @@ Bruk berre syntetiske data. Kryss av når forventa resultat stemmer, og noter av
 
 ## 1. Brytarar av og på
 
-| #   | Steg                                                                      | Forventa resultat                                              | OK  |
-| --- | ------------------------------------------------------------------------- | -------------------------------------------------------------- | --- |
-| 1.1 | `npm run contact-model -- flags off`, deretter `status`.                  | Alle ni brytarane viser `off`.                                 | ☐   |
-| 1.2 | Opne «Min profil» i portalen som testbrukaren.                            | «Profilsida er ikkje tilgjengeleg for deg enno.»               | ☐   |
-| 1.3 | `npm run contact-model -- flags pilot`.                                   | `status` viser `pilot` for alle ni.                            | ☐   |
-| 1.4 | Opne «Min profil» på nytt som pilotbrukaren.                              | Organisasjonsveljaren blir vist.                               | ☐   |
-| 1.5 | Fjern løyvet `AAREG_ContactModel_Pilot` frå testbrukaren og last på nytt. | Profilsida er ikkje tilgjengeleg. Tildel løyvet igjen etterpå. | ☐   |
+| #    | Steg                                                                      | Forventa resultat                                                                                                                    | OK  |
+| ---- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| 1.1  | `npm run contact-model -- flags off`, deretter `status`.                  | Alle elleve kontaktmodellbrytarane viser `off`.                                                                                      | ☐   |
+| 1.2  | Opne «Min profil» i portalen som testbrukaren.                            | «Profilsida er ikkje tilgjengeleg for deg enno.»                                                                                     | ☐   |
+| 1.3  | `npm run contact-model -- flags pilot`.                                   | `status` viser `pilot` for alle elleve.                                                                                              | ☐   |
+| 1.4  | Opne «Min profil» på nytt som pilotbrukaren.                              | Organisasjonsveljaren blir vist.                                                                                                     | ☐   |
+| 1.5  | Fjern løyvet `AAREG_ContactModel_Pilot` frå testbrukaren og last på nytt. | Profilsida er ikkje tilgjengeleg. Tildel løyvet igjen etterpå.                                                                       | ☐   |
+| 1.6  | Set `phase dark`, og sjekk `status` og den gamle heimesida.               | Master og underflagg er av. Den eksisterande orgveljaren er framleis synleg; rolleval og kontaktmodellprofil er av.                  | ☐   |
+| 1.7  | Set `phase shadow`, send inn ei syntetisk søknad og sjekk modellen.       | Den gamle brukarflata står, medan `ShadowWrite` er på. Nye kontaktmodellrader kan bli skrivne; eksisterande saker er ikkje migrerte. | ☐   |
+| 1.8  | Set `phase pilot`; samanlikn pilot- og ikkje-pilotbrukar.                 | Pilotbrukaren får nye, pilotavgrensa flater og utvida picklist-åtferd. Ikkje-piloten får den gamle varianten.                        | ☐   |
+| 1.9  | Set `phase broad`, og last portalen på nytt som vanleg brukar.            | Brukarflagg er globale; `LegacyMatchingOff` er framleis av.                                                                          | ☐   |
+| 1.10 | Set `phase switch`, og send inn ei ny syntetisk søknad.                   | `LegacyMatchingOff` er på; kontaktmodellflyten brukar domenekontakt.                                                                 | ☐   |
+
+`flags off|pilot|all` set alle elleve flagga likt. Bruk `phase` for å sjå dei planlagde overgangane: til dømes er
+`phase pilot` master og skuggeskriving global, medan berre brukarflagg er pilotavgrensa. Brytar av skifter
+runtime-åtferd, ikkje databasetilstand.
 
 ## 2. Migrering frå admin-sida
 
@@ -156,7 +165,7 @@ Følg [runbooken](../utrulling.md). Køyr `npm run contact-model -- status` ette
 
 | #    | Steg                                   | Forventa resultat                                                             | OK  |
 | ---- | -------------------------------------- | ----------------------------------------------------------------------------- | --- |
-| 11.1 | `phase dark`                           | Alle ni brytarane er `off`. Portalen og innsending er som før.                | ☐   |
+| 11.1 | `phase dark`                           | Alle elleve brytarane er `off`. Portalen og innsending er som før.            | ☐   |
 | 11.2 | `phase shadow` og send inn ein søknad. | `ShadowWrite` er `all`. Talet på deltakingar aukar. Portalen er uendra.       | ☐   |
 | 11.3 | `phase pilot`                          | Brukarbrytarane er `pilot`. Berre pilotbrukaren ser rolle-steget og profilen. | ☐   |
 | 11.4 | `phase broad`                          | Brukarbrytarane er `all`.                                                     | ☐   |
@@ -238,6 +247,26 @@ Opne appen «Arbeidsforhold Admin» som ein brukar med `AAREG_Admin_Viewer`.
 I eit registrert miljø, til dømes SIT2, viser fana i tillegg knappen «Lag verifikasjon for SIT2 (n)». Eksporten
 blir gjort om til verifikasjonspostar med `npm run metadata:verify`. Sjå kapittel 5.11 i
 [Arbeidsforhold Admin](../../../surfaces/aareg-admin-app.md#arkivering-etter-verifisert-sletting).
+
+## 16. Kontaktmodell og P360 på same historiske data
+
+Dette er ein kontroll av samspel, ikkje éi felles migreringskommando. Bruk berre syntetiske saker og den
+godkjende P360-mock-/testløysinga. Ikkje slå på ekte P360-prosessering eller send eksterne kall som del av
+denne testen. P360-migreringa har eiga cutoff og eiga port; sjå
+[P360-migreringsrettleiinga](../../../integrations/p360/migrering.md).
+
+| #    | Steg                                                                                       | Forventa observasjon                                                                                                                        | OK  |
+| ---- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| 16.1 | Vel ei syntetisk, historisk klasse A-søknad med minst éin `RelatedContact__c`.             | Noter søknad, organisasjon, innsendarkontakt og kontaktinnhaldet P360-brevet viser før kontaktmodell-`APPLY`.                               | ☐   |
+| 16.2 | Køyr kontaktmodell `plan` og opne klasse A–E-resultata.                                    | PLAN endrar ikkje domenekontaktar, ACR, kontaktpunkt eller deltakingar. Han lagrar sjølv køyrings- og resultatpostar.                       | ☐   |
+| 16.3 | Etter godkjend testplan: køyr `apply` på syntetiske data og deretter `verify`.             | Berre A blir kopla. Kontroller Contact-identitet, ACR, kontaktpunkt, `Submitter`-rolle og `Contact_Point__c`; B–E er urørte.                | ☐   |
+| 16.4 | Kontroller P360-jobbane og arkivbrev etter kontaktmodell-`APPLY`, med P360-mock.           | Kontaktmodellbatchen køyrer ikkje P360-batchen. Ei P360-jobb som blir prosessert etter APPLY, kan lese oppdaterte `RelatedContact__c`-data. | ☐   |
+| 16.5 | Samanlikn P360-brevet med observasjonen frå 16.1 og noter godkjend rekkjefølgje for drift. | Avvik i kontaktliste, rolle eller e-post er forklart. Ein P360-jobb i kø blir ikkje rekna som eit frosent dokument.                         | ☐   |
+
+Ikkje køyr kontaktmodell-`ROLLBACK` som om han var trygg: det registrerte funnet [#1229](https://github.com/navikt/crm-arbeidsforhold/issues/1229)
+seier at delvise DML-resultat ikkje blir verifiserte. Ei P360-fil som alt er sendt, blir heller ikkje trekt tilbake
+av at ein Salesforce-brytar blir slått av. Resultata frå desse stega er **ikkje køyrde** før faktisk test med
+evidens er registrert.
 
 ## Avslutning
 

@@ -5,6 +5,13 @@ oppdatert rettleiing for seinare utrullingar. Samanlikn særleg stega for
 Experience-sidene med [gjeldande nettstaddokumentasjon](../surfaces/aaregisteret-nettstad.md)
 og lag ein godkjend runbook for den aktuelle leveransen.
 
+Denne planen skildrar den opphavlege ni-flaggversjonen. Etterfølgjande arbeid la
+til felles masterport og `ApplicationBasis`, slik at kjeldekoden no har elleve
+kontaktmodellflagg. Bruk den
+[gjeldande utrullingsrunbooken](../architecture/kontaktmodell/utrulling.md)
+for flaggprofilane og samspel med P360; innhaldet nedanfor skal lesast som
+historisk leveranseplan.
+
 Denne runbooken gjeld leveransen frå `v0.318.0` til `main` med
 [#1238](https://github.com/navikt/crm-arbeidsforhold/pull/1238) og
 [#1310](https://github.com/navikt/crm-arbeidsforhold/pull/1310). Kontaktmodellen, inngangsportalen og

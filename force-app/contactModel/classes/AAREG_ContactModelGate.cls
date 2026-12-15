@@ -1,8 +1,8 @@
 /**
  * Fail-closed switches for the Aa-register contact model.
  *
- * A flag is on for the running user when the Feature_Flag__mdt record is enabled and its required custom
- * permission is either blank or held by the user. Missing records and errors mean off.
+ * A non-master flag is on for the running user only when both it and the shared master flag are enabled, and its
+ * required custom permission is either blank or held by the user. Missing records and errors mean off.
  *
  * @author Kenneth Sørensen
  * @since 2026-11
@@ -10,6 +10,8 @@
  * @see .github/specs/aareg-contact-model.md
  */
 public with sharing class AAREG_ContactModelGate {
+    /** Shared gate for all new contact-model and application-basis behavior. */
+    public static final String MASTER = 'AAREG_ContactModel_Master';
     /** Submission also writes the domain contact, organization relation and submitter participation. */
     public static final String SHADOW_WRITE = 'AAREG_ContactModel_ShadowWrite';
     /** Role first and searchable organization selector in the portal. */
@@ -28,9 +30,12 @@ public with sharing class AAREG_ContactModelGate {
     public static final String ROLE_PARTNER = 'AAREG_ContactModel_RolePartner';
     /** Private person or employee role page in the entry portal. */
     public static final String ROLE_PRIVATE = 'AAREG_ContactModel_RolePrivate';
+    /** Improved application-basis picklist loading and error handling. */
+    public static final String APPLICATION_BASIS = 'AAREG_ContactModel_ApplicationBasis';
 
-    /** All contact model flags in rollout order. */
+    /** Shared gate and feature flags in rollout order. */
     public static final List<String> ALL_FLAGS = new List<String>{
+        MASTER,
         SHADOW_WRITE,
         ORG_SELECTOR,
         PROFILE,
@@ -39,6 +44,7 @@ public with sharing class AAREG_ContactModelGate {
         ROLE_EMPLOYER,
         ROLE_PARTNER,
         ROLE_PRIVATE,
+        APPLICATION_BASIS,
         LEGACY_MATCHING_OFF
     };
 
@@ -46,10 +52,10 @@ public with sharing class AAREG_ContactModelGate {
     private static FeatureToggleBase featureToggle;
 
     /**
-     * Returns whether a contact model flag is on for the running user.
+     * Returns whether the shared gate and a contact model flag are on for the running user.
      *
      * @param flagName Developer name of the Feature_Flag__mdt record.
-     * @return True only when the flag is enabled and the user meets its permission requirement.
+     * @return True only when the flag and shared gate are enabled and the user meets its permission requirement.
      */
     public static Boolean isEnabled(String flagName) {
         return describe(flagName).activeForCurrentUser;
@@ -69,12 +75,20 @@ public with sharing class AAREG_ContactModelGate {
     }
 
     /**
-     * Describes one flag without throwing.
+     * Describes one flag without throwing. Non-master flags are inactive while the shared gate is off.
      *
      * @param flagName Developer name of the Feature_Flag__mdt record.
-     * @return Flag status; inactive when the record is missing or unreadable.
+     * @return Flag status; inactive when its record or the shared gate is missing, disabled or unreadable.
      */
     public static FlagStatus describe(String flagName) {
+        FlagStatus status = describeFlag(flagName);
+        if (flagName != MASTER) {
+            status.activeForCurrentUser = status.activeForCurrentUser && describeFlag(MASTER).activeForCurrentUser;
+        }
+        return status;
+    }
+
+    private static FlagStatus describeFlag(String flagName) {
         FlagStatus status = new FlagStatus(flagName);
         try {
             Feature_Flag__mdt flag = getFeatureToggle().getFeatureFlag(flagName);

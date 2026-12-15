@@ -138,3 +138,13 @@ abbr {
     cursor: inherit !important;
     text-decoration: none !important;
 }
+
+.picklist-status,
+.picklist-error {
+    margin: 0.5rem;
+}
+
+.picklist-error {
+    color: #ba3a26;
+    font-weight: 600;
+}

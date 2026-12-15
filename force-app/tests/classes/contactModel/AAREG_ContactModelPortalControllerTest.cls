@@ -70,6 +70,7 @@ private class AAREG_ContactModelPortalControllerTest {
     private static void enableAll() {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.ORG_SELECTOR => true,
                 AAREG_ContactModelGate.PROFILE => true,
                 AAREG_ContactModelGate.CONTEXT_ADDRESS => true
@@ -81,6 +82,44 @@ private class AAREG_ContactModelPortalControllerTest {
 
     private static User portalUser() {
         return [SELECT Id FROM User WHERE LastName = 'Portalsen' AND ContactId != NULL LIMIT 1];
+    }
+
+    /**
+     * The application-basis behavior requires both its child flag and the shared gate.
+     *
+     * @since 2026-12-15
+     */
+    @IsTest
+    static void applicationBasisBehaviorRequiresMasterAndChildFlags() {
+        User user = portalUser();
+        AAREG_ContactModelTestDataFactory.setFlags(
+            new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
+                AAREG_ContactModelGate.APPLICATION_BASIS => true
+            },
+            null
+        );
+
+        System.runAs(user) {
+            System.Assert.isTrue(
+                AAREG_ContactModelPortalController.isApplicationBasisBehaviorEnabled(),
+                'Both enabled flags expose the enhanced behavior'
+            );
+        }
+
+        AAREG_ContactModelTestDataFactory.setFlags(
+            new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => false,
+                AAREG_ContactModelGate.APPLICATION_BASIS => true
+            },
+            null
+        );
+        System.runAs(user) {
+            System.Assert.isFalse(
+                AAREG_ContactModelPortalController.isApplicationBasisBehaviorEnabled(),
+                'The shared gate overrides the enabled application-basis flag'
+            );
+        }
     }
 
     @IsTest
@@ -101,7 +140,7 @@ private class AAREG_ContactModelPortalControllerTest {
     @IsTest
     static void switchedOffFeatureIsRejected() {
         AAREG_ContactModelTestDataFactory.setFlags(
-            new Map<String, Boolean>{ AAREG_ContactModelGate.PROFILE => false },
+            new Map<String, Boolean>{ AAREG_ContactModelGate.MASTER => true, AAREG_ContactModelGate.PROFILE => false },
             null
         );
         System.runAs(portalUser()) {
@@ -251,7 +290,10 @@ private class AAREG_ContactModelPortalControllerTest {
     @IsTest
     static void applicationStartIsRejectedWhenTheSelectorIsSwitchedOff() {
         AAREG_ContactModelTestDataFactory.setFlags(
-            new Map<String, Boolean>{ AAREG_ContactModelGate.ORG_SELECTOR => false },
+            new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
+                AAREG_ContactModelGate.ORG_SELECTOR => false
+            },
             null
         );
         System.runAs(portalUser()) {

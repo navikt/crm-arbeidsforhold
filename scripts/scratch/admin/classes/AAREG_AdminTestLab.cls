@@ -218,7 +218,7 @@ public with sharing class AAREG_AdminTestLab {
     private static void requireScratch() {
         Boolean scratch =
             URL.getOrgDomainUrl().getHost().endsWith('.scratch.my.salesforce.com') &&
-            [SELECT IsSandbox FROM Organization LIMIT 1]
+            [SELECT IsSandbox FROM Organization WITH SYSTEM_MODE LIMIT 1]
             .IsSandbox;
         if (!scratch) {
             throw new IllegalArgumentException('Testlaben kan berre køyrast i ein scratch-org.');

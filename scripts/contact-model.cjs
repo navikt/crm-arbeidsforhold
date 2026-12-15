@@ -11,6 +11,7 @@ const { ScratchTargetError, verifyScratchTarget } = require('./scratch-target.cj
 const ROOT = path.resolve(__dirname, '..');
 const FLAG_DIRECTORY = path.join(ROOT, 'force-app/contactModel/customMetadata');
 const FLAGS = [
+    'AAREG_ContactModel_Master',
     'AAREG_ContactModel_ShadowWrite',
     'AAREG_ContactModel_OrgSelector',
     'AAREG_ContactModel_Profile',
@@ -19,16 +20,19 @@ const FLAGS = [
     'AAREG_ContactModel_RoleEmployer',
     'AAREG_ContactModel_RolePartner',
     'AAREG_ContactModel_RolePrivate',
+    'AAREG_ContactModel_ApplicationBasis',
     'AAREG_ContactModel_LegacyMatchingOff'
 ];
 const PILOT_PERMISSION = 'AAREG_ContactModelPilot';
 const FLAG_SCOPES = ['off', 'pilot', 'all'];
+const MASTER = 'AAREG_ContactModel_Master';
 const SHADOW = 'AAREG_ContactModel_ShadowWrite';
 const LEGACY_OFF = 'AAREG_ContactModel_LegacyMatchingOff';
-const USER_FLAGS = FLAGS.filter((flag) => flag !== SHADOW && flag !== LEGACY_OFF);
+const USER_FLAGS = FLAGS.filter((flag) => ![MASTER, SHADOW, LEGACY_OFF].includes(flag));
 
-function phase(shadow, userFlags, legacyOff) {
+function phase(master, shadow, userFlags, legacyOff) {
     return Object.fromEntries([
+        [MASTER, master],
         [SHADOW, shadow],
         ...USER_FLAGS.map((flag) => [flag, userFlags]),
         [LEGACY_OFF, legacyOff]
@@ -37,11 +41,11 @@ function phase(shadow, userFlags, legacyOff) {
 
 /** Flag scope per rollout phase (spec chapter 9). Rolling back means applying the previous phase. */
 const PHASES = {
-    dark: phase('off', 'off', 'off'),
-    shadow: phase('all', 'off', 'off'),
-    pilot: phase('all', 'pilot', 'off'),
-    broad: phase('all', 'all', 'off'),
-    switch: phase('all', 'all', 'all')
+    dark: phase('off', 'off', 'off', 'off'),
+    shadow: phase('all', 'all', 'off', 'off'),
+    pilot: phase('all', 'all', 'pilot', 'off'),
+    broad: phase('all', 'all', 'all', 'off'),
+    switch: phase('all', 'all', 'all', 'all')
 };
 const RUN_MODES = { plan: 'PLAN', apply: 'APPLY', verify: 'VERIFY', rollback: 'ROLLBACK' };
 const MODES = ['status', 'setup', 'seed', 'flags', 'phase', ...Object.keys(RUN_MODES)];

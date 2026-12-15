@@ -894,4 +894,18 @@ Web lookup in the Aa register - nav.no see:https://aa-registeret.nav.no/</value>
         <shortDescription>Operative action error</shortDescription>
         <value>The action was not performed: {0}</value>
     </labels>
+    <labels>
+        <fullName>AAREG_ApplicationBasis_Loading</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Loading application basis choices</shortDescription>
+        <value>Loading legal basis and purpose options...</value>
+    </labels>
+    <labels>
+        <fullName>AAREG_ApplicationBasis_MetadataError</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Application basis metadata load error</shortDescription>
+        <value>Could not load legal basis and purpose options. Reload the page and try again.</value>
+    </labels>
 </CustomLabels>

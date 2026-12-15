@@ -275,9 +275,10 @@ Kontaktpunkt og migreringsbackup inneheld personopplysningar; backup krev avtalt
 Panelmaskering må ikkje forvekslast med at data er sletta eller at alle andre tilgangsflater er maskerte.
 
 **Utrulling:** Mørk → skugge → migrering → pilot → brei → skifte → separat opprydding.
-Manglande eller avslått brytar sperrar den aktuelle nye funksjonen. Alle ni kontaktmodellbrytarar er av
-i kjeldeoppsettet; aktiv org-status må kontrollerast separat. Gammal modell blir skriven vidare fram til
-oppryddingsfasen. Det gjer funksjonell tilbakerulling mogleg ved å slå av brytarar; migreringsendringar har
+Manglande eller avslått brytar sperrar den aktuelle nye funksjonen. Kjeldeoppsettet har no elleve flagg:
+felles masterport, ni opphavlege kontaktmodellflagg og `ApplicationBasis`. Alle er av i kjelda; aktiv org-status
+må kontrollerast separat. Sjå [utrullingsrunbooken](utrulling.md) for profilane. Gammal modell blir skriven vidare
+fram til oppryddingsfasen. Det gjer funksjonell tilbakerulling mogleg ved å slå av brytarar; migreringsendringar har
 i tillegg eigen `ROLLBACK`. Denne er ikkje verifisert som trygg: delvise
 DML-feil kan bli oversette. Sjå
 [det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)

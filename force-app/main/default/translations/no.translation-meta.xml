@@ -605,6 +605,14 @@
         <name>AAREG_RequestOverview_Unavailable</name>
     </customLabels>
     <customLabels>
+        <label>Lastar heimel og formål ...</label>
+        <name>AAREG_ApplicationBasis_Loading</name>
+    </customLabels>
+    <customLabels>
+        <label>Kunne ikkje laste heimel og formål. Last sida på nytt og prøv igjen.</label>
+        <name>AAREG_ApplicationBasis_MetadataError</name>
+    </customLabels>
+    <customLabels>
         <label>Oversikt</label>
         <name>AAREG_RequestOverview_OverviewTab</name>
     </customLabels>

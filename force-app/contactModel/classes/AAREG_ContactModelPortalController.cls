@@ -112,6 +112,16 @@ public with sharing class AAREG_ContactModelPortalController {
     }
 
     /**
+     * Returns whether improved application-basis picklist behavior is enabled for the signed-in user.
+     *
+     * @return True only when both the shared gate and application-basis flag are active.
+     */
+    @AuraEnabled
+    public static Boolean isApplicationBasisBehaviorEnabled() {
+        return AAREG_ContactModelGate.isEnabled(AAREG_ContactModelGate.APPLICATION_BASIS);
+    }
+
+    /**
      * Returns the organizations Altinn reports for the signed-in user, including subunits, sorted by name.
      *
      * @return Organizations the user can choose.

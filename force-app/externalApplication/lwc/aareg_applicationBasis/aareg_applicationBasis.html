@@ -1,5 +1,11 @@
 <template>
     <div class="app-section">
+        <template if:true={showPicklistLoading}>
+            <p class="picklist-status" role="status">{labels.picklistLoading}</p>
+        </template>
+        <template if:true={hasMetadataError}>
+            <p class="picklist-error" role="alert">{labels.picklistError}</p>
+        </template>
         <div if:false={isOtherOrganizationType} class="row">
             <div class="column">
                 <span class="form-control">
@@ -17,7 +23,7 @@
                         aria-invalid="false"
                         id="hjemmel"
                         data-id="legal-basis"
-                        disabled={readOnly}
+                        disabled={picklistsDisabled}
                         onchange={handleLegalBasisChange}
                         required
                     >
@@ -45,7 +51,7 @@
                         aria-invalid="false"
                         id="Formal"
                         data-id="purpose"
-                        disabled={readOnly}
+                        disabled={picklistsDisabled}
                         onchange={handlePurposeChange}
                         required
                     >

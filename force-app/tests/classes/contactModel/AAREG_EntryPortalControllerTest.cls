@@ -47,6 +47,7 @@ private class AAREG_EntryPortalControllerTest {
     private static void enablePortal(Boolean portalOn) {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.ENTRY_PORTAL => portalOn,
                 AAREG_ContactModelGate.ROLE_EMPLOYER => true,
                 AAREG_ContactModelGate.ROLE_PARTNER => true,
@@ -111,6 +112,35 @@ private class AAREG_EntryPortalControllerTest {
 
         System.Assert.isFalse(portal.enabled, 'Current home page');
         System.Assert.isTrue(portal.roles.isEmpty(), 'No roles leak when off');
+    }
+
+    /**
+     * The shared gate preserves the current home and denies direct role access when off.
+     *
+     * @since 2026-12-15
+     */
+    @IsTest
+    static void sharedGateOffPreservesCurrentHomeAndDeniesDirectRoleAccess() {
+        AAREG_ContactModelTestDataFactory.setFlags(
+            new Map<String, Boolean>{
+                AAREG_ContactModelGate.ENTRY_PORTAL => true,
+                AAREG_ContactModelGate.ROLE_EMPLOYER => true,
+                AAREG_ContactModelGate.ROLE_PARTNER => true,
+                AAREG_ContactModelGate.ROLE_PRIVATE => true
+            },
+            null
+        );
+        AAREG_RoleAccessService.Decision decision;
+        AAREG_EntryPortalController.Portal portal;
+        System.runAs(portalUser()) {
+            portal = AAREG_EntryPortalController.getPortal();
+            decision = AAREG_EntryPortalController.decide('Employer', PERMITTED);
+        }
+
+        System.Assert.isFalse(portal.enabled, 'The current home remains active');
+        System.Assert.isTrue(portal.roles.isEmpty(), 'No roles leak when the gate is missing');
+        System.Assert.areEqual(AAREG_RoleAccessService.DENIED, decision.outcome, 'Direct role access is denied');
+        System.Assert.areEqual(AAREG_RoleAccessService.REASON_ROLE_NOT_ACTIVE, decision.reason, 'Role is inactive');
     }
 
     @IsTest

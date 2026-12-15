@@ -507,5 +507,20 @@ describe('c-aareg-home', () => {
 
             expect(profilePanel(element)).toBeUndefined();
         });
+
+        it('keeps the production organization selector when all contact-model settings are off', async () => {
+            getContactModelSettings.mockResolvedValue({
+                orgSelector: false,
+                profile: false,
+                contextAddress: false
+            });
+            getLastUsersLastUsedOrganization.mockResolvedValue('111111111');
+            checkAndShareIfAuthorized.mockResolvedValue({ hasAccess: true, hasApplicationAccess: true });
+
+            const element = await initializeHome();
+
+            expect(element.shadowRoot.querySelector('.organization-select')).not.toBeNull();
+            expect(profilePanel(element)).toBeUndefined();
+        });
     });
 });

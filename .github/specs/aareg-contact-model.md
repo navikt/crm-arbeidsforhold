@@ -142,3 +142,27 @@ Brytarprofil, kommandoar, sjekkliste og tilbakerulling per fase står i
 - Scratch: deploy og ende-til-ende-innsending med flagget på og av.
 - Apex for K5, K8 og K9: start-steget, mottakarresolveren gjennom flowen og skjerming.
 - Playwright: start-steget for ny søknad, «Min profil», panel, admin-fana, rapportar og dashboard.
+
+## 11. Implementasjonsstatus 2026-12-15
+
+Dette notatet dokumenterer implementasjonen utan å endre avgjerdene og krava ovanfor.
+
+Den implementerte porten har elleve `Feature_Flag__mdt`-postar:
+
+| Gruppe | Flagg |
+| ------ | ----- |
+| Felles port | `AAREG_ContactModel_Master` |
+| Kontaktmodell og portal | `AAREG_ContactModel_ShadowWrite`, `AAREG_ContactModel_OrgSelector`, `AAREG_ContactModel_Profile`, `AAREG_ContactModel_ContextAddress`, `AAREG_ContactModel_EntryPortal`, `AAREG_ContactModel_RoleEmployer`, `AAREG_ContactModel_RolePartner`, `AAREG_ContactModel_RolePrivate`, `AAREG_ContactModel_LegacyMatchingOff` |
+| Søknadsskjema | `AAREG_ContactModel_ApplicationBasis` |
+
+Alle flagga er av i kjeldekoden. Eit underflagg er effektivt berre når både det og masterporten er på og eventuelt
+pilotløyve er oppfylt. Masterporten stenger runtime-funksjonar, men ikkje admin-status eller dei særskilt autoriserte
+PLAN/APPLY/VERIFY/ROLLBACK-operasjonane.
+
+`ApplicationBasis` styrer den utvida picklist-lastinga og metadatafeilvisinga frå issue #1165; av gjev den tidlegare
+picklist-åtferda att. Han er ein del av same masterport, med pilotløyve i pilotfasen. Dette er ikkje ein full
+tilbakeføring av alle eldre endringar i søknadsskjema eller innsending.
+
+Utrullingsprofilane `dark`, `shadow`, `pilot`, `broad` og `switch`, samt samspel med P360-migreringa, er skildra i
+[utrullingsrunbooken](../../docs/architecture/kontaktmodell/utrulling.md). Feature Toggle- og Custom Metadata DAO-bruken
+er dokumentert der; dette notatet endrar ikkje dei opprinnelege kravtekstane.

@@ -51,6 +51,7 @@ private class AAREG_RoleAccessServiceTest {
     private static void enablePortal(Boolean employerOn) {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.ENTRY_PORTAL => true,
                 AAREG_ContactModelGate.ROLE_EMPLOYER => employerOn,
                 AAREG_ContactModelGate.ROLE_PRIVATE => true
@@ -144,6 +145,7 @@ private class AAREG_RoleAccessServiceTest {
     static void switchedOffPortalDeniesEveryRole() {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.ENTRY_PORTAL => false,
                 AAREG_ContactModelGate.ROLE_EMPLOYER => true
             },
@@ -229,6 +231,7 @@ private class AAREG_RoleAccessServiceTest {
     static void availableRolesFollowFlagsAndSortOrder() {
         AAREG_ContactModelTestDataFactory.setFlags(
             new Map<String, Boolean>{
+                AAREG_ContactModelGate.MASTER => true,
                 AAREG_ContactModelGate.ENTRY_PORTAL => true,
                 AAREG_ContactModelGate.ROLE_EMPLOYER => true,
                 AAREG_ContactModelGate.ROLE_PARTNER => false,

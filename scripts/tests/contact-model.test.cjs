@@ -6,6 +6,7 @@ const { FLAGS, PHASES, flagRecord, main } = require('../contact-model.cjs');
 const { sfInvocation } = require('../p360-scratch-contract.cjs');
 
 const FLAG_DIRECTORY = path.join(__dirname, '../../force-app/contactModel/customMetadata');
+const PILOT_FLAG = 'AAREG_ContactModel_OrgSelector';
 const SCRATCH = {
     alias: 'crm-arbeidsforhold',
     isScratchOrg: true,
@@ -151,19 +152,19 @@ test('every flag ships disabled in the repository', () => {
 });
 
 test('pilot scope enables the flag only for the pilot custom permission', () => {
-    const record = flagRecord(source(FLAGS[0]), 'pilot');
+    const record = flagRecord(source(PILOT_FLAG), 'pilot');
     assert.match(record, /<value xsi:type="xsd:boolean">true<\/value>/);
     assert.match(record, /<value xsi:type="xsd:string">AAREG_ContactModelPilot<\/value>/);
 });
 
 test('all scope enables the flag without a required permission', () => {
-    const record = flagRecord(source(FLAGS[0]), 'all');
+    const record = flagRecord(source(PILOT_FLAG), 'all');
     assert.match(record, /<value xsi:type="xsd:boolean">true<\/value>/);
     assert.doesNotMatch(record, /AAREG_ContactModelPilot/);
 });
 
 test('off scope turns a pilot flag back off', () => {
-    const record = flagRecord(flagRecord(source(FLAGS[0]), 'pilot'), 'off');
+    const record = flagRecord(flagRecord(source(PILOT_FLAG), 'pilot'), 'off');
     assert.match(record, /<value xsi:type="xsd:boolean">false<\/value>/);
     assert.doesNotMatch(record, /AAREG_ContactModelPilot/);
 });
@@ -174,10 +175,14 @@ test('rollout phases switch flags on in order and only turn legacy matching off 
         assert.deepEqual(Object.keys(phase).sort(), [...FLAGS].sort());
     }
     assert.ok(Object.values(PHASES.dark).every((scope) => scope === 'off'));
+    assert.equal(PHASES.shadow.AAREG_ContactModel_Master, 'all');
     assert.equal(PHASES.shadow.AAREG_ContactModel_ShadowWrite, 'all');
     assert.equal(PHASES.shadow.AAREG_ContactModel_OrgSelector, 'off');
+    assert.equal(PHASES.shadow.AAREG_ContactModel_ApplicationBasis, 'off');
     assert.equal(PHASES.pilot.AAREG_ContactModel_ContextAddress, 'pilot');
+    assert.equal(PHASES.pilot.AAREG_ContactModel_ApplicationBasis, 'pilot');
     assert.equal(PHASES.broad.AAREG_ContactModel_ContextAddress, 'all');
+    assert.equal(PHASES.broad.AAREG_ContactModel_ApplicationBasis, 'all');
     for (const phase of ['dark', 'shadow', 'pilot', 'broad']) {
         assert.equal(PHASES[phase].AAREG_ContactModel_LegacyMatchingOff, 'off', phase);
     }
