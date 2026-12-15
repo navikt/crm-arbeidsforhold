@@ -56,6 +56,8 @@ production or preprod.
 The pinned workflow creates the package, validates installation in SIT and creates
 a release. It does not contain the previously documented automatic dev/UAT
 deployment jobs or their deployment-toggle checks.
+The pinned workflow calls `deployPackage.yml@master` for SIT validation, so that
+helper can change independently of the pinned parent workflow.
 
 Direct source deployment to dev is a separate, manual workflow. See the
 [workflow overview](../workflows.md) for external
