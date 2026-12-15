@@ -14,6 +14,10 @@ utan å opprette den globale `sf-project`-kommandoen.
 
 Frå rotmappa i repoet:
 
+`doctor` kan kontakte autentiserte orgar og deira Dev Hub-ar når han listar
+orgar. Agentar må følgje [org-reglane](../AGENTS.md#org-safety), også for
+lesande kommandoar.
+
 ```bash
 npm --prefix tools/salesforce-project-cli install
 npm --prefix tools/salesforce-project-cli run build:core

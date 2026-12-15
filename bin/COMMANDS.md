@@ -7,7 +7,7 @@ videresender til TypeScript-CLI-en. Mappa inneheld òg andre støtteskript.
 ## Vanlege oppgåver
 
 ```bash
-# Diagnose; kan lese Salesforce-autentisering og orginformasjon
+# Diagnose; kan kontakte autentiserte orgar og tilknytte Dev Hub-ar
 sf-project doctor
 
 # Sjå først kva ei oppdatering av lokale referansekjelder vil gjere
