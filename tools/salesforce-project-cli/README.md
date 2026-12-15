@@ -115,6 +115,10 @@ sf-project --no-color --verbose packages plan --target-org my-org
 
 `doctor` performs read-only checks for Node.js 22, Salesforce CLI availability, project configuration, Salesforce authentication/org read access, and `sfp` when pool support is configured. It reports each check as pass, fail, or skip and never prints raw subprocess errors that may contain secrets.
 
+Its org-list check can contact authenticated orgs and their associated Dev Hubs.
+The same applies when `org status` lists orgs to resolve its target. Agents
+must follow the repository's org-safety rules even for read-only commands.
+
 Mutating commands are restricted to scratch orgs by default. This includes package installation/update, project configuration, and org deletion. Read-only commands such as `org list`, `org status`, `org info`, `doctor`, and `packages plan` can target any authenticated org. To deliberately override the policy for a non-scratch org, provide the exact command-and-org token shown in the error, for example:
 
 ```bash

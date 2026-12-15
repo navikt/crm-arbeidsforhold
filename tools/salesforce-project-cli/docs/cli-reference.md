@@ -69,6 +69,10 @@ sf-project doctor [--project-dir <path>] [--json]
 
 Runs read-only checks for Node.js 22, `sf`, project configuration, org-list access, and `sfp` when pool support is configured. `--json` emits NDJSON events.
 
+The org-list check can contact authenticated orgs and associated Dev Hubs,
+including outside the intended scratch org. Agents must follow the repository's
+org-safety rules; read-only does not make production access permissible.
+
 ### `web start`
 
 ```text
@@ -94,6 +98,9 @@ sf-project org status [alias] [--project-dir <path>] [--refresh] [--mock] [--jso
 ```
 
 Resolves the explicit alias or username. Without one, it reads Salesforce CLI `target-org`; it does not use `defaultOrgAlias`. `--refresh` enriches the result with a display query. `--mock` returns the deterministic local mock org. `--json` returns one JSON document.
+
+Without `--mock`, resolving the target also lists authenticated orgs and can
+contact their associated Dev Hubs; it is not restricted to the selected target.
 
 ### `org info`
 
