@@ -56,6 +56,7 @@ Fleire postar kan treffe same element. Då vinn den mest spesifikke posten. Kvar
 - kvar variant i `Variants__c`.
 
 Ved likt poeng vinn posten med lågast `DeveloperName` alfabetisk. Gi difor postane namn som gjer rekkjefølgja tydeleg.
+Ekskluderte variantar påverkar om posten treff, men gir ikkje spesifisitetspoeng.
 
 ## Variantar
 
@@ -68,6 +69,11 @@ Ved likt poeng vinn posten med lågast `DeveloperName` alfabetisk. Gi difor post
 | `ORIGINAL` / `REVISED`                    | Avtale             | Om avtalen har `lastRevisionDate__c`.                                                                                                                                                                                                                                             |
 | `TERMINATED`                              | Avslutning         | Alltid sett på avslutningsbrevet.                                                                                                                                                                                                                                                 |
 | `MIGRATION`                               | Alle               | Blir sett av migreringsjobben når gamle søknader blir arkiverte i ettertid.                                                                                                                                                                                                       |
+
+Når eit søknadsbrev blir bygd direkte utan ein eksplisitt innsendingsvariant, bruker
+brevbyggjaren i staden talet på `ApplicationDocument`-jobbar: meir enn éin gir
+`RESUBMISSION`, elles `FIRST_SUBMISSION`. Dette er ikkje same kontroll som ved
+oppretting av snapshot.
 
 ## Felttokens
 
