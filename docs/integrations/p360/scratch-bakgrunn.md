@@ -137,9 +137,11 @@ Løysinga er ein liten privat lesar, `ArchiveSourceReader`, inne i `AAREG_Applic
 
 **Dagens kjelde:** På `main` er lesaren skild ut som den offentlege klassen
 `AAREG_LetterSourceReader`, som blir brukt av fleire klassar. Han les i
-systemmodus utan sharing, avgrensa til éin record-ID per spørring. Kallaren må
-autorisere ID-en før lesing; dette er tilgangskode som krev særskild review.
-Kjeldekoden viser ikkje kva som er installert eller kven som har tilgang i eit org.
+systemmodus utan sharing, avgrensa til den oppgjevne hovudposten og tilknytte
+data. Vedleggsoppslag kan bruke fleire tilknytte dokument- eller
+versjons-ID-ar i same spørring. Kallaren må autorisere hovudposten før lesing;
+dette er tilgangskode som krev særskild review. Kjeldekoden viser ikkje kva
+som er installert eller kven som har tilgang i eit org.
 
 Alternativet var å gi den tekniske brukaren «View All» på søknader, tilgangsførespurnader og filer. Det gir mykje breiare tilgang til persondata.
 
