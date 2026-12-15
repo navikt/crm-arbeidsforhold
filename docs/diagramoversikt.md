@@ -37,6 +37,10 @@ avtale. [Handboka](architecture/aaregisteret-handbok.md) gir produktkontekst.
 - [Avhengigheitskjerne](architecture/pakkeavhengigheiter-kjerne.mmd)
 - [Preflight](architecture/pakkeversjon-preflight.mmd)
 
+Avhengigheitskjernen viser eit utdrag frå rapporten 24. oktober 2026, ikkje
+ein oppdatert pakkeplan. Sjå [pakkeavhengigheitene](architecture/pakkeavhengigheiter.md)
+for kjelde og avgrensingar.
+
 Preflight les manifest og pakkemetadata og validerer avhengnadsgrafen. Ved
 ugyldig graf utan `apply` rapporterer han berre; med `apply` blir foreslåtte
 rettingar validerte før backup og skriving. Begge vegar endar i rapportering.

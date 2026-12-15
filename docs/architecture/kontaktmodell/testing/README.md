@@ -42,34 +42,50 @@ Suiten ligg i `e2e/contact-model/` og køyrer mot den verifiserte scratch-orgen.
 
 ```bash
 npm run e2e:contact-model
-npx playwright show-report        # HTML-rapport etter køyringa
+npx playwright show-report e2e/contact-model/playwright-report
 ```
 
 Global setup stadfestar org-ID-en, opnar ei innlogga økt utan å logge URL-en og hentar ID-ar til
 syntetiske testdata. Meldingstesten krev at `npm run contact-model -- seed` har delt ei syntetisk melding med
 portalbrukaren (`seed-4-portal-message.apex`). Elles blir han hoppa over. Køyringa tek om lag tre til ti minutt, avhengig av orgen.
+For ny scratch-org, sjå [teststega](../../../scratch-org-steg-for-steg.md#steg-9-køyr-testane)
+for kvifor testane for eldre metadata kan måtte utelatast.
 
 | Fil                         | Testar | Kontrollerer                                                                                            |
 | --------------------------- | -----: | ------------------------------------------------------------------------------------------------------- |
 | `admin.spec.ts`             |      5 | Seksjonar og knappar på admin-sida, stadfesting og avbryting av APPLY og ROLLBACK, fana i tre appar.    |
 | `record-panels.spec.ts`     |      3 | Kontaktmodellpanelet på søknad, organisasjon og kontakt.                                                |
 | `reports.spec.ts`           |      7 | Dei fem rapportane, dashboardet og at diagramma blir teikna.                                            |
-| `portal-profile.spec.ts`    |      3 | «Min profil»: ingenting vist før val, lagring for «Meg selv» og søk på organisasjon.                    |
+| `portal-profile.spec.ts`    |      4 | «Min profil»: ingenting vist før val, lagring for «Meg selv», organisasjonssøk og inngang frå forsida.  |
 | `entry-portal.spec.ts`      |      6 | Forsida med rolleval, rollesider, direktelenkjer, faste meldingar og «Bytt rolle».                      |
 | `portal-navigation.spec.ts` |      5 | Brødsmulesti, vald virksomheit på undersidene og «Bytt virksomhet», breitt søkjefelt, smal skjerm.      |
 | `record-pages.spec.ts`      |      4 | Dei tolv listevisningane, listevisning og postside for kontaktpunkt, og postside for migreringskøyring. |
 | `admin-access.spec.ts`      |      5 | Snarvegar i Arbeidsforhold Admin, løyveoversikta, brukaroversikta og effektiv tilgang for ein brukar.   |
+| `admin-cleanup.spec.ts`     |      3 | Metadataoversikt, filter, arkiverte komponentar og snarvegen frå startsida.                             |
 
 Testane stadfestar aldri ei migreringskøyring. Dei trykkjer berre «Avbryt» i stadfestingsdialogen.
 Profiltesten lagrar ei syntetisk privatadresse på testbrukaren.
 
 ### Skjermbilete
 
+På Mac/Linux:
+
 ```bash
 CM_DOC_SCREENSHOTS=1 npm run e2e:contact-model
 ```
 
-Skjermbileta blir lagra i `skjermbilete/` og viser berre syntetiske data.
+På Windows med PowerShell:
+
+```powershell
+$env:CM_DOC_SCREENSHOTS = '1'
+npm run e2e:contact-model
+Remove-Item Env:CM_DOC_SCREENSHOTS
+```
+
+Køyringa kan overskrive versjonerte bilete i `skjermbilete/`. Bruk berre
+syntetiske testdata og kontroller bileta for personopplysningar og annan
+sensitiv informasjon før dei blir delte eller committa. Rapportar og
+testresultat kan òg innehalde sensitiv informasjon.
 
 | Bilete                                                                                                  | Flate                                          |
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
