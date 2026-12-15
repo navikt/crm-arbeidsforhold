@@ -74,9 +74,11 @@ Datamodellen knyter kvar arkivjobb til ei tilgangsførespurnad, med valfrie
 oppslag til søknad, vedtak og avtale. Snapshot-ID er tekst, ikkje eit
 oppslagsfelt. For vedleggsjobbar inngår ContentVersion-ID i
 idempotensnøkkelen; jobben har ikkje eit eige ContentVersion-oppslag.
-Vedtaksfrigiving krev
-custom permission; etter frigiving er ordinære felt låste, medan arkiv-ID-felt
-framleis kan oppdaterast. Diagrammet om jobboppretting viser den historiske
+Når P360-prosesseringsflagget er på, krev vedtaksfrigiving custom permission;
+deretter sperrar arkivguarden endringar i ordinære felt, men tillèt endringar
+i arkiv-ID-felt. Jobb kan opprettast ved ny frigiving når vedtaket har ei
+tilknytt tilgangsførespurnad. Når flagget er av, køyrer ikkje desse
+guardkontrollane eller jobbopprettinga. Diagrammet om jobboppretting viser den historiske
 `P360Test`-flyten, ikkje dagens snapshotflyt. I nyare kjelde prøver
 jobbservicen å opprette ein jobb per innsendingssnapshot og gjenbrukar jobb
 for same snapshot-ID. Samtidige innsendingar og køleggingsfeil krev eiga
@@ -99,3 +101,6 @@ Altinn-diagrammet viser korleis controller og hjelpeklasse brukar ein fabrikk:
 fabrikken vurderer scenario-policy og brukarsetting før integrasjonsfasaden
 vel vanleg provider eller ein godkjend scenario-provider. Scenario-provider
 kontrollerer policy på nytt og les versjonerte scenario frå repositoryet.
+Ugyldig eller forbode scenarioaktivering gir feil, ikkje automatisk overgang
+til ordinær Altinn. Standardfasaden følgjer integrasjonspakka si eiga
+konfigurasjon; diagrammet stadfestar ikkje live-kopling.
