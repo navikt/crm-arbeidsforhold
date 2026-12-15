@@ -1,6 +1,7 @@
 # Testing av kontaktmodellen
 
-Kontaktmodellen kan testast heilt i scratch-orgen `crm-arbeidsforhold`. Alle data er syntetiske.
+Kontaktmodellen kan testast i scratch-orgen `crm-arbeidsforhold`. Bruk berre
+syntetiske testdata; testskripta garanterer ikkje at alle postar i orgen er syntetiske.
 
 | Dokument                                      | Bruk                                                                          |
 | --------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -45,8 +46,12 @@ npm run e2e:contact-model
 npx playwright show-report e2e/contact-model/playwright-report
 ```
 
-Global setup stadfestar org-ID-en, opnar ei innlogga økt utan å logge URL-en og hentar ID-ar til
-syntetiske testdata. Meldingstesten krev at `npm run contact-model -- seed` har delt ei syntetisk melding med
+Global setup stadfestar org-ID-en, opnar ei innlogga økt utan å logge URL-en og hentar post-ID-ar.
+Nokre oppslag vel den nyaste tilgjengelege posten utan å kontrollere at han er syntetisk.
+Sørg derfor for eit isolert, syntetisk datagrunnlag før du køyrer testen eller tek skjermbilete.
+Oppsettet lagrar òg innloggingsstatus og testkontekst i `e2e/contact-model/.auth/`;
+behandle innhaldet som sensitivt, og ikkje del eller commit det.
+Meldingstesten krev at `npm run contact-model -- seed` har delt ei syntetisk melding med
 portalbrukaren (`seed-4-portal-message.apex`). Elles blir han hoppa over. Køyringa tek om lag tre til ti minutt, avhengig av orgen.
 For ny scratch-org, sjå [teststega](../../../scratch-org-steg-for-steg.md#steg-9-køyr-testane)
 for kvifor testane for eldre metadata kan måtte utelatast.
@@ -126,7 +131,8 @@ nokre adminbilete har delar som lastar eller er dekte av ein fast meny.
 
 ## Kjende avgrensingar
 
-- Berre `Synthetic Community Test User` har portaltilgang i scratch. Seed-brukarane finst berre for migreringa.
+- Testoppsettet leitar etter den syntetiske portalbrukaren. Kven som faktisk har
+  portaltilgang i ein org, må kontrollerast separat.
 - Portaltesten loggar inn som Experience-brukaren med «Log in to Experience as User». Altinn er
   ikkje kopla til i scratch, så organisasjonslista kan vere tom. Søketesten blir då hoppa over.
 - Skjerma personar (klasse D) og delingsreglar må testast manuelt, sjå

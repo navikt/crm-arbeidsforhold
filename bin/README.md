@@ -32,9 +32,10 @@ Salesforce-kommandoar krev dessutan Salesforce CLI og rett tilgang til målet.
 | Windows CMD       | `bin\create-scratch-org.bat -Help`                         |
 | Node              | `node bin/create-scratch-org.js --help`                    |
 
-Scratch-org-startarane køyrer `sf-project compat scratch-org`. Dei eldre
-`--check-dependencies` og `--apply-dependencies`-flaggane blir omsette til
-`sf-project dependencies check`. `node bin/package-dependencies.js --help`
+Scratch-org-startarane køyrer `sf-project compat scratch-org`. Det eldre
+`--check-dependencies` blir omsett til `sf-project dependencies check`,
+medan `--apply-dependencies` legg til `--apply` og kan endre
+prosjektmanifestet etter validering. `node bin/package-dependencies.js --help`
 viser den same TypeScript-kommandoen og beheld standardstiane for rapportane.
 
 Rapportar kan veljast med `--report <fil.md>`; både Markdown og ein offline
