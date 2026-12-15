@@ -59,6 +59,9 @@ Køyr `--help` for gjeldande kommandoar.
 - `dependencies refresh` køyrer ikkje org-livssyklus, pakkeinstallasjon eller
   deploy. Han hentar referansekjelder og kan overskrive lokale endringar i
   avhengnadsmappene.
+- `project configure` og oppsettsarbeidsflytar kan køyre eigne `customPostSteps`.
+  Desse kommandoane får ikkje mål automatisk og kan påverke andre ressursar;
+  kontroller kommando og argument før køyring.
 - `--dry-run` er ikkje nødvendigvis offline; ein kommando kan lese org- eller
   pakkedata medan han planlegg.
 - Ikkje legg installasjonsnøklar i argument, konfigurasjon eller loggar.
