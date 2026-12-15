@@ -29,13 +29,12 @@ Mapperane skal ikkje:
 ## Typiske klasser
 
 ```text
-AAREG_ArchiveApplicationMapper.cls
 AAREG_ApplicationToP360CaseMapper.cls
 AAREG_ApplicationToP360DocumentMapper.cls
 AAREG_DecisionToP360DocumentMapper.cls
 AAREG_ApplicationFileToP360FileMapper.cls
-AAREG_AgreementArchiveRequestMapper.cls
-P360_ArchiveResultMapper.cls
+AAREG_AgreementArchiveRequestBuilder.cls
+AAREG_ResponsiblePersonRequestBuilder.cls
 ```
 
 ## Namnestandard

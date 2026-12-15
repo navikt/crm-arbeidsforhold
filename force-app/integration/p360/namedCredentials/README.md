@@ -48,7 +48,13 @@ callout:P360AaregIntegrationTest/CaseService/CreateCase
 
 Sjølve Named Credential-recorden blir ikkje oppretta via kjeldekontrollert metadata i dette repoet, sidan oppsettet er miljøspesifikt og knytt til sensitiv External Credential-konfigurasjon. Kva Named Credential-namn Apex skal bruke, blir styrt via Custom Setting `P360_Integration_Setting__c` (`objects/P360_Integration_Setting__c/`), som er data og ikkje blir overskriven av deploy.
 
-Scratch orgar og sandkasser kan køyre utan Named Credential ved å setje `P360_Integration_Setting__c.Use_Mock_Transport__c = true`. Dette er ein eksplisitt miljømodus, ikkje ein automatisk fallback ved transportfeil. Produksjon skal bruke `false` og krev då Named Credential + External Credential.
+Scratch-orgar og sandkasser kan bruke stub for arkivadapteren ved å setje
+`P360_Integration_Setting__c.Use_Mock_Transport__c = true`. Dette er ein
+eksplisitt modus, ikkje ein automatisk fallback ved transportfeil.
+`P360_ConnectivityCheck` brukar likevel den verkelege RPC-klienten uavhengig
+av mock-innstillinga. Kontroller mål og tilkopling før røyktesten; han kan
+gjere eit eksternt kall. Produksjon skal bruke `false` og krev då Named
+Credential + External Credential.
 
 ## Oppsett
 

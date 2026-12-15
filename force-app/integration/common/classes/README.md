@@ -10,10 +10,7 @@ Klassane her skal kunne brukast på tvers av integrasjonar utan å kjenne til P3
 CorrelationContext.cls
 IntegrationLogContext.cls
 IntegrationLogger.cls
-IntegrationException.cls
-ConfigurationException.cls
-TransportException.cls
-MappingException.cls
+IntegrationLogRedactor.cls
 ```
 
 ## Ansvar
@@ -62,23 +59,10 @@ Loggeren tek ikkje imot vilkårlege maps, request-/response-DTO-ar, dokumentinnh
 
 Ikkje legg til payload-felt eller produksjonskallarar utan separat security-/privacy-review og fokuserte testar.
 
-### IntegrationException
+### IntegrationLogRedactor
 
-Felles basisexception for integrasjonsfeil.
-
-Kan brukast som forelder for meir spesifikke exceptions.
-
-### ConfigurationException
-
-Felles exception for manglande eller ugyldig konfigurasjon.
-
-### TransportException
-
-Felles exception for transportnære feil, til dømes timeout, HTTP-feil eller utilgjengeleg endpoint.
-
-### MappingException
-
-Felles exception for mappingfeil mellom intern modell og ekstern kontrakt.
+Returnerer ein kopi av eit feltkart der verdiar blir maskerte når feltnamnet
+inneheld eit av dei definerte sensitive nøkkelfragmenta.
 
 ## Logging og sensitiv informasjon
 

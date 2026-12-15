@@ -48,7 +48,11 @@ Transformerer mellom intern modell og P360-kontrakt.
 
 ### document
 
-Byggjer lesbare, tilgjengelege HTML-dokument (bokmål) for søknad, endringssøknad, vedtak og avtale via `P360_HtmlDocument`. Alle verdiar blir escapa, og rik tekst går gjennom ei allowlist-sanering. P360 skal konvertere HTML til arkivformat; Salesforce genererer ikkje PDF.
+Byggjer HTML-arkivdokument (bokmål) for søknad, endringssøknad, vedtak og avtale
+via `P360_HtmlDocument`. Konvertering til PDF/A i P360 er ikkje stadfesta og
+må verifiserast i målmiljøet; sjå
+[PDF og arkivformat](../../../../docs/integrations/p360/pdf-og-arkivformat.md).
+Salesforce lagar òg PDF-ar i andre dokumentflytar.
 
 ### contract
 

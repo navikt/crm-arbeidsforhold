@@ -25,11 +25,11 @@ Flows her skal ikkje:
 - innehalde tekniske secrets
 - logge sensitiv informasjon
 
-## Typiske flows
+## Status
 
-```text
-P360_Archive_Application.flow-meta.xml
-```
+Denne mappa inneheld ingen flow-metadata i kjelda. Punkta over er
+plasseringsreglar for eventuelle framtidige flows, ikkje ei liste over
+implementerte prosessar.
 
 ## Prinsipp
 
