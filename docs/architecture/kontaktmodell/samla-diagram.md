@@ -174,6 +174,7 @@ flowchart LR
     RESULT -- GRANTED --> PANELS["Rollesida viser berre tildelte panel"]
     RESULT -- DENIED --> NONE["Ingen tenestepanel<br/>Vel annan kontekst eller gå til forsida"]
     RESULT -- TECHNICAL_ERROR --> RETRY["Vis feil og prøv igjen"]
+    POLICY -. Kallfeil fanga av rollesida .-> RETRY
     APPLY["Altinn: sok-tilgang"] --> APPL["Ny soknad og Mine soknader<br/>APPLICATION og MY_APPLICATIONS"]
     APPLY --> COMMON["Mine avtaler, Brukarstotte, Mine meldingar<br/>AGREEMENTS, SUPPORT, MESSAGES"]
     SUPPORT["Altinn: brukerstotte"] --> COMMON

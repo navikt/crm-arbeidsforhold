@@ -19,7 +19,7 @@ flowchart TD
     H --> F
     F -- DENIED no-access frå direktelenkje --> A
     F -- DENIED role-not-active / unknown-role --> A
-    F -- TECHNICAL_ERROR --> I[Feilmelding og «Prøv igjen»]
+    F -- TECHNICAL_ERROR eller kallfeil --> I[Feilmelding og «Prøv igjen»]
 ```
 
 ## Komponentar
@@ -28,7 +28,7 @@ flowchart TD
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AAREG_PortalRole__mdt`                                             | Rolleregister: konteksttype, side, brytar, rekkjefølgje og aktiv.                                                                                                                                                                                           |
 | `AAREG_RoleCapability__mdt`                                         | Kva capability ei rolle får, og kva Altinn-ressurs som gir henne.                                                                                                                                                                                           |
-| `AAREG_RoleAccessService`                                           | Éin avgjerdsstad. `decide` kastar aldri. `require` kastar `AccessDeniedException`.                                                                                                                                                                          |
+| `AAREG_RoleAccessService`                                           | Éin avgjerdsstad. `decide` returnerer ei avgjerd, men feil før feilhandsamingsblokka kan forplante seg. `require` kastar `AccessDeniedException` ved avslag.                                                                                                |
 | `AAREG_EntryPortalController`                                       | `getPortal`, `decide` og `getOrganizations(roleKey)` for portalen og rollesidene.                                                                                                                                                                           |
 | `aaregEntryPortal` (LWC)                                            | Ligg på heimesida. Viser rolleval når brytaren er på, elles dagens forside.                                                                                                                                                                                 |
 | `aaregRolePage` (LWC)                                               | Rolleside med `roleKey` som designattributt. «Rolle: … / Bytt rolle» øvst, søkbar veljar som alltid er synleg, og tilgangen blir sjekka straks ei virksomheit er vald. Tenestene blir viste i to kolonnar: søknad og avtaler, og brukarstøtte og meldingar. |
@@ -87,6 +87,9 @@ flowchart LR
 
 `decide(roleKey, organizationNumber)` returnerer `outcome`, `reason`, `roleKey`, `contextType`,
 `organizationNumber` og `capabilities`. Svaret inneheld ikkje personopplysningar.
+Feil under sjølve kontekstavklaringa blir omsette til `TECHNICAL_ERROR`, medan
+feil ved rolleoppslag eller tilgjengekontroll før `try`-blokka kan forplante seg.
+Rollesida viser òg teknisk feil når sjølve kallet feilar.
 
 | Utfall            | Grunn             | Når                                                                              |
 | ----------------- | ----------------- | -------------------------------------------------------------------------------- |
