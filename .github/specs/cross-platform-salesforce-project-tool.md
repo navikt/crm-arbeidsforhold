@@ -254,6 +254,13 @@ The frontend is an operational tool, not a marketing surface. It must support ke
 
 ## Implementation status
 
+The following status was recorded for the original implementation slice and is
+historical. In particular, `bin/create-scratch-org.sh` is now a compatibility
+launcher for the TypeScript CLI, not an independent Bash implementation.
+For current commands and validation, use the
+[CLI reference](../../tools/salesforce-project-cli/docs/cli-reference.md) and
+[development guide](../../tools/salesforce-project-cli/docs/development-and-testing.md).
+
 The module is implemented under `tools/salesforce-project-cli/` with CLI, shared application services, loopback API and operational web frontend. Local verification covers typechecking, unit and contract tests, component tests, desktop/mobile browser tests, production build, npm tarball installation, production dependency audit and security review.
 
 Two external gates remain before release:
