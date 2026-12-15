@@ -210,7 +210,12 @@ Unknown object keys are currently stripped by Zod rather than rejected. There is
 
 ### Shared with `bin/create-scratch-org.sh`
 
-The legacy Bash script reads the same file, with precedence CLI option > environment variable > configuration > default, and can create it with `create-scratch-org.sh --init-config`. It validates the file with the same rules as this schema, resolves relative paths from the project root, and uses the same defaults (`postSteps: ["deploy"]`, empty arrays meaning "none"). `bin/tests/create-scratch-org.test.sh` checks that both loaders accept and reject the same fixtures. The script does not apply `commandTimeouts`.
+`bin/create-scratch-org.sh` is a compatibility launcher: it forwards arguments through
+`bin/create-scratch-org.js` to the TypeScript CLI rather than loading configuration in Bash.
+The compatibility command translates its supported flags and environment variables before
+the CLI loads configuration. `--init-config` maps to `config init`.
+`bin/tests/create-scratch-org.test.sh` exercises launcher forwarding and selected
+compatibility behaviour; it does not compare two independent configuration loaders.
 
 `scripts/setup-project.mjs` keeps keys it does not prompt for, so `dummyUsers` and `customPostSteps` survive a rerun of the interactive setup. See [bin/README.md](../../../bin/README.md) for how the script uses each field.
 
