@@ -206,7 +206,7 @@ Example:
 }
 ```
 
-Unknown object keys are currently stripped by Zod rather than rejected. There is no standalone JSON Schema file. Do not rely on unknown keys being preserved.
+Most unknown configuration keys are stripped by Zod rather than rejected. Workflow step objects and `packageInstallKeychain` are strict and reject unknown keys. There is no standalone JSON Schema file. Do not rely on unknown keys being preserved.
 
 ### Shared with `bin/create-scratch-org.sh`
 
@@ -251,7 +251,7 @@ Real installation fails if a required key is absent. The value is marked as secr
 - `--use-pool`, `--pool-tag`, `--pool-devhub`, and `--[no-]fallback-to-create` override the corresponding pool values.
 - Explicit aliases override `defaultOrgAlias` where that config field participates.
 - `--install-latest` changes package version selection from the configured version family to the greatest released version.
-- `--refresh-dependency-sources` and `--clear-dependency-sources` are command flags and have no config defaults.
+- `project configure --refresh-dependency-sources` explicitly refreshes local dependency sources after setup. To clear them separately, use `dependencies clear`; neither action has a config default.
 - The global `--timeout <seconds>` overrides both `commandTimeouts.readMs` and `commandTimeouts.mutationMs` for the current invocation.
 
 ## Validation failures
