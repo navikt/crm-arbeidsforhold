@@ -245,7 +245,12 @@ Andre tryggleikstiltak i testlaben:
 
 - **Berre scratch.** Køyraren kontrollerer alias, scratch-domene og `IsSandbox=true` før han gjer noko. Apex-klassen kontrollerer det same éin gong til.
 - **Ikkje i pakka.** `AAREG_AdminTestLab` ligg i `scripts/scratch/admin/classes/`, og testen ligg i `scripts/scratch/admin/tests/`. Ingen av dei ligg under `force-app/`. Køyraren deployar dei som upakka metadata.
-- **Ingen kall ut.** P360-jobbane blir berre laga med statusar som arkivarbeidaren aldri hentar (`Succeeded`, `Manual Review`, `In Progress`, og `Failed` utan neste forsøk). Ein Apex-test sjekkar dette. Køyraren stoppar om ein operasjon rapporterer eitt eller fleire kall.
+- **Avgrensa vern mot kall ut.** P360-jobbane blir laga med statusar som
+  arbeidaren ikkje hentar direkte (`Succeeded`, `Manual Review`, `In Progress`
+  og `Failed` utan neste forsøk). Køyraren stoppar om operasjonen rapporterer
+  kall, men teljaren viser berre den aktuelle Apex-transaksjonen. Han beviser
+  ikkje at seinare asynkron behandling eller annan automasjon ikkje gjer kall.
+  Kontroller isolasjon og aktive integrasjonar før køyring.
 - **Utval med prefiks.** Kontoar og jobbar blir valde etter namna og nøklane over. Søknader og relaterte postar blir vurderte ut frå desse, ikkje ut frå eit eige testlab-merke.
 - **Brukartilgang.** All lesing og skriving skjer i brukarmodus. Ein brukar utan tilgang til objekta får feil, ikkje data.
 
@@ -406,6 +411,14 @@ Produkteigar bad agenten avgjere spørsmåla han kunne svare på sjølv. Alle va
 | Payloadar frå loggen?               | Aldri. Loggmeldinga blir vist avkorta med FLS                                                                                                               | Payloadar kan innehalde persondata                                |
 | Diagnose av andre brukarar?         | Nei, berre eigen brukar                                                                                                                                     | Krev lesing av andre sine tilgangar                               |
 | Produksjon?                         | Scratch og SIT2. Produksjon berre etter Team Platforce-godkjenning og menneskeleg utføring                                                                  | Org-reglane                                                       |
+
+**Presisering til det historiske vedtaket:** `CasehandlerOwner__c` er ein
+sporingsaktivert referanse til `User`. Historikk kan dermed knytast til ein
+person; omtalen «utan persondata» ovanfor er ikkje dekkjande. Faktisk tilgang
+til og lagring av historikken er ikkje verifisert i eit org her.
+Testlab-skildringa nedanfor er òg historisk: dagens `seed` lagar konto,
+tilgangsførespurnad, søknad og eventuelt P360-jobb, ikkje avtale eller
+henvending. Teljaren for kall dokumenterer ikkje seinare asynkron behandling.
 
 **Testlaben startar ingen eksterne kall.** Avtalar blir oppretta med status `Under review`, fordi `Active` ved oppretting startar callout til distribusjonstilgang. Søknader blir berre sette inn, aldri oppdaterte, fordi endring av saksbehandlarstatus sender e-post. Henvendingar brukar aldri typane «Sikkerhetsbrudd» eller «Feil i løsningen», fordi dei sender SMS.
 
