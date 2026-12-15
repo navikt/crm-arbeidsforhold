@@ -315,16 +315,18 @@ npm run contact-model -- status
 
 **Kva gjer kvar kommando?**
 
-| Kommando       | Kva skjer                                                                                                   |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| `setup`        | Gir deg rettane `AAREG_ContactModel_Admin` og `AAREG_ContactModel_Pilot`.                                   |
-| `seed`         | Lagar falske verksemder, kontaktpersonar og søknader. Opnar Chromium kort for å endre ei Setup-innstilling. |
-| `phase shadow` | Slår på at nye data blir skrivne i bakgrunnen. Brukarane ser ingen endring enno.                            |
-| `plan`         | Klassifiserer søknader utan å endre dei, men lagrar ei migreringskøyring og resultatpostar i orgen.         |
-| `apply`        | Koplar eksisterande kontaktdata til den nye modellen.                                                       |
-| `verify`       | Kontrollerer at koplinga vart rett.                                                                         |
-| `phase switch` | Slår på **alle ni** feature-flagga for kontaktmodellen for alle brukarar.                                   |
-| `status`       | Viser kva flagg som er på.                                                                                  |
+| Kommando       | Kva skjer                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| `setup`        | Tildeler kontaktmodellrettar og opprettar ved behov standardkontakt, org-innstilling og teknisk primærkonto. |
+| `seed`         | Endrar ei Setup-innstilling, deployar og tildeler eit seed-permission-set og lagar syntetiske testdata.      |
+| `phase shadow` | Slår på at nye data blir skrivne i bakgrunnen. Brukarane ser ingen endring enno.                             |
+| `plan`         | Klassifiserer søknader utan å endre dei, men lagrar ei migreringskøyring og resultatpostar i orgen.          |
+| `apply`        | Koplar eksisterande kontaktdata til den nye modellen.                                                        |
+| `verify`       | Kontrollerer at koplinga vart rett.                                                                          |
+| `phase switch` | Slår på **alle ni** feature-flagga for kontaktmodellen for alle brukarar.                                    |
+| `status`       | Viser kva flagg som er på.                                                                                   |
+
+`seed` opnar Chromium for å endre Setup-innstillinga.
 
 **Du skal sjå:** etter `verify` står det `failed=0` og `deviations=0`.
 Etter `status` står alle flagga som `all`. P360-arkivering er med vilje
