@@ -38,7 +38,9 @@ samme prinsipp for utestede skriptendringer på `main`.
 Push-utløseren gjelder også direkte push, ikke bare PR-merge.
 Dokumentasjonsendringer under `force-app/**`, for eksempel README-filer,
 utløser også pakkeoppretting. Den delte workflowen forsøker SIT-installasjon
-etter vellykket pakkeoppretting.
+etter vellykket pakkeoppretting og bruker en produksjonstilknyttet Dev Hub
+for pakkeopprettingen. Agenter skal ikke selv aksessere produksjon eller
+produksjonstilknyttet Dev Hub, heller ikke for å undersøke en slik kjøring.
 Dokumentasjonsendringer utenfor de angitte pakkestiene utløser ikke denne
 push-workflowen. Direkte dev-deploy kjører ikke automatisk parallelt ved merge.
 
