@@ -127,6 +127,90 @@ test('store diagram kan zoomast til minst naturleg breidd på mobil', async () =
     }
 });
 
+test('diagram kan opnast i fullskjerm, zoomast og flyttast med mus', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+    try {
+        await page.goto(`${baseUrl}/arbeidsflyt-og-dokumentasjon/`);
+        const viewport = page.getByRole('region', { name: /diagram/i }).first();
+        const diagram = viewport.locator('svg');
+        await diagram.waitFor({ state: 'visible', timeout: 15000 });
+        const controls = page.getByRole('group', { name: 'Diagramkontrollar' }).first();
+        await controls.getByRole('button', { name: 'Fullskjerm', exact: true }).click();
+        await page.waitForFunction(() => document.fullscreenElement !== null);
+        await controls.getByRole('button', { name: 'Avslutt fullskjerm' }).waitFor({ state: 'visible' });
+        assert.equal(await viewport.evaluate((element) => document.fullscreenElement.contains(element)), true);
+        const zoom = controls.getByRole('button', { name: 'Zoom inn' });
+        while (await viewport.evaluate((element) => element.scrollWidth <= element.clientWidth + 100)) {
+            assert.equal(await zoom.isDisabled(), false);
+            await zoom.click();
+        }
+        const bounds = await viewport.boundingBox();
+        await page.mouse.move(bounds.x + bounds.width * 0.75, bounds.y + bounds.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(bounds.x + bounds.width * 0.25, bounds.y + bounds.height / 2, { steps: 5 });
+        await page.mouse.up();
+        assert.ok(await viewport.evaluate((element) => element.scrollLeft > 0));
+        await viewport.evaluate((element) => element.scrollTo(0, 0));
+        await viewport.focus();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction((element) => element.scrollLeft > 0, await viewport.elementHandle());
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.fullscreenElement === null);
+        assert.equal(await controls.getByRole('button', { name: 'Fullskjerm', exact: true }).count(), 1);
+    } finally {
+        await page.close();
+    }
+});
+
+test('fullskjermfeil blir vist for brukaren', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.addInitScript(() => {
+            Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullskjerm er blokkert'));
+        });
+        await page.goto(`${baseUrl}/architecture/pakkeavhengigheiter/`);
+        const controls = page.getByRole('group', { name: 'Diagramkontrollar' }).first();
+        await controls.getByRole('button', { name: 'Fullskjerm', exact: true }).click();
+        assert.match(await controls.getByRole('alert').textContent(), /fullskjerm/i);
+    } finally {
+        await page.close();
+    }
+});
+
+test('diagram kan flyttast med berøring i fullskjerm', async () => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+    try {
+        await page.goto(`${baseUrl}/arbeidsflyt-og-dokumentasjon/`);
+        const viewport = page.getByRole('region', { name: /diagram/i }).first();
+        await viewport.locator('svg').waitFor({ state: 'visible', timeout: 15000 });
+        const controls = page.getByRole('group', { name: 'Diagramkontrollar' }).first();
+        await controls.getByRole('button', { name: 'Fullskjerm', exact: true }).tap();
+        await page.waitForFunction(() => document.fullscreenElement !== null);
+        await controls.getByRole('button', { name: 'Avslutt fullskjerm' }).waitFor({ state: 'visible' });
+        const zoom = controls.getByRole('button', { name: 'Zoom inn' });
+        while (await viewport.evaluate((element) => element.scrollWidth <= element.clientWidth + 100)) {
+            assert.equal(await zoom.isDisabled(), false);
+            await zoom.tap();
+        }
+        const bounds = await viewport.boundingBox();
+        const session = await page.context().newCDPSession(page);
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x: bounds.x + bounds.width * 0.8, y: bounds.y + bounds.height / 2 }]
+        });
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: bounds.x + bounds.width * 0.2, y: bounds.y + bounds.height / 2 }]
+        });
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        assert.ok(await viewport.evaluate((element) => element.scrollLeft > 0));
+        await controls.getByRole('button', { name: 'Avslutt fullskjerm' }).tap();
+        await page.waitForFunction(() => document.fullscreenElement === null);
+    } finally {
+        await page.close();
+    }
+});
+
 test('fleire diagram på same side blir viste og kan zoomast uavhengig', async () => {
     const page = await browser.newPage();
     try {

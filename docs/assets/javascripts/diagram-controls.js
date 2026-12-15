@@ -16,12 +16,18 @@
         viewport.setAttribute('role', 'region');
         viewport.setAttribute('aria-label', 'Diagram, rull med piltastane for å sjå meir');
         viewport.tabIndex = 0;
-        diagram.before(controls, viewport);
+        const frame = document.createElement('div');
+        frame.className = 'diagram-frame';
+        diagram.before(frame);
+        frame.append(controls, viewport);
         viewport.append(diagram);
 
         const status = document.createElement('span');
         status.setAttribute('aria-live', 'polite');
+        const errorMessage = document.createElement('span');
+        errorMessage.setAttribute('role', 'alert');
         let scale = 1;
+        let drag;
 
         function maximumScale() {
             const fitWidth = Math.min(naturalWidth, viewport.clientWidth) || naturalWidth;
@@ -60,7 +66,59 @@
             viewport.scrollTo(0, 0);
             update();
         });
-        controls.append(status);
+        const fullscreen = button('Fullskjerm', async () => {
+            errorMessage.textContent = '';
+            try {
+                if (document.fullscreenElement === frame) {
+                    await document.exitFullscreen();
+                } else {
+                    await frame.requestFullscreen();
+                }
+            } catch (error) {
+                console.error('Kunne ikkje endre fullskjermvising for diagram', error);
+                errorMessage.textContent = 'Kunne ikkje endre fullskjermvising for diagrammet.';
+            }
+        });
+        document.addEventListener('fullscreenchange', () => {
+            fullscreen.textContent = document.fullscreenElement === frame ? 'Avslutt fullskjerm' : 'Fullskjerm';
+            drag = undefined;
+            viewport.classList.remove('diagram-dragging');
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && document.fullscreenElement === frame) {
+                event.preventDefault();
+                fullscreen.click();
+            }
+        });
+        viewport.addEventListener('pointerdown', (event) => {
+            if (
+                document.fullscreenElement !== frame ||
+                !event.isPrimary ||
+                (event.pointerType === 'mouse' && event.button !== 0) ||
+                event.target.closest('a')
+            ) {
+                return;
+            }
+            drag = {
+                pointerId: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+                left: viewport.scrollLeft,
+                top: viewport.scrollTop
+            };
+            viewport.setPointerCapture(event.pointerId);
+            viewport.classList.add('diagram-dragging');
+        });
+        viewport.addEventListener('pointermove', (event) => {
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            viewport.scrollLeft = drag.left - (event.clientX - drag.x);
+            viewport.scrollTop = drag.top - (event.clientY - drag.y);
+        });
+        viewport.addEventListener('lostpointercapture', () => {
+            drag = undefined;
+            viewport.classList.remove('diagram-dragging');
+        });
+        controls.append(status, errorMessage);
         new ResizeObserver(update).observe(viewport);
         update();
     }

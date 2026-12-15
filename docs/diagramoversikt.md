@@ -5,8 +5,9 @@ Diagram finst både direkte i Markdown og som eigne Mermaid-kjelder. Start med
 [grupperte Flow-diagram](architecture/aareg-flow-diagrammer.md) eller
 [P360-flyten](integrations/p360/kodegjennomgang.md#ein-søknad-på-p360test).
 
-Bruk knappane ved eit diagram for å zoome og nullstille. Rull i diagramflata
-med mus, berøring eller piltastane for å sjå resten.
+Bruk knappane ved eit diagram for å zoome, nullstille eller opne det i
+fullskjerm. I fullskjerm kan du dra diagrammet med mus eller berøring. Du kan
+òg rulle med piltastane. Avslutt med knappen eller Escape.
 
 ## Sjølvstendige diagram
 

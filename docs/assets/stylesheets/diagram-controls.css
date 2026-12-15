@@ -41,3 +41,23 @@
 .diagram-viewport svg {
     display: block;
 }
+
+.diagram-frame:fullscreen {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+    background: var(--md-default-bg-color);
+}
+
+.diagram-frame:fullscreen .diagram-viewport {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.diagram-frame:fullscreen .diagram-dragging {
+    cursor: grabbing;
+}
