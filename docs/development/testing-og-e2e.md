@@ -10,7 +10,7 @@ Salesforce-tilgang, Flow-runtime eller at ei ekstern teneste tok imot data.
 | Node-/lokale utviklarskript    | `node --test <fokusert-test>`                    | Den testde skriptkontrakten i lokal Node-runtime.                        |
 | LWC-komponent                  | `npm run test:unit -- -- --runInBand <testfil>`  | DOM, interaksjon, wires/Apex-mocks og feilmeldingar i Jest.              |
 | Apex                           | Fokusert Apex-test i godkjend scratch-org        | Apex-åtferd i Salesforce-runtime for testa data/brukar.                  |
-| Salesforce-metadata eller Flow | Deployment preview/avgrensa scratch-verifikasjon | At målmiljøet aksepterer metadata; ikkje produksjonsåtferd.              |
+| Salesforce-metadata eller Flow | Deployment preview/avgrensa scratch-verifikasjon | Preview viser planlagde endringar; validering i org kan sjekke metadata. |
 | Kontaktmodell i browser        | Playwright E2E i verifisert scratch-org          | Dei konkrete nettlesarreisene og testdataa som suite køyrer.             |
 | Dokumentasjon/nettside         | Prettier, MkDocs test, bygg og lenkjesjekk       | Lokal dokumentasjonsstruktur og lenkjer, ikkje GitHub Pages-publisering. |
 
@@ -103,7 +103,7 @@ Køyring:
 ```sh
 npx playwright install chromium
 npm run e2e:contact-model
-npx playwright show-report
+npx playwright show-report e2e/contact-model/playwright-report
 ```
 
 Avgrens suite med Playwright-filter etter at du har sett på tittelen:

@@ -8,20 +8,21 @@ målet. Det kan ikkje brukast mot SIT2 eller produksjon.
 npm run contact-model -- <modus> [argument]
 ```
 
-| Modus                   | Gjer                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `status`                | Viser brytarane, dei fem siste køyringane og tal på kontaktpunkt og deltakingar.              |
-| `setup`                 | Tildeler `AAREG_ContactModel_Admin` og `AAREG_ContactModel_Pilot` og set opp primærkontoen.   |
-| `seed`                  | Lagar syntetiske personar, portalbrukarar og søknader for klassane A–E.                       |
-| `flags off\|pilot\|all` | Set alle ni brytarane i scratch. Repoet held brytarane av.                                    |
-| `phase <fase>`          | Set brytarprofilen for ein utrullingsfase: `dark`, `shadow`, `pilot`, `broad` eller `switch`. |
-| `plan`                  | Klassifiserer søknadene utan å endre dei, men lagrar køyring og resultatpostar.               |
-| `apply`                 | Koplar klasse A og tek backup av alle verdiar som blir endra.                                 |
-| `verify`                | Kontrollerer at siste APPLY framleis stemmer.                                                 |
-| `rollback`              | Set tilbake verdiane frå siste APPLY.                                                         |
+| Modus                   | Gjer                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `status`                | Viser brytarane, dei fem siste køyringane og tal på kontaktpunkt og deltakingar.                        |
+| `setup`                 | Tildeler kontaktmodellrettar og opprettar ved behov standardkontakt, org-innstilling og primærkonto.    |
+| `seed`                  | Endrar ei Setup-innstilling, deployar og tildeler eit seed-permission-set og lagar syntetiske testdata. |
+| `flags off\|pilot\|all` | Set alle ni brytarane i scratch. Repoet held brytarane av.                                              |
+| `phase <fase>`          | Set brytarprofilen for ein utrullingsfase: `dark`, `shadow`, `pilot`, `broad` eller `switch`.           |
+| `plan`                  | Klassifiserer søknadene utan å endre dei, men lagrar køyring og resultatpostar.                         |
+| `apply`                 | Koplar klasse A og tek backup av alle verdiar som blir endra.                                           |
+| `verify`                | Kontrollerer at siste APPLY framleis stemmer.                                                           |
+| `rollback`              | Set tilbake verdiane frå siste APPLY.                                                                   |
 
 Køyringane `plan`, `apply`, `verify` og `rollback` ventar til batchen er ferdig, i opptil ti
 minutt, og skriv ut resultatet per klasse.
+`seed` opnar Chromium for å endre Setup-innstillinga.
 
 ## Første oppsett
 
@@ -42,15 +43,16 @@ npm run contact-model -- status
 
 ## Brytarar
 
-| Omfang  | Verknad                                                                    |
-| ------- | -------------------------------------------------------------------------- |
-| `off`   | Gammal modell. Ingenting nytt blir vist eller skrive.                      |
-| `pilot` | Berre brukarar med løyvet `AAREG_ContactModel_Pilot` ser den nye modellen. |
-| `all`   | Alle brukarar ser den nye modellen.                                        |
+| Omfang  | Verknad                                                  |
+| ------- | -------------------------------------------------------- |
+| `off`   | Dei ni flagga er slått av.                               |
+| `pilot` | Flagga krev custom permission `AAREG_ContactModelPilot`. |
+| `all`   | Flagga er på utan dette pilotkravet.                     |
 
 Brytarane er Custom Metadata (`Feature_Flag__mdt`) og er stengde dersom posten manglar. Rekkjefølgja
 for utrulling står i [spesifikasjonen](../../../../.github/specs/aareg-contact-model.md). Profilen per fase og
 tilbakerullinga står i [runbooken for utrulling](../utrulling.md).
+Eit aktivt flagg gir ikkje i seg sjølv datatilgang eller garanti for at ei rolle eller side er synleg.
 
 ## Migrering og tilbakerulling
 
