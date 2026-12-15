@@ -18,7 +18,7 @@ fullskjermstøtte opnar i staden diagrammet i heile nettlesarvindauget.
 - [Kodebaseflyt](AAREG_codebaseFlowchart.mmd)
 
 E-postflyten viser innsending, stadfesting, dialog, mogleg henlegging og
-vedtak med avtale og varsel. Kodebaseflyten viser verksemdskategoriar med
+vedtak med eventuell avtale og varsel. Kodebaseflyten viser verksemdskategoriar med
 tilhøyrande rettsgrunnlag og formål i søknaden. Diagramma er
 forenkla oversikter, ikkje bevis på at varsling eller tilgang har lykkast.
 Organisasjonskategorien kan òg vere tom; den grena er ikkje vist.
