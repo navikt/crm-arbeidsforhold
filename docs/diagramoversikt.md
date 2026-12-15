@@ -68,7 +68,10 @@ søknadsjobb frå worker. [Teknisk oversikt](integrations/p360/teknisk-oversikt.
 og [adapterval](integrations/p360/di-og-adapterval.md) forklarer grensene.
 
 Datamodellen knyter kvar arkivjobb til ei tilgangsførespurnad, med valfrie
-koplingar til søknad, vedtak, avtale eller vedlegg. Vedtaksfrigiving krev
+oppslag til søknad, vedtak og avtale. Snapshot-ID er tekst, ikkje eit
+oppslagsfelt. For vedleggsjobbar inngår ContentVersion-ID i
+idempotensnøkkelen; jobben har ikkje eit eige ContentVersion-oppslag.
+Vedtaksfrigiving krev
 custom permission; etter frigiving er ordinære felt låste, medan arkiv-ID-felt
 framleis kan oppdaterast. Diagrammet om jobboppretting viser den historiske
 `P360Test`-flyten, ikkje dagens snapshotflyt. I nyare kjelde prøver
