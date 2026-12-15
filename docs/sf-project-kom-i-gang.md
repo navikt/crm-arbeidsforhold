@@ -123,7 +123,9 @@ Be Tech Lead om tilgang, aliaset for Dev Hub og nøkkelen gjennom godkjend kanal
     `project.configure` etterpå, med pakkeinstallasjon og konfigurerte
     ettersteg. `--dry-run` endrar ikkje org eller filer, men kan gjere
     lesande Salesforce-kall. Les planen og stopp dersom han ikkje svarer til
-    det du vil gjere.
+    det du vil gjere. Har konfigurasjonen `customPostSteps`, kontroller kvar
+    kommando og mål særskilt: målvalet for arbeidsflyten blir ikkje automatisk
+    lagt til eller handheva inni eigendefinerte kommandoar.
 
 4. Når planen er rett, køyr den same arbeidsflyten utan `--dry-run`:
 

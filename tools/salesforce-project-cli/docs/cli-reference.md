@@ -233,7 +233,7 @@ refresh local dependency source folders.
 
 When `force-app` contains `experiences` directories, the `deploy` post-step deploys its other source paths first and the Experience bundles in a second deployment. A failure stops subsequent deployments and post-steps. When there are no Experience directories, the existing default-source deployment is unchanged.
 
-`--skip-packages` skips package resolution and installation entirely and runs only the selected post-steps against the resolved target org. This is the way to iterate on post-step configuration (redeploying metadata, re-importing dummy data, re-assigning permission sets) against an org that is already created and already has its packages installed, without a package plan/install/update command running. `--dry-run` reports the same step plan as without the flag, minus the package-installation step. Dry-run still permits real read-only queries.
+`--skip-packages` skips package resolution and installation entirely and runs only the selected post-steps. Built-in Salesforce post-steps use the resolved target org. Custom post-steps run their configured executable and literal arguments without automatically receiving that target; review their targets and side effects separately. This option supports iterating on an existing org without a package plan/install/update command. `--dry-run` reports the same step plan as without the flag, minus the package-installation step. Dry-run still permits real read-only queries.
 
 ```bash
 sf-project project configure --target-org feature-org --post-steps data,permsets --skip-packages

@@ -1,6 +1,7 @@
 # P360 Named Credentials
 
-Denne mappa inneheld Named Credentials for kall mot P360.
+Denne mappa dokumenterer Named Credentials for kall mot P360. Ingen
+Named Credential-metadata er lagra her; oppsettet blir gjort per miljø.
 
 Named Credentials skal brukast for å konfigurere endpoint og autentiseringsoppsett for P360-kall på ein trygg og miljøstyrt måte.
 

@@ -129,7 +129,7 @@ Each workflow is a non-empty array of strict, typed step objects. Supported `typ
 | `project.configure`    | `postSteps: string[]`, `skipPackages: boolean`, `fullDeploy: boolean`, `installLatest: boolean` | Install packages unless skipped, then execute configured post-steps.            |
 | `dependencies.refresh` | None                                                                                            | Refresh local dependency source folders from the selected org.                  |
 
-Unknown step types and extra fields are rejected during configuration loading. Workflow definitions cannot directly contain executable names or shell command strings. `project.configure.postSteps`, when supplied, must reference a built-in or declared project post-step; a custom post-step can execute its separately configured executable and arguments. Review custom post-steps before running a workflow. The invocation-time target and org mutation policy still apply; configuration cannot authorize destructive operations.
+Unknown step types and extra fields are rejected during configuration loading. Workflow definitions cannot directly contain executable names or shell command strings. `project.configure.postSteps`, when supplied, must reference a built-in or declared project post-step. The workflow checks the target before `project.configure`, but a custom post-step runs its separately configured executable and literal arguments. The CLI does not inject the workflow target or enforce its org policy inside that command. It may affect another org, local files or external systems. Review the command, its explicit target and side effects before each run; configuration does not grant authorization.
 
 ```json
 {
@@ -168,7 +168,10 @@ Example with different profiles:
 
 Use the profile names that exist in the target org. This configuration does not create or deploy profile metadata.
 
-Example:
+The following is an illustrative configuration, not a ready-to-run seed command.
+Replace the placeholder target and script with an independently verified,
+authorized scratch org and an existing, reviewed script before use. The
+explicit target in the custom step must match the intended workflow target:
 
 ```json
 {
@@ -184,7 +187,7 @@ Example:
         {
             "name": "seed-data",
             "executable": "sf",
-            "arguments": ["apex", "run", "--file", "scripts/seed.apex"],
+            "arguments": ["apex", "run", "--target-org", "<verified-scratch-alias>", "--file", "scripts/seed.apex"],
             "label": "Seed reference data"
         }
     ],
