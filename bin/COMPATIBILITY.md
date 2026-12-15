@@ -10,8 +10,9 @@ berre korleis startaren blir kalla.
 | Windows CMD          | Batch → Node    | Start av same CLI                       |
 | Alle                 | `sf-project`    | TypeScript-testar, typekontroll og bygg |
 
-Startarskripta krev Node.js 22 eller nyare og ein bygd CLI. Installer og bygg
-med:
+Startarskripta krev Node.js 22 eller nyare og anten ein bygd CLI eller den
+lokalt installerte `tsx`-utviklingskøyraren. Den tilrådde oppstarten er å
+installere avhengnadene og byggje CLI-en:
 
 ```bash
 npm --prefix tools/salesforce-project-cli install

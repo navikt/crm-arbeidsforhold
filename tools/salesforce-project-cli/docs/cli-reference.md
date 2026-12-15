@@ -4,10 +4,13 @@ The executable name is `sf-project`. It requires Node.js 22 or newer and delegat
 
 ## Installation and invocation
 
-To install the `sf-project` command from this module:
+To install the `sf-project` command, start at the repository root:
 
 ```bash
+cd tools/salesforce-project-cli
 npm run setup
+cd ../..
+sf-project --help
 ```
 
 This installs dependencies, builds the CLI and web interface, updates project

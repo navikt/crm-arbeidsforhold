@@ -1,7 +1,8 @@
 # Kommandoar
 
-Bruk `sf-project` direkte for nye kommandoar. Startarane under `bin/` er berre
-for bakoverkompatibilitet og vidaresender til den same TypeScript-CLI-en.
+Bruk `sf-project` direkte for nye kommandoar. Dei eldre `create-scratch-org`-
+og `package-dependencies`-startarane er for bakoverkompatibilitet og
+videresender til TypeScript-CLI-en. Mappa inneheld òg andre støtteskript.
 
 ## Vanlege oppgåver
 
