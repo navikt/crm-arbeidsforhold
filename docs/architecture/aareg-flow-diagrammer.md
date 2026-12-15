@@ -117,7 +117,9 @@ flowchart TD
 
 ## Ende-til-ende-sekvens: søknad til avgjerd
 
-Sekvensen viser hovudbana frå innsending til avgjerd. P360-arkivering er ikkje del av denne Flow-bana; sjå den separate [P360-kartlegginga](../integrations/p360/kartlegging-av-dagens-flytar.md).
+Sekvensen viser hovudbana frå innsending til avgjerd og utelèt P360-sideeffektar.
+Innsending og avtalehendingar kan òg be om arkivjobbar når føresetnadene er
+oppfylte; sjå [P360-arkiveringsreglane](p360-data-model-og-arkiveringsjob.md#arkiveringsreglar).
 
 Representanten sender søknaden i portalen, og controlleren lagrar han.
 Flytar fyller ut felt og kan opprette kontakt. Saksbehandlaren kan be om meir

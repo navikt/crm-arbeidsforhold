@@ -1,8 +1,12 @@
 # P360: inngangar og sideeffektar
 
-Tabellen beskriv lokal kjelde på `P360Test`. Sjå
+Tabellen beskriv ei eldre utgåve av `P360Test`, ikkje dagens implementasjon.
+Mellom anna finst det no ein avtaletrigger som ber om arkivjobbar ved
+oppretting og avslutning, med eigne føresetnader. Sjå
+[datamodell og arkiveringsreglar](../../architecture/p360-data-model-og-arkiveringsjob.md#arkiveringsreglar)
+for nyare kjelde, og
 [den arkiverte kartlegginga frå 2026-11-13](../../archive/p360/kartlegging-av-flytar-2026-11-13.md)
-for opphavlege observasjonar. Ho er ikkje ein status for den nye koden.
+for opphavlege observasjonar. Ingen av dei er bevis på aktivering i eit org.
 
 | Inngang             | Kva kjelda gjer                                                                                                                                                                                                                               | Viktig avgrensing                                                                       |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
