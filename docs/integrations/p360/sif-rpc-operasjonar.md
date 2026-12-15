@@ -10,7 +10,12 @@ status: open contract
 
 Dette dokumentet samler P360-operasjoner som er nevnt i Jira-materialet, og skiller mellom det som er relevant for første arkiveringsflyt og det som er fremtidig arbeid.
 
-Operasjonsnamn og felt er henta frå den tilgjengelege SIF PDF-en og representerte i interne DTO-ar. Repoet har no adapter- og HTTP-klientkode for fleire operasjonar. Det stadfestar ikkje ein ekstern produksjonskontrakt eller at eit org er konfigurert. Miljø, auth, RPC-envelope, mapping, feilkodar og timeout-/rate-limit-forventningar må stadfestast av P360-teamet.
+Fleire operasjonsnamn og felt er henta frå den tilgjengelege SIF-PDF-en og
+representerte i interne DTO-ar. Inventaret inneheld òg ikkje stadfesta
+operasjonar frå Jira. Repoet har adapter- og HTTP-klientkode for fleire
+operasjonar, men dette stadfestar ikkje ein ekstern produksjonskontrakt eller
+at eit org er konfigurert. Miljø, auth, RPC-envelope, mapping, feilkodar og
+timeout-/rate-limit-forventningar må stadfestast av P360-teamet.
 
 ## Operasjonsinventar
 
@@ -91,6 +96,10 @@ Vidare transportarbeid skal starte med å verifisere `CreateCase`, `CreateDocume
 - [CRMAAREG-215 journalpost](../../context/p360/jira/crmaareg-215-journalpost.md)
 - [CRMAAREG-236 filhåndtering](../../context/p360/jira/crmaareg-236-filhandtering.md)
 
-## Åpen issue
+<span id="åpen-issue"></span>
 
-GitHub issue `#995` holder denne avklaringen åpen. Den kan først lukkes når SIF RPC-dokumentasjonen eller en bekreftet kontrakt fra P360-teamet dekker MVP-operasjonen og de øvrige operasjonene er merket som relevante eller eksplisitt senere fase.
+## Oppgåvestatus og vidare avklaringar
+
+[Kartleggingsoppgåva](https://github.com/navikt/crm-arbeidsforhold/issues/995)
+er avslutta. Det stadfestar ikkje kontrakten for eit målmiljø; dei eksterne
+avklaringane ovanfor står framleis att.

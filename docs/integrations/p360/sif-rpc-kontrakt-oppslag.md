@@ -24,8 +24,11 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
   klassifiserer transportfeil. Kallaren leverer serialisert request-body og
   tolkar responsen; klienten kan fjerne `parameter`-konvolutten.
 - Adapteren skal skjule transportdetaljer for orchestrator og domene.
-- Autentiseringsmodellen er maskin-til-maskin OAuth 2.0 via Microsoft Entra ID.
-- `AuthKey` og `ClientID` er omtalt som ekstra identifikasjon av kallet i tillegg til access token.
+- Det interne oppsettet er planlagt med maskin-til-maskin OAuth 2.0 via
+  Microsoft Entra ID, basert på eit søsteroppsett. Det stadfestar ikkje
+  autentiseringskrava eller oppsettet i dette målmiljøet.
+- `AuthKey` og `ClientID` er omtalte som ekstra identifikasjon i
+  søsteroppsettet; bruk og plassering for denne integrasjonen må stadfestast.
 - P360-teamet eier arkivstruktur, sakstyper, klassifikasjon, journalposttyper, obligatoriske metadata og P360-valideringsregler.
 - Korrelasjons-ID skal følge flyten og brukes for sporbarhet og trygg retry.
 - Dokumentinnhold og sensitive data skal ikke logges.
