@@ -34,7 +34,9 @@ Styrer use case-flyten.
 
 ### domain
 
-Hentar og validerer internt datagrunnlag for arkivering.
+Inneheld grunnlag for intern arkivkontekst. Dei noverande domenetenestene
+kontrollerer at søknaden eller avtalen finst og returnerer ID-en; dei hentar
+ikkje resten av datagrunnlaget.
 
 ### adapter
 
