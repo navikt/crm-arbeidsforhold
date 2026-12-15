@@ -87,6 +87,10 @@ syntetiske testdata og kontroller bileta for personopplysningar og annan
 sensitiv informasjon før dei blir delte eller committa. Rapportar og
 testresultat kan òg innehalde sensitiv informasjon.
 
+Bileta er døme frå ei tidlegare scratch-køyring, ikkje dokumentasjon på
+noverande status i ein org. Dashboardbiletet har eit panel utan data, og
+nokre adminbilete har delar som lastar eller er dekte av ein fast meny.
+
 | Bilete                                                                                                  | Flate                                          |
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | [01-admin-kontaktmodell](skjermbilete/01-admin-kontaktmodell.png)                                       | Admin-sida for kontaktmodellen.                |
@@ -118,7 +122,7 @@ testresultat kan òg innehalde sensitiv informasjon.
 | [29-admin-brukar-tilgang](skjermbilete/29-admin-brukar-tilgang.png)                                     | Effektiv tilgang for éin brukar.               |
 | [30-admin-metadata-opprydding](skjermbilete/30-admin-metadata-opprydding.png)                           | Fjerna metadata og status i orgen.             |
 | [31-admin-metadata-filter](skjermbilete/31-admin-metadata-filter.png)                                   | Søk og filter i oppryddingsoversikta.          |
-| [32-admin-metadata-arkivering](skjermbilete/32-admin-metadata-arkivering.png)                           | Miljø, verifisert sletting og arkivering.      |
+| [32-admin-metadata-arkivering](skjermbilete/32-admin-metadata-arkivering.png)                           | Same som 30; arkiverte er skjulte.             |
 
 ## Kjende avgrensingar
 
