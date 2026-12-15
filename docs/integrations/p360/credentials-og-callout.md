@@ -36,6 +36,8 @@ Felles for alle:
 
 Aa-registeret får eigne credentials og deler ikkje principal med NKS eller
 Avvik. Då kan tilgang, nøklar og revisjon styrast åtskilt.
+Tabellen og sekvensdiagrammet viser det planlagde oppsettet, ikkje eit
+verifisert aktivt miljø eller ein stadfesta autentiseringskontrakt med P360.
 
 | Del                        | SIT2 og andre testmiljø                                                        | Produksjon                                                                |
 | -------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |

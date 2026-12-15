@@ -12,6 +12,10 @@ Dette dokumentet er et repo-lokalt oppslag basert på `sif-api.pdf`, utgitt av T
 
 PDF-en er kjelda for SIF-namn og felt. Salesforce-namna under er implementerte interne DTO-namn med fokuserte serialiseringstestar. Dei skal ikkje forvekslast med ein miljøverifisert ekstern SIF wire-kontrakt.
 
+Tabellane er eit arbeidsoppslag: feltnamna er kontrollerte mot PDF-en, men
+obligatoriskheit, standardverdiar og reglar for kvar operasjon er ikkje
+fullstendig kvalitetssikra. Kontroller dei i kjelda og med P360 før bruk.
+
 ## Implementeringsstatus
 
 - DTO-ar for dokumenterte delar av `CreateCase`, `UpdateCase`, `GetCases`, `CreateDocument`, `GetDocuments` og File-parameteren er implementerte.
