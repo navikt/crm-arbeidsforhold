@@ -36,8 +36,11 @@ bygge de upubliserte dokumentasjonsendringene. `Scratch org offline` bruker
 samme prinsipp for utestede skriptendringer på `main`.
 
 Push-utløseren gjelder også direkte push, ikke bare PR-merge.
-Rene dokumentasjonsendringer lager ikke pakke. Direkte dev-deploy kjører ikke
-automatisk parallelt ved merge.
+Dokumentasjonsendringer under `force-app/**`, for eksempel README-filer,
+utløser også pakkeoppretting. Den delte workflowen forsøker SIT-installasjon
+etter vellykket pakkeoppretting.
+Dokumentasjonsendringer utenfor de angitte pakkestiene utløser ikke denne
+push-workflowen. Direkte dev-deploy kjører ikke automatisk parallelt ved merge.
 
 Pages-bygg har bare lesetilgang. Publiseringsjobben trenger `pages: write` for
 selve deployen, `id-token: write` for GitHub Pages sin identitetskontroll og

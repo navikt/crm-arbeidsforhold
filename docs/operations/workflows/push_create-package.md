@@ -9,8 +9,11 @@
 
 This workflow runs on pushes to `main` that change `force-app/**`,
 `sfdx-project.json` or `.forceignore`, including PR merges. It can also be started
-manually. Documentation-only changes do not create packages. It does the following
-through the pinned `navikt/crm-workflows-base` implementation:
+manually. The path filter includes documentation under `force-app/**`, such as
+README files; those changes also start package creation.
+The shared workflow attempts SIT installation after package creation succeeds.
+Documentation changes outside these paths do not trigger this push workflow.
+It does the following through the pinned `navikt/crm-workflows-base` implementation:
 
 - Create an unlocked package
 - Create a GitHub release

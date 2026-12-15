@@ -47,8 +47,9 @@ browser-E2E-validering er aldri markert som bestått av dette skriptet.
 
 ## LWC Jest
 
-Testane ligg ved komponenten i `force-app/main/default/lwc/<bundle>/__tests__/`.
-Bruk same filnamn som komponentbundle når du leitar etter eksisterande test.
+Testane ligg ved komponenten i `__tests__/` under den aktuelle `lwc`-mappa
+i `force-app/`. Finn rett funksjonsmappe og komponentbundle når du leitar;
+enkelte bundle har fleire testfiler.
 
 ```sh
 npm run test:unit -- -- --runInBand force-app/main/default/lwc/linkPanel/__tests__/linkPanel.test.js

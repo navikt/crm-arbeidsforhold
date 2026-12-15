@@ -40,7 +40,7 @@ Bruk minste privilegium.
 
 `P360_Archive_Release` gir custom permission for å setje frigivingssignalet på vedtak. Ordinær felttilgang kjem frå saksbehandlarsettet.
 
-`P360_Archive_Job_Processing` gir avgrensa tilgang til jobbobjektet og felta som `ApplicationDocument`-slice, claim/lease og retry-worker bruker. Settet må utvidast eksplisitt når fleire jobbtypar eller worker-felt blir implementerte.
+`P360_Archive_Job_Processing` gir avgrensa tilgang til jobbobjektet og utvalde felt. Vurder tilgangane på nytt når jobbtypar, worker-felt eller køyringsbrukar endrar seg; permission-settet åleine dokumenterer ikkje alle tilgangar som trengst for kvar jobbtype.
 
 `P360_Archive_Job_Viewer` er for godkjende menneskelege operatørar som treng å lese jobbstatus i Salesforce. Det gir ikkje oppretting, redigering, sletting, tilgang til alle felt eller `View All Records`. Det gir eksplisitt lesing av tidsstempel og feilkode; feilmelding, correlation-/idempotensnøklar og domenelenkjer er ikkje inkluderte. `Archive_Event_Type__c`, `Attempt_Count__c` og `Status__c` er påkravde felt og kan ikkje ha eigne feltløyveoppføringar i permission-set-metadata; synlegheita deira må stadfestast i org etter deploy. Settet inngår ikkje i `P360_Integration_User`.
 
