@@ -33,8 +33,8 @@ DTO-ar skal ikkje:
 ```text
 P360_ArchiveRequestDto.cls
 P360_ArchiveResponseDto.cls
-P360_DocumentDto.cls
-P360_MetadataDto.cls
+P360_DocumentResultDto.cls
+P360_AdditionalFieldParameterDto.cls
 ```
 
 ## Namnestandard
