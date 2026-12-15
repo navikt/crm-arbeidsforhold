@@ -65,6 +65,12 @@ Ingen AuthKey-, ClientID-, token- eller miljøverdier skal lagres i dette dokume
 
 Feltet skal derfor ikke brukes i DTO-er eller mapping før P360-teamet har bekreftet format, eierskap og livsløp.
 
+**Status i repoet:** Rådet over er ei eldre tilråding. Fleire DTO-ar har no
+`recno`-felt, mellom anna
+[`P360_CreateDocumentResponseDto`](../../../force-app/integration/p360/classes/contract/dto/P360_CreateDocumentResponseDto.cls),
+og saksvisinga brukar `recno` ved filoppslag. Dette stadfestar ikkje den
+eksterne kontrakten eller kva verdiar som kan brukast i eit miljø.
+
 ### `ADContextUser`
 
 `ADContextUser` er nevnt i sikkerhetsarbeidet som noe som ikke skal brukes som standard. Den tilgjengelige dokumentasjonen forklarer ikke om begrepet gjelder en transportheader, en P360-brukerkontekst eller en operasjonell sporbarhetsmekanisme.
