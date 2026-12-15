@@ -123,6 +123,11 @@ sf-project packages install --target-org sandbox-org --confirm-mutation "MUTATE 
 
 The token must match both the command and the selected org. A token for one command or alias cannot authorize another operation.
 
+These checks do not sandbox configured custom post-steps. Their commands run
+with their own literal arguments and can affect a different target; review
+them separately before using CLI or web-based project configuration. See
+[Security](SECURITY.md#residual-risks).
+
 ### Dependency source safety
 
 `dependencies refresh` temporarily disables `.forceignore` under a durable project-root transaction marker. The marker records the canonical project path, the exact original content and checksum, and a unique backup identity before `.forceignore` is removed. A later refresh automatically restores an interrupted transaction only when the marker, backup, project path, and active file state agree unambiguously.

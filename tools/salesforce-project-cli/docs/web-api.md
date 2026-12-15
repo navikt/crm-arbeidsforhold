@@ -191,6 +191,11 @@ Dry runs, package plan, dependency clear, and org creation do not trigger target
 
 Production, Dev Hub, development, sandbox, and unknown orgs are read-only by default. The standard policy allows mutations only for scratch orgs; an HTTP caller must use the exact command-and-org confirmation contract exposed by the application service for an override, where the payload accepts `confirmMutation`. This technical override does not grant authorization to bypass repository or organization rules. Server preauthorization is a defense in depth layer, not a substitute for service policy.
 
+Preauthorization checks the operation's selected org, not the effects of a
+configured custom post-step. Such a step runs its own executable and literal
+arguments and may target a different org or affect other resources. Inspect
+custom post-steps separately before starting `project.configure` or a workflow.
+
 When no target is in a web package/configure payload, preauthorization resolves `sf-project.config.json` `defaultOrgAlias`. This can differ from Salesforce CLI `target-org`; operators should configure targets explicitly to avoid checking one default and mutating another.
 
 For package commands, `mock: true` bypasses real-org preauthorization and routes execution to deterministic local fixtures. It never invokes `sf`/`sfp` or mutates an org. Supported package scenarios are `success`, `failure`, `timeout`, `retry`, and `partial`. This mock boundary is currently limited to package commands; org workflow and dependency-refresh mock support remain separate work.
