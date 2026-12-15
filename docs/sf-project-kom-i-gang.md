@@ -159,8 +159,11 @@ sf-project dependencies refresh --target-org crm-arbeidsforhold
 
 Les planen først. Den andre kommandoen tømer og hentar
 avhengnadsmappene på nytt frå orgen. Han kan dermed overskrive lokale
-endringar der, men opprettar eller slettar ikkje org, installerer ikkje pakkar
-og køyrer ikkje org-oppsett. Sjå
+endringar der utan å spørje om stadfesting. Ta vare på slike endringar før
+du startar: dersom henting feilar etter tøminga, kan referansekjeldene vere
+ufullstendige. Planen listar ikkje kvar einskild fil som blir fjerna.
+Kommandoen opprettar eller slettar ikkje org, installerer ikkje pakkar og
+køyrer ikkje org-oppsett. Sjå
 [kommandoreferansen](../tools/salesforce-project-cli/docs/cli-reference.md#dependencies-refresh)
 for detaljar.
 

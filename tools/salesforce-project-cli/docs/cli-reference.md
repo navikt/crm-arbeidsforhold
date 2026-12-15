@@ -225,7 +225,11 @@ sf-project project configure [--project-dir <path>] [--alias <alias>] [--target-
   [--confirm-mutation <text>]
 ```
 
-Alias and post-step precedence match `org create`. The command installs configured packages, executes selected post-steps, and optionally refreshes dependency sources. Use `dependencies refresh` when the intent is only to refresh local dependency source folders.
+Alias precedence matches `org create`. Post-steps come from `--post-steps`
+when supplied, otherwise from the project configuration. The command installs
+configured packages, executes selected post-steps, and optionally refreshes
+dependency sources. Use `dependencies refresh` when the intent is only to
+refresh local dependency source folders.
 
 When `force-app` contains `experiences` directories, the `deploy` post-step deploys its other source paths first and the Experience bundles in a second deployment. A failure stops subsequent deployments and post-steps. When there are no Experience directories, the existing default-source deployment is unchanged.
 
@@ -317,6 +321,12 @@ sf-project dependencies refresh [--project-dir <path>] [--target-org <alias-or-u
 ```
 
 Recovers any prior transaction, temporarily disables `.forceignore`, clears local dependency roots, retrieves each dependency in order, and restores `.forceignore`. It does not create/delete an org, install packages, deploy source, or run post-steps. Without `--target-org`, Salesforce CLI target resolution applies.
+
+There is no confirmation prompt. Preserve any local changes in the dependency
+roots before running it: cleanup happens before retrieval, so a failed retrieval
+can leave the local reference sources incomplete. A dry-run reports the planned
+roots and retrievals without enumerating every file to be removed or contacting
+Salesforce.
 
 ## Target resolution
 
