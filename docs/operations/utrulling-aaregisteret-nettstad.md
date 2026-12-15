@@ -17,6 +17,7 @@ Denne runbooken gjeld utrulling av Experience Cloud-bundlen `Aa_registeret1` til
   og registrer stega i [issue #1322](https://github.com/navikt/crm-arbeidsforhold/issues/1322).
 - **Agentar skal aldri aksessere PROD.** PROD-stega nedanfor er for ein autorisert menneskeleg utførar etter
   godkjenning frå Team Platforce. Team Platforce har ansvar for produksjonsverifisering og sletting.
+- **SIT2 krev fersk godkjenning for kvar agentkommando.** Stadfest eksakt mål og handling før kvar operasjon.
 - **Deploy publiserer ikkje Experience Cloud-nettstaden.** Publisering er eit eige steg etter metadata-deploy.
 - **Ikkje overskriv endringar frå Experience Builder.** Hent dei inn i Git, samanlikn og review dei før deploy.
 - Lagre backup utanfor Git og på ein godkjend stad. Ikkje legg org-auth, brukardata eller credentials i backupen.
@@ -29,9 +30,9 @@ Denne runbooken gjeld utrulling av Experience Cloud-bundlen `Aa_registeret1` til
 | Network          | `Aa-registeret`              |
 | CustomSite       | `Aa_registeret`              |
 
-Før omdøypinga hadde SIT2 `Aa_registret1`, `Aa-registret` og `Aa_registret`. Stopp utrullinga dersom
-metadata-listinga viser dei gamle namna. Ikkje prøv å rette dette ved å endre deploy-pakka eller ved å deploye
-bundlen under eit anna namn.
+Ved den tidlegare kartlegginga hadde SIT2 `Aa_registret1`, `Aa-registret` og `Aa_registret`. Dagens tilstand og
+eventuell gjennomført omdøyping må stadfestast før utrulling. Stopp dersom metadata-listinga viser dei gamle namna.
+Ikkje prøv å rette dette ved å endre deploy-pakka eller ved å deploye bundlen under eit anna namn.
 
 ## Før kvar utrulling
 
@@ -46,37 +47,39 @@ Utfør kontrollane for målmiljøet før du startar workflowen:
     - Finn rett pakke-ID og release. Bruk same pakkeversjon i planlagt utrulling.
     - Kontroller at `sfdx-project.json` har replacements for alle sider med dekoratør.
 3. **Kontroller målorgen**
-    - List ExperienceBundle, Network og CustomSite, og stadfest namna i tabellen over.
+    - List ExperienceBundle, Network og CustomSite, og stadfest namna i tabellen over. Byt ut plasshaldaren med
+      verifisert og godkjend målalias før kvar kommando.
         ```sh
-        sf org list metadata --metadata-type ExperienceBundle --target-org <godkjend-miljoalias>
-        sf org list metadata --metadata-type Network --target-org <godkjend-miljoalias>
-        sf org list metadata --metadata-type CustomSite --target-org <godkjend-miljoalias>
+        sf org list metadata --metadata-type ExperienceBundle --target-org "SETT_INN_GODKJENT_ALIAS"
+        sf org list metadata --metadata-type Network --target-org "SETT_INN_GODKJENT_ALIAS"
+        sf org list metadata --metadata-type CustomSite --target-org "SETT_INN_GODKJENT_ALIAS"
         ```
     - Stadfest at `crm-community-base` med Decorator Header/Footer er installert.
     - Stadfest at nettstaden sin NetworkId er konfigurert i `communitiesUsingNewDecorator` i
       `IdPortenSidController` og at `NavLoginService` og `IdPortenSid` er lagde til som Site Visualforce Pages.
-      For SIT2 kan NetworkId kontrollerast med:
+      For SIT2 kan NetworkId kontrollerast med følgjande kommando, etter at plasshaldaren er bytt ut:
         ```sh
-        sf data query --query "SELECT Id, Name FROM Network WHERE Name = 'Aa-registeret'" --target-org <godkjend-SIT2-alias>
+        sf data query --query "SELECT Id, Name FROM Network WHERE Name = 'Aa-registeret'" --target-org "SETT_INN_GODKJENT_SIT2_ALIAS"
         ```
     - For PROD skal kontrollen utførast av den godkjende menneskelege utføraren/Team Platforce; agentar skal ikkje
       hente eller kontrollere PROD-metadata.
 4. **Ta metadata-backup**
-    - Bruk dei API-namna som faktisk finst i målorgen. Etter omdøypinga:
+    - Bruk dei API-namna som faktisk finst i målorgen. Etter verifisert omdøyping, byt ut målalias og backupmappe:
 
         ```sh
         sf project retrieve start \
           --metadata "ExperienceBundle:Aa_registeret1" \
           "Network:Aa-registeret" \
           "CustomSite:Aa_registeret" \
-          --target-org <godkjend-miljoalias> \
-          --target-metadata-dir <backup-mappe> \
+          --target-org "SETT_INN_GODKJENT_ALIAS" \
+          --target-metadata-dir "SETT_INN_BACKUPMAPPE" \
           --unzip
         ```
 
     - Kontroller at retrieve-status er `Succeeded`, at alle tre metadata-typane er med, og lagre backupen på godkjend
       stad. Registrer plassering og kontrollsum i utrullingssaka. Ikkje commit backupen.
-    - Ved første omdøyping i SIT2 er backup med dei gamle namna allereie registrert i #1322. Bruk den godkjende
+    - Ved første omdøyping i SIT2 må ansvarleg stadfeste backupen med dei gamle namna i
+      [saka om omdøyping](https://github.com/navikt/crm-arbeidsforhold/issues/1322). Bruk den godkjende
       metoden i omdøyperunbooken; ikkje køyr denne kommandoen med nye namn før metadata finst der.
 5. **Samanlikn backup og kjelde**
     - Samanlikn ExperienceBundle med Git, særleg visingar, ruter, header/footer, `c:mainContent` og miljøverdiane.
@@ -94,10 +97,10 @@ Utfør kontrollane for målmiljøet før du startar workflowen:
 3. Kontroller at workflowen fullfører både pakkeinstallasjonen og metadata-deployen frå
    `force-app/unpackagable-with-auto-deploy`. Denne workflowen set `HEADER_ENV_REPLACER='"Dev"'` og
    `DEPLOY_DESTINATION=DEV`.
-4. Publiser nettstaden manuelt etter vellukka deploy:
+4. Publiser nettstaden manuelt etter vellukka deploy. Byt ut plasshaldaren med verifisert og godkjend SIT2-alias:
 
     ```sh
-    sf community publish --name "Aa-registeret" --target-org <godkjend-SIT2-alias>
+    sf community publish --name "Aa-registeret" --target-org "SETT_INN_GODKJENT_SIT2_ALIAS"
     ```
 
 5. Gå gjennom sjekklista under [Etter deploy i SIT2](#etter-deploy-i-sit2).

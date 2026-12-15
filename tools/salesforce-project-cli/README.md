@@ -115,6 +115,10 @@ sf-project --no-color --verbose packages plan --target-org my-org
 
 `doctor` performs read-only checks for Node.js 22, Salesforce CLI availability, project configuration, Salesforce authentication/org read access, and `sfp` when pool support is configured. It reports each check as pass, fail, or skip and never prints raw subprocess errors that may contain secrets.
 
+Its org-list check can contact authenticated orgs and their associated Dev Hubs.
+The same applies when `org status` lists orgs to resolve its target. Agents
+must follow the repository's org-safety rules even for read-only commands.
+
 Mutating commands are restricted to scratch orgs by default. This includes package installation/update, project configuration, and org deletion. Read-only commands such as `org list`, `org status`, `org info`, `doctor`, and `packages plan` can target any authenticated org. To deliberately override the policy for a non-scratch org, provide the exact command-and-org token shown in the error, for example:
 
 ```bash
@@ -122,6 +126,11 @@ sf-project packages install --target-org sandbox-org --confirm-mutation "MUTATE 
 ```
 
 The token must match both the command and the selected org. A token for one command or alias cannot authorize another operation.
+
+These checks do not sandbox configured custom post-steps. Their commands run
+with their own literal arguments and can affect a different target; review
+them separately before using CLI or web-based project configuration. See
+[Security](SECURITY.md#residual-risks).
 
 ### Dependency source safety
 
@@ -160,7 +169,7 @@ GET /api/v1/operations/:id/events
 
 The events endpoint uses Server-Sent Events and replays retained events before streaming live events. Operation and event history is bounded in memory and is discarded when the process exits.
 
-`POST /api/v1/operations` accepts only `dependencies.clear`, `dependencies.refresh`, `packages.plan`, `packages.install`, `packages.update`, `org.create`, `org.delete`, and `project.configure`. Payloads reject unknown fields. Mutations against production or unknown orgs are rejected; dry runs remain available. `POST /api/v1/operations/:id/cancel` returns a conflict response unless the injected service facade supports cancellation.
+`POST /api/v1/operations` accepts only `dependencies.clear`, `dependencies.refresh`, `packages.plan`, `packages.install`, `packages.update`, `org.create`, `org.delete`, and `project.configure`. Payloads reject unknown fields. Mutations against production or unknown orgs are rejected; dry runs remain available. `POST /api/v1/operations/:id/cancel` signals cancellation for a running operation; an unknown or finished operation returns a conflict response. Cancellation does not roll back completed side effects, so inspect the final result and target state before retrying.
 
 Every POST requires both `Authorization: Bearer <session-token>` and an `Origin` header matching the loopback `Host` exactly. Responses and retained events redact Salesforce access tokens and configured installation keys, and omit auth-file and environment fields. The server does not expose raw command environments or Salesforce credentials.
 

@@ -36,6 +36,14 @@ the supported route must succeed before the gates pass:
 2. **Run Apex Tests** depends on the compile gate.
 3. **Validate 85% Code Coverage** depends on the compile gate.
 
+Documentation files ending in `.md` (case-insensitive) do not require Salesforce
+validation on their own, including under package directories. Markdown inside
+static resources remains relevant because it can be deployed as application
+content. Other relevant changes in the same PR still require validation. The
+approved base version of the classifier controls the result, so this rule takes
+effect after it reaches the base branch. The separate package-creation workflow
+can still run after a merge that changes Markdown under `force-app/`.
+
 The latter two gates report the outcome of the preceding validation; they do not
 run Apex or calculate coverage themselves. Their success messages can also
 appear when Salesforce validation was not required. Check the classification

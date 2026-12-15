@@ -1,15 +1,19 @@
 # Kommandoar
 
-Bruk `sf-project` direkte for nye kommandoar. Startarane under `bin/` er berre
-for bakoverkompatibilitet og vidaresender til den same TypeScript-CLI-en.
+Bruk `sf-project` direkte for nye kommandoar. Dei eldre `create-scratch-org`-
+og `package-dependencies`-startarane er for bakoverkompatibilitet og
+videresender til TypeScript-CLI-en. Mappa inneheld òg andre støtteskript.
 
 ## Vanlege oppgåver
 
 ```bash
-# Lokal diagnose
+# Diagnose; kan kontakte autentiserte orgar og tilknytte Dev Hub-ar
 sf-project doctor
 
-# Berre oppdater lokale referansekjelder frå eit valt scratch-org
+# Sjå først kva ei oppdatering av lokale referansekjelder vil gjere
+sf-project dependencies refresh --project-dir . --target-org crm-arbeidsforhold --dry-run
+
+# Oppdater deretter referansekjeldene dersom planen er rett
 sf-project dependencies refresh --project-dir . --target-org crm-arbeidsforhold
 
 # Sjå kva eit pakkeoppsett vil gjere
@@ -53,7 +57,11 @@ Køyr `--help` for gjeldande kommandoar.
 - `org create` slettar aldri ein eksisterande org.
 - `org replace` krev eit uttrykkeleg mål og `--yes`.
 - `dependencies refresh` køyrer ikkje org-livssyklus, pakkeinstallasjon eller
-  deploy. Han oppdaterer referansekjelder.
+  deploy. Han hentar referansekjelder og kan overskrive lokale endringar i
+  avhengnadsmappene.
+- `project configure` og oppsettsarbeidsflytar kan køyre eigne `customPostSteps`.
+  Desse kommandoane får ikkje mål automatisk og kan påverke andre ressursar;
+  kontroller kommando og argument før køyring.
 - `--dry-run` er ikkje nødvendigvis offline; ein kommando kan lese org- eller
   pakkedata medan han planlegg.
 - Ikkje legg installasjonsnøklar i argument, konfigurasjon eller loggar.

@@ -65,13 +65,13 @@ Lag ei mellombels pakke utanfor repoets produksjonskatalog, eller bruk teamet si
 </Package>
 ```
 
-Koyr alltid ein dry-run/deploy preview mot eksplisitt vald sandbox forst. Bruk ikkje `--target-org` med ein ukjend eller implisitt default-org. Eksempel på kommandoform, som skal tilpassast godkjend lokal deployprosess:
+Koyr alltid ein dry-run/deploy preview mot eksplisitt vald sandbox forst. Bruk ikkje `--target-org` med ein ukjend eller implisitt default-org. Eksempel på kommandoform, som skal tilpassast godkjend lokal deployprosess. Byt ut `SETT_INN_GODKJENT_SANDBOX_ALIAS` før kommandoen blir køyrd:
 
 ```bash
 sf project deploy start \
   --manifest manifest/package.xml \
   --post-destructive-changes path/to/destructiveChangesPost.xml \
-  --target-org <approved-sandbox-alias> \
+  --target-org "SETT_INN_GODKJENT_SANDBOX_ALIAS" \
   --dry-run
 ```
 

@@ -108,7 +108,7 @@ The JSON response contains a `workflows` array; each entry has a `name` and the 
 
 `workflow run <name>` resolves a workflow from the validated `workflows` map in `sf-project.config.json`. Supported operation steps are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. Each step invokes its application service directly; workflow definitions cannot declare executable names or argument vectors. A `project.configure` step may select a `customPostSteps` entry declared separately in project configuration.
 
-Steps execute in their configured order and stop at the first non-success result. `org.replace` requires invocation-time `--yes` and an authenticated scratch target. Package and project configuration steps also inspect the target and are restricted to scratch orgs. Workflow configuration cannot bypass these checks. Dry-run emits step events and the workflow summary without mutations; read-only Salesforce queries required by a package plan may still run.
+Steps execute in their configured order and stop at the first non-success result. A real `org.replace` requires invocation-time `--yes` and an authenticated scratch target. Package, project configuration and dependency-refresh steps also inspect the target and are restricted to scratch orgs. These checks do not constrain commands in custom post-steps: those run with their configured arguments, without automatically receiving the verified target. Check their targets and side effects separately. Dry-run emits step events and the workflow summary without mutations; read-only Salesforce queries required by a package plan may still run.
 
 If a later step fails after an earlier step has succeeded, the workflow returns partial completion (`5`) because the earlier side effects cannot be rolled back. This includes local dependency-source refreshes.
 
@@ -121,17 +121,19 @@ If a later step fails after an earlier step has succeeded, the workflow returns 
 }
 ```
 
-Add new entries inside the existing `workflows` object; workflow names must be unique and each value must contain at least one supported step. After editing `sf-project.config.json`, run `sf-project workflow list` to confirm it is available, then preview it before execution:
+Add new entries inside the existing `workflows` object; workflow names must be unique and each value must contain at least one supported step. After editing `sf-project.config.json`, run `sf-project workflow list` to confirm it is available, then replace the placeholder with the verified scratch alias and preview it before execution:
 
 ```bash
-sf-project workflow run deploy-existing-scratch --dry-run --target-org <scratch-alias>
+sf-project workflow run deploy-existing-scratch --dry-run --target-org "SET_IN_SCRATCH_ALIAS"
 ```
 
-`project.configure` uses configured `postSteps` unless its workflow step supplies a `postSteps` list. These may include `customPostSteps` declared separately in project configuration; workflow steps themselves cannot define an executable or argument vector. Set `skipPackages: true` when a preceding `packages.install` step already handled packages.
+`project.configure` uses configured `postSteps` unless its workflow step or the invocation supplies a list. A value in the workflow step takes precedence over the invocation for `postSteps`, `skipPackages`, `fullDeploy`, and `installLatest`. These post-steps may include `customPostSteps` declared separately in project configuration; review their executables and arguments before running the workflow. Set `skipPackages: true` when a preceding `packages.install` step already handled packages.
+
+For `packages.install` and `packages.update` workflow steps, set `installLatest` on the step itself. The workflow invocation's `--install-latest` applies to `project.configure`, not these package steps.
 
 ## Org deletion
 
-A real CLI deletion resolves and inspects the target before calling the delete service. Unauthenticated or expired inspection returns `4`. The service requires `--yes`, scratch classification, and a non-dry-run request before invoking deletion. Other classifications require the exact command-and-org override token.
+A real CLI deletion resolves and inspects the target before calling the delete service. Unauthenticated, expired, or inaccessible inspection returns `4`. By default, deletion requires `--yes` and scratch classification. Other classifications require the exact command-and-org override token; the invoked Salesforce command is still `sf org delete scratch`. The token does not replace repository or organizational authorization.
 
 Dry-run skips org inspection and confirmation but still supplies scratch classification to the deletion policy. The web API independently requires `confirmed: true` for a real delete and preauthorizes the target through current org status.
 

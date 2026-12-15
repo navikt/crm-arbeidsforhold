@@ -20,9 +20,14 @@ The tool runs with the local developer's Salesforce CLI credentials and filesyst
 
 ## Residual risks
 
+Custom post-steps run their configured executable and arguments with the local
+user's permissions. The CLI's org target checks do not sandbox these commands
+or supply their target; they may affect other orgs, files or external systems.
+Review each configured command and its target before execution.
+
 Salesforce package installation currently requires passing the installation key as a Salesforce CLI argument. The value is redacted from this tool's output, but it may be visible to same-user process inspection. Use trusted single-user development machines and avoid shared execution accounts.
 
-The standard web-service facade does not yet declare cancellation support. Unsupported cancellation returns a conflict response rather than pretending an operation stopped.
+The web server signals cancellation to a running operation. An accepted cancellation does not guarantee that a remote Salesforce operation was rolled back or that an injected facade honored the signal. Inspect the final result and target state before retrying.
 
 Authenticated org validation is opt-in. Local tests use fake Salesforce command responses and must not be represented as proof that a real org operation succeeded.
 

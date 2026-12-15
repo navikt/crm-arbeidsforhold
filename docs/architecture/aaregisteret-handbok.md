@@ -36,8 +36,8 @@ flowchart TD
 
 Pilene viser avhengnader, ikkje at eit kall er aktivt, trygt å teste eller har
 lykkast i eit bestemt miljø. [Arkitekturoversikta](hele-loysinga.md) forklarer
-fleire lag og flytar. [P360](../integrations/p360/README.md) er under arbeid;
-kode på `P360Test` er ikkje automatisk levert til `main`.
+fleire lag og flytar. [P360](../integrations/p360/README.md) har kode på
+`main`, men ekstern kontrakt og aktivering må vurderast separat.
 
 ## Frå søknad til oppfølging
 

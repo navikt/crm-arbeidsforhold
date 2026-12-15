@@ -1,12 +1,16 @@
 # Forbetringsforslag og målmodell
 
-Dette dokumentet peikar ut forbetringar i `crm-arbeidsforhold` basert på dagens kode, metadata, package-struktur og eksisterande arkitekturdokumentasjon.
+Dette dokumentet peikar ut forbetringar i `crm-arbeidsforhold` frå ein tidlegare
+gjennomgang av kode, metadata, pakkestruktur og arkitekturdokumentasjon.
+Observasjonar og prioriteringar må vurderast mot gjeldande kjelde og org før
+dei blir brukte som status. Sjå [P360-oversikta](../integrations/p360/README.md)
+for gjeldande kjelde og avgrensingar.
 
 Det er eit **forslagsdokument**, ikkje ein godkjend migreringsplan. Ingen av forslaga skal implementerast berre fordi dei står her. Endringar som påverkar deling, persondata, offentlege API-ar, metadata, pakkekontraktar eller integrasjonar må først få ei eiga Issue, testplan og menneskeleg review.
 
 ## Korleis lese dokumentet
 
-- **Verifisert:** observert direkte i repositoryet.
+- **Verifisert:** observert direkte i repositoryet då analysen blei skriven.
 - **Vurdering:** teknisk konsekvens av observert struktur.
 - **Forslag:** anbefalt retning, ikkje vedteken arkitektur.
 - **Org-avhengig:** må stadfestast med metadata, installed packages, Flow-køyring eller test i Salesforce-org.
@@ -485,7 +489,7 @@ Dette støttar Well-Architected-dimensjonen **Trusted** gjennom betre deteksjon 
 - Ikkje masseflytt eksisterande metadata utan migreringsplan og deploy-/referanseanalyse.
 - Ikkje lag eit generelt superobjekt for alle integrasjonar før dei konkrete invariants er kjende.
 - Ikkje flytt all Flow-logikk til Apex berre for å få same stil overalt.
-- Ikkje bygg reell P360-transport før endpoint, auth, envelope, mapping og filstrategi er stadfesta.
+- Ikkje aktiver eller bruk transport mot P360 før endpoint, auth, envelope, mapping og filstrategi er stadfesta, og nødvendige godkjenningar ligg føre. HTTP-klient finst i kjelda; det beviser ikkje at integrasjonen er aktiv eller verifisert.
 - Ikkje endre dependency-pakkar som er read-only i dette repositoryet.
 - Ikkje legg secrets, tokens eller miljøspesifikke URL-ar i metadata eller dokumentasjon.
 

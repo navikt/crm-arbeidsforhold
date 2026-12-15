@@ -10,7 +10,7 @@ Salesforce-tilgang, Flow-runtime eller at ei ekstern teneste tok imot data.
 | Node-/lokale utviklarskript    | `node --test <fokusert-test>`                    | Den testde skriptkontrakten i lokal Node-runtime.                        |
 | LWC-komponent                  | `npm run test:unit -- -- --runInBand <testfil>`  | DOM, interaksjon, wires/Apex-mocks og feilmeldingar i Jest.              |
 | Apex                           | Fokusert Apex-test i godkjend scratch-org        | Apex-åtferd i Salesforce-runtime for testa data/brukar.                  |
-| Salesforce-metadata eller Flow | Deployment preview/avgrensa scratch-verifikasjon | At målmiljøet aksepterer metadata; ikkje produksjonsåtferd.              |
+| Salesforce-metadata eller Flow | Deployment preview/avgrensa scratch-verifikasjon | Preview viser planlagde endringar; validering i org kan sjekke metadata. |
 | Kontaktmodell i browser        | Playwright E2E i verifisert scratch-org          | Dei konkrete nettlesarreisene og testdataa som suite køyrer.             |
 | Dokumentasjon/nettside         | Prettier, MkDocs test, bygg og lenkjesjekk       | Lokal dokumentasjonsstruktur og lenkjer, ikkje GitHub Pages-publisering. |
 
@@ -32,7 +32,7 @@ Utan `--base` samanliknar verifieren arbeidskopien med `HEAD`; `--base`
 inkluderer i tillegg commitane på branchen sidan den git-referansen. Hent berre
 oppdaterte Git-referansar når det er godkjent. Køyr helst éi Node-testfil eller éin Jest-test først. `npm test` køyrer
 Node-kontraktstestane før LWC Jest; `test:dependency-report` er ei separat
-Jest/jsdom-suite. `verify:changed` vel lokale kontrollar ut frå staged,
+Vitest-suite. `verify:changed` vel lokale kontrollar ut frå staged,
 unstaged og untracked filer. Han køyrer aldri Salesforce CLI.
 
 `verify:changed` har tre utfall:
@@ -47,8 +47,9 @@ browser-E2E-validering er aldri markert som bestått av dette skriptet.
 
 ## LWC Jest
 
-Testane ligg ved komponenten i `force-app/main/default/lwc/<bundle>/__tests__/`.
-Bruk same filnamn som komponentbundle når du leitar etter eksisterande test.
+Testane ligg ved komponenten i `__tests__/` under den aktuelle `lwc`-mappa
+i `force-app/`. Finn rett funksjonsmappe og komponentbundle når du leitar;
+enkelte bundle har fleire testfiler.
 
 ```sh
 npm run test:unit -- -- --runInBand force-app/main/default/lwc/linkPanel/__tests__/linkPanel.test.js
@@ -103,7 +104,7 @@ Køyring:
 ```sh
 npx playwright install chromium
 npm run e2e:contact-model
-npx playwright show-report
+npx playwright show-report e2e/contact-model/playwright-report
 ```
 
 Avgrens suite med Playwright-filter etter at du har sett på tittelen:

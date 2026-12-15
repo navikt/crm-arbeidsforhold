@@ -15,8 +15,9 @@ Runbook for [K10 #1235](https://github.com/navikt/crm-arbeidsforhold/issues/1235
 
 ## Fasar
 
-Kvar fase har ein fast brytarprofil. Å gå tilbake betyr å setje profilen til førre fase. Den gamle modellen blir
-skriven heilt til fase 7, så ingen fase krev datamigrering for å rullast tilbake.
+Kvar fase har ein fast brytarprofil. Funksjonell tilbakerulling betyr å setje profilen til førre fase;
+den gamle modellen blir skriven heilt til fase 7. Det gjenopprettar ikkje i seg sjølv migreringsdata.
+Sjå åtvaringa om migreringsrollback under før APPLY.
 
 | Fase         | `ShadowWrite` | `OrgSelector`, `Profile`, `ContextAddress` | `LegacyMatchingOff` | Kommando i scratch        |
 | ------------ | ------------- | ------------------------------------------ | ------------------- | ------------------------- |
@@ -30,7 +31,7 @@ skriven heilt til fase 7, så ingen fase krev datamigrering for å rullast tilba
 
 Kommandoane blir køyrde med `npm run contact-model -- <kommando>` og
 `AAREG_SCRATCH_ORG_ID=<verifisert org-ID>`. Skriptet stoppar på alle andre org-ar. I SIT2 og produksjon blir
-`Feature_Flag__mdt`-postane endra i Setup eller med ein godkjend deploy av berre dei fem postane, med same verdiar
+`Feature_Flag__mdt`-postane endra i Setup eller med ein godkjend deploy av dei ni aktuelle postane, med same verdiar
 som i tabellen. «Pilot» betyr `Required_Custom_Permission__c = AAREG_ContactModelPilot`, som blir gitt med
 permission set `AAREG_ContactModel_Pilot`.
 
@@ -66,7 +67,11 @@ Tilbake: set `dark`. Data som er skriven, blir verande og påverkar ikkje gammal
 3. Køyr `apply`. Backup av gamle verdiar blir lagra per rad før endring.
 4. Køyr `verify`. Avvik skal vere 0.
 
-Tilbake: `rollback` på siste APPLY. Kontroller at `rolledBack` er lik `linked`.
+Tilbake: Dagens `rollback` er ikkje verifisert som trygg. Han kontrollerer
+ikkje resultata frå alle delvise DML-operasjonar, så like `rolledBack`- og
+`linked`-tal beviser ikkje at data er gjenoppretta. Avklar og rett
+[det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+før APPLY eller tilbakerulling når gjenoppretting er nødvendig.
 
 ## 4 Pilot
 

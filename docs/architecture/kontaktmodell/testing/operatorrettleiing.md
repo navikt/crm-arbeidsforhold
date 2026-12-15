@@ -8,45 +8,58 @@ målet. Det kan ikkje brukast mot SIT2 eller produksjon.
 npm run contact-model -- <modus> [argument]
 ```
 
-| Modus                   | Gjer                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `status`                | Viser brytarane, dei fem siste køyringane og tal på kontaktpunkt og deltakingar.              |
-| `setup`                 | Tildeler `AAREG_ContactModel_Admin` og `AAREG_ContactModel_Pilot` og set opp primærkontoen.   |
-| `seed`                  | Lagar syntetiske personar, portalbrukarar og søknader for klassane A–E.                       |
-| `flags off\|pilot\|all` | Set alle fem brytarane i scratch. Repoet held alltid brytarane av.                            |
-| `phase <fase>`          | Set brytarprofilen for ein utrullingsfase: `dark`, `shadow`, `pilot`, `broad` eller `switch`. |
-| `plan`                  | Klassifiserer søknadene utan å endre data.                                                    |
-| `apply`                 | Koplar klasse A og tek backup av alle verdiar som blir endra.                                 |
-| `verify`                | Kontrollerer at siste APPLY framleis stemmer.                                                 |
-| `rollback`              | Set tilbake verdiane frå siste APPLY.                                                         |
+| Modus                   | Gjer                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `status`                | Viser brytarane, dei fem siste køyringane og tal på kontaktpunkt og deltakingar.                        |
+| `setup`                 | Tildeler kontaktmodellrettar og opprettar ved behov standardkontakt, org-innstilling og primærkonto.    |
+| `seed`                  | Endrar ei Setup-innstilling, deployar og tildeler eit seed-permission-set og lagar syntetiske testdata. |
+| `flags off\|pilot\|all` | Set alle ni brytarane i scratch. Repoet held brytarane av.                                              |
+| `phase <fase>`          | Set brytarprofilen for ein utrullingsfase: `dark`, `shadow`, `pilot`, `broad` eller `switch`.           |
+| `plan`                  | Klassifiserer søknadene utan å endre dei, men lagrar køyring og resultatpostar.                         |
+| `apply`                 | Koplar klasse A og tek backup av alle verdiar som blir endra.                                           |
+| `verify`                | Kontrollerer at siste APPLY framleis stemmer.                                                           |
+| `rollback`              | Prøver å setje tilbake verdiane frå siste APPLY og fjerne postar som køyringa oppretta.                 |
 
 Køyringane `plan`, `apply`, `verify` og `rollback` ventar til batchen er ferdig, i opptil ti
 minutt, og skriv ut resultatet per klasse.
+`seed` opnar Chromium for å endre Setup-innstillinga.
+
+> **Ikkje rekn tilbakerulling som verifisert.** Dagens rollback kontrollerer
+> ikkje alle resultata frå delvise slettingar og oppdateringar. `rolledBack`
+> kan derfor vere lik `linked` sjølv om endringar ikkje vart rulla tilbake.
+> Ikkje køyr APPLY eller ROLLBACK når du er avhengig av trygg tilbakerulling
+> før [det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+> er retta og verifisert.
 
 ## Første oppsett
 
+Dette føreset at pakkane er installerte i den verifiserte scratch-orgen. Sjå
+planen før du deployar; deployen endrar metadata i orgen:
+
 ```bash
-sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages --dry-run
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages
 npm run contact-model -- setup
 npm run contact-model -- seed
 npm run contact-model -- flags pilot
 npm run contact-model -- status
 ```
 
-«Min profil» ligg i Experience-nettstaden, som ikkje blir deploya med `force-app`. Sjå
+«Min profil» ligg i Experience-nettstaden, som òg må publiserast etter deploy. Sjå
 [Deploy av nettstaden](#deploy-av-nettstaden).
 
 ## Brytarar
 
-| Omfang  | Verknad                                                                    |
-| ------- | -------------------------------------------------------------------------- |
-| `off`   | Gammal modell. Ingenting nytt blir vist eller skrive.                      |
-| `pilot` | Berre brukarar med løyvet `AAREG_ContactModel_Pilot` ser den nye modellen. |
-| `all`   | Alle brukarar ser den nye modellen.                                        |
+| Omfang  | Verknad                                                  |
+| ------- | -------------------------------------------------------- |
+| `off`   | Dei ni flagga er slått av.                               |
+| `pilot` | Flagga krev custom permission `AAREG_ContactModelPilot`. |
+| `all`   | Flagga er på utan dette pilotkravet.                     |
 
 Brytarane er Custom Metadata (`Feature_Flag__mdt`) og er stengde dersom posten manglar. Rekkjefølgja
 for utrulling står i [spesifikasjonen](../../../../.github/specs/aareg-contact-model.md). Profilen per fase og
 tilbakerullinga står i [runbooken for utrulling](../utrulling.md).
+Eit aktivt flagg gir ikkje i seg sjølv datatilgang eller garanti for at ei rolle eller side er synleg.
 
 ## Migrering og tilbakerulling
 
@@ -57,7 +70,9 @@ APPLY og ROLLBACK.
 1. `plan`: Kontroller fordelinga på klassar. Berre klasse A blir kopla automatisk.
 2. `apply`: Backup av gamle verdiar blir lagra per rad i `AAREG_Contact_Migration_Item__c`.
 3. `verify`: Avvik skal vere 0.
-4. Ved feil: `rollback`. Kontroller med `status` at `rolledBack` er lik `linked` frå APPLY.
+4. Ved feil: ikkje legg til grunn at `rollback` eller like teljingar
+   gjenopprettar data. Følg oppgåva ovanfor og avklar trygg handtering før
+   eventuell tilbakerulling.
 
 Rapportane og dashboardet «Aa-registeret Kontaktmodell» viser køyringar, klassar, saker til
 manuell vurdering, kontaktpunkt og roller.
@@ -65,12 +80,13 @@ manuell vurdering, kontaktpunkt og roller.
 ## Deploy av nettstaden
 
 Bundlen ligg i `force-app/unpackagable-with-auto-deploy/experiences` og er unnateken frå `**/experiences` i
-`.forceignore`. Ho blir med når scratch-orgen blir sett opp med `force-app`, og blir deploya automatisk til SIT2 og
-PROD saman med pakka. Komponentane må finnast i orgen før bundlen blir deploya. Deploy derfor heile `force-app` i
-scratch, og publiser nettstaden:
+`.forceignore`. Komponentane må finnast i orgen før bundlen blir deploya. `sf-project` deployar derfor
+resten av kjelda først og Experience-bundlen etterpå. For ein eksisterande scratch-org med pakkane
+installerte, gjennomgå planen og publiser deretter nettstaden:
 
 ```bash
-sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages --dry-run
+sf-project project configure --target-org crm-arbeidsforhold --post-steps deploy --skip-packages
 sf community publish --name "Aa-registeret" --target-org crm-arbeidsforhold
 ```
 

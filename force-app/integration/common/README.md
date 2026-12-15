@@ -21,10 +21,8 @@ common/
   classes/
     CorrelationContext.cls
     IntegrationLogContext.cls
-    IntegrationException.cls
-    ConfigurationException.cls
-    TransportException.cls
-    MappingException.cls
+    IntegrationLogger.cls
+    IntegrationLogRedactor.cls
 ```
 
 ## Ansvar
@@ -85,10 +83,8 @@ Eksempel:
 ```text
 CorrelationContext
 IntegrationLogContext
-IntegrationException
-ConfigurationException
-TransportException
-MappingException
+IntegrationLogger
+IntegrationLogRedactor
 ```
 
 Bruk prefiks berre dersom klassen faktisk er eigd av eit spesifikt domene eller system. Då høyrer han som regel ikkje heime i `common`.

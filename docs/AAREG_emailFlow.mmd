@@ -21,14 +21,14 @@
     deactivate Saksbehandler
     end
 
-    Saksbehandler->>Søker: Henlegger søknad
-    activate Saksbehandler
-    Saksbehandler-->>Søker: Epost om henleggelse
-    deactivate Saksbehandler
-
-    Saksbehandler->>Vedtak: Fatter vedtak
-    activate Saksbehandler 
-    Saksbehandler->>Avtale: Oppretter avtale
-    Note right of Avtale: Vedtak og avtale blir tilgjengelig i portalen
-    Saksbehandler-->>Søker: Epost om vedtak
-    deactivate Saksbehandler
+    alt Søknaden henlegges
+        Saksbehandler->>Søker: Henlegger søknad
+        Saksbehandler-->>Søker: Epost om henleggelse
+    else Vedtak
+        Saksbehandler->>Vedtak: Fatter vedtak
+        opt Vedtak med avtale
+            Saksbehandler->>Avtale: Oppretter avtale
+            Note right of Avtale: Vedtak og avtale blir tilgjengelig i portalen
+        end
+        Saksbehandler-->>Søker: Epost om vedtak
+    end

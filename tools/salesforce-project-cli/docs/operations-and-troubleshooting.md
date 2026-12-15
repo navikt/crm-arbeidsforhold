@@ -45,7 +45,7 @@ Use `org list`, `org status`, or `org info` to inspect normalized state without 
 - package operations use explicit target, then `defaultOrgAlias`, then Salesforce CLI resolution
 - dependency refresh omits `--target-org` when none is provided
 
-Specify targets explicitly when defaults could differ. Production, Dev Hub, and unknown orgs are read-only in web policy. Real deletion is scratch-only. An expired or unauthenticated delete target returns authentication failure before mutation.
+Specify targets explicitly when defaults could differ. Production, Dev Hub, and unknown orgs are read-only by default; the CLI and web API support an exact command-and-target policy override. Deletion invokes Salesforce's scratch-org deletion command. An expired or unauthenticated delete target returns authentication failure before mutation. An override does not grant authorization under repository or organizational rules.
 
 Never invent an alias or authenticate to a different org merely to make a command pass.
 
@@ -146,7 +146,7 @@ After confirming that no uncommitted work is at risk, the repository owner may r
 
 Mutating operations (org create/delete, project configure and its post-steps, package install/update, dependency retrieval) retry a recognized transient transport failure up to three total attempts with a five-second delay; a `retrying` event is emitted before each retry. Read-only inspection commands do not retry — if one times out or fails, re-run the command; it is cheap and side-effect free.
 
-A `POST /api/v1/operations/:id/cancel` request against a `running` operation aborts its in-flight command through the same `AbortSignal` mechanism the timeout uses, and the operation transitions to a terminal state with a "canceled" message rather than a raw error. Canceling an already-terminal or unknown operation ID is a no-op that returns `409`. Cancellation currently targets the web API only; there is no CLI-side Ctrl+C/SIGINT cancellation contract, and read-only inspection calls are not cancellable.
+A `POST /api/v1/operations/:id/cancel` request against a `running` operation aborts the signal passed to its service. The standard command runner uses the signal to interrupt in-flight commands, but acceptance does not prove that the remote action was rolled back or that a custom facade honored it. Check the terminal result and target state before retrying. Canceling an already-terminal or unknown operation ID is a no-op that returns `409`. Cancellation currently targets the web API only; there is no CLI-side Ctrl+C/SIGINT cancellation contract, and read-only inspection calls are not cancellable.
 
 ## Safe diagnostics and redaction
 

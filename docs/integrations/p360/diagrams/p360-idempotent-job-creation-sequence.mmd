@@ -1,5 +1,5 @@
 ---
-title: P360Test submission and archive job keys
+title: Historical P360Test submission and archive job keys
 ---
 sequenceDiagram
     participant Caller as Application caller
@@ -7,6 +7,7 @@ sequenceDiagram
     participant Store as P360_Archive_Job__c
     participant Key as P360_IdempotencyKey
 
+    Note over Caller,Store: Historical P360Test flow, not the current snapshot implementation
     Caller->>Service: requestApplicationArchiveOnSubmit
     alt Processing gate disabled
         Service-->>Caller: return without a job

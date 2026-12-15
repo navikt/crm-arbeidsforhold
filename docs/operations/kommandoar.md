@@ -59,7 +59,7 @@ oppgåvesøk.
 | `npm run verify:changed -- --base origin/main`       | Som over, og tek med commits sidan vald git-ref. Ref-en må finnast lokalt.                                                               |
 | `npm run test:node`                                  | Alle repoets Node-kontraktstestar frå `scripts/tests/` og `bin/tests/`.                                                                  |
 | `npm run test:unit -- -- --runInBand <sti-til-test>` | Fokusert LWC Jest-suite. Utan teststi køyrer Jest alle LWC-testar.                                                                       |
-| `npm run test:dependency-report`                     | Separat Jest/jsdom-suite for avhengigheitsrapporten.                                                                                     |
+| `npm run test:dependency-report`                     | Separat Vitest-suite for avhengigheitssjekk og rapport.                                                                                  |
 | `npm test -- -- --runInBand`                         | Node-kontraktstestar, deretter LWC Jest.                                                                                                 |
 | `npm run test:scratch-org:powershell`                | Offline PowerShell-regresjonstestar; sjå [plattformmatrisa](../../bin/COMPATIBILITY.md).                                                 |
 
@@ -71,12 +71,12 @@ berre testoppsummeringa; ved feil blir full testoutput vist.
 
 ### Formatering og Git-hook
 
-| Kommando                                            | Verknad                                                                     |
-| --------------------------------------------------- | --------------------------------------------------------------------------- |
-| `npm run prettier:check`                            | Kontrollerer repoet etter gjeldande Prettier-glob.                          |
-| `npm run prettier:write`                            | Formaterer mange filer i arbeidskopien; les diffen etterpå.                 |
-| `npm run precommit` / `npm run lint-staged`         | Same staged-file hook; køyrer pakkemappe-policy og formaterer staged filer. |
-| `node scripts/prettier-staged.cjs --check <fil...>` | Kontrollerer utvalde filer utan å formatere dei.                            |
+| Kommando                                            | Verknad                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------- |
+| `npm run prettier:check`                            | Kontrollerer repoet etter gjeldande Prettier-glob.                      |
+| `npm run prettier:write`                            | Formaterer mange filer i arbeidskopien; les diffen etterpå.             |
+| `npm run precommit` / `npm run lint-staged`         | Køyrer lint-staged for staged filer; køyrer ikkje pakkemappekontrollen. |
+| `node scripts/prettier-staged.cjs --check <fil...>` | Kontrollerer utvalde filer utan å formatere dei.                        |
 
 Git-hooken køyrer `scripts/pre-commit.cjs` ved commit. Han kan blokkere
 pakkeeigde mapper; ikkje omgå policy utan eit eksplisitt godkjent unntak.
@@ -143,20 +143,20 @@ produksjon eller ein produksjonstilknytt Dev Hub.
 | `test:unit:watch`             | Jest i watch-modus.                                                                                                                                                |
 | `test:unit:debug`             | Jest i debug-modus.                                                                                                                                                |
 | `test:unit:coverage`          | Jest med dekning.                                                                                                                                                  |
-| `test:dependency-report`      | Separat Jest-suite for rapporten.                                                                                                                                  |
+| `test:dependency-report`      | Separat Vitest-suite for avhengigheitssjekk og rapport.                                                                                                            |
 | `test:scratch-org:powershell` | PowerShell-regresjonstestar.                                                                                                                                       |
 | `verify:changed`              | Vel og køyrer lokale kontroller basert på endra filer.                                                                                                             |
 | `worktree:status`             | Read-only rapport over Git worktrees.                                                                                                                              |
 | `prettier:check`              | Formateringssjekk.                                                                                                                                                 |
 | `prettier:write`              | Endrar formatering i repoet.                                                                                                                                       |
-| `precommit`, `lint-staged`    | Staged-file pre-commit-kontroll.                                                                                                                                   |
+| `precommit`, `lint-staged`    | Køyrer lint-staged; pakkemappekontrollen ligg i Git-hooken.                                                                                                        |
 | `metadata:inventory`          | Genererer metadata-inventar; sjå [metadataoppryddings-runbook](salesforce-metadata-cleanup-runbook.md).                                                            |
 | `metadata:verify`             | Registrerer verifikasjon frå eksport etter metadataopprydding; krev runbook og evidens.                                                                            |
 | `scratch-org`                 | Scratch-org-oppsett/installasjon. Hjelp er offline; setup og enkelte preflight-modusar kan kontakte org og endre tilstand.                                         |
 | `ci-org:replace`              | Admin-flyten kan opprette scratch-org og endre CI-registrering; krev eksplisitt førebuing/godkjenning.                                                             |
 | `p360:scratch`                | P360-kontrakttest i scratch; enkelte modusar endrar syntetiske data eller innstillingar.                                                                           |
-| `test:p360:mock`              | Fast scratch-org-alias, opprettar data og slår på mock-transport; kan bli ståande aktiv. Ikkje køyr som vanleg lokal test.                                         |
-| `admin:scratch`               | Admin-testlab i scratch-org; `reset` slettar labdata.                                                                                                              |
+| `test:p360:mock`              | Fast alias; endrar data og lèt mock stå på. Vent på [avklaring av snapshotproblemet](../integrations/p360/user-testing-guide.md).                                  |
+| `admin:scratch`               | Admin-testlab i scratch-org. Ikkje køyr `reset`; les [åtvaringa](../surfaces/aareg-admin-app.md#slik-brukar-du-testlaben).                                         |
 | `contact-model`               | Kontaktmodellens status/setup/seed/flags/phase/plan/apply/verify/rollback; les [operatørrettleiinga](../architecture/kontaktmodell/testing/operatorrettleiing.md). |
 | `portal:scratch`              | Opnar scratch Experience Cloud via lokal nettlesarproxy.                                                                                                           |
 | `e2e:contact-model`           | Playwright-suite mot scratch-org; krev seed-data og browser-state.                                                                                                 |

@@ -4,8 +4,10 @@ Dette dokumentet viser korleis ei innsending blir frosen, kopiert til kunden og
 arkivert i P360. Til slutt følgjer eit **forslag** til korleis same mønster kan
 dekkje alle breva. Forslaget er ikkje implementert.
 
-Alt arkivarbeid er stengt i produksjon så lenge `P360_Archive_Processing` og
-kundekopibrytaren er av.
+Brytarane `P360_Archive_Processing` og kundekopibrytaren styrer kvar sine
+delar av flyten. Denne kjeldebeskrivinga stadfestar ikkje kva verdiar som er
+aktive i produksjon. Ein worker som alt har passert flaggkontrollen, kan
+fullføre etter at arkivprosesseringa blir slått av.
 
 ## Datamodell (ERD)
 
@@ -38,10 +40,11 @@ erDiagram
 ```
 
 Snapshotet har ingen eigen delingsmodell, men følgjer søknaden
-(ControlledByParent). Ingen løyvesett gir tilgang til objektet, så verken
-søkjarar eller saksbehandlarar kan lese eller endre det gjennom API eller UI.
-Arkivjobben lagrar ID-en som tekst. Ein lookup ville kravd lesetilgang til
-snapshot-objektet for brukaren som køyrer arkivjobben.
+(ControlledByParent). Ingen løyvesett i `force-app` viser til objektet; det
+beviser ikkje effektiv tilgang for ein brukar i ein org, sidan profil og andre
+tildelingar òg kan påverke tilgang. Arkivjobben lagrar ID-en som tekst. Ein
+lookup ville kravd lesetilgang til snapshot-objektet for brukaren som køyrer
+arkivjobben.
 
 ## Flyt ved innsending
 
@@ -140,9 +143,9 @@ flowchart LR
         PU[Arkivbrukar]
     end
     U -- "insert as system ved innsending" --> SS
-    U -. "les/slett: nekta" .-x SS
+    U -. "tilgang må verifiserast i org" .-> SS
     PU -- "les jobb (user mode)" --> JOB
-    PU -. "ingen objekttilgang" .-x SS
+    PU -. "tilgang må verifiserast i org" .-> SS
     JOB -- "snapshot-Id som tekst" --> RD[SnapshotReader, system mode, avgrensa til søknaden]
     RD --> SS
 ```
@@ -217,12 +220,15 @@ fullførte jobbane. Jobbstatus og avstemming blir lagra etter callouts, slik at
 avstemming ikkje introduserer DML før neste callout i batchen. Feila eller
 hoppa over oppdateringar får ikkje avstemmingsjobbar.
 
-Løysinga gir eventual consistency: P360 kan mellombels ha den gamle
-saksbehandlaren, men køen rettar han ved neste vellukka oppdatering. Eksisterande
-retry-, logging- og manuell-oppfølging-mønster blir vidareførte. Dette er ikkje
-ei godkjenning til å aktivere arkivbehandling i produksjon.
+Løysinga er meint å gi eventual consistency: P360 kan mellombels ha den gamle
+saksbehandlaren, og ei seinare vellukka oppdatering kan rette verdien.
+Kølegging kan likevel feile eller bli hoppa over når porten er av; då er
+ikkje automatisk korrigering garantert. Eksisterande retry-, logging- og
+manuell-oppfølging-mønster blir vidareførte. Dette er ikkje ei godkjenning til
+å aktivere arkivbehandling i produksjon.
 
 Regresjonstesten
 `P360_ArchiveJobWorkerTest.olderCaseworkerUpdateCompletingLastQueuesCurrentCaseworker`
-simulerer at ei eldre oppdatering fullfører sist, køyrer avstemmingsjobben og
-verifiserer at P360 til slutt har gjeldande saksbehandlar.
+simulerer at ei eldre oppdatering fullfører sist og kontrollerer avstemming
+mot den simulerte P360-klienten. Dette er ikkje bevis på ei ny testkøyring
+eller på resultatet i eit org.

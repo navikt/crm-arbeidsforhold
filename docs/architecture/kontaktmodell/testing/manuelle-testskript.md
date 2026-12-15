@@ -14,20 +14,25 @@ Bruk berre syntetiske data. Kryss av når forventa resultat stemmer, og noter av
 
 | #   | Steg                                                                      | Forventa resultat                                              | OK  |
 | --- | ------------------------------------------------------------------------- | -------------------------------------------------------------- | --- |
-| 1.1 | `npm run contact-model -- flags off`, deretter `status`.                  | Alle fem brytarane viser `off`.                                | ☐   |
+| 1.1 | `npm run contact-model -- flags off`, deretter `status`.                  | Alle ni brytarane viser `off`.                                 | ☐   |
 | 1.2 | Opne «Min profil» i portalen som testbrukaren.                            | «Profilsida er ikkje tilgjengeleg for deg enno.»               | ☐   |
-| 1.3 | `npm run contact-model -- flags pilot`.                                   | `status` viser `pilot` for alle fem.                           | ☐   |
+| 1.3 | `npm run contact-model -- flags pilot`.                                   | `status` viser `pilot` for alle ni.                            | ☐   |
 | 1.4 | Opne «Min profil» på nytt som pilotbrukaren.                              | Organisasjonsveljaren blir vist.                               | ☐   |
 | 1.5 | Fjern løyvet `AAREG_ContactModel_Pilot` frå testbrukaren og last på nytt. | Profilsida er ikkje tilgjengeleg. Tildel løyvet igjen etterpå. | ☐   |
 
 ## 2. Migrering frå admin-sida
+
+> Vent med APPLY og ROLLBACK i steg 2.4 og 2.6–2.9 til
+> [rollback-funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+> er retta og verifisert. Like teljingar beviser ikkje at alle data er
+> gjenoppretta.
 
 Opne appen **Aa-registeret Kontaktmodell** og fana **Kontaktmodell**.
 
 | #   | Steg                                                                 | Forventa resultat                                                                              | OK  |
 | --- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --- |
 | 2.1 | Sjå på sida.                                                         | Seksjonane Nøkkeltal, Brytarar, Migrering og Siste køyringar. «Set opp primærkonto» er skjult. | ☐   |
-| 2.2 | Trykk «Planlegg (PLAN)» og «Start køyringa».                         | Melding om start. Ny PLAN-køyring med fordeling på klasse A–E. Ingen data endra.               | ☐   |
+| 2.2 | Trykk «Planlegg (PLAN)» og «Start køyringa».                         | Ny PLAN-køyring med resultatpostar og fordeling på klasse A–E. Søknadene er ikkje endra.       | ☐   |
 | 2.3 | Trykk «Migrer klasse A (APPLY)» og så «Avbryt».                      | Dialogen lukkar seg. Inga ny køyring.                                                          | ☐   |
 | 2.4 | Trykk «Migrer klasse A (APPLY)» og «Start køyringa».                 | APPLY blir fullført. «Kopla» er lik talet på klasse A i PLAN.                                  | ☐   |
 | 2.5 | Kontroller at VERIFY og ROLLBACK er grå før du vel ei APPLY-køyring. | Knappane er deaktiverte.                                                                       | ☐   |
@@ -149,14 +154,14 @@ Set `phase pilot`. Lagre ei privatadresse og ei adresse for organisasjonen i «M
 
 Følg [runbooken](../utrulling.md). Køyr `npm run contact-model -- status` etter kvart steg.
 
-| #    | Steg                                   | Forventa resultat                                                                     | OK  |
-| ---- | -------------------------------------- | ------------------------------------------------------------------------------------- | --- |
-| 11.1 | `phase dark`                           | Alle fem brytarane er `off`. Portalen og innsending er som før.                       | ☐   |
-| 11.2 | `phase shadow` og send inn ein søknad. | `ShadowWrite` er `all`. Talet på deltakingar aukar. Portalen er uendra.               | ☐   |
-| 11.3 | `phase pilot`                          | Dei tre portalbrytarane er `pilot`. Berre pilotbrukaren ser rolle-steget og profilen. | ☐   |
-| 11.4 | `phase broad`                          | Dei tre portalbrytarane er `all`.                                                     | ☐   |
-| 11.5 | `phase switch`                         | `LegacyMatchingOff` er `all`.                                                         | ☐   |
-| 11.6 | `phase shadow`                         | Tilbake til skugge. Portalen er som før, data frå tidlegare fasar er urørte.          | ☐   |
+| #    | Steg                                   | Forventa resultat                                                             | OK  |
+| ---- | -------------------------------------- | ----------------------------------------------------------------------------- | --- |
+| 11.1 | `phase dark`                           | Alle ni brytarane er `off`. Portalen og innsending er som før.                | ☐   |
+| 11.2 | `phase shadow` og send inn ein søknad. | `ShadowWrite` er `all`. Talet på deltakingar aukar. Portalen er uendra.       | ☐   |
+| 11.3 | `phase pilot`                          | Brukarbrytarane er `pilot`. Berre pilotbrukaren ser rolle-steget og profilen. | ☐   |
+| 11.4 | `phase broad`                          | Brukarbrytarane er `all`.                                                     | ☐   |
+| 11.5 | `phase switch`                         | `LegacyMatchingOff` er `all`.                                                 | ☐   |
+| 11.6 | `phase shadow`                         | Tilbake til skugge. Portalen er som før, data frå tidlegare fasar er urørte.  | ☐   |
 
 ## 12. Navigasjon og brødsmulesti
 

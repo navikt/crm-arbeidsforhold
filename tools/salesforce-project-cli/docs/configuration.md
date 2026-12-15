@@ -62,7 +62,7 @@ Missing `packageKeyConfig[packageName]` means the package requires an installati
 
 ## `sf-project.config.json`
 
-Run `sf-project config init --dry-run` to preview a starter file, then `sf-project config init` to write it. An existing file is preserved unless `--force` is provided; unmanaged top-level keys remain. The interactive setup also keeps an existing file unless the user explicitly chooses to update it. For CI or a first bootstrap that must not prompt, use `npm run sf-project:setup:defaults` from the repository root or pass `--non-interactive` to `scripts/setup-project.mjs`.
+Run `sf-project config init --dry-run` to preview a starter file, then `sf-project config init` to write it. This command is non-interactive and does not contact Salesforce. An existing file is preserved unless `--force` is provided; unmanaged top-level keys remain. The separate `npm run setup` in the CLI directory prompts when run in an interactive terminal and writes the project configuration. For a non-interactive bootstrap from that directory, use `npm run setup:project -- --project-dir ../.. --non-interactive`. Review the generated workflow before running it: creating the configuration does not run its steps.
 
 The setup asks for project-specific values and offers portable defaults. It never asks for or writes package installation keys. Keep those keys in the configured environment variable or explicitly configure a macOS Keychain location:
 
@@ -88,13 +88,13 @@ The complete implemented schema is:
 | `permissionSets`                                 | Non-empty string array       | `[]`                              | Permission sets assigned by the `permsets` post-step                                                                                                        |
 | `dummyDataPlan`                                  | Non-empty string or `null`   | `null`                            | Data tree import plan; `null` disables configured data import                                                                                               |
 | `communityName`                                  | Non-empty string or `null`   | `null`                            | Experience Cloud community to publish                                                                                                                       |
-| `workflows`                                      | Map of non-empty step arrays | `{}`                              | Named sequences of validated built-in operations; no arbitrary commands are allowed                                                                         |
+| `workflows`                                      | Map of non-empty step arrays | `{}`                              | Named sequences of validated operations; `project.configure` may run separately declared custom post-steps                                                  |
 | `dummyUsers`                                     | Object                       | Absent                            | Users imported and assigned permission sets by the `data` post-step; see below                                                                              |
 | `coverage.minimumPercent`                        | Number `0..100`              | `75`                              | Minimum aggregate coverage required by `sf-project coverage check`                                                                                          |
 | `coverage.testClass`                             | Non-empty string or `null`   | `null`                            | Apex test class to run; `null` means run all tests                                                                                                          |
 | `coverage.classNamePattern`                      | Non-empty string             | `%`                               | SOQL `LIKE` pattern for aggregate Apex coverage rows                                                                                                        |
 | `postSteps`                                      | Non-empty string array       | `["deploy"]`                      | Selected project configuration steps: built-in step names or declared `customPostSteps[].name` values                                                       |
-| `customPostSteps`                                | Array of step objects        | `[]`                              | Project-declared post-steps beyond `deploy`/`permsets`/`data`/`community`; see below                                                                        |
+| `customPostSteps`                                | Array of step objects        | `[]`                              | Project-declared post-steps beyond `deploy`/`permsets`/`data`/`community`/`altinn-scenario-users`; see below                                                |
 | `pool.use`                                       | Boolean                      | `false`                           | Try `sfp` pool acquisition                                                                                                                                  |
 | `pool.tag`                                       | Non-empty string             | `dev`                             | Pool tag                                                                                                                                                    |
 | `pool.devHub`                                    | Non-empty string             | Salesforce `target-dev-hub`       | Optional explicit Dev Hub alias or username; falls back to `sf config get target-dev-hub --json`                                                            |
@@ -120,16 +120,16 @@ A `postSteps` entry that matches neither a built-in step nor a declared `customP
 
 Each workflow is a non-empty array of strict, typed step objects. Supported `type` values are:
 
-| Type                   | Optional fields                                                       | Behavior                                                                        |
-| ---------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `org.create`           | None                                                                  | Create or fetch a new scratch org; fails if the alias is already in use.        |
-| `org.replace`          | None                                                                  | Destructive; invocation must include `--yes` and target a verified scratch org. |
-| `packages.install`     | `installLatest: boolean`                                              | Install configured dependency versions.                                         |
-| `packages.update`      | `installLatest: boolean`                                              | Update missing or older configured dependencies.                                |
-| `project.configure`    | `postSteps: string[]`, `skipPackages: boolean`, `fullDeploy: boolean` | Install packages unless skipped, then execute configured post-steps.            |
-| `dependencies.refresh` | None                                                                  | Refresh local dependency source folders from the selected org.                  |
+| Type                   | Optional fields                                                                                 | Behavior                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `org.create`           | None                                                                                            | Create or fetch a new scratch org; fails if the alias is already in use.        |
+| `org.replace`          | None                                                                                            | Destructive; invocation must include `--yes` and target a verified scratch org. |
+| `packages.install`     | `installLatest: boolean`                                                                        | Install configured dependency versions.                                         |
+| `packages.update`      | `installLatest: boolean`                                                                        | Update missing or older configured dependencies.                                |
+| `project.configure`    | `postSteps: string[]`, `skipPackages: boolean`, `fullDeploy: boolean`, `installLatest: boolean` | Install packages unless skipped, then execute configured post-steps.            |
+| `dependencies.refresh` | None                                                                                            | Refresh local dependency source folders from the selected org.                  |
 
-Unknown step types and extra fields are rejected during configuration loading. Workflow definitions cannot contain executable names or shell command strings. `project.configure.postSteps`, when supplied, must reference a built-in or declared project post-step. The invocation-time target and org mutation policy still apply; configuration cannot authorize destructive operations.
+Unknown step types and extra fields are rejected during configuration loading. Workflow definitions cannot directly contain executable names or shell command strings. `project.configure.postSteps`, when supplied, must reference a built-in or declared project post-step. The workflow checks the target before `project.configure`, but a custom post-step runs its separately configured executable and literal arguments. The CLI does not inject the workflow target or enforce its org policy inside that command. It may affect another org, local files or external systems. Review the command, its explicit target and side effects before each run; configuration does not grant authorization.
 
 ```json
 {
@@ -168,7 +168,10 @@ Example with different profiles:
 
 Use the profile names that exist in the target org. This configuration does not create or deploy profile metadata.
 
-Example:
+The following is an illustrative configuration, not a ready-to-run seed command.
+Replace the placeholder target and script with an independently verified,
+authorized scratch org and an existing, reviewed script before use. The
+explicit target in the custom step must match the intended workflow target:
 
 ```json
 {
@@ -184,7 +187,7 @@ Example:
         {
             "name": "seed-data",
             "executable": "sf",
-            "arguments": ["apex", "run", "--file", "scripts/seed.apex"],
+            "arguments": ["apex", "run", "--target-org", "<verified-scratch-alias>", "--file", "scripts/seed.apex"],
             "label": "Seed reference data"
         }
     ],
@@ -206,11 +209,16 @@ Example:
 }
 ```
 
-Unknown object keys are currently stripped by Zod rather than rejected. There is no standalone JSON Schema file. Do not rely on unknown keys being preserved.
+Most unknown configuration keys are stripped by Zod rather than rejected. Workflow step objects and `packageInstallKeychain` are strict and reject unknown keys. There is no standalone JSON Schema file. Do not rely on unknown keys being preserved.
 
 ### Shared with `bin/create-scratch-org.sh`
 
-The legacy Bash script reads the same file, with precedence CLI option > environment variable > configuration > default, and can create it with `create-scratch-org.sh --init-config`. It validates the file with the same rules as this schema, resolves relative paths from the project root, and uses the same defaults (`postSteps: ["deploy"]`, empty arrays meaning "none"). `bin/tests/create-scratch-org.test.sh` checks that both loaders accept and reject the same fixtures. The script does not apply `commandTimeouts`.
+`bin/create-scratch-org.sh` is a compatibility launcher: it forwards arguments through
+`bin/create-scratch-org.js` to the TypeScript CLI rather than loading configuration in Bash.
+The compatibility command translates its supported flags and environment variables before
+the CLI loads configuration. `--init-config` maps to `config init`.
+`bin/tests/create-scratch-org.test.sh` exercises launcher forwarding and selected
+compatibility behaviour; it does not compare two independent configuration loaders.
 
 `scripts/setup-project.mjs` keeps keys it does not prompt for, so `dummyUsers` and `customPostSteps` survive a rerun of the interactive setup. See [bin/README.md](../../../bin/README.md) for how the script uses each field.
 
@@ -246,7 +254,7 @@ Real installation fails if a required key is absent. The value is marked as secr
 - `--use-pool`, `--pool-tag`, `--pool-devhub`, and `--[no-]fallback-to-create` override the corresponding pool values.
 - Explicit aliases override `defaultOrgAlias` where that config field participates.
 - `--install-latest` changes package version selection from the configured version family to the greatest released version.
-- `--refresh-dependency-sources` and `--clear-dependency-sources` are command flags and have no config defaults.
+- `project configure --refresh-dependency-sources` explicitly refreshes local dependency sources after setup. To clear them separately, use `dependencies clear`; neither action has a config default.
 - The global `--timeout <seconds>` overrides both `commandTimeouts.readMs` and `commandTimeouts.mutationMs` for the current invocation.
 
 ## Validation failures

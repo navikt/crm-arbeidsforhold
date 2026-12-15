@@ -13,6 +13,11 @@ dato: 2026-09-10
 
 **Dato:** 2026-09-10
 
+> **Seinare kjeldestatus:** `main` inneheld no ein HTTP-RPC-klient og
+> `CreateDocument`-mapping. Dette endrar ikkje statusen på dette forslaget og
+> er ikkje bevis for godkjend ekstern kontrakt eller aktivert integrasjon.
+> Sjå [P360-oversikta](../integrations/p360/README.md).
+
 ## Kontekst
 
 P360-integrasjonen skal kunne utviklast og testast før den endelege SIF RPC-transporten er bekrefta. Salesforce-domenet må derfor ikkje kjenne endpoint, autentisering, RPC-envelope eller P360-spesifikk serialisering.

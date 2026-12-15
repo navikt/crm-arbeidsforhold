@@ -1,5 +1,11 @@
 # Produksjonsisolering av kontaktmodellen
 
+**Historisk vurdering frå 2026-11-25:** Dette dokumentet gjeld ein bestemt branch og
+leveranse. Det dokumenterer ikkje dagens produksjonstilstand eller at ei seinare
+utrulling er trygg. Opplysningar om Experience-deploy må vurderast mot den
+[gjeldande nettstaddokumentasjonen](../../surfaces/aaregisteret-nettstad.md) og
+godkjend runbook før bruk.
+
 Kan branchen `kontaktmodell/analyse-og-forslag` gå til produksjon utan at dagens åtferd endrar seg, og deretter
 slåast på med brytarar? Denne vurderinga byggjer på kjeldekoden og scratch-orgen. Produksjon er ikkje undersøkt:
 agentar har ikkje tilgang dit.

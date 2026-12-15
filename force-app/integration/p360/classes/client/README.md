@@ -35,9 +35,9 @@ Client-laget skal ikkje:
 P360_IRpcClient.cls
 P360_RpcClient.cls
 P360_ConnectivityCheck.cls
-P360_RpcRequest.cls
-P360_RpcResponse.cls
 ```
+
+Transportobjekta `P360_RpcRequest` og `P360_RpcResponse` ligg i `classes/contract/dto/`.
 
 ## Namnestandard
 
@@ -67,7 +67,10 @@ Named Credential og External Credential set `Authorization`, `authkey` og `clien
 klienten avviser kallarar som prøver å setje dei. `Send_Flat_Body__c` fjernar
 `parameter`-konvolutten for tenantar som krev flat body.
 
-`P360_ConnectivityCheck` er ein lesande røyktest for runbookane:
+`P360_ConnectivityCheck` er ein lesande røyktest for runbookane. Han brukar alltid
+den reelle RPC-klienten, også når mock er vald for arkivjobbar, og sender eit
+kall til det konfigurerte P360-endepunktet. Kontroller målet og følg reglane
+for org-tilgang og live-integrasjonar før køyring:
 
 ```apex
 System.debug(LoggingLevel.ERROR, JSON.serialize(new P360_ConnectivityCheck().ping()));

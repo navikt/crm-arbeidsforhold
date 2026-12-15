@@ -48,7 +48,7 @@ Vi deler kilden etter dokumenttype:
 | Funksjonell brukerdokumentasjon             | Confluence | Confluence                                             |
 | Operasjonelle runbooks                      | Confluence | Confluence                                             |
 
-Dokumenter som er merket `speilkopi: ja` i frontmatter er kopiert fra Confluence og skal ikke redigeres her uten at kilden oppdateres. Dokumenter uten den merkingen eies av repoet.
+Dokumenter som er merket `speilkopi: ja` i frontmatter er kopiert fra Confluence og skal ikke redigeres her uten at kilden oppdateres. Ved `speilkopi: delvis` må en skille speilet innhold fra repo-lokale tillegg før endring. Kontroller eierskap og kilde også for dokumenter uten speilmerking.
 
 ## Utviklingsstandarder
 
@@ -78,6 +78,7 @@ Domenedokumentasjon ligger under [docs/domain/](../domain/README.md), brukerflat
 ## ADR-er i dette repoet
 
 Full oversikt og navngivingsregler: [docs/adr/README.md](../adr/README.md).
+Tabellen under er eit utval, ikkje den komplette ADR-lista.
 
 | ADR                                                                      | Tittel                                                                                             | Status           | Dato       |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------- | ---------- |

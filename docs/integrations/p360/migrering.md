@@ -1,7 +1,9 @@
 # Migrering av eksisterande saker til P360
 
-Status: implementert for [#1343](https://github.com/navikt/crm-arbeidsforhold/issues/1343).
-Aktiveringsrekkjefølgja står i [Aktivering, brytarar og migrering](aktivering-og-migrering.md).
+Kode for migrering finst i repoet; [#1343](https://github.com/navikt/crm-arbeidsforhold/issues/1343)
+følgjer vidare arbeid. Kode i repoet er ikkje bevis for at migreringa er køyrd
+eller verifisert i eit miljø. Aktiveringsrekkjefølgja står i
+[Aktivering, brytarar og migrering](aktivering-og-migrering.md).
 
 ## Mål
 
@@ -14,14 +16,14 @@ datorekkjefølgje: søknad, vedtak, avtale og avslutning.
 
 ## Omgrep
 
-| Omgrep           | Tyding                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| Kjede            | Éin `Access_Request__c` med minst éin innsend søknad. Éi kjede blir éi sak i P360.                       |
-| Migreringsjobb   | `P360_Archive_Job__c` med `Is_Migration__c = true`.                                                      |
-| Sekvensnøkkel    | `Sequence_Key__c`. Styrer rekkjefølgja migreringsjobbane blir arkiverte i.                               |
-| Migreringsgrense | `P360_Integration_Setting__c.Migration_Cutoff__c` (org-standard). Første dato som ikkje blir migrert.    |
-| Migreringsmerket | `P360_Integration_Setting__c.Migration_Completed__c` (org-standard). Viser at migreringa er ferdig.      |
-| Live jobb        | Ein jobb som blir oppretta av innsending, vedtaksfrigjeving, avtale eller avslutning når brytaren er på. |
+| Omgrep           | Tyding                                                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kjede            | Éin `Access_Request__c` med minst éin innsend søknad. Éi kjede blir éi sak i P360.                                                              |
+| Migreringsjobb   | `P360_Archive_Job__c` med `Is_Migration__c = true`.                                                                                             |
+| Sekvensnøkkel    | `Sequence_Key__c`. Styrer rekkjefølgja migreringsjobbane blir arkiverte i.                                                                      |
+| Migreringsgrense | `P360_Integration_Setting__c.Migration_Cutoff__c` (org-standard). Første dato som ikkje blir migrert.                                           |
+| Migreringsmerket | `P360_Integration_Setting__c.Migration_Completed__c` (org-standard). Operatørstyrt merking; er ikkje i seg sjølv bevis for fullført arkivering. |
+| Live jobb        | Ein jobb som blir oppretta av innsending, vedtaksfrigjeving, avtale eller avslutning når brytaren er på.                                        |
 
 ## Kva som blir migrert
 
@@ -54,7 +56,10 @@ førsteInnsending(yyyyMMdd)|accessRequestId|hendingsdato(yyyyMMdd)|rang|postId
 - Kjedene blir sorterte på datoen den første søknaden i kjeda kom inn.
 - Innanfor ei kjede blir hendingane sorterte på dato, deretter på rang.
 - Claim-tenesta tek berre den første uferdige jobben i den tidlegaste kjeda. Neste jobb i kjeda blir ikkje teken før
-  den førre har status `Succeeded`. Saka blir derfor oppretta av den første jobben, og resten blir lagde i same sak.
+  den førre har status `Succeeded`. Ein søknadsjobb kan opprette sak dersom saksnummer manglar. Vedtak og avtale krev
+  eit lagra saksnummer og får ein retrybar feil dersom det manglar. Jobbsuksess med stub er ikkje bevis for ei sak i P360.
+- Kontrollér hendingsdatoane før migrering: ei eldre vedtaks- eller avtaledato kan plassere jobben føre
+  søknadsjobben i same kjede og dermed hindre framdrift når saksnummer manglar.
 - Ei kjede blir fullført før neste kjede startar. Ein jobb i `In Progress`, eller ein `Failed`-jobb som ikkje er
   klar for nytt forsøk, held alle seinare kjeder att.
 - `Manual Review` er det avtalte `stop_chain`-unntaket: den kjeda blir halden att, men neste kjede kan starte.
@@ -71,7 +76,7 @@ Merket er ein Custom Setting-verdi og blir ikkje overskriven av pakkeoppgraderin
 
 ## Idempotens
 
-Migreringsjobbane brukar same idempotensnøklar som live-jobbane (`P360_IdempotencyKey`). Det gir tre eigenskapar:
+Migreringsjobbane brukar same idempotensnøklar som live-jobbane (`P360_IdempotencyKey`). Det gir desse eigenskapane:
 
 - Batchen kan køyrast fleire gonger utan duplikat, og same cutoff avgrensar alle køyringane.
 - Finst det ein open live-jobb for same hending innanfor grensa (`Pending`, `In Progress`, `Failed` eller
@@ -95,6 +100,13 @@ Migrerte avslutningsbrev utan stadfesta sluttdato brukar `LastModifiedDate`, og 
 vedtaksdato brukar `CreatedDate`, som i sekvensnøkkelen.
 
 ## Prosedyre
+
+> **Ekstern effekt:** Når prosesseringa blir slått på, kan jobbane sende
+> dokument til P360. Kontroller mål, datagrunnlag og mottakar, og avklar
+> test- og tilbakeføringsplan før aktivering. Agentar treng eiga godkjenning
+> for live eksterne integrasjonar, også frå scratch-org; kvar agentkommando
+> mot andre ikkje-produksjonsorg krev fersk godkjenning av mål og handling.
+> Agentar skal aldri aksessere produksjon.
 
 Føresetnader: pakka er installert med `P360_Archive_Processing` av, og P360-tilkoplinga er sett opp og røyktesta.
 Utføraren treng anten aktiv Full admin-tildeling og `AAREG_Migration_Run` med P360-senteret på, eller opprettingstilgang
@@ -133,7 +145,8 @@ I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platf
     WHERE Is_Migration__c = TRUE GROUP BY Archive_Event_Type__c
     ```
 
-    Talet på søknadsjobbar skal vere likt talet på innsende søknader før cutoff med søknadsobjekt.
+    Samanlikn talet på søknadsjobbar med søknader før cutoff som ikkje er utkast og har ei tilgangssak.
+    Ein jobb som allereie er arkivert, blir ikkje nødvendigvis merkt som migreringsjobb; undersøk slike avvik.
 
 4. Slå på `P360_Archive_Processing`. Schedulaen fullfører éi kjede om gongen. Live-jobbar blir haldne att medan
    `Migration_Completed__c` er av.
@@ -148,7 +161,9 @@ I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platf
 
 7. Handter stoppa kjeder (sjå under) til ingen migreringsjobbar har anna status enn `Succeeded`.
 8. Set migreringsmerket: **Setup → Custom Settings → P360 Integration Setting → Manage**, rediger org-standarden og
-   kryss av for `Migration Completed`. Live-jobbane som har venta, blir då sende i køyrekkjefølgje.
+   kryss av for `Migration Completed`. Live-jobbane som har venta, kan då
+   veljast for prosessering; faktisk sending avheng av mellom anna flagg,
+   adapterval og utfallet av kvar jobb.
 
 ## Stoppa kjeder
 
@@ -174,16 +189,21 @@ ut `Manual_Release_Type__c`, `Manual_Release_Reason__c`, `Manual_Released_By__c`
 
 ## Rollback
 
-- Stopp arkiveringa ved å slå av `P360_Archive_Processing`. Påbyrja jobbar blir lagde tilbake som `Pending`.
-- Uarkiverte migreringsjobbar kan slettast. Batchen kan køyrast på nytt seinare.
+- Slå av `P360_Archive_Processing` for å stanse nye claim. Ein worker som ser flagget av ved start,
+  legg claima jobbar tilbake som `Pending`. Ein worker som alt har passert kontrollen, kan likevel
+  fullføre; følg med på køyringar og resultat før vidare tiltak.
+- Vurder uarkiverte migreringsjobbar etter ein godkjend oppryddings- og rollbackplan. Ikkje slett
+  jobbar utan å kontrollere avhengnader og eventuell ekstern effekt. Batchen kan køyrast på nytt seinare.
 - Dokument som alt er sende, blir verande i P360. Retting der skjer i P360 etter arkivrutinane.
 - Fjernar du migreringsmerket, blir live-jobbane haldne att på nytt.
 
 ## Produksjonstryggleik
 
-- Installasjonen endrar ingenting så lenge `P360_Archive_Processing` er av.
-- Batchen les søknader, vedtak og avtaler i systemmodus. `run()`, `start()` og `execute()` kontrollerer tilgang til å
-  opprette arkivjobbar; andre får `P360_ContractException`.
+- Flagget er ikkje eit vern mot alle endringar frå ein pakkeinstallasjon; kontroller metadata,
+  innstillingar og konsekvensar separat før installasjon.
+- Batchen les søknader, vedtak og avtaler i systemmodus. Den direkte inngangen krev tilgang til å opprette
+  arkivjobbar. For batchen som er starta frå Admin, kontrollerer `start()` og `execute()` i staden at operatøren
+  framleis har den nødvendige Admin-tilgangen. Manglande tilgang gir `P360_ContractException`.
 - Batchen loggar ikkje persondata. Ved feil blir berre statuskoden rapportert.
 - Live-jobbar kan ikkje passere migreringa før merket er sett.
 - Agentar skal aldri aksessere produksjon. Team Platforce godkjenner og verifiserer produksjonssteg.

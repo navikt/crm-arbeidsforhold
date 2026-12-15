@@ -8,18 +8,18 @@ Dette er dokumentasjon av eksisterande retning, ikkje ei ny arkitekturavgjerd.
 
 ```mermaid
 flowchart TB
-    U["Innlogga portalbrukar<br/>User.Id er identiteten"] --> G{"Portal- og rollebrytar på?<br/>Personen er ikkje skjerma?"}
-    G -- Nei --> OLD["Gammal portal og kontaktflyt"]
-    G -- Ja --> R{"Vel portalrolle"}
+    U["Innlogga portalbrukar<br/>User.Id er identiteten"] --> G{"Inngangsportal på?<br/>Personen er ikkje skjerma?"}
+    G -- Nei --> OLD["Gammal portal<br/>Andre brytarar blir vurderte separat"]
+    G -- Ja --> R{"Vel aktiv portalrolle"}
     R --> E["Arbeidsgivar<br/>Employer"]
     R --> P["Samarbeidspartnar / fullmektig<br/>Partner"]
     R --> V["Privatperson / arbeidstakar<br/>Private"]
     E --> O["Vel verksemd frå Altinn<br/>Ikkje frå lagra ACR"]
     P --> O
-    O --> A{"Serveren kontrollerer<br/>rolle, verksemd og Altinn-rettar"}
+    O --> A{"Rollesida ber serveren kontrollere<br/>rolle, verksemd og Altinn-rettar"}
     A -- Ingen rett --> DENY["Ingen tenester for denne konteksten"]
     A -- Teknisk feil --> ERR["Feilmelding og prøv igjen<br/>Ingen tilgang blir gitt"]
-    A -- Tilgang --> CAP["Berre tildelte tenester<br/>Søknad, avtaler, brukarstøtte, meldingar"]
+    A -- Tilgang --> CAP["Rollesida viser tildelte tenester<br/>Søknad, avtaler, brukarstøtte, meldingar"]
     V --> PV{"Gyldig personkontekst?<br/>Ingen verksemd"}
     PV -- Ja --> PROF["Min profil: Meg sjølv<br/>Ingen private søknader eller meldingar enno"]
     PV -- Nei --> DENY
@@ -174,6 +174,7 @@ flowchart LR
     RESULT -- GRANTED --> PANELS["Rollesida viser berre tildelte panel"]
     RESULT -- DENIED --> NONE["Ingen tenestepanel<br/>Vel annan kontekst eller gå til forsida"]
     RESULT -- TECHNICAL_ERROR --> RETRY["Vis feil og prøv igjen"]
+    POLICY -. Kallfeil fanga av rollesida .-> RETRY
     APPLY["Altinn: sok-tilgang"] --> APPL["Ny soknad og Mine soknader<br/>APPLICATION og MY_APPLICATIONS"]
     APPLY --> COMMON["Mine avtaler, Brukarstotte, Mine meldingar<br/>AGREEMENTS, SUPPORT, MESSAGES"]
     SUPPORT["Altinn: brukerstotte"] --> COMMON
@@ -213,7 +214,8 @@ sequenceDiagram
     participant Model as Kontakt, ACR, kontaktpunkt og deltaking
     participant Mail as Stadfestingsflyt
     Person->>Portal: Vel rolle og verksemd, oppgi adresse
-    Portal->>Portal: Kontroller kontekst og relevante rettar
+    Portal->>Portal: Rollesida sjekkar konteksten pa serveren
+    Note over Portal: Capability-policyen er ikkje kopla til alle underliggjande endepunkt.
     Portal->>App: Send inn soknad for bunden verksemd
     opt ShadowWrite er pa
         Portal->>Job: Ko Queueable med serverutleidde Id-ar
@@ -261,7 +263,7 @@ flowchart TB
     APPLY --> RUN["Migreringskoyring og rader<br/>Private objekt med JSON-backup"]
     APPLY --> DATA
     RUN --> VERIFY["VERIFY<br/>Rapporter avvik"]
-    RUN --> ROLLBACK["ROLLBACK<br/>Set tilbake endra felt og fjern det koyringa oppretta"]
+    RUN --> ROLLBACK["ROLLBACK<br/>Prover a setje tilbake felt og fjerne oppretta postar"]
     RUN --> REPORT["Rapportar og dashboard"]
     DATA --> REPORT
     SHIELD["Skjerming oppdagast"] --> LEGACY["Ingen nye modelldata for skjerma<br/>Gammal portal og flyt"]
@@ -276,7 +278,10 @@ Panelmaskering må ikkje forvekslast med at data er sletta eller at alle andre t
 Manglande eller avslått brytar sperrar den aktuelle nye funksjonen. Alle ni kontaktmodellbrytarar er av
 i kjeldeoppsettet; aktiv org-status må kontrollerast separat. Gammal modell blir skriven vidare fram til
 oppryddingsfasen. Det gjer funksjonell tilbakerulling mogleg ved å slå av brytarar; migreringsendringar har
-i tillegg eigen `ROLLBACK`.
+i tillegg eigen `ROLLBACK`. Denne er ikkje verifisert som trygg: delvise
+DML-feil kan bli oversette. Sjå
+[det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+før APPLY eller tilbakerulling.
 
 ## Kjeldegrunnlag
 

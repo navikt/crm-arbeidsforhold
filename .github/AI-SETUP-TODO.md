@@ -2,6 +2,13 @@
 
 Dette er arbeidslista for agentisk utvikling i `crm-arbeidsforhold`. Status betyr berre at artefakten er lagt inn eller kontrollert lokalt; han betyr ikkje at ein ekstern Nav-teneste eller Salesforce-org er verifisert.
 
+Punkta under «Ferdig» er historikk frå tidlegare oppsett og kan skildre
+løysingar som seinare er endra. Til dømes finst det no agentprofilar under
+`.github/agents/`. For gjeldande reglar og oppsett, sjå `AGENTS.md`,
+`.github/instructions/` og [KI og agentar](../docs/development/ki-og-agentar.md).
+Opne punkt under «Neste steg» er backlog, ikkje bevis på dagens kode- eller
+orgtilstand.
+
 ## Ferdig
 
 - [x] Rot-`AGENTS.md` med Salesforce-kontekst, kjeldegrenser og menneskeleg godkjenning.

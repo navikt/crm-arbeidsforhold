@@ -19,7 +19,7 @@ flowchart TD
     H --> F
     F -- DENIED no-access frå direktelenkje --> A
     F -- DENIED role-not-active / unknown-role --> A
-    F -- TECHNICAL_ERROR --> I[Feilmelding og «Prøv igjen»]
+    F -- TECHNICAL_ERROR eller kallfeil --> I[Feilmelding og «Prøv igjen»]
 ```
 
 ## Komponentar
@@ -28,13 +28,13 @@ flowchart TD
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AAREG_PortalRole__mdt`                                             | Rolleregister: konteksttype, side, brytar, rekkjefølgje og aktiv.                                                                                                                                                                                           |
 | `AAREG_RoleCapability__mdt`                                         | Kva capability ei rolle får, og kva Altinn-ressurs som gir henne.                                                                                                                                                                                           |
-| `AAREG_RoleAccessService`                                           | Éin avgjerdsstad. `decide` kastar aldri. `require` kastar `AccessDeniedException`.                                                                                                                                                                          |
+| `AAREG_RoleAccessService`                                           | Éin avgjerdsstad. `decide` returnerer ei avgjerd, men feil før feilhandsamingsblokka kan forplante seg. `require` kastar `AccessDeniedException` ved avslag.                                                                                                |
 | `AAREG_EntryPortalController`                                       | `getPortal`, `decide` og `getOrganizations(roleKey)` for portalen og rollesidene.                                                                                                                                                                           |
 | `aaregEntryPortal` (LWC)                                            | Ligg på heimesida. Viser rolleval når brytaren er på, elles dagens forside.                                                                                                                                                                                 |
 | `aaregRolePage` (LWC)                                               | Rolleside med `roleKey` som designattributt. «Rolle: … / Bytt rolle» øvst, søkbar veljar som alltid er synleg, og tilgangen blir sjekka straks ei virksomheit er vald. Tenestene blir viste i to kolonnar: søknad og avtaler, og brukarstøtte og meldingar. |
 | Sidene `Arbeidsgiver__c`, `Samarbeidspartner__c`, `Privatperson__c` | Experience Cloud-sider i `Aa_registeret1`.                                                                                                                                                                                                                  |
 | `aaregPortalNav` (LWC)                                              | Brødsmulesti og kontekstlinje øvst på portalsidene. Smal skjerm får «Tilbake til …» i staden for stien. Blir berre vist når portalbrytaren er på.                                                                                                           |
-| `aaregPortalContext` (JS)                                           | Hugsar rolle, organisasjonsnummer og namnet frå veljaren for økta (`sessionStorage`), og byggjer stien. Ingen personopplysningar.                                                                                                                           |
+| `aaregPortalContext` (JS)                                           | Hugsar rolle, organisasjonsnummer og namnet frå veljaren for økta (`sessionStorage`), og byggjer stien. Organisasjonsopplysningar kan i nokre tilfelle knytast til ein person.                                                                              |
 | Aksel-byggjesteinar (LWC)                                           | `aaregLinkPanel`, `aaregAlert`, `aaregTextField`, `aaregLoader` og `aaregIcon`. Felles utsjånad for alle portalsidene.                                                                                                                                      |
 
 ## Navigasjon og utsjånad
@@ -86,7 +86,11 @@ flowchart LR
 ## Avgjerdskontrakt
 
 `decide(roleKey, organizationNumber)` returnerer `outcome`, `reason`, `roleKey`, `contextType`,
-`organizationNumber` og `capabilities`. Svaret inneheld ikkje personopplysningar.
+`organizationNumber` og `capabilities`. Organisasjonsnummeret kan i nokre
+tilfelle knytast til ein person.
+Feil under sjølve kontekstavklaringa blir omsette til `TECHNICAL_ERROR`, medan
+feil ved rolleoppslag eller tilgjengekontroll før `try`-blokka kan forplante seg.
+Rollesida viser òg teknisk feil når sjølve kallet feilar.
 
 | Utfall            | Grunn             | Når                                                                              |
 | ----------------- | ----------------- | -------------------------------------------------------------------------------- |
@@ -123,7 +127,8 @@ Skjerma personar ser alltid dagens forside (ADR-0008).
 Bundlen `Aa_registeret1` ligg i `force-app/unpackagable-with-auto-deploy/experiences`. Han har dekoratøren frå SIT2,
 `c:aaregEntryPortal` i `views/home.json` og rutene og visingane for `arbeidsgiver`, `samarbeidspartner` og
 `privatperson`. Han er unnateken frå `**/experiences` i `.forceignore`. Derfor blir han med i
-`sf project deploy start --source-dir force-app`, og han blir deploya automatisk til SIT2 og PROD saman med pakka.
+`sf project deploy start --source-dir force-app`. Dei lokale deploy-workflowane sender òg denne mappa til den delte
+deploy-workflowen; dette viser ikkje at deploy eller publisering faktisk er gjennomført i eit miljø.
 Replacements i `sfdx-project.json` byter dekoratørmiljøet `"Dev"` til `"Prod"` når workflowen set
 `DEPLOY_DESTINATION=PROD`. Same vilkår slår av dev- og testpostane i CSP-lista i `config/aaRegisteret.json`
 (`*.dev.nav.no`, `dekoratoren.ekstern.dev.nav.no`, `login.ekstern.dev.nav.no`, `navtest.boost.ai` og

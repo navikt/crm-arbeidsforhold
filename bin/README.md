@@ -1,13 +1,22 @@
 # `bin/` – små startskript
 
-Bruk `sf-project` for Salesforce-prosjektarbeid. Skripta i denne mappa er berre
-startarar: dei sender argument vidare til same TypeScript-CLI og returnerer
-exitkoden frå CLI-en. Dei inneheld ikkje eigne oppsett-, deploy- eller
-pakkeinstallasjonsmotorar.
+Bruk `sf-project` for Salesforce-prosjektarbeid. Startarane
+`create-scratch-org` og `package-dependencies` sender argument vidare til
+TypeScript-CLI-en og returnerer exitkoden frå CLI-en. Dei inneheld ikkje eigne
+oppsett-, deploy- eller pakkeinstallasjonsmotorar. Mappa inneheld òg andre
+støtteskript; sjå [kommandovegvisaren](COMMANDS.md).
 
 ## Kom i gang
 
+Er du ny i prosjektet, følg [sf-project steg for steg](../docs/sf-project-kom-i-gang.md)
+for installasjon og første kommandoar. Kommandoane nedanfor byggjer CLI-en
+utan å opprette den globale `sf-project`-kommandoen.
+
 Frå rotmappa i repoet:
+
+`doctor` kan kontakte autentiserte orgar og deira Dev Hub-ar når han listar
+orgar. Agentar må følgje [org-reglane](../AGENTS.md#org-safety), også for
+lesande kommandoar.
 
 ```bash
 npm --prefix tools/salesforce-project-cli install
@@ -27,9 +36,10 @@ Salesforce-kommandoar krev dessutan Salesforce CLI og rett tilgang til målet.
 | Windows CMD       | `bin\create-scratch-org.bat -Help`                         |
 | Node              | `node bin/create-scratch-org.js --help`                    |
 
-Scratch-org-startarane køyrer `sf-project compat scratch-org`. Dei eldre
-`--check-dependencies` og `--apply-dependencies`-flaggane blir omsette til
-`sf-project dependencies check`. `node bin/package-dependencies.js --help`
+Scratch-org-startarane køyrer `sf-project compat scratch-org`. Det eldre
+`--check-dependencies` blir omsett til `sf-project dependencies check`,
+medan `--apply-dependencies` legg til `--apply` og kan endre
+prosjektmanifestet etter validering. `node bin/package-dependencies.js --help`
 viser den same TypeScript-kommandoen og beheld standardstiane for rapportane.
 
 Rapportar kan veljast med `--report <fil.md>`; både Markdown og ein offline

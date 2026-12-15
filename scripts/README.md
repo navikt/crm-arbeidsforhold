@@ -1,9 +1,12 @@
 # Verktøy i `scripts/`
 
-Dette dokumentet dekkjer alle filer under `scripts/`, inkludert anonyme Apex-filer
-og testane for verktøya. Kommandoane er meinte køyrde frå prosjektrota med mindre
-anna er sagt. Les åtvaringane før du køyrer Salesforce-kommandoar: to av Apex-filene
-endrar org-data eller innstillingar, og røykprøva brukar eit fast org-alias.
+Dette dokumentet omtalar eit utval verktøy under `scripts/`, mellom anna
+anonyme Apex-filer og testar. Fleire verktøy er omtalte i
+[scratch-org-guiden](../docs/scratch-org-steg-for-steg.md) og dei relevante
+drifts- og integrasjonsrettleiingane. Kommandoane er meinte køyrde frå
+prosjektrota med mindre anna er sagt. Les åtvaringane før du køyrer
+Salesforce-kommandoar: Apex-filene kan endre org-data eller innstillingar,
+og røykprøva brukar eit fast org-alias.
 
 ## Oversikt
 
@@ -43,7 +46,8 @@ npm run verify:changed -- --base origin/main
 Skriptet samlar staged og unstaged endringar mot `HEAD` og untracked filer.
 `--base <git-ref>` tek i tillegg med commits sidan referansen; referansen må
 vere tilgjengeleg lokalt, og skriptet hentar ikkje refs frå nettverket.
-Det formaterer berre eksisterande endra filer, køyrer Node-kontraktstestane for
+Det kontrollerer formateringa av eksisterande endra filer utan å skrive dei om,
+køyrer Node-kontraktstestane for
 script-/workflowendringar, finn dei colocated Jest-testane for endra LWC-bundles
 og brukar full Jest-suite når ein endra bundle ikkje har ein colocated test.
 Dokumentasjonsendringar utløyser dokumentasjonstestar, bygg og lenkjesjekk når
@@ -244,16 +248,20 @@ ikkje la ugodkjend PR-kode bestemme kva kontrollar som blir hoppa over.
 Endringar i filteret gjeld først etter merge til basegreina, og filterets eigen
 PR krev framleis full Salesforce-validering.
 
-| Endring                                                      | Salesforce                                        | LWC                                        |
-| ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------ |
-| Dokumentasjon utanfor workflow-mappa eller `bin/`            | false                                             | false                                      |
-| Konfigurert pakkemappe eller `sfdx-project.json`             | true, med unntaket nedanfor                       | true                                       |
-| Npm-manifest/låsfil eller LWC-valideringsworkflowen          | false, med mindre andre filer utløyser Salesforce | true                                       |
-| Andre workflows utanfor Salesforce PR-validering             | false                                             | false                                      |
-| Workflowane for Salesforce PR-validering                     | true                                              | true                                       |
-| Filteret sjølv eller testane for det                         | true                                              | true                                       |
-| `config/`, `manifest/`, `scripts/apex/` eller `.forceignore` | true                                              | false, med mindre andre filer utløyser LWC |
-| Jest-konfigurasjon                                           | false, med mindre andre filer utløyser Salesforce | true                                       |
+| Endring                                                        | Salesforce                                        | LWC                                        |
+| -------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
+| Markdown-filer (`.md`, uavhengig av store/små bokstavar)       | false, med unntaket nedanfor                      | true i pakkemapper, elles som før          |
+| Dokumentasjon utanfor workflow-mappa eller `bin/`              | false                                             | false                                      |
+| Andre filer i konfigurert pakkemappe eller `sfdx-project.json` | true, med unntaket nedanfor                       | true                                       |
+| Npm-manifest/låsfil eller LWC-valideringsworkflowen            | false, med mindre andre filer utløyser Salesforce | true                                       |
+| Andre workflows utanfor Salesforce PR-validering               | false                                             | false                                      |
+| Workflowane for Salesforce PR-validering                       | true                                              | true                                       |
+| Filteret sjølv eller testane for det                           | true                                              | true                                       |
+| `config/`, `manifest/`, `scripts/apex/` eller `.forceignore`   | true                                              | false, med mindre andre filer utløyser LWC |
+| Jest-konfigurasjon                                             | false, med mindre andre filer utløyser Salesforce | true                                       |
+
+Markdown inne i `staticresources/` blir likevel validert fordi det kan vere
+deployerbart innhald, ikkje berre dokumentasjon.
 
 Node-kontraktane køyrer framleis på alle PR-ar. Rapporttestane køyrer berre
 ved endringar i npm-manifest/låsfil, prosjektkonfigurasjon, rapportkjelda,
@@ -261,6 +269,8 @@ rapporttestane, endringsfilteret eller LWC-valideringsworkflowen.
 Urelaterte workflowendringar utløyser ikkje LWC-testane.
 Når den godkjende baseversjonen av filteret enno ikkje skriv
 `dependency_report`, køyrer rapporttestane konservativt som før.
+Markdown-unntaket gjeld berre Salesforce-validering på PR. Pakkebygg etter
+merge har eit eige filter og kan framleis starte for Markdown under `force-app/`.
 
 Ein diff med berre ei gyldig endring av hovudpakkens `versionNumber` i
 `sfdx-project.json` krev ikkje Salesforce-validering. Salesforce PR-workflowane
@@ -288,6 +298,12 @@ forventa branch-protection-statusane; det krev ei reell PR-køyring.
 ## P360-mock-røykprøve
 
 ### `p360-mock-smoke.sh`
+
+> Vent med røykprøva og direkte køyring av `p360MockArchiveFlow.apex` til
+> [snapshotproblemet](https://github.com/navikt/crm-arbeidsforhold/issues/1476)
+> er avklart. Kjeldegjennomgangen tyder på at søknadsjobben kan hamne i
+> `Manual Review`, også med mock. Køyringa endrar data og innstillingar
+> sjølv om kontrollen feilar; dette er ikkje testa på nytt i ein org.
 
 **Køyring**
 
@@ -357,10 +373,11 @@ Salesforce-køyring.
 
 ### `apex/activateMock.apex`
 
-Køyring med ein eksplisitt godkjend org-alias:
+Køyring med ein verifisert og godkjend org-alias. Byt ut plasshaldaren før du
+køyrer:
 
 ```sh
-sf apex run --target-org <godkjent-ikkje-produksjonsalias> \
+sf apex run --target-org "SETT_INN_GODKJENT_ALIAS" \
   --file scripts/apex/activateMock.apex
 ```
 
@@ -377,10 +394,11 @@ Fila må ikkje køyrast mot produksjon eller ein delt org utan særskild godkjen
 
 ### `apex/p360MockArchiveFlow.apex`
 
-Fila blir normalt kalla av `p360-mock-smoke.sh`. Manuell køyring:
+Fila blir normalt kalla av `p360-mock-smoke.sh`. For manuell køyring, byt ut
+plasshaldaren med verifisert og godkjend mål:
 
 ```sh
-sf apex run --target-org <godkjent-ikkje-produksjonsalias> \
+sf apex run --target-org "SETT_INN_GODKJENT_ALIAS" \
   --file scripts/apex/p360MockArchiveFlow.apex
 ```
 
@@ -463,6 +481,6 @@ Salesforce-køyring og Apex-validering må godkjennast og planleggjast separat.
 
 ## Relatert dokumentasjon
 
-- [Pre-commit og lokal validering i rot-README-en](../README.md#pre-commit-på-windows-linux-og-macos)
+- [Lokal validering i rot-README-en](../README.md#lokal-validering)
 - [P360-brukartestguide](../docs/integrations/p360/user-testing-guide.md)
 - [Offline arbeidsflyt for lokale skript](../.github/workflows/scratch-org-offline.yml)

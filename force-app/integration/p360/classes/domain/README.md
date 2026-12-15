@@ -38,8 +38,10 @@ Eksempel:
 ## Typiske klasser
 
 ```text
-AAREG_ApplicationArchiveDomainService.cls
-AAREG_AgreementArchiveDomainService.cls
+AAREG_ApplicationDomainService.cls
+AAREG_AgreementDomainService.cls
+AAREG_ApplicationArchiveContext.cls
+AAREG_AgreementArchiveContext.cls
 ```
 
 ## Namnestandard

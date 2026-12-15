@@ -7,8 +7,10 @@ virksomheter og interne saksbehandlere. Den leveres som en Salesforce Unlocked P
 
 ## Kom i gang
 
-**Ny i prosjektet?** Følg [utviklerguiden](docs/kom-i-gang.md) fra installasjon av
-verktøy til første endring. Den har separate valg for **Mac, Linux og Windows**.
+**Ny i prosjektet?** Start med [sf-project steg for steg](docs/sf-project-kom-i-gang.md).
+Der finn du føresetnader, installasjon, trygge første kommandoar og oppsett av
+scratch-org. [Utviklarguiden](docs/kom-i-gang.md) har eigne val for
+**Mac, Linux og Windows**.
 
 Har du Git, Node.js og npm på plass, kan du starte lokalt:
 
@@ -32,16 +34,18 @@ Det lenker videre til detaljreglene for Apex, LWC og metadata.
 
 ## Scratch-org
 
-Salesforce-prosjektoperasjonar går gjennom TypeScript-CLI-en `sf-project`.
-Bygg og køyr den frå repo-rota:
+Salesforce-prosjektoperasjonar går gjennom `sf-project`. Følg
+[steg-for-steg-guiden](docs/sf-project-kom-i-gang.md) for installasjon og
+første scratch-org.
+
+For å sjå kva som vil skje før du oppdaterer lokale referansekjelder:
 
 ```bash
-npm --prefix tools/salesforce-project-cli install
-npm --prefix tools/salesforce-project-cli run build:core
-node tools/salesforce-project-cli/dist/cli.js doctor
-node tools/salesforce-project-cli/dist/cli.js dependencies refresh --project-dir . --target-org crm-arbeidsforhold
+sf-project dependencies refresh --target-org crm-arbeidsforhold --dry-run
 ```
 
+Den faktiske oppdateringa hentar metadata frå orgen og kan overskrive lokale
+endringar i avhengnadsmappene. Ho opprettar eller slettar ikkje ein org.
 `bin/create-scratch-org.sh`, `.ps1` og `.bat` er bakoverkompatible startarar,
 ikkje eigne operasjonsmotorar. Start med [kortguiden](bin/README.md) eller
 [kommandovegvisaren](bin/COMMANDS.md). `sf-project.config.json` held
@@ -51,6 +55,7 @@ prosjektspesifikke standardinnstillingar.
 
 | Jeg vil …                                                     | Start her                                                                                                                                                                        |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Installere sf-project og setje opp scratch-org                | [sf-project steg for steg](docs/sf-project-kom-i-gang.md)                                                                                                                        |
 | Sette opp PC/Mac og gjøre min første endring                  | [Kom i gang](docs/kom-i-gang.md)                                                                                                                                                 |
 | Orientere meg som ny utvikler, finne kommandoer og testløp    | [Utviklerhandbok](docs/development/README.md) · [kommandooversikt](docs/operations/kommandoar.md)                                                                                |
 | Forstå Copilot, repo-skills, instruksar og slash-kommandoar   | [KI og agentar](docs/development/ki-og-agentar.md)                                                                                                                               |
@@ -73,7 +78,7 @@ Kjør fra prosjektroten etter `npm ci`. Velg den minste kontrollen som dekker en
 | `npm run test:node`                   | Lokale utviklerverktøy, hooks, endringsfilter og workflowkontrakter                                                      |
 | `npm run test:unit -- -- --runInBand` | LWC Jest-tester                                                                                                          |
 | `npm test -- -- --runInBand`          | Node-testene, deretter LWC Jest-testene                                                                                  |
-| `npm run test:dependency-report`      | Egne Jest/jsdom-tester for den interaktive avhengighetsrapporten; ikke del av `npm test`                                 |
+| `npm run test:dependency-report`      | Egne Vitest-tester for avhengighetssjekk og interaktiv rapport; ikke del av `npm test`                                   |
 | `npm run prettier:check`              | Formatering av filer som dekkes av prosjektets Prettier-oppsett                                                          |
 
 Dette er lokale kontroller. Apex-kompilering, Apex-tester og metadata mot

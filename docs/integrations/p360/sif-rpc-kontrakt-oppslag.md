@@ -16,34 +16,44 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 
 ## Bekreftet i repoet
 
-- Salesforce kommuniserer direkte med Public 360 uten integrasjonsplattform eller mellomvare.
+- Arkitekturen legg opp til direkte kommunikasjon med Public 360 utan integrasjonsplattform eller mellomvare; faktisk kommunikasjon må verifiserast i miljøet.
 - SIF RPC er transportlaget. Forretningslogikk skal ligge i Salesforce-use case og integrasjonslag.
 - MVP-kandidaten i Jira-/repo-materialet er `DocumentService/CreateDocument` for journalpost-/dokumentmetadata.
 - Salesforce skal bruke constructor injection mot `P360_IArchiveAdapter` og `P360_IRpcClient`.
-- RPC-klienten eier endpoint, headers, timeout, serialisering, deserialisering og lavnivå transportfeil.
+- RPC-klienten byggjer HTTP-kall med endpoint, headers og timeout og
+  klassifiserer transportfeil. Kallaren leverer serialisert request-body og
+  tolkar responsen; klienten kan fjerne `parameter`-konvolutten.
 - Adapteren skal skjule transportdetaljer for orchestrator og domene.
-- Autentiseringsmodellen er maskin-til-maskin OAuth 2.0 via Microsoft Entra ID.
-- `AuthKey` og `ClientID` er omtalt som ekstra identifikasjon av kallet i tillegg til access token.
+- Det interne oppsettet er planlagt med maskin-til-maskin OAuth 2.0 via
+  Microsoft Entra ID, basert på eit søsteroppsett. Det stadfestar ikkje
+  autentiseringskrava eller oppsettet i dette målmiljøet.
+- `AuthKey` og `ClientID` er omtalte som ekstra identifikasjon i
+  søsteroppsettet; bruk og plassering for denne integrasjonen må stadfestast.
 - P360-teamet eier arkivstruktur, sakstyper, klassifikasjon, journalposttyper, obligatoriske metadata og P360-valideringsregler.
 - Korrelasjons-ID skal følge flyten og brukes for sporbarhet og trygg retry.
 - Dokumentinnhold og sensitive data skal ikke logges.
 - Case, Document og File service-kontrakter er dokumentert i [sif-api-kontrakter.md](sif-api-kontrakter.md).
 - PDF-avleidde DTO-ar for Case-, Document- og File-kontraktar er implementerte og har round-trip-testar.
 - Interne idempotensnøklar er implementerte for søknadsdokument, vedlegg, vedtaksdokument og avtaledokument.
-- Alle fire arkivhendingar har idempotent oppretting av `P360_Archive_Job__c`: `ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument` og `AgreementDocument`.
+- Dei fire opphavlege dokumenthendingane har idempotent oppretting av
+  `P360_Archive_Job__c`: `ApplicationDocument`, `ApplicationAttachment`,
+  `DecisionDocument` og `AgreementDocument`. Seinare jobbtypar er omtala i
+  [datamodellen](../../architecture/p360-data-model-og-arkiveringsjob.md#p360_archive_job__c).
 
 ## Operasjoner som er nevnt
 
-| Tjeneste          | Operasjon                              | Fase         | Status                                                         |
-| ----------------- | -------------------------------------- | ------------ | -------------------------------------------------------------- |
-| `CaseService`     | `CreateCase`, `UpdateCase`, `GetCases` | MVP/recovery | PDF-avleidde DTO-ar finst; runtime manglar                     |
-| `DocumentService` | `CreateDocument`, `GetDocuments`       | MVP/recovery | PDF-avleidde DTO-ar finst; runtime manglar                     |
-| `FileService`     | `Upload`                               | MVP-kandidat | Filparameter finst; transport manglar                          |
-| `SupportService`  | `GetCodeTableRows`                     | Senere fase  | Ikke implementer før kodeverk- og responskontrakt er bekreftet |
-| Ikke bekreftet    | `GetEntitiesExternalIds`               | Senere fase  | Tjeneste, request, response og recovery-strategi mangler       |
-| Ikke bekreftet    | `UploadStream`                         | Senere fase  | Storfilstrategi og transportkontrakt mangler                   |
+| Tjeneste          | Operasjon                              | Fase         | Status                                                                      |
+| ----------------- | -------------------------------------- | ------------ | --------------------------------------------------------------------------- |
+| `CaseService`     | `CreateCase`, `UpdateCase`, `GetCases` | MVP/recovery | Adapter og oppslag finst i kjelda; ekstern kontrakt må verifiserast         |
+| `DocumentService` | `CreateDocument`, `GetDocuments`       | MVP/recovery | Adapter og dokumentoppslag finst i kjelda; ekstern kontrakt må verifiserast |
+| `FileService`     | `Upload`                               | MVP-kandidat | Filparameter finst; separat `Upload`-flyt er ikkje stadfesta her            |
+| `SupportService`  | `GetCodeTableRows`                     | Senere fase  | Ikke implementer før kodeverk- og responskontrakt er bekreftet              |
+| Ikke bekreftet    | `GetEntitiesExternalIds`               | Senere fase  | Tjeneste, request, response og recovery-strategi mangler                    |
+| Ikke bekreftet    | `UploadStream`                         | Senere fase  | Storfilstrategi og transportkontrakt mangler                                |
 
-## Dette trenger vi bekreftet før implementasjon
+<span id="dette-trenger-vi-bekreftet-før-implementasjon"></span>
+
+## Dette trenger vi bekreftet for ekstern bruk
 
 ### Operasjon og endpoint
 
@@ -92,13 +102,14 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 - OAuth scope, audience eller konkrete credential-verdier.
 - JSON/XML-feltnavn og envelope-format.
 - P360-spesifikke feilkoder.
-- `ADContextUser` sin betydning eller tillatte bruk.
+- `ADContextUser` sin tillatte bruk i målmiljøet; PDF-en skildrar valfri
+  impersonering og frårår bruk med RPC, sjå [operasjonsoppslaget](sif-rpc-operasjonar.md#adcontextuser).
 - `recno` sitt format og livsløp.
 - Endelig mapping mellom Salesforce Application, P360-sak, journalpost og dokument.
 
 ## Forespurt kontraktpakke
 
-For å starte en ekte `CreateDocument`-implementasjon trenger teamet en versjonert, ikke-hemmelig kontraktpakke med:
+For å verifisere og eventuelt aktivere den eksisterande `CreateDocument`-implementasjonen trenger teamet en versjonert, ikke-hemmelig kontraktpakke med:
 
 1. operasjons- og endpointbeskrivelse for testmiljø
 2. request- og response-eksempler
@@ -122,4 +133,6 @@ For å starte en ekte `CreateDocument`-implementasjon trenger teamet en versjone
 
 ## Arbeidsregel
 
-Inntil kontraktpakken er bekrefta, kan vi vidareutvikle intern jobb-, worker- og retrylogikk bak eksisterande adaptergrense. Vi skal ikkje implementere eller anta ekte RPC-envelope, mapping, auth-header eller P360-feilkodar.
+Inntil kontraktpakken er bekrefta, må eksisterande RPC-envelope, mapping,
+auth-header og P360-feilkodar ikkje reknast som miljøverifiserte. Vidare
+arbeid skal skilje intern kode og mocktestar frå ekstern kontraktsverifikasjon.

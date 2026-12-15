@@ -1,6 +1,8 @@
 # P360 External Credentials
 
-Denne mappa inneheld External Credentials for autentisering mot P360 og Entra ID.
+Denne mappa dokumenterer External Credentials for autentisering mot P360 og
+Entra ID. Ingen External Credential-metadata er lagra her; oppsettet blir gjort
+per miljø.
 
 External Credentials skal støtte trygg autentisering utan at secrets hardkodast i Apex.
 

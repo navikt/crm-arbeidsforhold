@@ -11,8 +11,8 @@ utan å endre eksisterande tilgangsreglar eller guide.
 | Lag               | Verdi / ansvar                                                                                                             | Kjelde                                                                                                              |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Rå ressursavgjerd | Søknadsressurs og støtteressurs kan ha kvar si `Permit`/`Deny`-avgjerd for same verksemd                                   | [Syntetisk S04](../../../force-app/integration/altinn/staticresources/AAREG_AltinnScenarios.resource#L239)          |
-| Produktrespons    | `hasApplicationAccess` gir søknadsfunksjon; `hasAccess` er generell produkttilgang, ikkje eit separat rått støttevedtak    | [HomeController.checkAndShareIfAuthorized](../../../force-app/externalAccess/classes/AAREG_HomeController.cls#L174) |
-| Synleg navigasjon | Heile lenkepanelområdet krev `hasAccess`; berre «Ny søknad» og «Mine søknader» har tilleggsvilkåret `hasApplicationAccess` | [Home-template](../../../force-app/externalAccess/lwc/aareg_home/aareg_home.html#L77)                               |
+| Produktrespons    | `hasApplicationAccess` gir søknadsfunksjon; `hasAccess` er generell produkttilgang, ikkje eit separat rått støttevedtak    | [HomeController.checkAndShareIfAuthorized](../../../force-app/externalAccess/classes/AAREG_HomeController.cls#L182) |
+| Synleg navigasjon | Heile lenkepanelområdet krev `hasAccess`; berre «Ny søknad» og «Mine søknader» har tilleggsvilkåret `hasApplicationAccess` | [Home-template](../../../force-app/externalAccess/lwc/aareg_home/aareg_home.html#L87)                               |
 
 Controlleren spør først om søknadsressursen. `Access/Permit` set begge flagga
 til true og hoppar over oppslag på støtteressursen. Berre utan søknadsrett
@@ -118,10 +118,13 @@ historiske brukaridentitetar frå testar eller testloggar.
 ## 5. Viktige sideeffektar og attståande grenser
 
 - `checkAndShareIfAuthorized` er **ikkje ei rein lesing**: ved generell
-  tilgang kallar han `shareAgreementsWithUser`, som kan opprette shares.
-  Organisasjonsbyte skriv også sist brukte verksemd på brukaren. Ikkje
-  klassifiser ei UI-/Apex-køyring av desse handlingane som read-only metadata.
-- Sharing-metoden les sist lagra verksemd; LWC ventar på
+  tilgang kan han opprette shares. Organisasjonsbyte skriv også sist brukte
+  verksemd på brukaren. Ikkje klassifiser ei UI-/Apex-køyring av desse
+  handlingane som read-only metadata.
+- Ved analysen las delingsmetoden sist lagra verksemd. **Dagens kjelde:**
+  `checkAndShareIfAuthorized` sender den kontrollerte organisasjonen direkte
+  til `shareOrganizationAgreements`. Den separate
+  `shareAgreementsWithUser` brukar framleis sist lagra verksemd. LWC ventar på
   `updateLastUsedOrganization` før tilgangssjekken ved byte. Test
   organisasjonsparameter og lagra verksemd separat, utan å konkludere om
   effektiv record-isolasjon frå navigasjonsflagga.
@@ -131,11 +134,14 @@ historiske brukaridentitetar frå testar eller testloggar.
   Standardkonstruksjon når scenario ikkje er aktivt kan velje vanleg
   integrasjon. Ikkje køyr dette som org-smoke utan kontrollert provider og
   godkjend isolering.
-- [Søknadskomponenten](../../../force-app/externalApplication/lwc/aareg_application/aareg_application.js#L182)
-  gjer eigen rå søknadsressurssjekk. `async checkAccessToApplication`
-  returnerer ikkje Promise-kjeda frå Apex-kallet; eit `await` i init er
-  difor ikkje bevis for at rettssvaret er ferdig. Dette er eit separat
-  kjeldebasert timing-/testpunkt, ikkje demonstrert tilgangsomgåing.
+- [Søknadskomponenten](../../../force-app/externalApplication/lwc/aareg_application/aareg_application.js#L191)
+  gjer eigen rå søknadsressurssjekk. Ved analysen i 2026-11 returnerte
+  `async checkAccessToApplication` ikkje Promise-kjeda frå Apex-kallet.
+  Dette var eit kjeldebasert timing-/testpunkt, ikkje demonstrert tilgangsomgåing.
+
+    **Dagens kjelde:** Metoden returnerer no Promise-kjeda, og initialiseringa
+    ventar på henne. Feil blir fanga og logga i komponenten. Dette er ikkje
+    verifikasjon av effektiv tilgang eller ei org-køyring.
 
 Oppfølging: [scenario](https://github.com/navikt/crm-arbeidsforhold/issues/1180),
 [testplan](https://github.com/navikt/crm-arbeidsforhold/issues/1181) og

@@ -36,12 +36,12 @@ Salesforce-integrasjonstest.
   er ikkje ein erstatning for denne testgrensa. Når org-basert Apex/Flow-test
   ikkje kan køyrast, er lokal source/Jest berre delvis evidens, ikkje ein
   godkjend fallback som kan merkast PASS.
-- **Browser-akse:** Det er ikkje påvist ein konfigurert Playwright-suite for
-  Experience Cloud-reisene. Den separate [Salesforce Project CLI-en](../../tools/salesforce-project-cli/web/playwright.config.ts)
-  har Playwright-testar for si eiga webflate, ikkje for Salesforce-portalen.
-  UI-åtferd kan testast komponentvis med Jest; faktisk Experience
-  Cloud-rendering krev browser-/scratch-org-test. Jest er ikkje ein
-  browser-E2E-fallback.
+- **Browser-akse:** [Kontaktmodellens Playwright-suite](../architecture/kontaktmodell/testing/README.md#playwright)
+  omfattar mellom anna Experience Cloud-portal og interne flater i ein
+  verifisert scratch-org. Han krev eigne føresetnader og dokumenterer berre
+  det scenarioa faktisk kontrollerer. Den separate
+  [Salesforce Project CLI-en](../../tools/salesforce-project-cli/web/playwright.config.ts)
+  testar si eiga webflate. Jest er ikkje ein browser-E2E-fallback.
 - **Miljø:** repoets CI nyttar Node.js 22 for testjobbar. Verifiser alltid
   mål og scratch-type. Arbeid i den eksisterande `crm-arbeidsforhold`
   scratch-orgen krev ikkje ny brukargodkjenning; kvar handling mot andre
@@ -60,9 +60,9 @@ Salesforce-integrasjonstest.
   avgrensast med
   `npm run test:unit -- -- --runInBand <sti-til-testfil>`. Apex-kommandolinjekøyring
   krev eige godkjent mål og blir ikkje erstatta av npm-testen.
-- **Kjent dekningsgap:** ingen påvist browser-E2E for Experience Cloud, ingen
-  lokal Apex/Flow-runtime og ingen bevis på effektiv org-sharing eller
-  ekstern aksept frå Jest-/mock-testar.
+- **Kjent dekningsgap:** Playwright-suiten dekkjer ikkje nødvendigvis alle
+  Experience Cloud-reisene. Det finst ingen lokal Apex/Flow-runtime, og
+  Jest-/mock-testar beviser ikkje effektiv org-sharing eller ekstern aksept.
 
 ## 2. Isolert fixture-graf
 

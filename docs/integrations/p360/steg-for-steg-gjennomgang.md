@@ -1,8 +1,9 @@
 # P360-integrasjonen steg for steg
 
-Start med [kodegjennomgangen](kodegjennomgang.md) for gjeldande kjelde på
-`P360Test`, og [teknisk oversikt](teknisk-oversikt.md) for status og
-avgrensingar. Den meir detaljerte
+Start med [P360-oversikta](README.md) for gjeldande inngang.
+[Kodegjennomgangen](kodegjennomgang.md) og [teknisk oversikt](teknisk-oversikt.md)
+viser ei tidlegare undersøkt grein, ikkje nødvendigvis dagens status.
+Den meir detaljerte
 [tidlegare gjennomgangen](../../archive/p360/steg-for-steg-gjennomgang-tidlegare.md)
 er bevart som historisk forklaring, ikkje som status for den nye flyten.
 

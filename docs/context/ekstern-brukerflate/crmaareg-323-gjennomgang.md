@@ -1,5 +1,10 @@
 # Gjennomgang av CRMAAREG-323 mot crm-arbeidsforhold
 
+> **Historisk analyse:** Funna, Jira-statusane og råda om vidare arbeid gjeld
+> undersøkinga i 2026-11. Dei er ikkje ein status for dagens kode eller
+> tilgang. Sjå [nettstaden Aa-registeret](../../surfaces/aaregisteret-nettstad.md)
+> og gjeldande kjelde før nye vurderingar.
+
 > **Status:** Analyse og forslag. Ingen Jira-saker eller eksisterande tekstar er endra.
 > **Grunnlag:** Jira lesen 2026-11-09 i innlogga nettlesar. Koden er frå greina `P360Test`, revisjon `4beb2d28`.
 > **Verifisering:** Tre lokale Jest-suitar har køyrt, og 20 av 20 testar bestod. Ingen Apex-test, org-test, deploy eller ende-til-ende-test er køyrd.
