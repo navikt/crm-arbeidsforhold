@@ -412,8 +412,9 @@ flowchart LR
 ### 8.1 Steg for steg
 
 1. Innsending ber om ein søknadsjobb. Andre hendingar har eigne inngangar.
-2. Prosesseringsporten må vere open. Vedtaksfrigiving har i tillegg eige
-   vern og permission.
+2. Prosesseringsporten må vere open for arkivbehandling. Når porten er på,
+   kontrollerer vedtaksguarden også permission ved ny frigiving; når porten er
+   av, utfører han ikkje frigivings- eller låsekontrollen.
 3. Jobbservicen opprettar eller gjenbruker ei `P360_Archive_Job__c`-rad.
 4. Claim-servicen tek ein lease og aukar forsøksteljaren.
 5. Workeren kan byggje førespurnader for søknad, vedtak og avtale. Factory
@@ -486,7 +487,7 @@ Verifiserte mønster:
 - domeneobjekt er i stor grad private;
 - vedtak og detaljar kan vere `ControlledByParent`;
 - permission sets skil saksbehandling, support, community og P360-prosessering;
-- P360-release krev custom permission og skal ikkje kunne bypassast gjennom generelt trigger-bypass;
+- når prosesseringsporten er på, krev ny P360-frigiving custom permission og skal ikkje kunne bypassast gjennom generelt trigger-bypass;
 - nyare kode brukar `with sharing`, USER_MODE og FLS-kontrollar fleire stader.
 
 Viktig edge case:
