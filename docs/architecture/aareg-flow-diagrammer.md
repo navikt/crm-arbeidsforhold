@@ -53,7 +53,8 @@ flowchart TD
 
 Godkjenning kan opprette avtale. Ei aktiv avtale med tilgangsval kan utløyse
 oppretting av distribusjonstilgang. Revisjon og deaktivering har eigne
-flytar; ved deaktivering avgjer valet om tilgang skal behaldast eller fjernast.
+flytar. Begge deaktiveringsvala set status `Deactivated` og kan dermed starte
+ein asynkron flyt for distribusjonstilgang.
 
 ```mermaid
 flowchart TD
@@ -67,10 +68,12 @@ flowchart TD
     Revision --> RevisionLog[AAREG_agreementRevisionLoggComment]
     Agreement --> Deactivate[AAREG_deactivateAgreement]
     Deactivate --> KeepAccess{Tilgang skal behaldast}
-    KeepAccess -->|Ja| Retain[Avtale inaktiv, tilgang står att]
-    KeepAccess -->|Nei| Deactivated[Avtale sett til Deactivated]
-    Deactivated --> RemoveAccess[AAREG_removeAccessToDistribution]
-    RemoveAccess --> ExternalDelete[Asynkront kall for å fjerne distribusjonstilgang]
+    KeepAccess -->|Ja| Retain[Set flagg for å behalde tilgang]
+    KeepAccess -->|Nei| ClearAccess[Set tilgangsflagg til false]
+    Retain --> Deactivated[Avtale sett til Deactivated]
+    ClearAccess --> Deactivated
+    Deactivated --> RemoveAccess[AAREG_removeAccessToDistribution etter commit]
+    RemoveAccess --> ExternalDelete[Webtilgang true kan gi DELETE-kall]
     Obsolete[AAREG_deactivateAccess - Obsolete og inaktiv]
 ```
 
@@ -170,4 +173,8 @@ sequenceDiagram
 - Skjermflytane sine konkrete Lightning Action-/sidebindingar må verifiserast separat.
 - Varsling som blir kølagd er ikkje det same som levert e-post eller SMS.
 - Fullført Flow/Apex-handling er ikkje bevis på at distribusjonstilgang vart oppretta eller fjerna eksternt.
+- Den asynkrone `AAREG_removeAccessToDistribution` hentar avtalen på nytt og
+  vurderer `OnlineAccess__c` og `APIAccess__c`, men har ikkje eit vilkår på
+  `isNoDeactivationAccess__c`. Kjelda åleine stadfestar derfor ikkje at valet
+  «behald tilgang» faktisk beheld tilgang; verifiser samla automasjon og resultat.
 - [Org-inventeringa 2026-11-14](../archive/architecture/aareg-flow-org-source-reconciliation-2026-11-14.md) fann 35 aktive og to inaktive Flow-definisjonar. Ingen Flow vart køyrd funksjonelt i denne diagramgjennomgangen.

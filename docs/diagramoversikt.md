@@ -54,11 +54,12 @@ for kommando og grenser.
 - [Historisk jobboppretting på P360Test](integrations/p360/diagrams/p360-idempotent-job-creation-sequence.mmd)
 - [Jobbstatus](integrations/p360/diagrams/p360-archive-job-state.mmd)
 
-Komponent- og grensediagramma viser at innsending, vedtaksfrigiving og
-filhendingar kan føre til arkivjobbar. Jobbservice opprettar eller gjenbrukar
-jobbar, claim og worker behandlar dei, og adapteren brukar vald RPC-klient.
-Ein stub kan brukast i mock-modus. Den vanlege klienten kan sende HTTP via ein
-konfigurert Named Credential; diagramma stadfestar ikkje ekstern tilkopling.
+Komponentdiagrammet viser at innsending, vedtaksfrigiving, filhendingar,
+avtaleendringar og endra saksbehandlar kan føre til arkivjobbar. Jobbservice
+opprettar eller gjenbrukar jobbar, claim og worker behandlar dei, og workeren
+gir ein bygd førespurnad til adapteren. Ein stub kan brukast i mock-modus.
+Den vanlege klienten kan sende HTTP via ein konfigurert Named Credential;
+diagrammet stadfestar ikkje ekstern tilkopling.
 
 Klassediagrammet viser kontraktane mellom orkestrator, adapter, RPC-klient,
 mapperar og kodetabellteneste, samt jobbservice, claim-service og worker.

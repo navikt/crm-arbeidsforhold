@@ -1,11 +1,13 @@
 ---
-title: P360Test component relationships
+title: P360 component relationships
 ---
 flowchart LR
     subgraph ComponentEntry["Inngangar"]
         ComponentSubmit["Søknadscontroller"]
         ComponentGuard["Vedtaksguard"]
         ComponentFile["ContentVersion handterar"]
+        ComponentAgreement["Avtalehandterar"]
+        ComponentCaseOwner["Saksbehandlarhandterar"]
     end
     subgraph ComponentQueue["Jobbar"]
         ComponentService["ArchiveJobService"]
@@ -29,6 +31,8 @@ flowchart LR
     ComponentSubmit --> ComponentService
     ComponentGuard --> ComponentService
     ComponentFile --> ComponentService
+    ComponentAgreement --> ComponentService
+    ComponentCaseOwner --> ComponentService
     ComponentService --> ComponentKey
     ComponentService --> ComponentJobs --> ComponentClaim --> ComponentWorker
     ComponentWorker -->|"søknadsjobb"| ComponentBuilder
@@ -36,6 +40,6 @@ flowchart LR
     ComponentWorker --> ComponentFactory
     ComponentFactory --> ComponentStub
     ComponentFactory --> ComponentAdapter
-    ComponentBuilder --> ComponentAdapter
+    ComponentWorker -->|"kallar med førespurnad"| ComponentAdapter
     ComponentAdapter --> ComponentSerializer
     ComponentAdapter --> ComponentRpc
