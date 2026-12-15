@@ -47,8 +47,9 @@ Vent til `npm run setup` er ferdig før du går vidare. Oppsettet:
 3. Køyrer `npm link` slik at `sf-project` kan kallast frå terminalen.
 
 Oppsettet opprettar ikkje ein org og installerer ikkje Salesforce-pakkar. Det
-kan likevel endre den lokale konfigurasjonsfila og npm-miljøet. Ikkje skriv
-passord eller installasjonsnøklar i konfigurasjonsfila.
+kan hente pakkar frå npm og endre CLI-en si lockfil, den lokale
+konfigurasjonsfila og npm-miljøet. Kontroller `git status` etterpå. Ikkje
+skriv passord eller installasjonsnøklar i konfigurasjonsfila.
 
 Når du køyrer `sf-project --help`, skal du sjå ei liste over kommandoar.
 Får du «command not found», opne ein ny terminal og prøv igjen. Dersom
