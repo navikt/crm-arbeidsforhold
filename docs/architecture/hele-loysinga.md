@@ -15,7 +15,8 @@ Dokumentet er repo-eigd teknisk dokumentasjon. Det er skrive frå faktisk kode, 
 
 `crm-arbeidsforhold` er ei Salesforce DX-løysing for Aa-registeret. Salesforce fungerer både som saksbehandlingssystem for NAV og som portal for eksterne organisasjonar.
 
-Den viktigaste kjeda er:
+Den viktigaste kjeda er vist under. Pilene viser samanhengar, ikkje at alle
+steg alltid skjer: eit avslag fører til dømes ikkje til avtale.
 
 ```mermaid
 flowchart LR
@@ -158,7 +159,7 @@ Representative område:
 Brukarflater er delte i:
 
 - `externalAccess/`, `externalApplication/`, `externalAgreement/`: Experience Cloud og eksterne organisasjonar.
-- `internalApplication/`, `internalApplicationAgreement/`, `internalApplicationDecision/`, `internalApplication/`: interne saksbehandlarflater.
+- `internalApplication/`, `internalApplicationAgreement/`, `internalApplicationDecision/`, `internalAdmin/`: interne saksbehandlar- og administrasjonsflater.
 - `main/default/lwc` og `main/default/flows`: felles eller historisk plasserte flater/automatiseringar.
 
 Foldernamn og historisk struktur er ikkje heilt einsarta. Bruk eigarskapsdokumentasjonen og næraste komponent som fasit før du plasserer ny kode.
