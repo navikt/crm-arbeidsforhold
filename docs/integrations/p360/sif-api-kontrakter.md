@@ -22,7 +22,11 @@ PDF-en er kjelda for SIF-namn og felt. Salesforce-namna under er implementerte i
   [spesifikasjonen for HTTP-transport](../../../.github/specs/p360-rpc-http-transport.md).
 - Kode for transport og mapping er ikkje bevis for at endepunkt,
   autentisering eller den eksterne miljøkontrakten er stadfesta mot P360.
-- Intern Salesforce-idempotens og alle fire arkivjobbtypane (`ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument`, `AgreementDocument`) er implementerte; ekstern P360-recovery er ikkje stadfesta.
+- Intern Salesforce-idempotens er implementert for dei fire opphavlege
+  dokumentjobbtypane (`ApplicationDocument`, `ApplicationAttachment`,
+  `DecisionDocument`, `AgreementDocument`). Sjå
+  [datamodellen](../../architecture/p360-data-model-og-arkiveringsjob.md#p360_archive_job__c)
+  for seinare jobbtypar; ekstern P360-recovery er ikkje stadfesta.
 
 Sjå [teknisk oversikt](teknisk-oversikt.md) for samanheng og diagram.
 

@@ -25,8 +25,9 @@ evidens for eit miljø:
 - `Application_Decision__c.Ready_For_P360_Archive__c`
 - MyTriggers-basert frigivingsvern og låsing etter frigiving
 - `P360_Archive_Release` og `P360_Archive_Job_Processing`
-- deterministiske idempotensnøklar for fire arkivhendingar
-- idempotent jobbservice for `ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument` og `AgreementDocument`
+- deterministiske idempotensnøklar for fem dokumenthendingar og oppdatering av saksansvarleg
+- jobbservice for `ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument`,
+  `AgreementDocument`, `AgreementTermination` og `CaseResponsiblePerson`
 - automatisk `ContentVersion`-after-insert kopling til `ApplicationAttachment`-jobb for filer publiserte direkte på `Application__c`, når prosesseringsflagget er på
 - automatisk `DecisionDocument`-jobb etter autorisert frigiving av vedtak, når prosesseringsflagget er på
 - avtaletrigger som ber om arkivjobb ved oppretting og overgang til `Deactivated`, med gate og andre føresetnader for jobboppretting
@@ -215,6 +216,13 @@ snapshot får forsøkt oppretta jobbar med nummererte nøklar. Sjå
 samtidige innsendingar og køleggingsfeil krev eiga verifikasjon.
 Avslutningsnøkkelen blir gjenbrukt dersom same avtale blir aktivert og
 avslutta på nytt; ny avslutning gir ikkje automatisk ein ny jobb.
+
+I tillegg bruker `CaseResponsiblePerson` nøkkelen
+`CASE_RESPONSIBLE_PERSON:{ApplicationId}:{updateNumber}`. Når ein jobb for
+søknaden er `Pending` eller `Failed`, blir ei ny eigarendring med i den ventande
+jobben; elles kan ei endring gi ein ny, nummerert jobb. Jobben les gjeldande
+saksansvarleg under behandling. Dette er kjeldeåtferd, ikkje bevis for at
+oppdateringa er utført i P360.
 
 ### Søknad og vedlegg under same P360-sak
 

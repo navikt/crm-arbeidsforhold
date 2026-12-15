@@ -20,7 +20,9 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 - SIF RPC er transportlaget. Forretningslogikk skal ligge i Salesforce-use case og integrasjonslag.
 - MVP-kandidaten i Jira-/repo-materialet er `DocumentService/CreateDocument` for journalpost-/dokumentmetadata.
 - Salesforce skal bruke constructor injection mot `P360_IArchiveAdapter` og `P360_IRpcClient`.
-- RPC-klienten eier endpoint, headers, timeout, serialisering, deserialisering og lavnivå transportfeil.
+- RPC-klienten byggjer HTTP-kall med endpoint, headers og timeout og
+  klassifiserer transportfeil. Kallaren leverer serialisert request-body og
+  tolkar responsen; klienten kan fjerne `parameter`-konvolutten.
 - Adapteren skal skjule transportdetaljer for orchestrator og domene.
 - Autentiseringsmodellen er maskin-til-maskin OAuth 2.0 via Microsoft Entra ID.
 - `AuthKey` og `ClientID` er omtalt som ekstra identifikasjon av kallet i tillegg til access token.
@@ -30,7 +32,10 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 - Case, Document og File service-kontrakter er dokumentert i [sif-api-kontrakter.md](sif-api-kontrakter.md).
 - PDF-avleidde DTO-ar for Case-, Document- og File-kontraktar er implementerte og har round-trip-testar.
 - Interne idempotensnøklar er implementerte for søknadsdokument, vedlegg, vedtaksdokument og avtaledokument.
-- Alle fire arkivhendingar har idempotent oppretting av `P360_Archive_Job__c`: `ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument` og `AgreementDocument`.
+- Dei fire opphavlege dokumenthendingane har idempotent oppretting av
+  `P360_Archive_Job__c`: `ApplicationDocument`, `ApplicationAttachment`,
+  `DecisionDocument` og `AgreementDocument`. Seinare jobbtypar er omtala i
+  [datamodellen](../../architecture/p360-data-model-og-arkiveringsjob.md#p360_archive_job__c).
 
 ## Operasjoner som er nevnt
 
