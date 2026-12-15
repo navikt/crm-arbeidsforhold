@@ -63,6 +63,8 @@ diagrammet stadfestar ikkje ekstern tilkopling.
 
 Klassediagrammet viser kontraktane mellom orkestrator, adapter, RPC-klient,
 mapperar og kodetabellteneste, samt jobbservice, claim-service og worker.
+Dei viste domenetenestene hentar førebels berre record-ID til arkivkonteksten;
+at ei klasse finst, stadfestar ikkje at ho blir brukt i den aktive jobbbanen.
 Sekvensen for orkestratoren viser at ugyldig kommando blir avvist; den
 identitetsbaserte førespurnaden er ikkje den same som ein komplett
 søknadsjobb frå worker. [Teknisk oversikt](integrations/p360/teknisk-oversikt.md)

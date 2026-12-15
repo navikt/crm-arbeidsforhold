@@ -37,11 +37,11 @@ classDiagram
     }
 
     class AAREG_ApplicationDomainService {
-        +buildArchiveContext(Id applicationId) AAREG_ApplicationArchiveContext
+        +getApplicationArchiveContext(Id applicationId) AAREG_ApplicationArchiveContext
     }
 
     class AAREG_AgreementDomainService {
-        +buildArchiveContext(Id agreementId) AAREG_AgreementArchiveContext
+        +getAgreementArchiveContext(Id agreementId) AAREG_AgreementArchiveContext
     }
 
     class AAREG_ApplicationToP360CaseMapper {
@@ -127,6 +127,8 @@ classDiagram
     classDef pending fill:#f8d7da,stroke:#9b2c2c,color:#111;
 
     class P360_AdapterFactory implemented
+    class P360_ArchiveAdapter implemented
+    class P360_RpcClient implemented
     class P360_StubArchiveAdapter implemented
     class AAREG_ArchiveApplicationOrchestrator implemented
     class AAREG_ApplicationDomainService implemented
@@ -141,9 +143,7 @@ classDiagram
     class P360_ArchiveJobWorker implemented
 
     class P360_IArchiveAdapter contract
-    class P360_ArchiveAdapter contract
     class P360_IRpcClient contract
-    class P360_RpcClient contract
 
     class P360_ArchiveRequestDto contract
     class P360_ArchiveResponseDto contract
