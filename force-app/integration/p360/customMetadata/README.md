@@ -31,6 +31,9 @@ Custom metadata her skal ikkje:
 ```text
 MyTriggerSetting.P360_ArchiveGuard_I.md-meta.xml
 MyTriggerSetting.P360_ArchiveGuard_U.md-meta.xml
+MyTriggerSetting.P360_ArchiveGuard_AU.md-meta.xml
+Feature_Flag.P360_Archive_Processing.md-meta.xml
+Feature_Flag.AAREG_Customer_Letter_Copies.md-meta.xml
 P360_Code_Table_Value.*.md-meta.xml
 ```
 
@@ -38,7 +41,8 @@ P360-kodeverkrecordane inneheld berre godkjende, ikkje-sensitive standardverdiar
 
 ## Eigarskap
 
-Desse recordane registrerer `P360_ArchiveGuardHandler` for `BEFORE_INSERT` og `BEFORE_UPDATE` på `Application_Decision__c` gjennom MyTriggers.
+MyTriggerSetting-recordane registrerer `P360_ArchiveGuardHandler` for `BEFORE_INSERT`,
+`BEFORE_UPDATE` og `AFTER_UPDATE` på `Application_Decision__c` gjennom MyTriggers.
 
 Framtidig P360-relatert kodeverk skal ha tydeleg eigarskap.
 
