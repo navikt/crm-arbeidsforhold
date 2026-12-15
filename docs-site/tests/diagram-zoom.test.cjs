@@ -103,6 +103,30 @@ test('mobilvising har zoom og rullbar diagramflate', async () => {
     }
 });
 
+test('store diagram kan zoomast til minst naturleg breidd på mobil', async () => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+    try {
+        await page.goto(`${baseUrl}/arbeidsflyt-og-dokumentasjon/`);
+        const viewport = page.getByRole('region', { name: /diagram/i }).first();
+        const diagram = viewport.locator('svg');
+        await diagram.waitFor({ state: 'visible', timeout: 15000 });
+        const naturalWidth = await diagram.evaluate((element) => element.viewBox.baseVal.width);
+        const initialWidth = await diagram.evaluate((element) => element.getBoundingClientRect().width);
+        assert.ok(naturalWidth > initialWidth * 4);
+        const zoom = page.getByRole('group', { name: 'Diagramkontrollar' }).first().getByRole('button', {
+            name: 'Zoom inn'
+        });
+        for (let attempt = 0; attempt < 30; attempt++) {
+            if ((await diagram.evaluate((element) => element.getBoundingClientRect().width)) >= naturalWidth) break;
+            assert.equal(await zoom.isDisabled(), false, 'Zoom stoppa før diagrammet nådde naturleg breidd');
+            await zoom.tap();
+        }
+        assert.ok((await diagram.evaluate((element) => element.getBoundingClientRect().width)) >= naturalWidth);
+    } finally {
+        await page.close();
+    }
+});
+
 test('fleire diagram på same side blir viste og kan zoomast uavhengig', async () => {
     const page = await browser.newPage();
     try {

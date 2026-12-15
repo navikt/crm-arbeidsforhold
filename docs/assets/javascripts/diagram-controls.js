@@ -23,6 +23,11 @@
         status.setAttribute('aria-live', 'polite');
         let scale = 1;
 
+        function maximumScale() {
+            const fitWidth = Math.min(naturalWidth, viewport.clientWidth) || naturalWidth;
+            return Math.max(4, (naturalWidth * 2) / fitWidth);
+        }
+
         function update() {
             const fitWidth = Math.min(naturalWidth, viewport.clientWidth);
             svg.style.maxWidth = 'none';
@@ -30,7 +35,7 @@
             svg.style.height = 'auto';
             status.textContent = `${Math.round(scale * 100)} %`;
             zoomOut.disabled = scale <= 0.5;
-            zoomIn.disabled = scale >= 4;
+            zoomIn.disabled = scale >= maximumScale();
         }
 
         function button(label, action) {
@@ -47,7 +52,7 @@
             update();
         });
         const zoomIn = button('Zoom inn', () => {
-            scale = Math.min(4, scale * 1.25);
+            scale = Math.min(maximumScale(), scale * 1.25);
             update();
         });
         button('Nullstill zoom', () => {
