@@ -2,8 +2,9 @@
 
 Guiden verifiserer feilen og rettinga som er skildra i
 [feilrapporten](../operations/feilrapport-kontaktkopling-ved-innsending.md).
-Han er skriven for menneske. Agentar skal ikkje bruke SIT utan fersk
-godkjenning av mål og handling, og skal aldri bruke PROD.
+Han er skriven for menneske; Team Platforce utfører produksjonsverifiseringa.
+Agentar skal ikkje bruke SIT utan fersk godkjenning av mål og handling, og
+skal aldri bruke PROD.
 
 ## Reglar for heile verifiseringa
 
@@ -93,9 +94,9 @@ Forventa etter rettinga: `Contact__c`, `IsEmailConfirmationSent__c = true` og
 
 ## PROD
 
-PROD-kontrollar blir utførte av ein person med lesetilgang. Endring av
-produksjonsmetadata krev godkjenning frå Team Platforce. Installasjon skjer
-via `[HELPER] Deploy to Production`.
+PROD-kontrollar blir utførte av Team Platforce. Endring av produksjonsmetadata
+krev godkjenning frå Team Platforce. Installasjon skjer via
+`[HELPER] Deploy to Production`.
 
 ### Før installasjon: mål omfanget
 
