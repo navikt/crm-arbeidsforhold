@@ -1,7 +1,9 @@
 # Migrering av eksisterande saker til P360
 
-Status: implementert for [#1343](https://github.com/navikt/crm-arbeidsforhold/issues/1343).
-Aktiveringsrekkjefølgja står i [Aktivering, brytarar og migrering](aktivering-og-migrering.md).
+Kode for migrering finst i repoet; [#1343](https://github.com/navikt/crm-arbeidsforhold/issues/1343)
+følgjer vidare arbeid. Kode i repoet er ikkje bevis for at migreringa er køyrd
+eller verifisert i eit miljø. Aktiveringsrekkjefølgja står i
+[Aktivering, brytarar og migrering](aktivering-og-migrering.md).
 
 ## Mål
 
@@ -54,7 +56,10 @@ førsteInnsending(yyyyMMdd)|accessRequestId|hendingsdato(yyyyMMdd)|rang|postId
 - Kjedene blir sorterte på datoen den første søknaden i kjeda kom inn.
 - Innanfor ei kjede blir hendingane sorterte på dato, deretter på rang.
 - Claim-tenesta tek berre den første uferdige jobben i den tidlegaste kjeda. Neste jobb i kjeda blir ikkje teken før
-  den førre har status `Succeeded`. Saka blir derfor oppretta av den første jobben, og resten blir lagde i same sak.
+  den førre har status `Succeeded`. Ein søknadsjobb kan opprette sak dersom saksnummer manglar. Vedtak og avtale krev
+  eit lagra saksnummer og får ein retrybar feil dersom det manglar. Jobbsuksess med stub er ikkje bevis for ei sak i P360.
+- Kontrollér hendingsdatoane før migrering: ei eldre vedtaks- eller avtaledato kan plassere jobben føre
+  søknadsjobben i same kjede og dermed hindre framdrift når saksnummer manglar.
 - Ei kjede blir fullført før neste kjede startar. Ein jobb i `In Progress`, eller ein `Failed`-jobb som ikkje er
   klar for nytt forsøk, held alle seinare kjeder att.
 - `Manual Review` er det avtalte `stop_chain`-unntaket: den kjeda blir halden att, men neste kjede kan starte.
@@ -71,7 +76,7 @@ Merket er ein Custom Setting-verdi og blir ikkje overskriven av pakkeoppgraderin
 
 ## Idempotens
 
-Migreringsjobbane brukar same idempotensnøklar som live-jobbane (`P360_IdempotencyKey`). Det gir tre eigenskapar:
+Migreringsjobbane brukar same idempotensnøklar som live-jobbane (`P360_IdempotencyKey`). Det gir desse eigenskapane:
 
 - Batchen kan køyrast fleire gonger utan duplikat, og same cutoff avgrensar alle køyringane.
 - Finst det ein open live-jobb for same hending innanfor grensa (`Pending`, `In Progress`, `Failed` eller
@@ -140,7 +145,8 @@ I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platf
     WHERE Is_Migration__c = TRUE GROUP BY Archive_Event_Type__c
     ```
 
-    Talet på søknadsjobbar skal vere likt talet på innsende søknader før cutoff med søknadsobjekt.
+    Samanlikn talet på søknadsjobbar med søknader før cutoff som ikkje er utkast og har ei tilgangssak.
+    Ein jobb som allereie er arkivert, blir ikkje nødvendigvis merkt som migreringsjobb; undersøk slike avvik.
 
 4. Slå på `P360_Archive_Processing`. Schedulaen fullfører éi kjede om gongen. Live-jobbar blir haldne att medan
    `Migration_Completed__c` er av.
@@ -193,8 +199,9 @@ ut `Manual_Release_Type__c`, `Manual_Release_Reason__c`, `Manual_Released_By__c`
 
 - Flagget er ikkje eit vern mot alle endringar frå ein pakkeinstallasjon; kontroller metadata,
   innstillingar og konsekvensar separat før installasjon.
-- Batchen les søknader, vedtak og avtaler i systemmodus. `run()`, `start()` og `execute()` kontrollerer tilgang til å
-  opprette arkivjobbar; andre får `P360_ContractException`.
+- Batchen les søknader, vedtak og avtaler i systemmodus. Den direkte inngangen krev tilgang til å opprette
+  arkivjobbar. For batchen som er starta frå Admin, kontrollerer `start()` og `execute()` i staden at operatøren
+  framleis har den nødvendige Admin-tilgangen. Manglande tilgang gir `P360_ContractException`.
 - Batchen loggar ikkje persondata. Ved feil blir berre statuskoden rapportert.
 - Live-jobbar kan ikkje passere migreringa før merket er sett.
 - Agentar skal aldri aksessere produksjon. Team Platforce godkjenner og verifiserer produksjonssteg.

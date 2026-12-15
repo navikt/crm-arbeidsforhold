@@ -20,9 +20,11 @@ Begge brytarane er postar i `Feature_Flag__mdt`. Dei ligg i pakka med `Is_Enable
 | `P360_Archive_Processing`      | Oppretting og prosessering av arkivjobbar mot P360                                                                                  | Nye claim blir stoppa. Ein worker som ser flagget av ved start, legg claima jobbar tilbake som `Pending`.     |
 | `AAREG_Customer_Letter_Copies` | Kundekopiar av søknad, avtale og avslutning, nedlastingslenker i portalen, sida `AAREG_LetterPDF` og vedtaks-PDF frå felles brevmal | Ingen kopiar blir lagra eller viste. Vedtaks-PDF-en blir laga med den gamle sida `AAREG_decisionInternalPDF`. |
 
-Begge brytarane gjeld for heile orgen og stengjer ved feil. Ein brytar med `Required_Custom_Permission__c` blir
-rekna som av, fordi jobbane ikkje køyrer som sluttbrukaren. Det same gjeld når posten manglar eller ikkje kan lesast.
-Ein worker som alt har passert kontrollen, kan likevel fullføre og sende kall.
+Begge brytarane gjeld for heile orgen. Ein brytar med `Required_Custom_Permission__c` blir
+rekna som av, fordi jobbane ikkje køyrer som sluttbrukaren. Det same gjeld når posten manglar.
+Arkivporten reknar `FeatureToggleException` som av, medan brevporten reknar unntak som av.
+Andre feil i arkivporten er ikkje nødvendigvis fanga. Ein worker som alt har passert
+kontrollen, kan likevel fullføre og sende kall.
 
 Klassane er `P360_ArchiveProcessingGate` og `AAREG_CustomerLetterCopyGate`.
 
