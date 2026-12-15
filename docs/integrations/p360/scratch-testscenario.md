@@ -47,6 +47,13 @@ Liksom-P360 i alle fire scenario er dekt av `P360_ScratchRpcClientTest` i kjelda
 | HTTP-transport mot P360                                      | Klient finst i kjelda; aktivering og ekstern verifikasjon står att  |
 | Felttilgang til saks- og dokumentnummer                      | Ope, sjå 6.4                                                        |
 
+**Dagens kjelde:** Ved innsending kan `AAREG_SubmissionSnapshotService`
+lagre brevet og versjonane av vedlegga som var aktuelle då. Ordinære
+arkivjobbar for søknaden bruker dette snapshotet. Migreringsjobbar for
+søknaden byggjer i staden dokumentet på nytt og tek med siste versjon av alle
+tilknytte filer, også lagra brevkopiar. Dette er kjeldestatus, ikkje bevis for
+at flyten er aktivert eller testa i eit org.
+
 Sjå [#1015](https://github.com/navikt/crm-arbeidsforhold/issues/1015) og [#1018](https://github.com/navikt/crm-arbeidsforhold/issues/1018) for issue-status.
 
 ## 13. Les vidare
