@@ -112,7 +112,7 @@ The PDF does not define the Salesforce-side OAuth/Entra configuration. The repo'
 - SIF data contracts accept code values or `recno` for many code-table fields.
 - If a field supports both code and `recno`, the implementation must preserve the documented precedence and format. The PDF uses examples such as `recno:60001`.
 - Properties set to `null` on update are not changed. For supported string fields, an explicit empty string clears the field.
-- `ADContextUser`/`ADUserContext` represents the authenticated 360 user context and is a required security boundary for the relevant operations.
+- The PDF describes `ADContextUser` as an optional impersonated 360 user and discourages its use with RPC. It instead recommends a dedicated integration user. Confirm the environment's authentication and permitted user context with P360 before live use.
 - The SIF PDF defines the RPC URL with `[service]/[operation]` and an `authkey`; it recommends sending the auth key in a request header rather than the URL.
 - File service operations require `User`; the uploaded file is stored in that user's 360 cache and the same user must be used when the file is referenced later.
 - Results contain a success indicator or identifiers plus short and detailed error fields where documented.
@@ -128,7 +128,7 @@ The PDF does not define the Salesforce-side OAuth/Entra configuration. The repo'
 
 | Field                         | Required    | Meaning / rule                                                         |
 | ----------------------------- | ----------- | ---------------------------------------------------------------------- |
-| `ADContextUser`               | Context     | Authentication and 360 user context.                                   |
+| `ADContextUser`               | Optional    | Impersonated 360 user; the PDF discourages its use with RPC.           |
 | `Title`                       | Yes         | Case description/title.                                                |
 | `UnofficialTitle`             | No          | If omitted, `Title` is used.                                           |
 | `ExternalId`                  | No          | External ID for the case.                                              |
@@ -277,7 +277,7 @@ Used for Case and Document row permissions.
 
 | Field                         | Required    | Meaning / rule                                                        |
 | ----------------------------- | ----------- | --------------------------------------------------------------------- |
-| `ADUserContext`               | Context     | Authentication and 360 user context.                                  |
+| `ADUserContext`               | Context     | See authentication section; confirm the field with P360.              |
 | `Title`                       | Yes         | Document title.                                                       |
 | `UnofficialTitle`             | No          | If omitted, `Title` is used.                                          |
 | `DocumentDate`                | No          | Document date.                                                        |

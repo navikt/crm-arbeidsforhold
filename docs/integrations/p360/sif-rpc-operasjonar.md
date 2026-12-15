@@ -48,7 +48,7 @@ Følgjande må stadfestast før DTO-ane kan brukast som wire-kontrakt i produksj
 - responsstruktur og feltnavn
 - obligatoriske og valgfrie felter
 - format og betydning for `recno`
-- betydning, tillatt bruk og kilde for `ADContextUser`
+- tillatt bruk og eventuell kilde for `ADContextUser` i målmiljøet
 - feilkoder og klassifisering
 - timeout og rate limits
 - P360 si duplicate-, recovery- og retry-semantikk; interne Salesforce-nøklar er implementerte
@@ -73,9 +73,9 @@ eksterne kontrakten eller kva verdiar som kan brukast i eit miljø.
 
 ### `ADContextUser`
 
-`ADContextUser` er nevnt i sikkerhetsarbeidet som noe som ikke skal brukes som standard. Den tilgjengelige dokumentasjonen forklarer ikke om begrepet gjelder en transportheader, en P360-brukerkontekst eller en operasjonell sporbarhetsmekanisme.
+SIF-PDF-en, avsnitt 2.8, beskriver `ADContextUser` som en valgfri brukeridentitet som kan brukes til impersonering med særskilt rettighet. PDF-en fraråder bruk med RPC og anbefaler en dedikert integrasjonsbruker. Uten feltet brukes konteksten som er konfigurert for tjenesten.
 
-Dette er en sikkerhets- og sporbarhetsavklaring i rød sone. Repoet skal ikke innføre eller kopiere en `ADContextUser`-verdi før P360-teamet har bekreftet betydning, tillatt bruk og eventuell kobling til autentisering.
+Dette er en sikkerhets- og sporbarhetsavklaring i rød sone. Repoet skal ikke innføre eller kopiere en `ADContextUser`-verdi før P360-teamet har bekreftet tillatt bruk og autentiseringsoppsettet i målmiljøet.
 
 ## Repo-konsekvens
 

@@ -99,7 +99,8 @@ Dette dokumentet er et samlet oppslag for hva repoet faktisk vet om P360/SIF RPC
 - OAuth scope, audience eller konkrete credential-verdier.
 - JSON/XML-feltnavn og envelope-format.
 - P360-spesifikke feilkoder.
-- `ADContextUser` sin betydning eller tillatte bruk.
+- `ADContextUser` sin tillatte bruk i målmiljøet; PDF-en skildrar valfri
+  impersonering og frårår bruk med RPC, sjå [operasjonsoppslaget](sif-rpc-operasjonar.md#adcontextuser).
 - `recno` sitt format og livsløp.
 - Endelig mapping mellom Salesforce Application, P360-sak, journalpost og dokument.
 
