@@ -50,9 +50,10 @@ Avvik. Då kan tilgang, nøklar og revisjon styrast åtskilt.
 | `Send_Flat_Body__c`        | avgjerast i SIT2-røyktest                                                      | same verdi som verifisert i SIT2                                          |
 
 Credentials blir oppretta manuelt og ligg ikkje i pakka. Ulike Named
-Credential-namn i test og produksjon gjer at ein sandbox som er kopiert frå
-produksjon, ikkje kan kalle produksjonsarkivet utan at nokon aktivt endrar
-innstillinga.
+Credential-namn skil dei planlagde oppsetta, men er ikkje i seg sjølve ei
+sperre mot produksjonskall. Ein sandbox-kopi kan ha med seg innstillingar frå
+kjelda. Ein autorisert person må kontrollere både vald Named Credential og
+faktisk endepunkt i miljøet før callouts eller prosessering blir aktiverte.
 
 ### Scratch-oppsett for P360-saksvising
 
@@ -68,9 +69,12 @@ Etter at External Credential og Named Credential er oppretta i
 npm run admin:scratch -- p360-principal
 ```
 
-Kommandoen verifiserer scratch-målet, viser deploy-preview og legg deretter
-principal-tilgangen til `AAREG_Admin_P360_Read`. Køyr han på nytt etter
-seinare deploy av admin-metadata. SIT2-oppsettet er omtalt i
+Kommandoen verifiserer scratch-målet, viser deploy-preview og deployar deretter
+ein mellombels kopi av `AAREG_Admin_P360_Read` frå repoet med principal-tilgang.
+Han flettar ikkje inn andre endringar som berre finst i orgen. Vurder kjelda og
+eventuelle org-lokale tilpassingar før kommandoen blir køyrd: preview og deploy
+skjer i same køyring utan interaktiv pause. Køyr han på nytt etter seinare deploy av
+admin-metadata. SIT2-oppsettet er omtalt i
 [runbooken](../../operations/p360-sit2-oppsett-runbook.md).
 
 ## Slik går eit kall
@@ -106,12 +110,18 @@ Desse kjem frå Named Credential og External Credential.
 | Situasjon                         | Unntak                         | Jobbstatus                                  |
 | --------------------------------- | ------------------------------ | ------------------------------------------- |
 | Named Credential ikkje sett       | `P360_ConfigException`         | `Manual Review`                             |
-| Manglande principal-tilgang       | `P360_ConfigException`         | `Manual Review`                             |
+| Andre feil som nemner credential  | `P360_ConfigException`         | `Manual Review`                             |
 | HTTP 401/403                      | `P360_AuthenticationException` | `Manual Review`                             |
 | HTTP 408, 429, 5xx                | `P360_RetryableException`      | `Failed` med ny forsøkstid                  |
-| Tilkoplingsfeil                   | `P360_RetryableException`      | `Failed` med ny forsøkstid                  |
+| Kjende tilkoplingsfeilsignal      | `P360_RetryableException`      | `Failed` med ny forsøkstid                  |
 | Read timeout                      | `P360_TimeoutException`        | `Manual Review`. Sjekk P360 før nytt forsøk |
 | `Successful=false` eller anna 4xx | `P360_ContractException`       | `Manual Review`                             |
+| Andre callout-feil                | `P360_TransportException`      | `Manual Review`                             |
+
+Klassifiseringa av callout-feil byggjer på kjende tekstsignal frå Salesforce;
+timeout og kjende tilkoplingssignal blir sjekka før `credential`.
+Manglande principal-tilgang blir ikkje nødvendigvis gjenkjend som
+`P360_ConfigException` dersom feilmeldinga ikkje inneheld `credential`.
 
 Ved retrybar feil tillèt workeren fem forsøk totalt. I normal automatisk
 flyt er ventetidene mellom forsøka 1, 5, 15 og 60 minutt; den femte
