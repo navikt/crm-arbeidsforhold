@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from mkdocs.config import load_config
-from mkdocs.structure.files import Files
+from mkdocs.structure.files import File, Files
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import hooks
@@ -31,6 +31,22 @@ class LinkRewritingTest(unittest.TestCase):
             hooks.rewrite_link("architecture/pakkeoversikt.mmd", "README.md"),
             "architecture/pakkeoversikt.mmd.md",
         )
+
+    def test_generated_diagram_pages_link_to_diagram_overview(self):
+        config = load_config(config_file=str(hooks.ROOT / "mkdocs.yml"))
+        config.plugins._current_plugin = None
+        sources = ["AAREGerDiagramApplication.mmd", "architecture/pakkeoversikt.mmd"]
+        files = Files(
+            [
+                File(source, config.docs_dir, config.site_dir, config.use_directory_urls)
+                for source in sources
+            ]
+        )
+        generated = hooks.on_files(files, config)
+        for source, target in zip(sources, ["diagramoversikt.md", "../diagramoversikt.md"]):
+            with self.subTest(source=source):
+                page = generated.get_file_from_path(source + ".md")
+                self.assertIn(f"]({target})", page.content_string)
 
     def test_documentation_directory_links_resolve_to_index(self):
         self.assertEqual(

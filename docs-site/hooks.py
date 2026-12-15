@@ -120,8 +120,10 @@ def on_files(files, config):
             source = Path(file.abs_src_path).read_text(encoding="utf-8")
             source_url = f"{REPOSITORY}/blob/main/docs/{quote(file.src_uri)}"
             title = Path(file.src_uri).stem
+            overview = posixpath.relpath("diagramoversikt.md", posixpath.dirname(file.src_uri) or ".")
             content = (
-                f"# {title}\n\n[Kjelde på GitHub]({source_url})\n\n"
+                f"# {title}\n\n[Kjelde på GitHub]({source_url}) · "
+                f"[Diagramoversikt og forklaringar]({overview})\n\n"
                 f"```mermaid\n{source.rstrip()}\n```\n"
             )
             files.append(File.generated(config, file.src_uri + ".md", content=content))

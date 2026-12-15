@@ -2,6 +2,12 @@
 
 Dette dokumentet supplerer [den eksisterande heilskaplege analysen](../archive/architecture/helhetleg-analyse-og-teststrategi-2026-11-13.md). Det legg til kjeldesporing og konkrete testscenario utan å endre den eksisterande teksten.
 
+Dette er eit historisk kjeldekart, ikkje ei oppdatert statusliste. Særleg
+P360-avsnittet viser til ein eldre revisjon der transporten ikkje var
+implementert; gjeldande kjelde har ein HTTP-klient. Sjå
+[P360-oversikta](../integrations/p360/README.md) for aktuelle inngangar og
+avgrensingar.
+
 ## Evidens og avgrensing
 
 - **Kjeldebevis** kjem frå Salesforce-kjelda og metadata i arbeidskopien.

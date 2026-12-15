@@ -165,24 +165,26 @@ Foldernamn og historisk struktur er ikkje heilt einsarta. Bruk eigarskapsdokumen
 
 ## 3. Datamodellen
 
-Den sentrale relasjonsmodellen kan lesast slik:
+Den sentrale objektflyten kan lesast slik. Pilene viser samanhengar, ikkje
+obligatoriske oppslag eller kardinalitetar. Filer blir knytte til postar
+gjennom Salesforce Files og er ikkje nødvendigvis direkte oppslag.
 
 ```mermaid
-erDiagram
-    ACCOUNT ||--o{ ACCESS_REQUEST : har
-    ACCESS_REQUEST ||--o{ APPLICATION : inneheld
-    APPLICATION ||--o{ APPLICATION_BASIS_CODE : har
-    APPLICATION ||--o{ RELATED_CONTACT : har
-    APPLICATION ||--o{ APPLICATION_DECISION : får
-    APPLICATION_DECISION ||--o{ APPLICATION_DECISION_DETAILS : består_av
-    APPLICATION_DECISION }o--o| AGREEMENT : kan_peike_til
-    APPLICATION ||--o{ AGREEMENT : gir_grunnlag_for
-    ACCESS_REQUEST ||--o{ AGREEMENT : grupperer
-    AGREEMENT ||--o{ RELATED_CONTACT : kan_ha
-    APPLICATION ||--o{ CONTENT_VERSION : har_vedlegg
-    APPLICATION_DECISION ||--o{ CONTENT_VERSION : har_vedtaksfil
-    INQUIRY ||--o{ THREAD : har
-    THREAD ||--o{ MESSAGE : består_av
+flowchart LR
+    ACCOUNT --> ACCESS_REQUEST
+    ACCESS_REQUEST --> APPLICATION
+    APPLICATION --> APPLICATION_BASIS_CODE
+    APPLICATION --> RELATED_CONTACT
+    APPLICATION --> APPLICATION_DECISION
+    APPLICATION_DECISION --> APPLICATION_DECISION_DETAILS
+    APPLICATION_DECISION --> AGREEMENT
+    APPLICATION --> AGREEMENT
+    ACCESS_REQUEST --> AGREEMENT
+    AGREEMENT --> RELATED_CONTACT
+    APPLICATION -.-> FILES["Salesforce Files"]
+    APPLICATION_DECISION -.-> FILES
+    INQUIRY --> THREAD
+    THREAD --> MESSAGE
 ```
 
 ### 3.1 Typisk objektflyt
@@ -198,7 +200,7 @@ erDiagram
 9. `Agreement__c` representerer avtalen som kan følgje av eit godkjent vedtak.
 10. Distribusjonstenesta får tilgangsendringar basert på avtalen.
 
-Relasjonane er avhengige av Salesforce metadata og kan ha krav frå master-detail, record type, Flow eller triggar. Diagrammet viser den konseptuelle modellen, ikkje ein full Salesforce-schema-export.
+Relasjonane er avhengige av Salesforce metadata og kan ha krav frå master-detail, record type, Flow eller triggar. Diagrammet viser den konseptuelle modellen, ikkje ein full Salesforce-schema-export. Sjå [P360-datamodellen](p360-data-model-og-arkiveringsjob.md) for aktuelle arkivrelasjonar.
 
 ## 4. Hovudflyt A: ekstern søknad
 
@@ -400,7 +402,8 @@ flowchart LR
     ArchService --> ArchJob --> ArchClaim
     ArchClaim -->|"soknadsjobb"| ArchBuild
     ArchClaim --> ArchFactory
-    ArchBuild --> ArchAdapter
+    ArchBuild -->|"førespurnad"| ArchClaim
+    ArchClaim --> ArchAdapter
     ArchFactory --> ArchStub
     ArchFactory --> ArchAdapter --> ArchClient
     ArchClient -.->|"ekstern kontrakt må verifiserast"| ArchExternal
@@ -437,9 +440,11 @@ flowchart LR
 ```
 
 Forfallen `Failed` går direkte til `In Progress` ved nytt claim. Ein utgått
-`In Progress`-lease blir ikkje automatisk henta opp att, og manuell frigiving
-er ikkje ein ferdig standardfunksjon. Ein suksess-stub kan gi `Succeeded`
-utan at noko er sendt til P360.
+`In Progress`-lease blir ikkje automatisk henta opp att. Admin har ei
+tilgangsstyrt retry-handling for kvalifiserte jobbar i `Failed` eller
+`Manual Review`; ho er ikkje automatisk recovery av ein fastlåst
+`In Progress`-jobb. Ein suksess-stub kan gi `Succeeded` utan at noko er sendt
+til P360.
 
 Innsendingsflyten kan bruke eit snapshot for å bevare innhald og filversjonar;
 sjå [snapshot og arkivflyt](../integrations/p360/innsending-snapshot-og-arkivflyt.md).

@@ -71,6 +71,18 @@ for (const pagePath of ['/architecture/pakkeavhengigheiter/', '/architecture/pak
     });
 }
 
+test('frittståande diagram lenkjer til forklaringane', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.goto(`${baseUrl}/architecture/pakkeoversikt.mmd/`);
+        await page.getByRole('link', { name: 'Diagramoversikt og forklaringar' }).click();
+        assert.equal(new URL(page.url()).pathname, '/diagramoversikt/');
+        await page.locator('h1#diagramoversikt').waitFor({ state: 'visible' });
+    } finally {
+        await page.close();
+    }
+});
+
 test('mobilvising har zoom og rullbar diagramflate', async () => {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
     try {
@@ -125,6 +137,7 @@ test('framsida leier nye utviklarar til ei samla rettleiing', async () => {
         await page.goto(baseUrl);
         await page.getByRole('link', { name: 'sf-project steg for steg' }).first().click();
         assert.match(page.url(), /\/sf-project-kom-i-gang\/$/);
+        await page.getByRole('heading', { name: /Kom i gang med sf-project/ }).waitFor({ state: 'visible' });
         assert.equal(await page.getByRole('heading', { name: /Kom i gang med sf-project/ }).count(), 1);
         const code = (await page.locator('pre').allTextContents()).join('\n');
         for (const command of ['cd tools/salesforce-project-cli', 'npm run setup', 'cd ../..', 'sf-project --help']) {
