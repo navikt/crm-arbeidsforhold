@@ -44,7 +44,7 @@ Liksom-P360 i alle fire scenario er dekt av `P360_ScratchRpcClientTest` i kjelda
 | Eigen identitet og heilt nytt dokumentsett ved ny innsending | Delvis jobbnøkkel; frose sett og komplett flyt står att             |
 | Lagra vedleggsutval i utkastet                               | Ope, ikkje laga. I dag blir alle vedlegg sende                      |
 | Innsending som community-brukar                              | Eit avgrensa historisk scratch-probe; breiare verifikasjon står att |
-| Ekte HTTP-transport mot P360                                 | Ope, ikkje laga                                                     |
+| HTTP-transport mot P360                                      | Klient finst i kjelda; aktivering og ekstern verifikasjon står att  |
 | Felttilgang til saks- og dokumentnummer                      | Ope, sjå 6.4                                                        |
 
 Sjå [#1015](https://github.com/navikt/crm-arbeidsforhold/issues/1015) og [#1018](https://github.com/navikt/crm-arbeidsforhold/issues/1018) for issue-status.

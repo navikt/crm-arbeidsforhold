@@ -11,7 +11,7 @@ prøve fleire [scenario og opprydding](scratch-testscenario.md).
 
 ### 7.1 Før du byrjar (ein gong)
 
-1. Du har Salesforce CLI 2.158.7 og Node.js 20 eller nyare. Sjekk med `sf --version` og `node --version`. Køyr `npm install` éin gong i repoet. Alt fungerer i terminalen i VS Code på både macOS og Windows (PowerShell).
+1. Du har Salesforce CLI 2.158.7 og Node.js 22, minst 22.22.1. Sjekk med `sf --version` og `node --version`. Køyr `npm ci` éin gong i prosjektrota. Stega bruker terminalen i VS Code på macOS og Windows (PowerShell).
 2. Kontroller den eksisterande `crm-arbeidsforhold` scratch-orga mot ein uavhengig verifisert org-ID, som i 6.3. Set ID-en i miljøet før du køyrer skripta:
 
     ```bash
@@ -47,7 +47,7 @@ Dette skjer, i rekkjefølgje:
 
 1. Målet blir kontrollert (scratch, domene, `IsSandbox`).
 2. Liksom-P360 blir deployert, først som prøve (dry run), så på ekte.
-3. `P360_ScratchRpcClientTest` blir køyrd, og skriptet krev at testen består.
+3. `P360_ScratchRpcClientTest` og `AAREG_CustomerLetterCopyPortalTest` blir køyrde, og skriptet krev at testane består.
 4. Du får `P360_Scratch_Capture_Access`.
 5. Første gong blir `P360ScratchSetting__c` laga med `Enabled = true`, `Scenario = Success` og `MaxFileBytes = 1024`.
 6. Eit lite smoke-skript sender éi syntetisk sak og eitt syntetisk dokument rett til liksom-P360.
@@ -57,8 +57,20 @@ Forventa slutt: ei JSON-oppsummering med `persistentReceipts: 2`, og exit-kode 0
 
 ### 7.3 Køyr `e2e` på `P360Test`
 
-Denne modusen finst på `main`, men skal berre køyrast mot den verifiserte
-`P360Test`-scratch-orga med tilhøyrande produktkode deployert.
+Denne modusen finst på `main`. Han krev ein verifisert
+`crm-arbeidsforhold` scratch-org med tilhøyrande produktkode deployert.
+Dei historiske testresultata under gjeld den dåverande `P360Test`-greina,
+ikkje ei ny køyring av `main`.
+
+**Viktig:** Skriptet slår på det felles prosesseringsflagget før Apex-skriptet
+kontrollerer køen og set testmottakar. Andre schedulerar eller workerar kan
+dermed bli påverka og kan sende kall. Avklar og isoler samtidig prosessering
+før testen. `callouts: 0` gjeld testkøyringa, ikkje andre jobbar i orgen.
+Til slutt deployerer skriptet flaggverdien frå kjelda (`false`), ikkje den
+tidlegare orgverdien. Apex-skriptet prøver å setje integrasjonsfelta tilbake,
+men kan opprette ein org-standard dersom han mangla; tomme boolske verdiar
+blir sette til `false`. Kontroller tilstanden og følg åtvaringa dersom
+gjenopprettinga feilar.
 
 ```bash
 npm run p360:scratch -- e2e
@@ -86,12 +98,12 @@ Forventa resultat i JSON-utskrifta:
 
 | Felt             | Forventa                 | Kva det betyr                                  |
 | ---------------- | ------------------------ | ---------------------------------------------- |
-| `simulationOnly` | `true`                   | Ingen ekte P360 var involvert                  |
+| `simulationOnly` | `true`                   | Testen brukar ein simulert P360-mottakar       |
 | `claimedJobs`    | `1`                      | Nøyaktig éin jobb blei teken                   |
 | `jobStatus`      | `Succeeded`              | Workeren fullførte                             |
 | `receipts`       | 2 stk., begge `Accepted` | CreateCase og CreateDocument kom fram          |
 | `filesVerified`  | `2`                      | Søknadsdokumentet og vedlegget kom fram uendra |
-| `callouts`       | `0`                      | Ingen nettverkskall                            |
+| `callouts`       | `0`                      | Ingen callouts i den kontrollerte testkøyringa |
 
 Siste linje skal vere `Archive-processing flag restored from source (Is_Enabled__c=false).`
 
@@ -99,15 +111,15 @@ Historisk verifisert i scratch på `P360Test`: `e2e` bestod med søknad `a0jPw00
 
 ### 7.4 Dei andre modusane
 
-| Modus               | Kva han gjer                                                 | Skriv data?                                                                    |
-| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `verify`            | Deploy, test, tilgang, smoke og kontroll                     | Ja: liksom-P360 og to syntetiske kvitteringar                                  |
-| `test`              | Køyrer berre testen til liksom-P360                          | Nei, Apex-testar rullar tilbake                                                |
-| `regression`        | Køyrer testen til liksom-P360 og tre relevante produkttestar | Nei                                                                            |
-| `smoke`             | Tilgang, smoke og kontroll, utan deploy                      | Ja: dei to syntetiske kvitteringane første gong, elles berre fleire `Attempts` |
-| `inspect`           | Les kvitteringane frå smoke og kontrollerer dei              | Nei                                                                            |
-| `e2e` på `P360Test` | Heile vegen frå innsending, sjå 7.3                          | Ja: syntetisk organisasjon, søknad, jobb og kvitteringar                       |
-| `backfill`          | Fyller ut eldre kvitteringar manuelt, sjå nedanfor           | Ja: lesbare felt og filer på eksisterande syntetiske kvitteringar              |
+| Modus        | Kva han gjer                                                  | Skriv data?                                                                    |
+| ------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `verify`     | Deploy, test, tilgang, smoke og kontroll                      | Ja: liksom-P360 og to syntetiske kvitteringar                                  |
+| `test`       | Køyrer mottakartesten og `AAREG_CustomerLetterCopyPortalTest` | Nei, Apex-testar rullar tilbake                                                |
+| `regression` | Køyrer testen til liksom-P360 og tre relevante produkttestar  | Nei                                                                            |
+| `smoke`      | Tilgang, smoke og kontroll, utan deploy                       | Ja: dei to syntetiske kvitteringane første gong, elles berre fleire `Attempts` |
+| `inspect`    | Les kvitteringane frå smoke og kontrollerer dei               | Nei                                                                            |
+| `e2e`        | Heile vegen frå innsending, sjå 7.3                           | Ja: syntetisk organisasjon, søknad, jobb og kvitteringar                       |
+| `backfill`   | Fyller ut eldre kvitteringar manuelt, sjå nedanfor            | Ja: lesbare felt og filer på eksisterande syntetiske kvitteringar              |
 
 Liksom-P360 gjenkjenner same førespurnad med ein nøkkel (SHA-256 av operasjon, system og identitet). Difor lagar ny køyring av `smoke` ikkje nye kvitteringar. I staden aukar `Attempts`.
 
@@ -230,12 +242,13 @@ Bruk aldri persondata eller live P360/Altinn i testlaben.
 
     På denne Lightning-sida blir dokumentlista berre vist på ei sakskvittering. Ho blir ikkje vist på dokumentkvitteringar, som ikkje er saker.
 
-    På `main` blir ikkje eldre kvitteringar fylte ut automatisk. Utfylling av historiske kvitteringar er halden att på `P360Test` for tryggleiksvurdering.
+    Eldre kvitteringar blir ikkje fylte ut automatisk. Den særskilde
+    `backfill`-kommandoen og føresetnadene er beskrivne i 7.4.
 
     > **Ser du ikkje dei nye seksjonane?** Lightning lagrar layouten i nettlesaren. Etter ein deploy kan sida difor vise den gamle layouten sjølv om du lastar ho på nytt. Logg ut og inn att (eller køyr `sf org open --target-org crm-arbeidsforhold` i eit nytt privat vindauge). Då hentar Lightning layouten på nytt.
 
-6. Etter `e2e` på `P360Test`: App Launcher → **P360 Archive Jobs** for å sjå jobben, status og eventuell feilmelding.
-7. Etter `e2e` på `P360Test` finn du søknaden via kontoen som heiter **Syntetisk P360 scratch-organisasjon** og eit tal. `verify` på `main` lagar ikkje ein slik søknad.
+6. Etter `e2e`: App Launcher → **P360 Archive Jobs** for å sjå jobben, status og eventuell feilmelding.
+7. Etter `e2e` finn du søknaden via kontoen som heiter **Syntetisk P360 scratch-organisasjon** og eit tal. `verify` lagar ikkje ein slik søknad.
 
 ### 8.2 I terminalen
 
@@ -257,12 +270,12 @@ Kommandoane står på éi linje kvar, så dei fungerer både i bash/zsh og i Pow
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `STOP: The explicit target is not a locally identified scratch org.` | Alias, uavhengig org-ID eller lokal scratch-identitet stemmer ikkje                            | Kontroller den verifiserte identiteten og `AAREG_SCRATCH_ORG_ID`. Ikkje bruk ei anna org                                                                               |
 | `Enable the Success scenario …`                                      | Liksom-P360 er av eller i eit anna scenario                                                    | Kontroller målet og set `Enabled = true` og `Scenario = Success` i P360 Scratch Setting; `verify` overskriv ikkje eksisterande innstillingar                           |
-| `Other pending archive jobs exist …`                                 | Det ligg uferdige jobbar. Testen ville ha teke dei òg                                          | Sjå P360 Archive Jobs. Slett eller avslutt dei syntetiske jobbane i scratch                                                                                            |
-| `The P360 archive-processing flag must be enabled in scratch.`       | Flagget blei ikkje slått på i `P360Test`-flyten                                                | Køyr `e2e` via skriptet på `P360Test`, ikkje Apex-skriptet åleine                                                                                                      |
+| `Other pending archive jobs exist …`                                 | Det ligg uferdige jobbar. Testen ville ha teke dei òg                                          | Undersøk jobbane og avklar trygg handtering før ny køyring. Ikkje slett postar utan å kontrollere eigarskap og avhengnader                                             |
+| `The P360 archive-processing flag must be enabled in scratch.`       | Flagget var ikkje på då Apex-kontrollen køyrde                                                 | Undersøk kvifor flagget ikkje blei sett. Køyr `e2e` via skriptet, ikkje Apex-skriptet åleine, og følg åtvaringane i 7.3                                                |
 | `FAIL: … could not be assigned …`                                    | Permission set-et finst ikkje i orga                                                           | Køyr `verify` (for scratch-settet) eller deploy `force-app`                                                                                                            |
 | `WARNING: restore the archive-processing flag manually …`            | Skriptet klarte ikkje å slå flagget av igjen                                                   | Køyr `sf project deploy start --source-dir force-app/integration/p360/customMetadata/Feature_Flag.P360_Archive_Processing.md-meta.xml --target-org crm-arbeidsforhold` |
-| Du trykte Ctrl+C under `e2e`                                         | Skriptet stoppar, men set flagget tilbake før det avsluttar                                    | Vent til `Archive-processing flag restored …` eller `WARNING …` blir skrive. Følg i så fall raden over                                                                 |
-| Jobb `Succeeded`, men ingen kvitteringar                             | Mocken kan ha vore på og «vunne»                                                               | På `P360Test`, bruk `e2e` som slår mocken av. Stol aldri på jobbstatus åleine                                                                                          |
-| `Application archive source is unavailable`                          | Workeren på `P360Test` fann ikkje søknaden                                                     | Sjå 4.5. Sjekk at rett versjon av `force-app` er deployert i scratch                                                                                                   |
+| Du trykte Ctrl+C under `e2e`                                         | Skriptet prøver å gjenopprette flagget, men avbrot garanterer ikkje at oppryddinga lykkast     | Vent på `Archive-processing flag restored …` eller `WARNING …`. Dersom resultatet er ukjent, kontroller flagget i den verifiserte scratch-orga                         |
+| Jobb `Succeeded`, men ingen kvitteringar                             | Mocken kan ha vore på og «vunne»                                                               | Kontroller konfigurasjonen og teststega i 7.3. Stol aldri på jobbstatus åleine                                                                                         |
+| `Application archive source is unavailable`                          | Workeren fann ikkje søknaden                                                                   | Sjå 4.5. Sjekk at rett versjon av `force-app` er deployert i scratch                                                                                                   |
 | Jobb `Manual Review`                                                 | Feilen kan ikkje rettast ved å prøve om att, t.d. fil utan filending, avvising eller tapt svar | Les `Last_Error_Code__c` og `Last_Error_Message__c` på jobben                                                                                                          |
 | Jobb `Failed` med `Next_Attempt_Date__c`                             | Mellombels feil. Jobben kan prøvast om att når forsøket forfell                                | Kontroller om ein scheduler faktisk er sett opp i den aktuelle scratch-orga                                                                                            |

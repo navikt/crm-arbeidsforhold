@@ -11,10 +11,10 @@ På `main` finst scratch-mottakaren og admin-testlaben utanfor pakka.
 direkte med syntetiske data; dei sender ikkje inn ein søknad eller aktiverer
 P360-transport. Admin-testlaben har eigne kommandoar i punkt 7.5.
 
-Ende-til-ende-testen `e2e` og produktflyten som nyttar han, finst berre på
-`P360Test`. Diagram og forklaringar om innsending og val av RPC-klient
-nedanfor beskriv denne greina. Historisk scratch-evidens frå `P360Test` er
-ikkje bevis for at same flyt finst på `main` eller er installert i orga.
+Ende-til-ende-modusen `e2e` finst òg i kjelda på `main`. Historisk
+scratch-evidens frå `P360Test` er ikkje bevis for ei ny køyring av `main`
+eller for kva som er installert i orga. Les åtvaringane i
+[teststega](scratch-test-steg.md) før bruk.
 
 Guiden skil mellom tre typar påstandar:
 
@@ -31,12 +31,12 @@ for heile leseruta.
 
 1. På `P360Test` ber innsending om ein **arkivjobb** dersom prosesseringsporten er open. Jobboppretting kan feile utan at innsendinga blir stoppa.
 2. Ein **worker** (eit Apex-program som køyrer i bakgrunnen) tek jobben, byggjer ein førespurnad i P360-formatet (SIF) og sender han vidare.
-3. I eit ekte miljø skal førespurnaden gå til P360-serveren. Den delen er ikkje laga enno.
+3. Kjelda inneheld ein HTTP-klient for P360. Det dokumenterer ikkje at live-transport er aktivert eller verifisert.
 4. I scratch kan vi sende syntetiske førespurnader til ein **liksom-P360** som heiter `P360_ScratchRpcClient`. Han sjekkar at førespurnaden ser rett ut og lagrar han som ein post i objektet `P360ScratchCapture__c`. Vi kallar posten ei **kvittering**.
 5. Ei kontrollert kvittering viser kva testmottaket fekk i den konkrete
    køyringa. Ho viser ikkje at ein ekte P360-server har motteke noko, eller at
    alle scenario og alle søknadsfelt er dekte.
-6. Mottakartestane blir styrte av `scripts/p360-scratch-contract.cjs`: `npm run p360:scratch -- <modus>` på macOS, Linux og Windows. `e2e` krev `P360Test`.
+6. Mottakartestane blir styrte av `scripts/p360-scratch-contract.cjs`: `npm run p360:scratch -- <modus>` på macOS, Linux og Windows.
 
 ## 2. Ord du treng
 
@@ -68,7 +68,7 @@ flowchart TD
     E --> F{"Kva mottakar er valt i P360_Integration_Setting__c?"}
     F -->|"Use_Mock_Transport__c = true"| G["Stub: svarar OK, lagrar ingenting"]
     F -->|"Rpc_Client_Class__c = P360_ScratchRpcClient"| H["Liksom-P360 i scratch"]
-    F -->|"ekte transport, ikkje laga enno"| I["P360-server"]
+    F -->|"standard HTTP-klient"| I["P360-server, dersom konfigurert"]
     H --> J["Kvittering i P360ScratchCapture__c"]
     G --> K["Jobb Succeeded, men utan bevis"]
     J --> L["Jobb Succeeded med bevis"]
@@ -87,7 +87,7 @@ Mocken (`Use_Mock_Transport__c = true`) svarar alltid «OK» og lagrar ingenting
 
 Dette skjedde faktisk på `P360Test`: det første ende-til-ende-forsøket gav jobbstatus `Succeeded`, men null kvitteringar. Mocken hadde «vunne» over den konfigurerte mottakaren. Difor:
 
-- slår skriptet mocken av medan testen køyrer og på igjen etterpå
+- slår skriptet mocken av medan testen køyrer og prøver å setje innstillinga tilbake etterpå
 - krev skriptet at kvitteringane finst, ikkje berre at jobben er grøn.
 
 ### 4.2 Kvifor byte ut nettopp RPC-klienten?
@@ -97,13 +97,14 @@ innsending, jobb, worker og oppbygging av SIF-førespurnaden. Kontroller
 evidensen for kva dokumentinnhald og vedlegg det enkelte scenarioet faktisk
 dekkjer.
 
-På `P360Test` blir mottakaren vald med tekstfeltet `Rpc_Client_Class__c`.
-Adapterfabrikken på `main` brukar ikkje dette feltet til å velje
-scratch-mottakaren; der blir mottakaren testa direkte.
+Adapterfabrikken bruker stub når `Use_Mock_Transport__c` er `true`.
+Elles vel han klienten i `Rpc_Client_Class__c`, eller standard HTTP-klient
+dersom feltet er tomt. Ein ugyldig klientklasse gir konfigurasjonsfeil.
 
 ### 4.3 Kvifor er ting konfigurerbare?
 
-Vi tek vala sjølv no, utan svar frå P360-teamet. Vala må vere lette å endre seinare. `Rpc_Client_Class__c` og `External_System__c` i tabellen finst berre på `P360Test`.
+Dette er interne val som må avstemmast med P360-teamet. Felta i tabellen
+finst i kjelda; orgspesifikke verdiar må kontrollerast separat.
 
 | Kva                                              | Kvar det blir endra                                   | Døme                                                 |
 | ------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------------- |
@@ -144,8 +145,8 @@ Du kunne i prinsippet skrive alle kommandoane sjølv. Skriptet finst fordi det g
 
 1. **Sjekkar målet.** Det krev ein uavhengig verifisert org-ID i `AAREG_SCRATCH_ORG_ID`, kontrollerer lokal scratch-identitet og domene, og sjekkar at orga svarar med same ID og `IsSandbox = true`. Eit alias åleine er ikkje bevis.
 2. **Set saman det som berre skal til scratch.** Liksom-P360 og testklassen hans ligg på to ulike stader og skal ikkje med i pakka. Skriptet kopierer dei til ei mellombels mappe og deployar berre dei.
-3. **Gjer ting Apex ikkje kan.** Deploy av metadata og tildeling av permission set blir gjort med Salesforce CLI. Berre `e2e` på `P360Test` slår feature-flagget på mellombels.
-4. **Ryddar opp sjølv om noko feilar.** Mellombelse filer blir sletta til slutt. I `e2e` på `P360Test` blir feature-flagget sett tilbake til `false` frå kjelda i ein `finally`-blokk.
+3. **Gjer ting Apex ikkje kan.** Deploy av metadata og tildeling av permission set blir gjort med Salesforce CLI. `e2e` slår feature-flagget på mellombels.
+4. **Ryddar opp ved feil.** Mellombelse filer blir sletta til slutt. I `e2e` prøver skriptet å deployere flaggverdien `false` frå kjelda i ein `finally`-blokk. Dette er ikkje nødvendigvis den tidlegare orgverdien; sjå åtvaringa i teststega.
 5. **Avgjer bestått eller ikkje.** Skriptet les JSON-svaret frå `sf` og avsluttar med feil om noko ikkje stemmer, til dømes om det manglar kvitteringar. Du slepp å tolke lange loggar sjølv.
 
 **Kvifor Node.js og ikkje bash?** Den første versjonen var eit bash-skript (`.sh`). Det fungerer ikkje på Windows utan ekstra verktøy, og det trong `jq` og `shasum` i tillegg. Vi vurderte tre løysingar:
@@ -165,7 +166,6 @@ På Windows er `sf` installert som `sf.cmd`. Node kan berre starte slike filer g
 Skriptet har eigne testar i `scripts/tests/p360-scratch-contract.test.cjs`. Dei bruker ein falsk `sf` og sjekkar:
 
 - at skriptet stoppar mot feil org utan å røre ho
-- at `main` avviser `e2e` utan å kontakte ei org
 - at mottakartesten feilar ved manglande eller avviste kvitteringar og ved callouts
 - at argumenta blir rett siterte på Windows.
 
@@ -173,7 +173,10 @@ Testane blir køyrde med `npm run test:node`.
 
 ## 5. Kva er i pakka, og kva er berre i scratch?
 
-Regelen er enkel: **det som ligg under `force-app/`, er i pakka. Det som ligg under `scripts/scratch/`, er ikkje i pakka.** Også testane for scratch-verktøya ligg under `scripts/scratch/`. Grunnen er at CI finn og køyrer alle `@IsTest`-klassar under `force-app/`; ein test der som ikkje blir deploya, ville få CI-valideringa til å feile.
+Produktkjelde ligg under `force-app/`, men pakkekonfigurasjon og ignore-reglar
+avgjer kva som blir med i pakka. Scratch-verktøya ligg under
+`scripts/scratch/` utanfor pakkekjelda. Testen for scratch-mottakaren ligg
+der fordi han er avhengig av ein klasse som ikkje er i pakka.
 
 ```mermaid
 flowchart LR
@@ -198,14 +201,14 @@ flowchart LR
     end
     L1 -->|"deployar"| Scratch
     L1 -->|"køyrer"| L2
-    S1 -->|"på P360Test: blir vald via Rpc_Client_Class__c"| P3
+    S1 -->|"kan veljast via Rpc_Client_Class__c"| P3
 ```
 
 ### 5.1 Fullstendig liste
 
-Produktdelane i tabellen viser kjelda på `P360Test`. Innsendingskroken,
-request-builderen og felta `Rpc_Client_Class__c` og `External_System__c` er
-ikkje del av denne utskiljinga til `main`.
+Tabellen er ein historisk oversikt frå `P360Test`, ikkje ei verifisert
+pakkeliste for ein aktuell versjon. Kontroller pakkekonfigurasjonen og
+kjelda før bruk.
 
 | Del                                                                                              | Stad i repoet                                                                                | Med i pakka?     | Korleis han kjem til scratch                                   |
 | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------- |
