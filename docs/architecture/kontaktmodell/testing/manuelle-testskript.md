@@ -22,6 +22,11 @@ Bruk berre syntetiske data. Kryss av når forventa resultat stemmer, og noter av
 
 ## 2. Migrering frå admin-sida
 
+> Vent med APPLY og ROLLBACK i steg 2.4 og 2.6–2.9 til
+> [rollback-funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+> er retta og verifisert. Like teljingar beviser ikkje at alle data er
+> gjenoppretta.
+
 Opne appen **Aa-registeret Kontaktmodell** og fana **Kontaktmodell**.
 
 | #   | Steg                                                                 | Forventa resultat                                                                              | OK  |

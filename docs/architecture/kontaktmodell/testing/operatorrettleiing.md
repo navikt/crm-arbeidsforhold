@@ -18,11 +18,18 @@ npm run contact-model -- <modus> [argument]
 | `plan`                  | Klassifiserer søknadene utan å endre dei, men lagrar køyring og resultatpostar.                         |
 | `apply`                 | Koplar klasse A og tek backup av alle verdiar som blir endra.                                           |
 | `verify`                | Kontrollerer at siste APPLY framleis stemmer.                                                           |
-| `rollback`              | Set tilbake verdiane frå siste APPLY.                                                                   |
+| `rollback`              | Prøver å setje tilbake verdiane frå siste APPLY og fjerne postar som køyringa oppretta.                 |
 
 Køyringane `plan`, `apply`, `verify` og `rollback` ventar til batchen er ferdig, i opptil ti
 minutt, og skriv ut resultatet per klasse.
 `seed` opnar Chromium for å endre Setup-innstillinga.
+
+> **Ikkje rekn tilbakerulling som verifisert.** Dagens rollback kontrollerer
+> ikkje alle resultata frå delvise slettingar og oppdateringar. `rolledBack`
+> kan derfor vere lik `linked` sjølv om endringar ikkje vart rulla tilbake.
+> Ikkje køyr APPLY eller ROLLBACK når du er avhengig av trygg tilbakerulling
+> før [det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+> er retta og verifisert.
 
 ## Første oppsett
 
@@ -63,7 +70,9 @@ APPLY og ROLLBACK.
 1. `plan`: Kontroller fordelinga på klassar. Berre klasse A blir kopla automatisk.
 2. `apply`: Backup av gamle verdiar blir lagra per rad i `AAREG_Contact_Migration_Item__c`.
 3. `verify`: Avvik skal vere 0.
-4. Ved feil: `rollback`. Kontroller med `status` at `rolledBack` er lik `linked` frå APPLY.
+4. Ved feil: ikkje legg til grunn at `rollback` eller like teljingar
+   gjenopprettar data. Følg oppgåva ovanfor og avklar trygg handtering før
+   eventuell tilbakerulling.
 
 Rapportane og dashboardet «Aa-registeret Kontaktmodell» viser køyringar, klassar, saker til
 manuell vurdering, kontaktpunkt og roller.

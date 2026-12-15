@@ -263,7 +263,7 @@ flowchart TB
     APPLY --> RUN["Migreringskoyring og rader<br/>Private objekt med JSON-backup"]
     APPLY --> DATA
     RUN --> VERIFY["VERIFY<br/>Rapporter avvik"]
-    RUN --> ROLLBACK["ROLLBACK<br/>Set tilbake endra felt og fjern det koyringa oppretta"]
+    RUN --> ROLLBACK["ROLLBACK<br/>Prover a setje tilbake felt og fjerne oppretta postar"]
     RUN --> REPORT["Rapportar og dashboard"]
     DATA --> REPORT
     SHIELD["Skjerming oppdagast"] --> LEGACY["Ingen nye modelldata for skjerma<br/>Gammal portal og flyt"]
@@ -278,7 +278,10 @@ Panelmaskering må ikkje forvekslast med at data er sletta eller at alle andre t
 Manglande eller avslått brytar sperrar den aktuelle nye funksjonen. Alle ni kontaktmodellbrytarar er av
 i kjeldeoppsettet; aktiv org-status må kontrollerast separat. Gammal modell blir skriven vidare fram til
 oppryddingsfasen. Det gjer funksjonell tilbakerulling mogleg ved å slå av brytarar; migreringsendringar har
-i tillegg eigen `ROLLBACK`.
+i tillegg eigen `ROLLBACK`. Denne er ikkje verifisert som trygg: delvise
+DML-feil kan bli oversette. Sjå
+[det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+før APPLY eller tilbakerulling.
 
 ## Kjeldegrunnlag
 
