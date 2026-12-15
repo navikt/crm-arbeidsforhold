@@ -120,7 +120,7 @@ nokre adminbilete har delar som lastar eller er dekte av ein fast meny.
 | [27-admin-loyveoversikt](skjermbilete/27-admin-loyveoversikt.png)                                       | Løyveoversikta med detaljar om eitt løyve.     |
 | [28-admin-interne-brukarar](skjermbilete/28-admin-interne-brukarar.png)                                 | Interne brukarar med problem.                  |
 | [29-admin-brukar-tilgang](skjermbilete/29-admin-brukar-tilgang.png)                                     | Effektiv tilgang for éin brukar.               |
-| [30-admin-metadata-opprydding](skjermbilete/30-admin-metadata-opprydding.png)                           | Fjerna metadata og status i orgen.             |
+| [30-admin-metadata-opprydding](skjermbilete/30-admin-metadata-opprydding.png)                           | Fjerna frå repoet, orgstatus ved opptak.       |
 | [31-admin-metadata-filter](skjermbilete/31-admin-metadata-filter.png)                                   | Søk og filter i oppryddingsoversikta.          |
 | [32-admin-metadata-arkivering](skjermbilete/32-admin-metadata-arkivering.png)                           | Same som 30; arkiverte er skjulte.             |
 

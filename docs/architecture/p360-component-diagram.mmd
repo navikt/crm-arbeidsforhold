@@ -40,6 +40,7 @@ flowchart LR
     ComponentWorker --> ComponentFactory
     ComponentFactory --> ComponentStub
     ComponentFactory --> ComponentAdapter
-    ComponentWorker -->|"kallar med førespurnad"| ComponentAdapter
+    ComponentWorker -->|"mock"| ComponentStub
+    ComponentWorker -->|"ikkje mock"| ComponentAdapter
     ComponentAdapter --> ComponentSerializer
     ComponentAdapter --> ComponentRpc
