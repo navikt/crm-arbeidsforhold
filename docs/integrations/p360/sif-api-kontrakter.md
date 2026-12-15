@@ -32,6 +32,10 @@ Sjå [teknisk oversikt](teknisk-oversikt.md) for samanheng og diagram.
 
 ## Første integrasjonsomfang
 
+> Dette er det opphavlege faseforslaget, ikkje ei godkjend liste over
+> nødvendige live-kall. Den noverande implementasjonen serialiserer små filer
+> inline; separat opplasting og ekstern filkontrakt må avklarast med P360.
+
 ### Fase 1: nødvendige operasjoner
 
 | SIF-service      | Operasjon        | Formål                                                          |
@@ -51,7 +55,10 @@ Sjå [teknisk oversikt](teknisk-oversikt.md) for samanheng og diagram.
 - `Upload large file`: separat `/v2/support/Uploadfile`-endpoint for store filer.
 - `CreateFileFromTemplate`: brukes via Document-service sin `FilesFromTemplate`-parameter.
 
-Fase 1 bør starte med `CreateCase`, `CreateDocument` og `Upload`. `Update*` og `Get*` trengs for idempotens, recovery og statusavstemming, men bør implementeres bak samme adaptergrense.
+Det opphavlege forslaget starta med `CreateCase`, `CreateDocument` og `Upload`.
+Det peika på `Update*` og `Get*` for idempotens, recovery og statusavstemming.
+Behov, ekstern semantikk og verifisert transport må avklarast før desse blir
+rekna som ein godkjend integrasjonsflyt.
 
 ## Transport-endepunkter fra PDF-en
 
@@ -421,9 +428,17 @@ If neither `FileName` with extension nor `FileFormat` is supplied, the file defa
 
 The PDF documents a separate `/v2/support/Uploadfile` endpoint configured through 360° web administration. This is a later-phase option and must not be confused with SIF `FileService/Upload`.
 
-## Proposed internal DTO mapping
+<span id="proposed-internal-dto-mapping"></span>
 
-These names are repo-internal proposals and should be implemented only after review:
+## Original proposed internal DTO mapping
+
+The following table is the original naming proposal, not an inventory of
+implemented classes. Several DTOs have since been implemented; for example,
+the document-create response is `P360_CreateDocumentResponseDto`, not the
+proposed shared `P360_DocumentOperationResponseDto`. Separate upload DTOs are
+not present in the current [DTO source directory](../../../force-app/integration/p360/classes/contract/dto/).
+Check current source and tests before using a name or assuming an operation
+is implemented.
 
 | SIF contract              | Proposed Apex DTO                                                      |
 | ------------------------- | ---------------------------------------------------------------------- |
@@ -440,7 +455,9 @@ These names are repo-internal proposals and should be implemented only after rev
 | `Upload`                  | `P360_UploadFileRequestDto`                                            |
 | `UploadFileResult`        | `P360_UploadFileResponseDto`                                           |
 
-The existing `P360_ArchiveRequestDto` and `P360_RpcRequest` are F2 placeholders and should not be silently treated as the final operation DTOs.
+`P360_ArchiveRequestDto` and `P360_RpcRequest` are now used by the archive
+adapter and RPC client. They remain distinct from operation-specific DTOs and
+do not establish a verified external wire contract.
 
 ## Still required before production transport
 
