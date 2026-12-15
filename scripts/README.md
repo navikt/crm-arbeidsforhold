@@ -247,16 +247,20 @@ ikkje la ugodkjend PR-kode bestemme kva kontrollar som blir hoppa over.
 Endringar i filteret gjeld først etter merge til basegreina, og filterets eigen
 PR krev framleis full Salesforce-validering.
 
-| Endring                                                      | Salesforce                                        | LWC                                        |
-| ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------ |
-| Dokumentasjon utanfor workflow-mappa eller `bin/`            | false                                             | false                                      |
-| Konfigurert pakkemappe eller `sfdx-project.json`             | true, med unntaket nedanfor                       | true                                       |
-| Npm-manifest/låsfil eller LWC-valideringsworkflowen          | false, med mindre andre filer utløyser Salesforce | true                                       |
-| Andre workflows utanfor Salesforce PR-validering             | false                                             | false                                      |
-| Workflowane for Salesforce PR-validering                     | true                                              | true                                       |
-| Filteret sjølv eller testane for det                         | true                                              | true                                       |
-| `config/`, `manifest/`, `scripts/apex/` eller `.forceignore` | true                                              | false, med mindre andre filer utløyser LWC |
-| Jest-konfigurasjon                                           | false, med mindre andre filer utløyser Salesforce | true                                       |
+| Endring                                                        | Salesforce                                        | LWC                                        |
+| -------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
+| Markdown-filer (`.md`, uavhengig av store/små bokstavar)       | false, med unntaket nedanfor                      | true i pakkemapper, elles som før          |
+| Dokumentasjon utanfor workflow-mappa eller `bin/`              | false                                             | false                                      |
+| Andre filer i konfigurert pakkemappe eller `sfdx-project.json` | true, med unntaket nedanfor                       | true                                       |
+| Npm-manifest/låsfil eller LWC-valideringsworkflowen            | false, med mindre andre filer utløyser Salesforce | true                                       |
+| Andre workflows utanfor Salesforce PR-validering               | false                                             | false                                      |
+| Workflowane for Salesforce PR-validering                       | true                                              | true                                       |
+| Filteret sjølv eller testane for det                           | true                                              | true                                       |
+| `config/`, `manifest/`, `scripts/apex/` eller `.forceignore`   | true                                              | false, med mindre andre filer utløyser LWC |
+| Jest-konfigurasjon                                             | false, med mindre andre filer utløyser Salesforce | true                                       |
+
+Markdown inne i `staticresources/` blir likevel validert fordi det kan vere
+deployerbart innhald, ikkje berre dokumentasjon.
 
 Node-kontraktane køyrer framleis på alle PR-ar. Rapporttestane køyrer berre
 ved endringar i npm-manifest/låsfil, prosjektkonfigurasjon, rapportkjelda,
@@ -264,6 +268,8 @@ rapporttestane, endringsfilteret eller LWC-valideringsworkflowen.
 Urelaterte workflowendringar utløyser ikkje LWC-testane.
 Når den godkjende baseversjonen av filteret enno ikkje skriv
 `dependency_report`, køyrer rapporttestane konservativt som før.
+Markdown-unntaket gjeld berre Salesforce-validering på PR. Pakkebygg etter
+merge har eit eige filter og kan framleis starte for Markdown under `force-app/`.
 
 Ein diff med berre ei gyldig endring av hovudpakkens `versionNumber` i
 `sfdx-project.json` krev ikkje Salesforce-validering. Salesforce PR-workflowane

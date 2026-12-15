@@ -58,9 +58,9 @@ function classifyChanges(files, packageDirectories) {
         '.github/workflows/salesforce-validation.yml',
         '.github/workflows/ci-reusable-scratch-org.yml'
     ]);
-    const shared = files.some(
-        (file) => sharedFiles.has(file) || packagePaths.some((directory) => file.startsWith(directory))
-    );
+    const isShared = (file) => sharedFiles.has(file) || packagePaths.some((directory) => file.startsWith(directory));
+    const shared = files.some(isShared);
+    const salesforceFiles = files.filter((file) => !/\.md$/i.test(file) || /(?:^|\/)staticresources\//i.test(file));
     const lwcFiles = new Set([
         'package.json',
         'package-lock.json',
@@ -69,15 +69,14 @@ function classifyChanges(files, packageDirectories) {
         '.github/workflows/pull_request-lwc-validation.yml'
     ]);
     return {
-        salesforce:
-            shared ||
-            files.some(
-                (file) =>
-                    file === '.forceignore' ||
-                    file.startsWith('config/') ||
-                    file.startsWith('manifest/') ||
-                    file.startsWith('scripts/apex/')
-            ),
+        salesforce: salesforceFiles.some(
+            (file) =>
+                isShared(file) ||
+                file === '.forceignore' ||
+                file.startsWith('config/') ||
+                file.startsWith('manifest/') ||
+                file.startsWith('scripts/apex/')
+        ),
         lwc: shared || files.some((file) => lwcFiles.has(file))
     };
 }
