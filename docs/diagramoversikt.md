@@ -7,7 +7,8 @@ Diagram finst både direkte i Markdown og som eigne Mermaid-kjelder. Start med
 
 Bruk knappane ved eit diagram for å zoome, nullstille eller opne det i
 fullskjerm. I fullskjerm kan du dra diagrammet med mus eller berøring. Du kan
-òg rulle med piltastane. Avslutt med knappen eller Escape.
+òg rulle med piltastane. Avslutt med knappen eller Escape. Nettlesarar utan
+fullskjermstøtte opnar i staden diagrammet i heile nettlesarvindauget.
 
 ## Sjølvstendige diagram
 

@@ -177,6 +177,46 @@ test('fullskjermfeil blir vist for brukaren', async () => {
     }
 });
 
+test('nettlesarar utan fullskjerm-API får ei zoombar vindaugsvising', async () => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+    try {
+        await page.addInitScript(() => {
+            Element.prototype.requestFullscreen = undefined;
+        });
+        await page.goto(`${baseUrl}/arbeidsflyt-og-dokumentasjon/`);
+        const viewport = page.getByRole('region', { name: /diagram/i }).first();
+        await viewport.locator('svg').waitFor({ state: 'visible', timeout: 15000 });
+        const controls = page.getByRole('group', { name: 'Diagramkontrollar' }).first();
+        await controls.getByRole('button', { name: 'Fullskjerm', exact: true }).tap();
+        const dialog = page.getByRole('dialog', { name: 'Diagram i vindaugsvising' });
+        await dialog.waitFor({ state: 'visible', timeout: 2000 });
+        assert.match(await controls.getByRole('alert').textContent(), /vindaug/i);
+        const diagram = viewport.locator('svg');
+        const initialWidth = await diagram.evaluate((element) => element.getBoundingClientRect().width);
+        await controls.getByRole('button', { name: 'Zoom inn' }).tap();
+        assert.ok((await diagram.evaluate((element) => element.getBoundingClientRect().width)) > initialWidth);
+        await controls.getByRole('button', { name: 'Zoom inn' }).tap();
+        const bounds = await viewport.boundingBox();
+        const session = await page.context().newCDPSession(page);
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x: bounds.x + bounds.width * 0.8, y: bounds.y + bounds.height / 2 }]
+        });
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: bounds.x + bounds.width * 0.2, y: bounds.y + bounds.height / 2 }]
+        });
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        assert.ok(await viewport.evaluate((element) => element.scrollLeft > 0));
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        await controls.getByRole('button', { name: 'Fullskjerm', exact: true }).waitFor({ state: 'visible' });
+        assert.equal(await viewport.isVisible(), true);
+    } finally {
+        await page.close();
+    }
+});
+
 test('diagram kan flyttast med berøring i fullskjerm', async () => {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
     try {

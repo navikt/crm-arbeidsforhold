@@ -28,6 +28,44 @@
         errorMessage.setAttribute('role', 'alert');
         let scale = 1;
         let drag;
+        let windowDialog;
+
+        function expanded() {
+            return document.fullscreenElement === frame || windowDialog?.open;
+        }
+
+        function updateExpandedState() {
+            fullscreen.textContent = expanded() ? 'Avslutt fullskjerm' : 'Fullskjerm';
+            drag = undefined;
+            viewport.classList.remove('diagram-dragging');
+        }
+
+        function openWindowView() {
+            const dialog = document.createElement('dialog');
+            dialog.className = 'diagram-window';
+            dialog.setAttribute('aria-label', 'Diagram i vindaugsvising');
+            frame.after(dialog);
+            dialog.append(controls, viewport);
+            windowDialog = dialog;
+            dialog.addEventListener('close', () => {
+                frame.append(controls, viewport);
+                windowDialog = undefined;
+                dialog.remove();
+                errorMessage.textContent = '';
+                updateExpandedState();
+                fullscreen.focus();
+            });
+            try {
+                dialog.showModal();
+            } catch (error) {
+                frame.append(controls, viewport);
+                windowDialog = undefined;
+                dialog.remove();
+                throw error;
+            }
+            updateExpandedState();
+            errorMessage.textContent = 'Nettlesaren støttar ikkje fullskjerm. Diagrammet er opna i heile vindauget.';
+        }
 
         function maximumScale() {
             const fitWidth = Math.min(naturalWidth, viewport.clientWidth) || naturalWidth;
@@ -69,8 +107,12 @@
         const fullscreen = button('Fullskjerm', async () => {
             errorMessage.textContent = '';
             try {
-                if (document.fullscreenElement === frame) {
+                if (windowDialog?.open) {
+                    windowDialog.close();
+                } else if (document.fullscreenElement === frame) {
                     await document.exitFullscreen();
+                } else if (typeof frame.requestFullscreen !== 'function') {
+                    openWindowView();
                 } else {
                     await frame.requestFullscreen();
                 }
@@ -79,11 +121,7 @@
                 errorMessage.textContent = 'Kunne ikkje endre fullskjermvising for diagrammet.';
             }
         });
-        document.addEventListener('fullscreenchange', () => {
-            fullscreen.textContent = document.fullscreenElement === frame ? 'Avslutt fullskjerm' : 'Fullskjerm';
-            drag = undefined;
-            viewport.classList.remove('diagram-dragging');
-        });
+        document.addEventListener('fullscreenchange', updateExpandedState);
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && document.fullscreenElement === frame) {
                 event.preventDefault();
@@ -92,7 +130,7 @@
         });
         viewport.addEventListener('pointerdown', (event) => {
             if (
-                document.fullscreenElement !== frame ||
+                !expanded() ||
                 !event.isPrimary ||
                 (event.pointerType === 'mouse' && event.button !== 0) ||
                 event.target.closest('a')
