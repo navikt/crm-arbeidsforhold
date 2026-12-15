@@ -20,7 +20,9 @@ Liksom-P360 i alle fire scenario er dekt av `P360_ScratchRpcClientTest` i kjelda
 
 `smoke` og `e2e` krev `Success`. Set scenariet tilbake til `Success` etter manuelle forsøk.
 
-> Ope: Workeren slår ikkje opp med GetCases eller GetDocuments etter `UnknownOutcome` enno. Liksom-P360 støttar oppslaga, men produktkoden bruker dei ikkje.
+> Ope: Workeren slår ikkje opp med `GetCases` eller `GetDocuments` etter
+> `UnknownOutcome`. Liksom-P360 støttar oppslaga, og saksvisinga har separat
+> oppslagskode, men det er ikkje automatisk recovery i workeren.
 
 ## 11. Opprydding
 
@@ -40,7 +42,7 @@ Liksom-P360 i alle fire scenario er dekt av `P360_ScratchRpcClientTest` i kjelda
 | Liksom-P360 som tek imot og lagrar kvitteringar              | Kjelde; avgrensa historisk scratch-test                             |
 | Konfigurerbare kodeverdiar og mottakar                       | Kjelde                                                              |
 | Tilbakeskriving av saks- og dokumentnummer                   | Saksnummer blir lagra; dokumentnummer står att                      |
-| Oppslag etter tapt svar                                      | Ope, ikkje laga i produktkoden                                      |
+| Automatisk oppslag i worker etter tapt svar                  | Ope, ikkje laga i workeren                                          |
 | Eigen identitet og heilt nytt dokumentsett ved ny innsending | Delvis jobbnøkkel; frose sett og komplett flyt står att             |
 | Lagra vedleggsutval i utkastet                               | Ope, ikkje laga. I dag blir alle vedlegg sende                      |
 | Innsending som community-brukar                              | Eit avgrensa historisk scratch-probe; breiare verifikasjon står att |
