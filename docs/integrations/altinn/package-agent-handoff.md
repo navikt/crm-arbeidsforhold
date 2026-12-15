@@ -5,6 +5,12 @@
 **Status:** Bestilling av ei avgrensa, additiv API-endring. Ikkje implementert eller
 org-verifisert her. Dokumentet kan kopierast åleine til integrasjonspakka.
 
+**Seinare kjeldestatus:** Konsumentkoden bruker no den føreslåtte
+konstruktøren i
+[`AAREG_AltinnServiceFactory`](../../../force-app/integration/altinn/classes/AAREG_AltinnServiceFactory.cls).
+Dette er ikkje dokumentasjon på installert pakkeversjon eller ein ny orgtest.
+Bestillinga nedanfor er bevart som historisk arbeidsgrunnlag.
+
 ## Oppdrag
 
 Gjer det mogleg for konsumenten å injisere ei implementering av

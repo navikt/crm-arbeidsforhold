@@ -118,10 +118,13 @@ historiske brukaridentitetar frå testar eller testloggar.
 ## 5. Viktige sideeffektar og attståande grenser
 
 - `checkAndShareIfAuthorized` er **ikkje ei rein lesing**: ved generell
-  tilgang kallar han `shareAgreementsWithUser`, som kan opprette shares.
-  Organisasjonsbyte skriv også sist brukte verksemd på brukaren. Ikkje
-  klassifiser ei UI-/Apex-køyring av desse handlingane som read-only metadata.
-- Sharing-metoden les sist lagra verksemd; LWC ventar på
+  tilgang kan han opprette shares. Organisasjonsbyte skriv også sist brukte
+  verksemd på brukaren. Ikkje klassifiser ei UI-/Apex-køyring av desse
+  handlingane som read-only metadata.
+- Ved analysen las delingsmetoden sist lagra verksemd. **Dagens kjelde:**
+  `checkAndShareIfAuthorized` sender den kontrollerte organisasjonen direkte
+  til `shareOrganizationAgreements`. Den separate
+  `shareAgreementsWithUser` brukar framleis sist lagra verksemd. LWC ventar på
   `updateLastUsedOrganization` før tilgangssjekken ved byte. Test
   organisasjonsparameter og lagra verksemd separat, utan å konkludere om
   effektiv record-isolasjon frå navigasjonsflagga.
