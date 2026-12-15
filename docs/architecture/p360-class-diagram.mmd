@@ -100,7 +100,7 @@ classDiagram
 
     P360_AdapterFactory ..> P360_IArchiveAdapter : creates
     P360_AdapterFactory ..> P360_StubArchiveAdapter : mock mode
-    P360_AdapterFactory ..> P360_ArchiveAdapter : live mode
+    P360_AdapterFactory ..> P360_ArchiveAdapter : non-mock adapter
     P360_ArchiveAdapter ..|> P360_IArchiveAdapter
     P360_StubArchiveAdapter ..|> P360_IArchiveAdapter
     P360_ArchiveAdapter --> P360_IRpcClient
@@ -113,6 +113,7 @@ classDiagram
     AAREG_ApplicationToP360CaseMapper --> P360_ICodeTableService
     AAREG_ApplicationToP360DocumentMapper --> P360_ICodeTableService
     AAREG_DecisionToP360DocumentMapper --> P360_ICodeTableService
+    AAREG_ApplicationFileToP360FileMapper --> P360_ICodeTableService
     AAREG_ApplicationToP360DocumentMapper ..> AAREG_ApplicationFileToP360FileMapper
     AAREG_DecisionToP360DocumentMapper ..> AAREG_ApplicationFileToP360FileMapper
     P360_CodeTableMetadataService ..|> P360_ICodeTableService
