@@ -46,7 +46,8 @@ npm run verify:changed -- --base origin/main
 Skriptet samlar staged og unstaged endringar mot `HEAD` og untracked filer.
 `--base <git-ref>` tek i tillegg med commits sidan referansen; referansen må
 vere tilgjengeleg lokalt, og skriptet hentar ikkje refs frå nettverket.
-Det formaterer berre eksisterande endra filer, køyrer Node-kontraktstestane for
+Det kontrollerer formateringa av eksisterande endra filer utan å skrive dei om,
+køyrer Node-kontraktstestane for
 script-/workflowendringar, finn dei colocated Jest-testane for endra LWC-bundles
 og brukar full Jest-suite når ein endra bundle ikkje har ein colocated test.
 Dokumentasjonsendringar utløyser dokumentasjonstestar, bygg og lenkjesjekk når
@@ -297,6 +298,12 @@ forventa branch-protection-statusane; det krev ei reell PR-køyring.
 ## P360-mock-røykprøve
 
 ### `p360-mock-smoke.sh`
+
+> Vent med røykprøva og direkte køyring av `p360MockArchiveFlow.apex` til
+> [snapshotproblemet](https://github.com/navikt/crm-arbeidsforhold/issues/1476)
+> er avklart. Kjeldegjennomgangen tyder på at søknadsjobben kan hamne i
+> `Manual Review`, også med mock. Køyringa endrar data og innstillingar
+> sjølv om kontrollen feilar; dette er ikkje testa på nytt i ein org.
 
 **Køyring**
 
