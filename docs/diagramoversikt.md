@@ -42,8 +42,11 @@ ein oppdatert pakkeplan. Sjå [pakkeavhengigheitene](architecture/pakkeavhengigh
 for kjelde og avgrensingar.
 
 Preflight les manifest og pakkemetadata og validerer avhengnadsgrafen. Ved
-ugyldig graf utan `apply` rapporterer han berre; med `apply` blir foreslåtte
-rettingar validerte før backup og skriving. Begge vegar endar i rapportering.
+ugyldig graf utan `--apply` blir resultatet ein feil. Med `--apply` blir
+foreslåtte rettingar validerte før eit endra manifest blir lagra med backup.
+Ein bestilt rapport blir skriven før manifestet; ein bestilt plan blir berre
+skriven for ein gyldig graf. Kontroll av pakkemetadata kontaktar Salesforce,
+også med `--dry-run`.
 Sjå [avhengnadssjekken](../tools/salesforce-project-cli/docs/cli-reference.md#dependencies-check)
 for kommando og grenser.
 

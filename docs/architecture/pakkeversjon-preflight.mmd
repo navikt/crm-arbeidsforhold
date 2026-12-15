@@ -1,10 +1,15 @@
 flowchart TB
     START["Les manifest og pakkemetadata"] --> CHECK{"Avhengigheitsgraf gyldig?"}
-    CHECK -->|"Ja"| REPORT["Rapporter resultat"]
+    CHECK -->|"Ja"| REPORT["Skriv rapport dersom bestilt"]
     CHECK -->|"Nei, utan apply"| REPORT
     CHECK -->|"Nei, med apply"| FIX["Foreslå og valider trygge rettingar"]
     FIX --> VALIDATE{"Heile grafen gyldig?"}
-    VALIDATE -->|"Nei"| REPORT
-    VALIDATE -->|"Ja"| SAVE["Ta backup og skriv validert manifest"]
-    SAVE --> REPORT
-    REPORT --> PLAN["Skriv valfri rapport og validert plan"]
+    VALIDATE -->|"Nei / feil"| ERROR["Stopp med feil<br/>Ikkje skriv manifest"]
+    VALIDATE -->|"Ja"| REPORT
+    REPORT --> APPLY{"Apply og gyldig graf?"}
+    APPLY -->|"Ja, manifest endra"| SAVE["Ta backup og skriv manifest"]
+    APPLY -->|"Nei, eller ingen endring"| PLAN{"Plan bestilt og graf gyldig?"}
+    SAVE --> PLAN
+    PLAN -->|"Ja"| WRITE["Skriv plan"]
+    PLAN -->|"Nei"| DONE["Returner resultat<br/>Ugyldig graf gir feil"]
+    WRITE --> DONE
