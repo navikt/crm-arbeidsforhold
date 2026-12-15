@@ -246,6 +246,18 @@ kontrollerer i tillegg den eksplisitte org-identiteten.
 
 ## Steg 5: Kople testverktøya til orgen din (kvar gong du opnar ny terminal)
 
+Første gong må du installere testverktøya frå prosjektrota. Har du allereie
+køyrt desse kommandoane i steg 3, treng du ikkje gjenta dei:
+
+```shell
+npm ci
+npx playwright install chromium
+npm run test:node
+```
+
+På Linux kan Chromium-installasjonen krevje `--with-deps`, som òg installerer
+systempakkar. Kommandoane opprettar ikkje ein org.
+
 Testverktøya må vite nøyaktig kva org dei får endre. Det hindrar at du ved
 eit uhell endrar feil org. Du gir dei org-ID-en.
 

@@ -95,7 +95,8 @@ Testane set brytarane med `P360_TestDataFactory.setArchiveProcessingEnabled` og
 ## Brevinnhald
 
 Felt og tekstar i søknads-, vedtaks- og avtalebreva kan styrast med Custom Metadata utan kodeendring.
-Utan konfigurasjon blir breva like som før. Sjå [Brevkonfigurasjon](brevkonfigurasjon.md) for felt, variantar og
+Utan aktive overstyringar bruker breva standardoppsettet i kode; kontroller resultatet før utrulling.
+Sjå [Brevkonfigurasjon](brevkonfigurasjon.md) for felt, variantar og
 endringsprosedyre. Ugyldig konfigurasjon blir handtert ulikt ved innsending og
 arkivjobb; sjå feilskildringa der. Andre jobbar kan framleis vere aktive.
 

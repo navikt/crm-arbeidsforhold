@@ -81,7 +81,7 @@ Tokens kan brukast i `Text__c` som `{token}` og i `Field_Token__c`. Datoar blir 
 | Avtale     | `agreement.name`, `agreement.status`, `agreement.createdDate`, `agreement.lastRevisionDate`, `application.name`, `applicant.name`, `applicant.organisationNumber`, `dataProcessor.name`, `dataProcessor.organisationNumber`                                                           |
 | Avslutning | `agreement.name`, `agreement.status`, `agreement.endDate`, `application.name`, `applicant.name`, `applicant.organisationNumber`                                                                                                                                                       |
 
-Det finst med vilje ingen tokens for fødselsnummer eller andre personopplysningar utover namn og e-post til kontaktpersonen. Eit ukjent token blir avvist.
+Det finst med vilje ingen tokens for fødselsnummer. Namn og e-post kan vere personopplysningar, også for andre enn kontaktpersonen. Eit ukjent token blir avvist.
 
 ## Elementnøklar
 
