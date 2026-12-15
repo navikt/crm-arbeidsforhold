@@ -127,7 +127,9 @@ Add new entries inside the existing `workflows` object; workflow names must be u
 sf-project workflow run deploy-existing-scratch --dry-run --target-org "SET_IN_SCRATCH_ALIAS"
 ```
 
-`project.configure` uses configured `postSteps` unless its workflow step supplies a `postSteps` list. These may include `customPostSteps` declared separately in project configuration; workflow steps themselves cannot define an executable or argument vector. Set `skipPackages: true` when a preceding `packages.install` step already handled packages.
+`project.configure` uses configured `postSteps` unless its workflow step or the invocation supplies a list. A value in the workflow step takes precedence over the invocation for `postSteps`, `skipPackages`, `fullDeploy`, and `installLatest`. These post-steps may include `customPostSteps` declared separately in project configuration; review their executables and arguments before running the workflow. Set `skipPackages: true` when a preceding `packages.install` step already handled packages.
+
+For `packages.install` and `packages.update` workflow steps, set `installLatest` on the step itself. The workflow invocation's `--install-latest` applies to `project.configure`, not these package steps.
 
 ## Org deletion
 

@@ -172,7 +172,7 @@ sf-project workflow run <name> [--project-dir <path>] [--alias <alias>] [--targe
   [--dry-run] [--json] [--yes]
 ```
 
-Runs the named workflow from `sf-project.config.json` in declaration order. Supported step types are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. Steps call the shared application services directly; configuration cannot provide arbitrary commands. `org.replace` requires invocation-time `--yes`. A failing step stops later steps; if an earlier step changed state, the workflow reports partial completion (`5`). Dry-run reports workflow steps without mutation; operations that normally query Salesforce may still perform read-only queries.
+Runs the named workflow from `sf-project.config.json` in declaration order. Supported step types are `org.create`, `org.replace`, `packages.install`, `packages.update`, `project.configure`, and `dependencies.refresh`. Workflow steps call shared application services; `project.configure` may also run separately declared custom post-step executables. `org.replace` requires invocation-time `--yes`. A failing step stops later steps; if an earlier step changed state, the workflow reports partial completion (`5`). Dry-run reports workflow steps without mutation; operations that normally query Salesforce may still perform read-only queries.
 
 Human-readable output separates workflow steps from configuration post-steps. In a dry run, `PLAN` denotes a proposed post-step, not a completed change. Use `--json` for structured events.
 Step-specific configuration can take precedence over invocation options for `project.configure`; see [Workflows](workflows.md#named-workflows).

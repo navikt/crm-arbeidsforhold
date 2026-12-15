@@ -38,7 +38,10 @@ Factoryen brukes nå av workeren når ingen adapter er injisert. Standardkonstru
 - `P360_StubArchiveAdapter` når org-default `Use_Mock_Transport__c=true`
 - `P360_ArchiveAdapter` med ein konfigurert `Rpc_Client_Class__c` når mock er
   av og ein gyldig klientklasse er oppgitt
-- `P360_ArchiveAdapter(new P360_RpcClient())` elles
+- `P360_ArchiveAdapter(new P360_RpcClient())` når klientklasse ikkje er oppgitt
+
+Ein ugyldig eller ubrukbar konfigurert klientklasse gir `P360_ConfigException`;
+factoryen fell ikkje tilbake til standardklienten.
 
 Den returnerer `P360_IArchiveAdapter` gjennom `createArchiveAdapter()`.
 Valget flytter ikke forretningslogikk eller mapping inn i factoryen.
@@ -47,6 +50,8 @@ Valget flytter ikke forretningslogikk eller mapping inn i factoryen.
 `createRpcClient()`, slik at `Rpc_Client_Class__c` blir respektert også for
 oppslag og filnedlasting. Når mock-transport er slått på, feilar dette
 oppslaget lukka; det kan ikkje gå rundt mocken og bruke live HTTP-transport.
+Dette gjeld factoryen og tenesta, ikkje alle inngangar: `P360_ConnectivityCheck`
+opprettar ein `P360_RpcClient` direkte og kan kalle eksternt også i mock-modus.
 
 Standard `P360_RpcClient` kan sende HTTP-førespurnader via ein konfigurert
 Named Credential. Det beviser ikkje at ein ekstern P360-kontrakt er
