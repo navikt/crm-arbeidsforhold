@@ -128,7 +128,8 @@ Representanten sender søknaden i portalen, og controlleren lagrar han.
 Flytar fyller ut felt og kan opprette kontakt. Saksbehandlaren kan be om meir
 informasjon; svaret fører søknaden tilbake til behandling og kølegg varsel.
 Ved godkjenning eller delvis godkjenning blir avtale og avgjerdsdokument
-oppretta og distribusjon kølagd. Ved avslag blir søknaden fullført utan avtale.
+oppretta og distribusjon kølagd. Ved avslag blir avgjerdsdokument oppretta
+og søknaden fullført utan avtale.
 
 ```mermaid
 sequenceDiagram
@@ -162,7 +163,7 @@ sequenceDiagram
             Flows->>Agreement: Opprett avtale og avgjerdsdokument
             Flows-)Distribution: Kølegg tilgangsdistribusjon
         else Avslått
-            Flows->>Flows: Fullfør søknad utan avtale
+            Flows->>Flows: Opprett avgjerdsdokument og fullfør utan avtale
         end
     end
 ```
