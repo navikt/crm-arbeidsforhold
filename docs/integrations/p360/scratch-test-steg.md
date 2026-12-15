@@ -177,15 +177,15 @@ data. Scenarioa er `soknad-ny`, `p360-arkivert`, `p360-feila`,
 `p360-manuell` og `p360-utgatt-lease`. Etter dagens claim-regel skal desse
 jobbane ikkje veljast av workeren.
 
-`inspect` les testlab-data dersom testlaben alt er deployert.
-`reset` slettar merkte testlab-jobbar og søknader, og slettar kontoar og
-tilgangsførespurnader berre når dei ikkje lenger er i bruk. Søknader som
-framleis har umerkte jobbar, blir haldne att. Køyr han berre mot den
-verifiserte scratch-orga:
+**Ikkje køyr `reset`** før verna i
+[oppgåva om trygg testlab-reset](https://github.com/navikt/crm-arbeidsforhold/issues/1307)
+er på plass. Postar som ikkje er laga av testlaben, kan bli sletta.
 
-```bash
-npm run admin:scratch -- reset
-```
+`inspect` viser synlege søknader på kontoar med testlab-prefiks, men ikkje
+heile utvalet som `reset` kan slette. `reset` vel P360-jobbar etter
+idempotensnøkkel og kontoar etter namn; søknader og relaterte postar blir
+vurderte ut frå dei valde kontoane. Prefiksa garanterer ikkje at postane er
+syntetiske. Sjå [detaljane](../../surfaces/aareg-admin-app.md#slik-brukar-du-testlaben).
 
 Bruk aldri persondata eller live P360/Altinn i testlaben.
 

@@ -493,7 +493,10 @@ npm run admin:scratch -- inspect
 **Kva skjer:** `testlab` installerer eit lite testverktøy. `seed` lagar ein
 tenkt tilstand, her ein feila P360-jobb. Andre val er `soknad-ny`,
 `p360-arkivert`, `p360-manuell` og `p360-utgatt-lease`. `inspect` viser
-kva som finst. `npm run admin:scratch -- reset` fjernar det `testlab` laga.
+synlege søknader på kontoar med testlab-prefiks, ikkje heile slettescope.
+Ikkje køyr `reset`: han kan slette postar som ikkje er laga av testlaben.
+Les [åtvaringa om sletting](surfaces/aareg-admin-app.md#slik-brukar-du-testlaben)
+og følg [oppgåva om trygg reset](https://github.com/navikt/crm-arbeidsforhold/issues/1307).
 
 ---
 

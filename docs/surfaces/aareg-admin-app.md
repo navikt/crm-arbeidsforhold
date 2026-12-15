@@ -215,9 +215,23 @@ Køyr kommandoane i ein terminal i VS Code, eller vel **Terminal → Run Task** 
 | Steg | Kommando                                   | Kva skjer                                                                                     |
 | ---- | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
 | 1    | `npm run admin:scratch -- seed p360-feila` | Lagar eitt scenario. Byt ut `p360-feila` med eit anna namn frå tabellen under.                |
-| 2    | `npm run admin:scratch -- inspect`         | Viser alle testlab-søknader med søknadsnummer, status og P360-jobbstatus.                     |
+| 2    | `npm run admin:scratch -- inspect`         | Viser synlege søknader på kontoar med testlab-prefiks og status på den nyaste P360-jobben.    |
 | 3    | Opne appen **Arbeidsforhold Admin**        | Sjå scenarioet på heimesida, i Integrasjonsmonitoren og i Saksreisa (søk på søknadsnummeret). |
-| 4    | `npm run admin:scratch -- reset`           | Slettar berre testlab-postar. Anna data blir ikkje rørt.                                      |
+| 4    | `npm run admin:scratch -- reset`           | Ikkje køyr: verna mot sletting av umerkte data er ikkje på plass. Sjå åtvaringa under.        |
+
+> **Ikkje køyr `reset` før verna er på plass.** Risikoen og oppfølginga er
+> dokumenterte i [oppgåva om trygg testlab-reset](https://github.com/navikt/crm-arbeidsforhold/issues/1307).
+> Postar som ikkje er laga av testlaben, inkludert avhengige postar, kan bli
+> sletta.
+
+`reset` vel alle synlege P360-jobbar med nøkkel som startar med
+`AAREG-TESTLAB-`, også utanfor kontoane som `inspect` viser. Han vel òg
+synlege kontoar med namn som startar med `AAREG TESTLAB ` og søknadene
+deira. Søknader med umerkte jobbar blir haldne att; kontoar og
+tilgangsførespurnader blir haldne att når ei attverande søknad brukar dei.
+Prefiksa er ikkje bevis på at data er syntetiske, og `inspect` viser ikkje
+heile slettescope. Kontroll med `inspect` er derfor ikkje tilstrekkeleg til å
+gjere dagens `reset` trygg.
 
 | Scenario            | Kva du får                                                         | Kvar du ser det                                                |
 | ------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
@@ -227,12 +241,12 @@ Køyr kommandoane i ein terminal i VS Code, eller vel **Terminal → Run Task** 
 | `p360-manuell`      | Innsend søknad der P360-jobben ventar på manuell vurdering         | Monitoren (`Manual Review`)                                    |
 | `p360-utgatt-lease` | Innsend søknad der P360-jobben står fast med utgått lease          | Heimesida («P360-jobbar med utgått lease»), Monitoren          |
 
-Kvifor dette er trygt:
+Andre tryggleikstiltak i testlaben:
 
 - **Berre scratch.** Køyraren kontrollerer alias, scratch-domene og `IsSandbox=true` før han gjer noko. Apex-klassen kontrollerer det same éin gong til.
 - **Ikkje i pakka.** `AAREG_AdminTestLab` ligg i `scripts/scratch/admin/classes/`, og testen ligg i `scripts/scratch/admin/tests/`. Ingen av dei ligg under `force-app/`. Køyraren deployar dei som upakka metadata.
 - **Ingen kall ut.** P360-jobbane blir berre laga med statusar som arkivarbeidaren aldri hentar (`Succeeded`, `Manual Review`, `In Progress`, og `Failed` utan neste forsøk). Ein Apex-test sjekkar dette. Køyraren stoppar om ein operasjon rapporterer eitt eller fleire kall.
-- **Merkte postar.** Kontoane heiter `AAREG TESTLAB <scenario> <tidsstempel>`, og jobbane har nøkkel `AAREG-TESTLAB-…`. `reset` slettar berre det som er merkt.
+- **Utval med prefiks.** Kontoar og jobbar blir valde etter namna og nøklane over. Søknader og relaterte postar blir vurderte ut frå desse, ikkje ut frå eit eige testlab-merke.
 - **Brukartilgang.** All lesing og skriving skjer i brukarmodus. Ein brukar utan tilgang til objekta får feil, ikkje data.
 
 ### 5.8 Hjelp

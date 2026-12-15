@@ -156,7 +156,7 @@ produksjon eller ein produksjonstilknytt Dev Hub.
 | `ci-org:replace`              | Admin-flyten kan opprette scratch-org og endre CI-registrering; krev eksplisitt førebuing/godkjenning.                                                             |
 | `p360:scratch`                | P360-kontrakttest i scratch; enkelte modusar endrar syntetiske data eller innstillingar.                                                                           |
 | `test:p360:mock`              | Fast alias; endrar data og lèt mock stå på. Vent på [avklaring av snapshotproblemet](../integrations/p360/user-testing-guide.md).                                  |
-| `admin:scratch`               | Admin-testlab i scratch-org; `reset` slettar labdata.                                                                                                              |
+| `admin:scratch`               | Admin-testlab i scratch-org. Ikkje køyr `reset`; les [åtvaringa](../surfaces/aareg-admin-app.md#slik-brukar-du-testlaben).                                         |
 | `contact-model`               | Kontaktmodellens status/setup/seed/flags/phase/plan/apply/verify/rollback; les [operatørrettleiinga](../architecture/kontaktmodell/testing/operatorrettleiing.md). |
 | `portal:scratch`              | Opnar scratch Experience Cloud via lokal nettlesarproxy.                                                                                                           |
 | `e2e:contact-model`           | Playwright-suite mot scratch-org; krev seed-data og browser-state.                                                                                                 |
