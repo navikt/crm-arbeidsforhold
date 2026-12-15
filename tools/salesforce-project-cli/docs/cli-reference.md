@@ -306,6 +306,10 @@ sf-project dependencies check [--project-dir <path>] [--project-file <path>] [--
 
 Checks recursive package requirements, minimum versions, aliases, and install order. It reads Salesforce package metadata but does not mutate an org. `--apply` validates all safe manifest fixes before writing the manifest and a sibling backup; it never downgrades a selected package. `--plan-file` is written only after a valid check. `--report` writes a Markdown summary and a standalone offline HTML graph. Select nodes by mouse or keyboard to trace connections; zoom, pan, fit, and a static table fallback are available.
 
+`--apply` and `--dry-run` cannot be combined; that combination exits with `1`.
+A dry-run does not change the manifest, but `--report` and `--plan-file` can
+still write local output files.
+
 ### `dependencies recover`
 
 ```text
@@ -358,7 +362,7 @@ When a workflow step throws an error, the CLI emits a failed step, a workflow su
 |  `4` | Authentication or authorization failure |
 |  `5` | Partial completion requiring attention  |
 
-Commander validation, malformed JSON configuration, and schema errors map to `2`. Missing files can map to `3`. Salesforce failures are classified when possible. Package or retrieve failure after earlier successful mutations uses `5` unless authentication classification is more specific. In a named workflow, a failed step returns `5` when an earlier or the failing step changed state, including when creation succeeded before project configuration failed. Standalone `org create` does not run project configuration.
+Commander parser errors, malformed JSON configuration, and schema errors map to `2`; errors handled inside individual operations can use a different code, as with the conflicting `dependencies check` flags above. Missing files can map to `3`. Salesforce failures are classified when possible. Package or retrieve failure after earlier successful mutations uses `5` unless authentication classification is more specific. In a named workflow, a failed step returns `5` when an earlier or the failing step changed state, including when creation succeeded before project configuration failed. Standalone `org create` does not run project configuration.
 
 ## Destructive confirmation
 

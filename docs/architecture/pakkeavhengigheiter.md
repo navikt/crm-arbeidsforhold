@@ -21,12 +21,13 @@ versjonskrava betyr. Kommandoar og operasjonelle scenario ligg i
 Dette er eit repo-eigd forklaringsdokument, ikkje ein generert installasjonsrapport
 eller eit nytt arkitekturvedtak.
 
-| Kjelde                                                       | Kva ho fortel                                                         |
-| ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| [sfdx-project.json](../../sfdx-project.json)                 | Deklarerte avhengigheiter, versjonsseriar, pakkealias og kjeldemapper |
-| Avhengigheitsrapport frå `2026-10-24T20:35:55.965Z`          | Konkret oppløyste versjonar og observerte minimumskrav i den køyringa |
-| README i kvar referansemappe                                 | Dokumentasjon og avgrensingar for den lokale pakkekjelda              |
-| [package-dependencies.js](../../bin/package-dependencies.js) | Implementasjonen av minimumskontroll, rapport og autofiks             |
+| Kjelde                                                                                                                  | Kva ho fortel                                                         |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [sfdx-project.json](../../sfdx-project.json)                                                                            | Deklarerte avhengigheiter, versjonsseriar, pakkealias og kjeldemapper |
+| Avhengigheitsrapport frå `2026-10-24T20:35:55.965Z`                                                                     | Konkret oppløyste versjonar og observerte minimumskrav i den køyringa |
+| README i kvar referansemappe                                                                                            | Dokumentasjon og avgrensingar for den lokale pakkekjelda              |
+| [package-dependencies.js](../../bin/package-dependencies.js)                                                            | Kompatibilitetsstartar for `sf-project dependencies check`            |
+| [dependency-preflight-workflow.ts](../../tools/salesforce-project-cli/src/application/dependency-preflight-workflow.ts) | Arbeidsflyten for minimumskontroll, rapport og autofiks               |
 
 Versjonstabellen og sambandsdiagrammet nedanfor er eit **datert øyeblikksbilete**
 frå desse kjeldene. Både deklarerte versjonsseriar og løysinga av `LATEST` kan
