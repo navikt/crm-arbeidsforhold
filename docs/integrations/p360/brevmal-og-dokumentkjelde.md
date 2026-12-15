@@ -5,6 +5,9 @@ Kundekopiar er styrte av `AAREG_Customer_Letter_Copies`, som er av i
 repoet som standard. Kode i repoet dokumenterer ikkje kva som er aktivert i
 eit bestemt org.
 
+Bakgrunnen og avgjerdene nedanfor er historiske. Sjå «Kundekopiar i portalen»
+for korleis løysinga er implementert og kor kanalane kan skilje seg.
+
 ## Bakgrunn
 
 Vedtaket blir i dag laga to gonger: som Visualforce-PDF til kunden (`AAREG_decisionInternalPDF`)
@@ -61,25 +64,32 @@ P360 sin konvertering nyttar Source Sans 3 dersom fonten finst på konverterings
 ## Kundekopiar i portalen
 
 Når kundekopibrytaren er på og nødvendige tilgangar er på plass, kan kunden
-laste ned søknad, vedtak, avtale og avslutning av avtale som PDF. Dei nye
-kopiane blir laga av `AAREG_LetterPDF` frå same HTML som P360 får.
+laste ned søknad, avtale og avslutning som PDF. Vedtak har ein eigen
+PDF-flyt også når brytaren er av. Når brytaren er på, bruker vedtaksflyten
+den felles brevmalen via `AAREG_LetterPDF`; når han er av, bruker ho den
+tidlegare PDF-sida. P360- og kundekanalen kan ha ulikt konfigurert innhald.
 
-| Dokument   | Lagra når                                     | Knapp i portalen                       | `LetterKind__c` |
-| ---------- | --------------------------------------------- | -------------------------------------- | --------------- |
-| Søknad     | Søknaden blir send inn eller send inn på nytt | «Last ned søknad» i «Mine søknader»    | `APPLICATION`   |
-| Vedtak     | Vedtaket blir fatta                           | «Last ned vedtak» i «Mine søknader»    | `DECISION`      |
-| Avtale     | Avtalen blir oppretta                         | «Last ned avtale» i «Mine avtaler»     | `AGREEMENT`     |
-| Avslutning | Avtalen blir avslutta                         | «Last ned avslutning» i «Mine avtaler» | `TERMINATION`   |
+| Dokument   | Lagra når                                     | Knapp i portalen                       | `LetterKind__c`                           |
+| ---------- | --------------------------------------------- | -------------------------------------- | ----------------------------------------- |
+| Søknad     | Søknaden blir send inn eller send inn på nytt | «Last ned søknad» i «Mine søknader»    | `APPLICATION`                             |
+| Vedtak     | Vedtaket blir fatta                           | «Last ned vedtak» i «Mine søknader»    | `DECISION` når brytaren er på, elles tomt |
+| Avtale     | Avtalen blir oppretta                         | «Last ned avtale» i «Mine avtaler»     | `AGREEMENT`                               |
+| Avslutning | Avtalen blir avslutta                         | «Last ned avslutning» i «Mine avtaler» | `AGREEMENT_TERMINATION`                   |
 
-- `AAREG_CustomerLetterCopyService` lagar og lagrar kopien. `AAREG_CustomerLetterCopyJob` køyrer han i bakgrunnen,
-  opptil ti dokument per jobb.
-- Ein ny kopi blir lagra som ny versjon av den førre kopien. Lenkja i portalen peikar alltid på siste versjon.
-- Kopien blir lenkja til eigen post med deling `V` og synlegheit `AllUsers`. Lenkjer til relaterte postar,
-  til dømes tilgangssøknaden, blir lagde berre dersom brukaren kan sjå posten.
-- Portalbrukarar må setje `NetworkId` på `ContentVersion`. Jobben hentar nettstaden frå `NetworkMember`
-  fordi ein Queueable ikkje har nettstadkontekst.
+- `AAREG_CustomerLetterCopyService` lagar og lagrar kopiar av søknad, avtale og avslutning.
+  `AAREG_CustomerLetterCopyJob` køyrer han i bakgrunnen, opptil ti dokument per jobb.
+  Vedtaks-PDF blir i staden lagra av `AAREG_ApplicationDecisionPDFFileService`.
+- For søknad, avtale og avslutning prøver tenesta å lagre ein ny kopi som versjon av den førre.
+  Viss det ikkje lykkast, opprettar ho ei ny fil. Portalen slår opp den nyaste kopien som brukaren kan sjå.
+- Kopiar av søknad, avtale og avslutning blir lenkja til eigen post med deling `V` og synlegheit `AllUsers`.
+  Lenkjer til relaterte postar blir forsøkte separat; ein feil der hindrar ikkje at kopien blir lagra på eigen post.
+  Koden åleine stadfestar ikkje effektiv tilgang for ein portalbrukar i eit org.
+- For portalbrukarar bruker tenesta gjeldande `NetworkId` dersom det finst; elles slår ho opp ein nettstad
+  frå `NetworkMember`. Ho kan returnere `null` dersom ho ikkje finn medlemskap.
 - `getContentAsPDF` tel som callout. Jobben lagar derfor alle PDF-ane før han skriv noko til databasen.
-- Feil blir logga med post-ID, utan innhald frå dokumentet.
+- Feil kan bli logga med post-ID og unntaksmelding. Innhaldet i ei
+  unntaksmelding er ikkje garantert å vere fritt for personopplysningar;
+  handter og del loggar deretter.
 - Kundekopien har ikkje notatet om at dokumentet er generert for oversending til arkivet. Arkivdokumenta legg
   notatet til med `archiveNote`, og `AAREG_LetterPDF` brukar `withoutArchiveNotes`. P360 får notatet som før.
 - Testen med ekte portalbrukar, `AAREG_CustomerLetterCopyPortalTest`, krev nettstaden i scratch-org. Han ligg

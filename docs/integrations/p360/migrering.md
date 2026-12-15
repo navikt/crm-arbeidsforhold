@@ -16,14 +16,14 @@ datorekkjefølgje: søknad, vedtak, avtale og avslutning.
 
 ## Omgrep
 
-| Omgrep           | Tyding                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| Kjede            | Éin `Access_Request__c` med minst éin innsend søknad. Éi kjede blir éi sak i P360.                       |
-| Migreringsjobb   | `P360_Archive_Job__c` med `Is_Migration__c = true`.                                                      |
-| Sekvensnøkkel    | `Sequence_Key__c`. Styrer rekkjefølgja migreringsjobbane blir arkiverte i.                               |
-| Migreringsgrense | `P360_Integration_Setting__c.Migration_Cutoff__c` (org-standard). Første dato som ikkje blir migrert.    |
-| Migreringsmerket | `P360_Integration_Setting__c.Migration_Completed__c` (org-standard). Viser at migreringa er ferdig.      |
-| Live jobb        | Ein jobb som blir oppretta av innsending, vedtaksfrigjeving, avtale eller avslutning når brytaren er på. |
+| Omgrep           | Tyding                                                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kjede            | Éin `Access_Request__c` med minst éin innsend søknad. Éi kjede blir éi sak i P360.                                                              |
+| Migreringsjobb   | `P360_Archive_Job__c` med `Is_Migration__c = true`.                                                                                             |
+| Sekvensnøkkel    | `Sequence_Key__c`. Styrer rekkjefølgja migreringsjobbane blir arkiverte i.                                                                      |
+| Migreringsgrense | `P360_Integration_Setting__c.Migration_Cutoff__c` (org-standard). Første dato som ikkje blir migrert.                                           |
+| Migreringsmerket | `P360_Integration_Setting__c.Migration_Completed__c` (org-standard). Operatørstyrt merking; er ikkje i seg sjølv bevis for fullført arkivering. |
+| Live jobb        | Ein jobb som blir oppretta av innsending, vedtaksfrigjeving, avtale eller avslutning når brytaren er på.                                        |
 
 ## Kva som blir migrert
 
@@ -161,7 +161,9 @@ I produksjon blir prosedyren utført av menneske med godkjenning frå Team Platf
 
 7. Handter stoppa kjeder (sjå under) til ingen migreringsjobbar har anna status enn `Succeeded`.
 8. Set migreringsmerket: **Setup → Custom Settings → P360 Integration Setting → Manage**, rediger org-standarden og
-   kryss av for `Migration Completed`. Live-jobbane som har venta, blir då sende i køyrekkjefølgje.
+   kryss av for `Migration Completed`. Live-jobbane som har venta, kan då
+   veljast for prosessering; faktisk sending avheng av mellom anna flagg,
+   adapterval og utfallet av kvar jobb.
 
 ## Stoppa kjeder
 
