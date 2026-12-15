@@ -34,7 +34,7 @@ flowchart TD
 | `aaregRolePage` (LWC)                                               | Rolleside med `roleKey` som designattributt. «Rolle: … / Bytt rolle» øvst, søkbar veljar som alltid er synleg, og tilgangen blir sjekka straks ei virksomheit er vald. Tenestene blir viste i to kolonnar: søknad og avtaler, og brukarstøtte og meldingar. |
 | Sidene `Arbeidsgiver__c`, `Samarbeidspartner__c`, `Privatperson__c` | Experience Cloud-sider i `Aa_registeret1`.                                                                                                                                                                                                                  |
 | `aaregPortalNav` (LWC)                                              | Brødsmulesti og kontekstlinje øvst på portalsidene. Smal skjerm får «Tilbake til …» i staden for stien. Blir berre vist når portalbrytaren er på.                                                                                                           |
-| `aaregPortalContext` (JS)                                           | Hugsar rolle, organisasjonsnummer og namnet frå veljaren for økta (`sessionStorage`), og byggjer stien. Ingen personopplysningar.                                                                                                                           |
+| `aaregPortalContext` (JS)                                           | Hugsar rolle, organisasjonsnummer og namnet frå veljaren for økta (`sessionStorage`), og byggjer stien. Organisasjonsopplysningar kan i nokre tilfelle knytast til ein person.                                                                              |
 | Aksel-byggjesteinar (LWC)                                           | `aaregLinkPanel`, `aaregAlert`, `aaregTextField`, `aaregLoader` og `aaregIcon`. Felles utsjånad for alle portalsidene.                                                                                                                                      |
 
 ## Navigasjon og utsjånad
@@ -86,7 +86,8 @@ flowchart LR
 ## Avgjerdskontrakt
 
 `decide(roleKey, organizationNumber)` returnerer `outcome`, `reason`, `roleKey`, `contextType`,
-`organizationNumber` og `capabilities`. Svaret inneheld ikkje personopplysningar.
+`organizationNumber` og `capabilities`. Organisasjonsnummeret kan i nokre
+tilfelle knytast til ein person.
 Feil under sjølve kontekstavklaringa blir omsette til `TECHNICAL_ERROR`, medan
 feil ved rolleoppslag eller tilgjengekontroll før `try`-blokka kan forplante seg.
 Rollesida viser òg teknisk feil når sjølve kallet feilar.
