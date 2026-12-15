@@ -6,11 +6,6 @@ github-epic: 1040
 
 # Salesforce project CLI: portability and configurability
 
-The problem statement captures the gaps at the time of this specification.
-See the [current configuration reference](../../tools/salesforce-project-cli/docs/configuration.md)
-and [CLI reference](../../tools/salesforce-project-cli/docs/cli-reference.md)
-for the implemented behaviour.
-
 ## Problem statement
 
 `sf-project` (`tools/salesforce-project-cli/`) was built as a cross-platform replacement for `bin/create-scratch-org.sh` and its Batch/PowerShell equivalents, with an explicit long-term goal of extraction into its own, independently reusable package (see [ADR-0001](../../tools/salesforce-project-cli/docs/adr/0001-cli-first-shared-application-core.md) and the [packaging and extraction guide](../../tools/salesforce-project-cli/docs/packaging-and-extraction.md)).

@@ -6,12 +6,6 @@ github-epic: 1045
 
 # Salesforce project CLI: robust and cancellable command execution
 
-The problem statement records the earlier implementation. For current timeout,
-retry and cancellation behaviour, see the
-[CLI workflows](../../tools/salesforce-project-cli/docs/workflows.md) and
-[web API](../../tools/salesforce-project-cli/docs/web-api.md). Accepted
-cancellation is a request to stop, not a rollback guarantee.
-
 ## Problem statement
 
 `sf-project` (`tools/salesforce-project-cli/`) funnels every `sf`/`git` invocation through a single

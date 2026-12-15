@@ -8,10 +8,9 @@ status: implemented-local-validation
 ## Reading this historical baseline
 
 The problem statement and desired outcome below record the original migration,
-not today's runtime or file inventory. The Bash, PowerShell and CMD entry points
-now forward to the Node-based `sf-project` compatibility launcher; they are
-not standalone implementations. `newScratchOrg.bat` is not present in the
-current checkout. Use the maintained
+not today's runtime or file inventory. Later approved work requires PowerShell 7
+only and adds a shared Node dependency preflight. `newScratchOrg.bat` is not
+present in the current checkout. Use the maintained
 [command reference](../../bin/COMMANDS.md) and
 [compatibility/evidence matrices](../../bin/COMPATIBILITY.md) for actual entry
 points, Node requirements, known parity differences and verification limits.

@@ -6,13 +6,6 @@ github-epic: 1058
 
 # create-scratch-org.sh: shared project configuration and repository independence
 
-This specification records the earlier Bash implementation and its original
-requirements. `bin/create-scratch-org.sh` is now a compatibility launcher for
-`sf-project`, not an independent authoritative implementation. Use the
-[current CLI reference](../../tools/salesforce-project-cli/docs/cli-reference.md)
-and [legacy behaviour matrix](../../tools/salesforce-project-cli/docs/legacy-behavior-matrix.md)
-for current commands and compatibility.
-
 ## Problem statement
 
 `bin/create-scratch-org.sh` is still the authoritative Bash implementation for scratch-org setup (see the migration section in [tools/salesforce-project-cli/README.md](../../tools/salesforce-project-cli/README.md)). It does not read `sf-project.config.json`. The file was introduced for `sf-project` and already holds this repository's org alias, permission sets, data plan, community and post-steps. Two sources of truth therefore exist for the same settings.

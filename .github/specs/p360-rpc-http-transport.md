@@ -38,7 +38,7 @@ Arkivjobbar sender SIF-operasjonar gjennom ein Named Credential som er vald per 
 ## Implementation decisions
 
 - Credentials, OAuth og headerverdiar ligg i External Credential og Named Credential, ikkje i pakka eller koden.
-- Ulike Named Credential-namn per miljø (`P360AaregIntegrationTest`, `P360AaregIntegrationProd`) gjer miljøvalet eksplisitt, men hindrar ikkje åleine at ein refresha sandbox arvar produksjonskonfigurasjon. Følg [sjekklista etter sandbox-refresh](../../docs/operations/p360-prod-oppsett-runbook.md#etter-sandbox-refresh).
+- Ulike Named Credential-namn per miljø (`P360AaregIntegrationTest`, `P360AaregIntegrationProd`) hindrar at ein refresha sandbox kallar produksjon.
 - `P360_SifRequestSerializer` er uendra. Flat body blir laga i klienten ved streaming-validering og substring, slik at store base64-filer ikkje blir deserialiserte.
 - Klienten loggar ikkje. Arbeidaren lagrar meldinga i `Last_Error_Message__c`, og derfor er meldingane laga utan persondata.
 

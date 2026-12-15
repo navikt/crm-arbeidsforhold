@@ -6,11 +6,6 @@ github-epic: 1021
 
 # Cross-platform Salesforce project tool
 
-This specification preserves the original proposed scope and is not the current
-command reference. In particular, `sf-project project deploy` below is not an
-available command. See the [CLI reference](../../tools/salesforce-project-cli/docs/cli-reference.md)
-for implemented commands and their effects.
-
 ## Problem statement
 
 Scratch-org creation and package maintenance are currently split across Bash, Batch, PowerShell and JavaScript. Behaviour differs by operating system, feedback is primarily unstructured terminal output, and the implementations are tightly coupled to this repository.
@@ -253,13 +248,6 @@ The frontend is an operational tool, not a marketing surface. It must support ke
 - Documentation explains installation, configuration, CLI output, security boundaries, web startup and extraction.
 
 ## Implementation status
-
-The following status was recorded for the original implementation slice and is
-historical. In particular, `bin/create-scratch-org.sh` is now a compatibility
-launcher for the TypeScript CLI, not an independent Bash implementation.
-For current commands and validation, use the
-[CLI reference](../../tools/salesforce-project-cli/docs/cli-reference.md) and
-[development guide](../../tools/salesforce-project-cli/docs/development-and-testing.md).
 
 The module is implemented under `tools/salesforce-project-cli/` with CLI, shared application services, loopback API and operational web frontend. Local verification covers typechecking, unit and contract tests, component tests, desktop/mobile browser tests, production build, npm tarball installation, production dependency audit and security review.
 

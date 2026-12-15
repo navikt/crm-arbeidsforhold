@@ -5,13 +5,6 @@ status: completed
 
 # P360 mainline rollout
 
-**Historical rollout specification:** The completed stages and test evidence
-below describe the original rollout, not current environment status. In
-particular, disabling the flag does not stop a worker that has already passed
-its gate check. Use the current
-[activation and rollback guidance](../../docs/integrations/p360/aktivering-og-migrering.md)
-and verify the target environment before operating it.
-
 ## Outcome
 
 The P360 implementation can be integrated into `main` and validated in a non-production org while archive processing remains disabled and existing application behavior is preserved.

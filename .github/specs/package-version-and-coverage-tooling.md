@@ -6,12 +6,6 @@ github-issue: 1070
 
 # Package version maintenance and coverage tooling
 
-The problem and desired outcome below describe the original work. The current
-entry points are compatibility launchers for `sf-project`, not separate
-standalone implementations. See the [CLI reference](../../tools/salesforce-project-cli/docs/cli-reference.md)
-for the implemented version and coverage commands; the historical status below
-is not a new Windows or Salesforce verification.
-
 ## Problem
 
 The repository has three setup entry paths: the macOS/Linux Bash script, the Windows PowerShell/CMD scripts, and the standalone `sf-project` CLI. Two useful operations remain outside that shared capability set:
