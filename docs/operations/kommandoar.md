@@ -155,7 +155,7 @@ produksjon eller ein produksjonstilknytt Dev Hub.
 | `scratch-org`                 | Scratch-org-oppsett/installasjon. Hjelp er offline; setup og enkelte preflight-modusar kan kontakte org og endre tilstand.                                         |
 | `ci-org:replace`              | Admin-flyten kan opprette scratch-org og endre CI-registrering; krev eksplisitt førebuing/godkjenning.                                                             |
 | `p360:scratch`                | P360-kontrakttest i scratch; enkelte modusar endrar syntetiske data eller innstillingar.                                                                           |
-| `test:p360:mock`              | Fast scratch-org-alias, opprettar data og slår på mock-transport; kan bli ståande aktiv. Ikkje køyr som vanleg lokal test.                                         |
+| `test:p360:mock`              | Fast alias; endrar data og lèt mock stå på. Vent på [avklaring av snapshotproblemet](../integrations/p360/user-testing-guide.md).                                  |
 | `admin:scratch`               | Admin-testlab i scratch-org; `reset` slettar labdata.                                                                                                              |
 | `contact-model`               | Kontaktmodellens status/setup/seed/flags/phase/plan/apply/verify/rollback; les [operatørrettleiinga](../architecture/kontaktmodell/testing/operatorrettleiing.md). |
 | `portal:scratch`              | Opnar scratch Experience Cloud via lokal nettlesarproxy.                                                                                                           |
