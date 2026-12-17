@@ -82,7 +82,7 @@ jobs:
             - name: Install Salesforce CLI
               uses: navikt/crm-workflows-base/.github/actions/installSF@aad6b4f48e419d71490db436da697cd7581a2c6a
             - name: Authorize production
-              uses: navikt/sf-gha-authenticateOrg@077015de85325b1ff41cf2a85614d69ab884cdf3
+              uses: navikt/sf-gha-authenticateOrg@62ea29458ab7eb8734bfe1e06a7c6e18c4f5bc2b
               with:
                   auth-url: ${{ secrets.CRM_PROD_SFDX_URL }}
                   alias: prod
@@ -222,7 +222,7 @@ jobs:
             - name: Install Salesforce CLI
               uses: navikt/crm-workflows-base/.github/actions/installSF@aad6b4f48e419d71490db436da697cd7581a2c6a
             - name: Authorize production
-              uses: navikt/sf-gha-authenticateOrg@077015de85325b1ff41cf2a85614d69ab884cdf3
+              uses: navikt/sf-gha-authenticateOrg@62ea29458ab7eb8734bfe1e06a7c6e18c4f5bc2b
               with:
                   auth-url: ${{ secrets.CRM_PROD_SFDX_URL }}
                   alias: prod
