@@ -1,9 +1,5 @@
 {
     "salesforcedx-vscode-core.show-cli-success-msg": false,
     "salesforce.einsteinForDevelopers.enable": true,
-    "[Log]": {
-        "editor.fontSize": 10
-    },
-    "terminal.integrated.fontSize": 12,
     "xml.preferences.showSchemaDocumentationType": "none"
 }

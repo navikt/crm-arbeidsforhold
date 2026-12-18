@@ -1,6 +1,6 @@
 # Klargjøringssjekkliste
 
-**Oppdatert:** 8. desember 2026. Ingen avkryssing er implementeringsgodkjenning.
+**Oppdatert:** 15. desember 2026. Ingen avkryssing er implementeringsgodkjenning.
 Bruk [beslutningsregisteret](open-questions.md) og
 [leveranseplanen](implementation-plan.md) per skive.
 
@@ -106,6 +106,10 @@ Partnergates blokkerer ikke en ellers klar arbeidsgiverskive.
 
 - [ ] Søknadsløsningen endres ikke, og eventuell påvirkning fra felles
       komponenter er vurdert og dekket av relevant regresjonsverifisering.
+- [ ] Etter innfletting av `main`: vurder regresjon for søknadsskjemaets
+      lagring og feltvalg, intern kontaktvisning og lesetilgang til delte
+      henvendelser der de berører L1. Fire fokuserte Jest-suiter besto;
+      Apex-tilgang og samlet brukerreise er ikke dermed verifisert.
 - [ ] Formål, observerbar atferd, scope og eksisterende kontrakt er godkjent.
 - [ ] Berørte produksjonsfiler, metadata og testsøm er identifisert.
 - [ ] Pakkeeier godkjenner eventuelle endringer i avhengigheter.
@@ -138,8 +142,12 @@ Partnergates blokkerer ikke en ellers klar arbeidsgiverskive.
 
 ## Nåværende status
 
-Lokale portal-/script-tester og 68 fokuserte Apex-tester er bestått.
-Rolle-/capability-/flow-/klassemetadata er avstemt. Scratch-flagg og
+Tidligere lokale portal-/script-tester og 68 fokuserte Apex-tester er bestått;
+de er ikke bevis for hele L1 etter siste innfletting. Rolle-/capability-/
+flow-/klassemetadata er tidligere avstemt. Scratch-flagg og
 Community-permission har dokumenterte avvik; komplett effektiv tilgang,
 publisert login/viewer/filer og personkjede er ikke verifisert.
+En isolert nettlesertest har vist syntetisk privat opplasting i scratch, men
+ikke sikker filbinding til utkast eller virksomhet. Filsperren i L1 beholdes
+inntil kontrakt og nødvendige kontroller er verifisert.
 Se [verifiseringsrapporten](verifisering.md) for eksakte resultater og blokkering.

@@ -42,6 +42,62 @@ vedlegg ved riktig melding og legge ved nye filer i svar på en åpen tråd.
 - Teknisk tilgang til riktig søknad og melding må verifiseres uten å utvide
   rettighetene i eksisterende søknadsløsning.
 
+## Foreslått privat filbinding
+
+**Status:** Retningen er valgt for videre undersøkelse. Mekanisme, tilgangsmodell
+og produksjonsimplementering er ikke godkjent eller verifisert.
+
+1. Filen lastes opp privat uten `ContentDocumentLink` til Draft. En separat,
+   servereid registrering skal ved opplasting binde den konkrete filversjonen
+   og dokumentet til utkastet, oppretteren og den opprinnelige virksomheten.
+   Brukeren må ikke kunne opprette eller endre registreringen direkte.
+2. Registreringen må bygge på verifiserbar informasjon fra selve opplastingen.
+   En senere registrering basert på fil-ID, opplaster eller klientkontekst
+   alene er ikke tilstrekkelig: Samme bruker kan ha flere utkast.
+3. Ved innsending kontrollerer serveren aktuell rettighet for den opprinnelige
+   virksomheten, utkastets status og alle filregistreringer på nytt. En annen
+   versjon, uavklart deling eller inkonsistent binding avvises. De godkjente
+   filene knyttes til riktig melding og tråd i samme transaksjon som
+   innsendingen; feil skal ikke gi delvis innsending eller falsk kvittering.
+4. Eksisterende Draft-opprydding beholdes. Private restfiler omfattes av V-10.
+   Hvis utkast eller binding slettes, må eventuell videre håndtering fortsatt
+   bygge på tilstrekkelig servereid proveniens. Ved manglende bevis eller
+   uavklart deling skal filen ikke slettes automatisk.
+
+En opplastingsmarkør via `lightning-file-upload` og behandling ved opprettelse
+av `ContentVersion` er én mulig mekanisme, ikke et bevist design. Undersøk om
+serveren kan validere markøren og etablere bindingen atomisk uten å lagre
+token i klartekst eller eksponere det i logger. Avklar nødvendige felt,
+tilganger og eventuelle triggere, og hvordan løsningen påvirker eksisterende
+filopplasting. Flere filer i én opplasting, gjenbruk av markøren og nye
+filversjoner krever særskilt vern; én engangsmarkør kan ikke uten videre
+antas å fungere for hele flerfilopplastingen.
+
+Et enklere alternativ med `lightning-input` av type `file` og Apex oppfyller
+ikke dagens mål om 10 MB per fil: Salesforce dokumenterer en grense på 3,5 MB
+for denne komponenten. Dette er ikke et vedtak om å redusere filgrensen.
+
+### Nødvendig verifisering før aktivering
+
+- Test ved den offentlige opplastings- og innsendingsgrensen med to utkast
+  for samme bruker, annen bruker og virksomhet, tilbakekalt rettighet og
+  organisasjonsbytte. Bevis at en fil ikke kan flyttes mellom utkast.
+- Test gjenbruk av markør og fil, eksisterende dokument, ny versjon, endret
+  filinnhold eller eierskap og alternative koblinger. Test at innsendte filer
+  ikke kan erstattes, endres eller slettes av eksterne brukere.
+- Test flere samtidige opplastinger, innsending, fjerning og opprydding,
+  inkludert feil og gjentatte kall. Avklar låserekkefølge og callout/DML-grense
+  før binding og rettighetskontroll anses som trygge.
+- Verifiser faktisk privat opplasting, markørens levetid og serverbinding i
+  Experience Cloud med syntetiske data. Tidligere scratch-test beviste bare
+  privat opplasting i den undersøkte situasjonen, ikke denne bindingen.
+- Verifiser visning og nedlasting for en annen autorisert representant og avslag
+  via alle relevante tilgangsveier. Vurder også den eksisterende filens
+  opplasterkobling, ikke bare nye koblinger til melding og tråd.
+- Gjennomfør menneskelig sikkerhetsreview av proveniens, metadata, tilganger,
+  datalivssyklus og restfilopprydding. Filsperren beholdes til disse og øvrige
+  gater i spesifikasjonen er oppfylt.
+
 ## Testmatrise
 
 1. Positiv generell og søknadsrelatert innsending med én og flere tillatte
@@ -82,6 +138,27 @@ vedlegg ved riktig melding og legge ved nye filer i svar på en åpen tråd.
   ikke gjorde det. Originalkomponenten ble gjenopprettet og kontrollert.
 - Testen beviser ikke binding til utkast eller virksomhet, tilgang for andre
   representanter, sikker innsending, opprydding eller hele brukerreisen.
+- En senere isolert scratch-test brukte en syntetisk markør og midlertidig
+  `ContentVersion`-trigger. En fokusert Apex-validering feilet først som
+  forventet og bestod deretter uten deploy. I faktisk portalopplasting ble
+  to syntetiske dokumenter funnet; begge hadde én versjon, syntetisk opplaster,
+  nettverkskontekst og én observert kobling til opplasteren. Begge hadde
+  indikatoren som testtriggeren setter når den mottar markøren.
+- Testfeltet ble fjernet før den lagrede markørverdien ble kontrollert.
+  Resultatet beviser derfor ikke at markøren ble fjernet før lagring, at
+  filene er utilgjengelige for andre, eller at filbindingen er sikker.
+  Testkomponenten ble gjenopprettet og testmetadata fjernet og kontrollert.
+  De to syntetiske filene er ikke slettet; V-10 gjelder for eventuell senere
+  opprydding.
+- En ny isolert portaltest 17. desember 2026 fant én ny syntetisk fil ved
+  sammenligning med opplasterens eksisterende dokumenter. Testtriggeren
+  observerte markøren, og markørfeltet var tomt i den lagrede filversjonen.
+  Filen hadde én versjon, syntetisk opplaster, nettverkskontekst og én
+  observert kobling til opplasteren med `ShareType=I` og
+  `Visibility=AllUsers`. Originalkomponenten ble gjenopprettet, testmetadata
+  ble fjernet og eksisterende filtriggere ble kontrollert. Filen ble ikke
+  slettet. Testen beviser ikke sikker filbinding eller effektiv tilgang for
+  andre; de øvrige verifiseringsgatene gjelder fortsatt.
 
 ## Kilder
 
@@ -90,3 +167,5 @@ vedlegg ved riktig melding og legge ved nye filer i svar på en åpen tråd.
 - [GitHub #1305: organisasjonsbytte og filopplasting](https://github.com/navikt/crm-arbeidsforhold/issues/1305)
 - [CRMAAREG-75: vedlegg i henvendelser](https://nav.atlassian.net/browse/CRMAAREG-75) er en eksisterende brukerhistorie for alle brukergrupper.
 - [Daglig utkastopprydding](../../force-app/main/default/flows/AAREG_deleteDraftInquiriesANDrelatedDocuments.flow-meta.xml)
+- [Salesforce: lightning-file-upload](https://developer.salesforce.com/docs/platform/lightning-component-reference/guide/lightning-file-upload.html)
+- [Salesforce: lightning-input for filvalg](https://developer.salesforce.com/docs/platform/lightning-component-reference/guide/lightning-file-selector.html)

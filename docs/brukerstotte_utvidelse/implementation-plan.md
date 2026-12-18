@@ -1,8 +1,14 @@
 # Inkrementell implementerings- og leveranseplan
 
-**Oppdatert:** 8. desember 2026. **Status:** Forslag til godkjenning.
-Ingen leveranse er implementert som del av dokumentoppdateringen.
-Jira-forslaget er beskrevet i [egen fil](jira-forslag.md); ingen issues er opprettet.
+**Oppdatert:** 15. desember 2026. **Status:** L1 er under utvikling; samlet
+løsning og pilot er ikke godkjent. Tidligere planstatus er bevart i den
+verifiserte kopien fra før denne oppdateringen.
+
+Jira-sakene CRMAAREG-348–351 følger opp vedleggsarbeidet under CRMAAREG-329.
+GitHub er systemet for arbeidsoppgaver; organisasjonsbytte følges blant annet
+opp i [#1305](https://github.com/navikt/crm-arbeidsforhold/issues/1305).
+[Jira-forslaget](jira-forslag.md) er historisk og må ikke alene brukes som
+gjeldende oversikt over opprettede saker.
 
 ## Avgrensning besluttet 8. desember 2026
 
@@ -11,10 +17,21 @@ L0-avklaringer. Valget gjelder arbeidsgiverens støtteutkast, vedlegg og
 innsending; partner/person og utvidelse av søknads-/avtalefunksjonalitet inngår
 ikke. Rekkefølgen for senere leveranser er fortsatt et forslag.
 
-L1s detaljerte rettigheter, kontekstbytte, gamle utkast, minimumstilgang,
-akseptanse og aktivering/rollback må fortsatt avklares. Ingen implementering
-starter før oppdragsgiver har godkjent samlet løsningsforslag for L1.
-Se [beslutningsloggen](decision-log.md) og [åpne gates](open-questions.md).
+Flere produktkrav for rettigheter, kontekstbytte og eldre utkast er senere
+avklart. Teknisk håndheving, minimumstilgang, akseptanse og aktivering/rollback
+har fortsatt åpne gater. Tekstbaserte deler av L1 er implementert, men
+vedleggene er sperret, og samlet løsning og pilot er ikke godkjent.
+Se [beslutningsloggen](decision-log.md), [vedleggsspesifikasjonen](../../.github/specs/aareg-l1-vedlegg.md)
+og [åpne gates](open-questions.md).
+
+### Baseline etter innfletting av main
+
+`main` ble flettet inn uten konflikter. Søknadsskjemaets lagring og feltvalg,
+intern kontaktvisning og lesetilgang til delte henvendelser krever relevante
+regresjonskontroller for L1. Fire fokuserte Jest-suiter for søknad og
+kontaktvisning besto etter innflettingen; Apex og samlet brukerreise ble ikke
+verifisert av disse testene. Søknadsløsningen skal fortsatt ikke endres som
+del av L1 uten egen avklaring.
 
 ### Grense mot eksisterende søknadsløsning
 
