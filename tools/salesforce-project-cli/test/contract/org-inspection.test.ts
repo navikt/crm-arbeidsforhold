@@ -58,6 +58,20 @@ function futureExpirationDate(days: number): string {
 }
 
 describe('org inspection', () => {
+    it('groups mock org details under a styled heading without changing JSON', async () => {
+        const projectDirectory = await createProject();
+        const stdout: string[] = [];
+        const output = { stdout: (line: string) => stdout.push(line), stderr: () => undefined };
+        expect(await runCli(['--color', 'org', 'list', '--project-dir', projectDirectory, '--mock'], output)).toBe(0);
+        expect(stdout.join('\n')).toContain('\u001b[1;36mOrganizations\u001b[0m\n\n  - Alias: mock-org');
+        stdout.length = 0;
+        expect(
+            await runCli(['--color', 'org', 'list', '--project-dir', projectDirectory, '--mock', '--json'], output)
+        ).toBe(0);
+        expect(stdout.join('\n')).not.toContain('\u001b[');
+        expect(JSON.parse(stdout[0] ?? '').orgs[0].alias).toBe('mock-org');
+    });
+
     it('lists deterministic mock orgs without invoking the command runner', async () => {
         const projectDirectory = await createProject();
         const runner = vi.fn(async (request: CommandRequest) => successfulResult(request, {}));
@@ -100,6 +114,110 @@ describe('org inspection', () => {
         expect(JSON.parse(stdout[0] ?? '')).toMatchObject({
             org: { orgType: 'scratch', capabilities: { mutationPolicy: 'allowed' } }
         });
+    });
+
+    it.each([
+        ['devhub@example.test', 'devhub@example.test'],
+        ['00D000000000001', null]
+    ])(
+        'reports a Dev Hub username from display value %s without mistaking an ID for a username',
+        async (devHubId, expected) => {
+            const projectDirectory = await createProject();
+            const runner = vi.fn(async (request: CommandRequest) =>
+                request.arguments?.[0] === 'config'
+                    ? successfulResult(request, [])
+                    : successfulResult(request, {
+                          instanceUrl: 'https://example.scratch.my.salesforce.com',
+                          connectedStatus: 'Connected',
+                          devHubId
+                      })
+            );
+            const stdout: string[] = [];
+
+            await runCli(
+                ['org', 'info', 'scratch-org', '--project-dir', projectDirectory, '--json'],
+                { stdout: (line) => stdout.push(line), stderr: () => undefined },
+                { runCommand: runner }
+            );
+
+            expect(JSON.parse(stdout[0] ?? '').org.devHubUsername).toBe(expected);
+        }
+    );
+
+    it('authenticates scratch orgs without a display connection status only after verifying their identity', async () => {
+        const projectDirectory = await createProject();
+        const orgId = '00D000000000001';
+        const runner = vi.fn(async (request: CommandRequest) => {
+            if (request.arguments?.[0] === 'config') return successfulResult(request, []);
+            if (request.arguments?.[0] === 'data') {
+                return successfulResult(request, { records: [{ Id: orgId, IsSandbox: true }] });
+            }
+            return successfulResult(request, {
+                id: orgId,
+                instanceUrl: 'https://example.scratch.my.salesforce.com',
+                status: 'Active',
+                expirationDate: futureExpirationDate(30)
+            });
+        });
+        const stdout: string[] = [];
+
+        const exitCode = await runCli(
+            ['org', 'info', 'scratch-org', '--project-dir', projectDirectory, '--json'],
+            { stdout: (line) => stdout.push(line), stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(exitCode).toBe(0);
+        expect(JSON.parse(stdout[0] ?? '').org).toMatchObject({
+            orgType: 'scratch',
+            authStatus: 'authenticated',
+            connectionStatus: 'connected'
+        });
+        expect(runner).toHaveBeenCalledWith(
+            expect.objectContaining({
+                arguments: [
+                    'data',
+                    'query',
+                    '--target-org',
+                    'scratch-org',
+                    '--query',
+                    'SELECT Id, IsSandbox FROM Organization',
+                    '--json'
+                ]
+            })
+        );
+    });
+
+    it.each([
+        ['a failed query', null],
+        ['a different org', { records: [{ Id: '00D000000000002', IsSandbox: true }] }],
+        ['a non-sandbox org', { records: [{ Id: '00D000000000001', IsSandbox: false }] }],
+        ['an empty response', { records: [] }]
+    ])('does not authenticate a scratch org after %s', async (_scenario, queryResult) => {
+        const projectDirectory = await createProject();
+        const runner = vi.fn(async (request: CommandRequest) => {
+            if (request.arguments?.[0] === 'config') return successfulResult(request, []);
+            if (request.arguments?.[0] === 'data') {
+                return queryResult === null
+                    ? failedResult(request, 'The org endpoint could not be reached')
+                    : successfulResult(request, queryResult);
+            }
+            return successfulResult(request, {
+                id: '00D000000000001',
+                instanceUrl: 'https://example.scratch.my.salesforce.com',
+                status: 'Active',
+                expirationDate: futureExpirationDate(30)
+            });
+        });
+        const stdout: string[] = [];
+
+        await runCli(
+            ['org', 'info', 'scratch-org', '--project-dir', projectDirectory, '--json'],
+            { stdout: (line) => stdout.push(line), stderr: () => undefined },
+            { runCommand: runner }
+        );
+
+        expect(JSON.parse(stdout[0] ?? '').org.authStatus).not.toBe('authenticated');
     });
 
     it('lists normalized org summaries using only the injected runner', async () => {
@@ -451,15 +569,15 @@ describe('org inspection', () => {
             request.arguments?.[0] === 'config'
                 ? successfulResult(request, [])
                 : successfulResult(request, {
-                    alias: 'developer-org',
-                    username: 'developer@example.test',
-                    id: '00D000000000004',
-                    edition: 'Developer Edition',
-                    connectedStatus: 'Connected',
-                    apiVersion: '65.0',
-                    tracksSource: true,
-                    sfdxAuthUrl: 'force://must-not-appear'
-                })
+                      alias: 'developer-org',
+                      username: 'developer@example.test',
+                      id: '00D000000000004',
+                      edition: 'Developer Edition',
+                      connectedStatus: 'Connected',
+                      apiVersion: '65.0',
+                      tracksSource: true,
+                      sfdxAuthUrl: 'force://must-not-appear'
+                  })
         );
         const humanOutput: string[] = [];
 

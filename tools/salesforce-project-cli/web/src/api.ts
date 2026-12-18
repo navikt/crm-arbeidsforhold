@@ -97,6 +97,7 @@ export type WebOperationCommand =
     | 'packages.install'
     | 'packages.update'
     | 'org.create'
+    | 'workflow.run'
     | 'org.delete'
     | 'project.configure';
 

@@ -39,6 +39,14 @@ Den godkjende lesande scratch-org-kontrollen 2026-11-13 fann 37 tilsvarande Flow
 | [AAREG_removeAccessToDistribution](../../force-app/main/default/flows/AAREG_removeAccessToDistribution.flow-meta.xml) — aktiv                     | Etter avtaleoppdatering når status blir `Deactivated`.                                                                                | Opprettar fullførte aktivitetar og teknisk Inquiry etter tilgangstype, slettar relaterte kontaktrecordar og kallar distribusjonscontroller med DELETE. DML-feil ved Task blir logga. Kontroller at kontakt-sletting er tilsikta når kontakt også er knytt til søknad. |
 | [AAREG_deactivateAccess](../../force-app/main/default/flows/AAREG_deactivateAccess.flow-meta.xml) — **Obsolete / inaktiv**                        | Eldre skjermflyt for å fjerne valde web-/uttrekks-/API-tilgangar på avtale.                                                           | Oppdaterer tilgangsflagg og kontrollflagg. Ikkje behandla som aktiv bane; aktiv distribusjonsfjerning ligg i `AAREG_removeAccessToDistribution`.                                                                                                                      |
 
+Begge vala i `AAREG_deactivateAgreement` set status `Deactivated`, som kan
+starte den asynkrone `AAREG_removeAccessToDistribution`. Denne hentar avtalen
+på nytt og brukar tilgangsflagga, utan eit vilkår på
+`isNoDeactivationAccess__c`. Ved `OnlineAccess__c = true` kan flyten kalle
+distribusjonscontrolleren med `DELETE`, også når valet om å behalde tilgang er
+registrert. Samla automasjon og faktisk resultat må verifiserast; kjeldekoden
+åleine stadfestar ikkje at tilgang blir behalden.
+
 ## Dialog, trådar og støtte
 
 | Flow                                                                                                                                                                  | Inngang og hovudfunksjon                                                                              | Sideeffektar og feil                                                                                                                                                                                                     |

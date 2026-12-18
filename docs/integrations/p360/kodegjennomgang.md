@@ -1,8 +1,11 @@
 # P360: frå innsending til arkivjobb
 
-Denne gjennomgangen beskriv kjelda på **`P360Test`**, ikkje det som
-nødvendigvis finst i `main` eller er installert i eit org. På `main` finst
-jobb- og adaptergrunnlaget, men ikkje heile søknadsflyten som er omtalt her.
+> Historisk gjennomgang av ei eldre grein. Påstandane om kva som manglar på
+> `main`, og om at standardklienten ikkje er implementert, er utdaterte.
+> Sjå [P360-oversikta](README.md) og gjeldande kjelde.
+
+Denne gjennomgangen beskriv ei undersøkt utgåve av **`P360Test`**, ikkje
+nødvendigvis den gjeldande kjelda eller det som er installert i eit org.
 Den [tidlegare gjennomgangen](../../archive/p360/kodegjennomgang-tidlegare.md)
 er bevart for historikk.
 
@@ -27,7 +30,7 @@ flowchart TD
     P360Build --> P360Adapter
     P360Adapter --> P360Scratch
     P360Adapter --> P360Http
-    P360Http -.->|"ikkje implementert"| P360External
+    P360Http -.->|"ekstern kontrakt må verifiserast"| P360External
 ```
 
 1. [Søknadscontrolleren](https://github.com/navikt/crm-arbeidsforhold/blob/807fdcf12f3f281beb780173d0db427cf7fa0142/force-app/externalApplication/classes/AAREG_ApplicationController.cls)
@@ -51,9 +54,14 @@ flowchart TD
    innsendingssett er ikkje implementert.
 6. [Adapteren](https://github.com/navikt/crm-arbeidsforhold/blob/807fdcf12f3f281beb780173d0db427cf7fa0142/force-app/integration/p360/classes/adapter/P360_ArchiveAdapter.cls)
    kan be om `CreateCase` og `CreateDocument` via ein vald RPC-klient.
-   Standardklienten kastar framleis «not implemented».
+   Standardklienten i den undersøkte greina kasta «not implemented».
+   HTTP-transport er seinare implementert på `main`; det er ikkje bevis på
+   eksternt mottak eller ein verifisert miljøkontrakt.
 
 ## Andre inngangar
+
+Også dette avsnittet skildrar den historiske `P360Test`-versjonen, ikkje
+alle dokumentbyggjarane i nyare kjelde.
 
 Ein direkte publisert `ContentVersion` kan opprette ein vedleggsjobb;
 frigiving av eit vedtak kan opprette ein vedtaksjobb. Dette er ikkje det same

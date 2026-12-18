@@ -20,6 +20,8 @@ Bruk godkjent vertsterminal og native approvals. Ikke skriv ID eller credentials
 
 ## Eksisterende faseprofiler
 
+En tilbakeføring av faseprofilen gjenoppretter ikke i seg selv migrerte data.
+
 Disse profilene finnes i [contact-model-scriptet](../../../scripts/contact-model.cjs).
 «Brukerflagg» nedenfor betyr **OrgSelector, Profile, ContextAddress,
 EntryPortal, RoleEmployer, RolePartner og RolePrivate**.
@@ -60,8 +62,12 @@ Skyggefasen skal verifisere domenekontakt/ACR/deltakelse ved innsending og
 at skjermede brukere følger gammel modell.
 Migreringens `plan`, `apply`, `verify` og `rollback` brukes bare etter
 godkjent migreringsomfang og kontroll av rapport/backup.
-Avvik må være 0 før migreringen erklæres verifisert; ved rollback kontrolleres
-faktisk antall gjenopprettede rader mot endrede rader.
+Avvik må være 0 før migreringen erklæres verifisert.
+Dagens migrerings-`rollback` er ikke verifisert som trygg: resultater fra
+delvise DML-operasjoner kontrolleres ikke, så like `rolledBack`- og
+`linked`-tall beviser ikke at data er gjenopprettet. Avklar og rett
+[det registrerte funnet](https://github.com/navikt/crm-arbeidsforhold/issues/1229#issuecomment-7732687009)
+før `apply` eller `rollback` når gjenoppretting er nødvendig.
 
 Portalutvidelsen endrer ikke `LegacyMatchingOff` eller starter ny migrering.
 Gammel kontaktmodell bevares for skjermede brukere.

@@ -20,7 +20,9 @@ er bevart som historisk evidens.
 - Mottaket lagrar i same Salesforce-transaksjon og etterliknar ikkje alle
   eksterne commit-/rollback- og timeoutforhold.
 
-## Gjeldande kodegrenser
+<a id="gjeldande-kodegrenser"></a>
+
+## Kodegrenser på den undersøkte greina
 
 Søknadsjobben byggjer eit tekstsamandrag og siste versjon av dei filene som
 er lenkja når workeren les. Det er ikkje eit lagra brukarutval eller eit frose
@@ -30,8 +32,9 @@ etter terminal status kan få ny nøkkel. Sjå
 [vedleggsdesign](vedleggsutval-og-innsendingsidentitet-design.md).
 
 Førebels serialisering og små inline-filer er ein lokal teststrategi, ikkje
-godkjend filtransport eller ei garantert P360-grense. Ekte HTTP-klient,
-ukjent-eksternt-utfall/recovery og vidare filstrategi står att.
+godkjend filtransport eller ei garantert P360-grense. `main` inneheld no ein
+HTTP-klient; det er ikkje bevis for godkjend kontrakt eller live transport.
+Ukjent eksternt utfall, recovery og vidare filstrategi krev avklaring.
 
 ## Kva skal registrerast?
 

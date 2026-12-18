@@ -16,7 +16,8 @@ Praktiske steg før og etter utrulling til SIT2 og PROD står i
 [utrullingsrunbooken](../operations/utrulling-aaregisteret-nettstad.md).
 
 Innhaldet byggjer på ein tidlegare manuell oppskrift på greina `decorator`. Det som gjaldt manuelt byte i Experience
-Builder og mellombels endring i `.forceignore`, er erstatta av auto-deployen under.
+Builder og mellombels endring i `.forceignore`, er erstatta av deploy-oppsettet under. Ein ny org kan
+krevje separate deployar slik det er skildra nedanfor.
 
 ## Kvar ting ligg
 
@@ -58,22 +59,26 @@ dev-dekoratøren. Legg òg `c:mainContent` rett før headeren. Testen i
 
 ## Namn på nettstaden
 
-API-namna i repoet er dei same som i PROD: ExperienceBundle `Aa_registeret1`, Network `Aa-registeret` og CustomSite
-`Aa_registeret`. Auto-deploy treffer berre ein org der nettstaden har desse namna. Scratch-orgar får dei frå
+API-namna i repoet er ExperienceBundle `Aa_registeret1`, Network `Aa-registeret` og CustomSite
+`Aa_registeret`. Desse namna vart dokumenterte for PROD i 2026; det er ikkje ei ny miljøverifisering.
+Auto-deploy treffer berre ein org der nettstaden har desse namna. Scratch-orgar får dei frå
 `force-app/unpackagable`. SIT2 og andre sandkassar må ha nettstaden med same namn før deploy, elles feilar han.
 
-Kontroller namna i målorgen før deploy:
+Kontroller namna i målorgen før deploy. Byt ut `SETT_INN_GODKJENT_ALIAS`
+med aliaset til den verifiserte målorgen:
 
 ```sh
-sf org list metadata --metadata-type ExperienceBundle --target-org <godkjent-ikkje-produksjonsalias>
-sf org list metadata --metadata-type Network --target-org <godkjent-ikkje-produksjonsalias>
-sf org list metadata --metadata-type CustomSite --target-org <godkjent-ikkje-produksjonsalias>
+sf org list metadata --metadata-type ExperienceBundle --target-org "SETT_INN_GODKJENT_ALIAS"
+sf org list metadata --metadata-type Network --target-org "SETT_INN_GODKJENT_ALIAS"
+sf org list metadata --metadata-type CustomSite --target-org "SETT_INN_GODKJENT_ALIAS"
 ```
 
 ### Runbook: få PROD-namna i SIT2
 
-SIT2 hadde `Aa_registret1`, `Aa-registret` og `Aa_registret` då PR #1319 vart laga. Dette er ei omdøyping av
-metadata, så stega under må gjennomførast og dokumenterast før PR-en blir merga.
+SIT2 hadde `Aa_registret1`, `Aa-registret` og `Aa_registret` då PR #1319 vart laga. Tabellen viser den
+opphavlege planen for omdøypinga; PR-en er no fletta. Planen er ikkje evidens for at stega er utførte eller
+for dagens SIT2-tilstand. Før eventuell ny omdøyping må ansvarleg avklare faktisk tilstand, godkjenningar,
+backup, rollback og verifisering.
 
 | Steg | Kva                                                                                                                                                                 | Ansvar                                 |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -87,13 +92,14 @@ metadata, så stega under må gjennomførast og dokumenterast før PR-en blir me
 Registrer godkjenning, org, dato og resultat for kvart steg i
 [issue #1322](https://github.com/navikt/crm-arbeidsforhold/issues/1322).
 
-Eksisterande scratch-orgar har dei gamle namna. Lag ein ny scratch-org, og set `communityName` til `Aa-registeret`
-i den lokale `sf-project.config.json`.
+Ein scratch-org som framleis har dei gamle namna, treng eiga vurdering før han blir erstatta.
+Oppretting eller erstatting er ei uttrykkeleg handling; kontroller først planen og
+`communityName` i den lokale `sf-project.config.json`.
 
 I ein ny org kan ikkje ExperienceBundle opprettast i same deploy som Network. Då feilar deployen med «The value for
-urlPathPrefix in ExperienceBundle isn't valid». `bin/create-scratch-org.sh` og `bin/create-scratch-org.ps1` deployar
-derfor alle `experiences`-mapper i eit eige steg etter resten av kjelda. Ved manuell deploy til ein ny org deployar du
-resten av `force-app` først og `force-app/unpackagable-with-auto-deploy` etterpå.
+urlPathPrefix in ExperienceBundle isn't valid». `sf-project` deployerer derfor resten av `force-app` først og
+`experiences`-mappene etterpå. Feilar første deploy, blir ikkje Experience-bundlane deployerte. Ved manuell deploy
+må du halde same rekkjefølgje.
 
 ## Føresetnader i orgen
 
@@ -119,10 +125,11 @@ Dekoratøren tillèt CORS berre frå `*.nav.no`, `localhost` og dei namngitte sa
 på `*.scratch.my.site.com` blir derfor stoppa med CORS-feil. Domenet kan ikkje opnast i dekoratøren, fordi kven som
 helst kan opprette ein scratch-org.
 
-Bruk `npm run portal:scratch` for å sjå nettstaden med dekoratør i scratch:
+Bruk `npm run portal:scratch` for å sjå nettstaden med dekoratør i scratch. Erstatt
+plasshaldaren med ID-en til den verifiserte scratch-orgen før du køyrer:
 
 ```sh
-export AAREG_SCRATCH_ORG_ID=<verifisert scratch-org-ID>
+export AAREG_SCRATCH_ORG_ID="SET_INN_ORG_ID"
 npm run portal:scratch                              # forsida
 npm run portal:scratch -- /aaregisteret/s/min-profil
 ```
@@ -137,11 +144,13 @@ nettstader i profilen.
 
 ## Deploy og publisering
 
-Deploy av heile `force-app` tek med bundlen. Deploy av berre bundlen feilar dersom pakkekomponentane han brukar
-(til dømes `c:aaregRolePage`) ikkje finst i orgen. Publiser etter deploy:
+Når deploy inngår i etterstega, deployerer `sf-project project configure` Experience-bundlen etter resten av
+`force-app`, som skildra over.
+Deploy av berre bundlen feilar dersom pakkekomponentane han brukar (til dømes `c:aaregRolePage`) ikkje finst i orgen.
+Publiser etter deploy. Byt ut `SETT_INN_GODKJENT_ALIAS` med aliaset til den verifiserte målorgen:
 
 ```sh
-sf community publish --name "Aa-registeret" --target-org <godkjent-ikkje-produksjonsalias>
+sf community publish --name "Aa-registeret" --target-org "SETT_INN_GODKJENT_ALIAS"
 ```
 
 Endringar gjorde i Experience Builder må hentast inn i Git med `sf project retrieve start`. Elles blir dei

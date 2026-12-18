@@ -160,7 +160,8 @@ System.debug(LoggingLevel.ERROR, JSON.serialize(new P360_ConnectivityCheck().fin
 ## 7. Kontrollert ende-til-ende-test
 
 Gjer dette berre etter avtale med P360-teamet, fordi det opprettar ei sak i
-P360-test:
+P360-test. Flagget gjeld heile orgen: kontroller og isoler andre køar,
+schedularar og pågåande jobbar før det blir slått på:
 
 1. Slå på `P360_Archive_Processing` i SIT2.
 2. Send inn éin søknad med syntetiske data frå testbrukar.
@@ -179,6 +180,10 @@ Kundebreva har ein eigen brytar, `AAREG_Customer_Letter_Copies`. Følg rekkjefø
 3. Fjern principal-tilgangen frå `P360 RPC Callout Access`.
 4. Slett Named Credential og External Credential dersom oppsettet skal fjernast.
 5. Be Entra-eigaren rotere klienthemmelegheita dersom ho kan vere eksponert.
+
+Ein worker som alt har passert flagg- eller konfigurasjonskontrollen, kan
+fullføre. Kontroller køyringar og eventuell ekstern effekt før rollback blir
+rekna som fullført.
 
 ## Evidens
 

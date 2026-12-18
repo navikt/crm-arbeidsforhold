@@ -73,7 +73,7 @@ push-tilgang, men kan ikkje køyre erstatningsflyten utan admin-permission.
   kontrollerer at checkouten er oppdatert, og avviser lokale endringar i
   prosjektdefinisjon, pakkeplan, `.forceignore`, pakkeplan-hjelparar eller
   deployerbar kjelde.
-- Node.js 22, Salesforce CLI 2.158.7 og GitHub CLI (`gh`).
+- Node.js 22 (minst 22.22.1), Salesforce CLI 2.158.7 og GitHub CLI (`gh`).
 - Salesforce CLI er innlogga mot den autoriserte Dev Hub-en. Bruk den
   eksplisitte eksisterande aliasen til Dev Hub; ikkje bruk standardalias utan
   å kontrollere at han er rett.
@@ -116,7 +116,7 @@ Køyr frå repo-rota etter at `main` er oppdatert. Byt ut plasshaldaren med den
 eksisterande Dev Hub-aliasen som du kontrollerte lokalt:
 
 ```sh
-npm run ci-org:replace -- --target-dev-hub <existing-dev-hub-alias>
+npm run ci-org:replace -- --target-dev-hub "SETT_INN_DEVHUB_ALIAS"
 ```
 
 Aliasar med mellomrom må stå i hermeteikn, til dømes

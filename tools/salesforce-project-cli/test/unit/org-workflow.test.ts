@@ -1,7 +1,11 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { configureProject, createOrg } from '../../src/application/org-workflow.js';
 import type { ProjectConfiguration } from '../../src/domain/config.js';
 import { EXIT_CODES } from '../../src/domain/events.js';
+import type { CommandRequest } from '../../src/infrastructure/command-runner.js';
 
 const configuration: ProjectConfiguration = {
     projectDirectory: '/project',
@@ -16,6 +20,7 @@ const configuration: ProjectConfiguration = {
     permissionSets: [],
     dummyDataPlan: null,
     communityName: null,
+    workflows: {},
     coverage: { minimumPercent: 75, testClass: null, classNamePattern: '%' },
     postSteps: ['deploy'],
     customPostSteps: [],
@@ -24,6 +29,135 @@ const configuration: ProjectConfiguration = {
 };
 
 describe('configure project', () => {
+    it.each([false, true])(
+        'deploys Experience bundles after base metadata and stops if the base deploy fails: %s',
+        async (baseFails) => {
+            const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-deploy-'));
+            try {
+                for (const directory of [
+                    'force-app/main/default/objects',
+                    'force-app/main/default/experiences/Site',
+                    'force-app/other/objects',
+                    'force-app/other/experiences/OtherSite'
+                ]) {
+                    await mkdir(path.join(projectDirectory, directory), { recursive: true });
+                }
+                await writeFile(path.join(projectDirectory, 'force-app/main/default/objects/example.xml'), '');
+                const requests: CommandRequest[] = [];
+                const runCommand = vi.fn(async (request: CommandRequest) => {
+                    requests.push(request);
+                    const failed = baseFails && request.arguments?.slice(0, 3).join(' ') === 'project deploy start';
+                    return {
+                        executable: request.executable,
+                        arguments: [...(request.arguments ?? [])],
+                        exitCode: failed ? 1 : 0,
+                        failed,
+                        stdout: '',
+                        stderr: failed ? 'Deployment failed' : '',
+                        durationMs: 0,
+                        timedOut: false,
+                        canceled: false,
+                        attempts: 1
+                    };
+                });
+                const result = await configureProject({
+                    configuration: { ...configuration, projectDirectory },
+                    alias: 'configured-org',
+                    postSteps: ['deploy'],
+                    skipPackages: true,
+                    refreshDependencySources: false,
+                    dryRun: false,
+                    environment: {},
+                    operationId: 'configure-experiences',
+                    emit: vi.fn(),
+                    runCommand
+                });
+                const deploys = requests.filter(
+                    (request) => request.arguments?.slice(0, 3).join(' ') === 'project deploy start'
+                );
+                expect(result).toBe(baseFails ? EXIT_CODES.OPERATION_FAILURE : EXIT_CODES.SUCCESS);
+                expect(deploys).toHaveLength(baseFails ? 1 : 2);
+                expect(deploys[0]?.arguments).toEqual(
+                    expect.arrayContaining([
+                        '--source-dir',
+                        path.join('force-app', 'main', 'default', 'objects'),
+                        '--source-dir',
+                        path.join('force-app', 'other', 'objects')
+                    ])
+                );
+                expect(deploys[0]?.arguments?.some((value) => value.includes('experiences'))).toBe(false);
+                if (!baseFails) {
+                    expect(deploys[1]?.arguments).toEqual(
+                        expect.arrayContaining([
+                            '--source-dir',
+                            path.join('force-app', 'main', 'default', 'experiences'),
+                            '--source-dir',
+                            path.join('force-app', 'other', 'experiences')
+                        ])
+                    );
+                } else {
+                    expect(requests.some((request) => request.arguments?.includes('tracking'))).toBe(false);
+                }
+            } finally {
+                await rm(projectDirectory, { recursive: true, force: true });
+            }
+        }
+    );
+
+    it('fails before deploying when the local source tree cannot be scanned', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-deploy-'));
+        try {
+            await writeFile(path.join(projectDirectory, 'force-app'), 'not a directory');
+            const emit = vi.fn();
+            const runCommand = vi.fn();
+            await expect(
+                configureProject({
+                    configuration: { ...configuration, projectDirectory },
+                    alias: 'configured-org',
+                    postSteps: ['deploy'],
+                    skipPackages: true,
+                    refreshDependencySources: false,
+                    dryRun: false,
+                    environment: {},
+                    operationId: 'configure-invalid-source',
+                    emit,
+                    runCommand
+                })
+            ).resolves.toBe(EXIT_CODES.OPERATION_FAILURE);
+            expect(runCommand).not.toHaveBeenCalled();
+            expect(emit).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: 'step-failed', stepId: 'post-step:deploy' })
+            );
+        } finally {
+            await rm(projectDirectory, { recursive: true, force: true });
+        }
+    });
+
+    it('does not inspect the local source tree during a deploy dry run', async () => {
+        const projectDirectory = await mkdtemp(path.join(tmpdir(), 'sf-project-deploy-'));
+        try {
+            await writeFile(path.join(projectDirectory, 'force-app'), 'not a directory');
+            const runCommand = vi.fn();
+            await expect(
+                configureProject({
+                    configuration: { ...configuration, projectDirectory },
+                    alias: 'configured-org',
+                    postSteps: ['deploy'],
+                    skipPackages: true,
+                    refreshDependencySources: false,
+                    dryRun: true,
+                    environment: {},
+                    operationId: 'configure-dry-run',
+                    emit: vi.fn(),
+                    runCommand
+                })
+            ).resolves.toBe(EXIT_CODES.SUCCESS);
+            expect(runCommand).not.toHaveBeenCalled();
+        } finally {
+            await rm(projectDirectory, { recursive: true, force: true });
+        }
+    });
+
     it('uses the configured default alias when no explicit alias is provided', async () => {
         const emit = vi.fn();
         const runCommand = vi.fn();
@@ -129,8 +263,13 @@ describe('configure project', () => {
         await expect(
             configureProject({
                 configuration: {
-                    ...configuration, customPostSteps: [
-                        { name: 'seed-data', executable: 'sf', arguments: ['apex', 'run', '--file', 'scripts/seed.apex'] }
+                    ...configuration,
+                    customPostSteps: [
+                        {
+                            name: 'seed-data',
+                            executable: 'sf',
+                            arguments: ['apex', 'run', '--file', 'scripts/seed.apex']
+                        }
                     ]
                 },
                 alias: 'configured-org',
@@ -158,11 +297,18 @@ describe('configure project', () => {
 });
 
 describe('create org workflow', () => {
-    it('deletes the alias before fetching a pool org', async () => {
+    it('checks alias availability before fetching a pool org without deleting it', async () => {
         const emit = vi.fn();
         const runCommand = vi.fn();
         runCommand
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
+            .mockResolvedValueOnce({
+                exitCode: 0,
+                failed: false,
+                stdout: '{"status":0,"result":{}}',
+                stderr: '',
+                durationMs: 0,
+                error: ''
+            })
             .mockResolvedValueOnce({
                 exitCode: 0,
                 failed: false,
@@ -171,40 +317,53 @@ describe('create org workflow', () => {
                 durationMs: 0,
                 error: ''
             })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '{"result":[]}', stderr: '', durationMs: 0, error: '' });
+            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' });
 
         await expect(
             createOrg({
                 configuration,
                 alias: 'scratch-org',
                 durationDays: 14,
-                postSteps: [],
                 usePool: true,
                 poolTag: 'dev',
                 poolDevHub: 'devhub',
                 fallbackToCreate: true,
-                clearDependencySources: false,
-                refreshDependencySources: false,
                 dryRun: false,
-                environment: {},
-                operationId: 'pool-delete-first',
+                operationId: 'pool-check-first',
                 emit,
                 runCommand
             })
         ).resolves.toBe(EXIT_CODES.SUCCESS);
 
-        expect(runCommand.mock.calls[0]?.[0]).toMatchObject({
-            executable: 'sf',
-            arguments: ['org', 'delete', 'scratch', '--no-prompt', '--target-org', 'scratch-org']
-        });
+        expect(runCommand.mock.calls.map(([request]) => request.arguments)).toEqual([
+            ['org', 'list', '--json'],
+            ['pool', 'list', '--tag', 'dev', '-a', '--targetdevhubusername', 'devhub'],
+            [
+                'pool',
+                'fetch',
+                '--tag',
+                'dev',
+                '--targetdevhubusername',
+                'devhub',
+                '--alias',
+                'scratch-org',
+                '--setdefaultusername'
+            ]
+        ]);
     });
 
-    it('emits an explicit workflow plan before acquisition begins', async () => {
+    it('emits an explicit acquisition plan before the pool request', async () => {
         const emit = vi.fn();
         const runCommand = vi.fn();
         runCommand
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
+            .mockResolvedValueOnce({
+                exitCode: 0,
+                failed: false,
+                stdout: '{"status":0,"result":{}}',
+                stderr: '',
+                durationMs: 0,
+                error: ''
+            })
             .mockResolvedValueOnce({
                 exitCode: 0,
                 failed: false,
@@ -213,22 +372,17 @@ describe('create org workflow', () => {
                 durationMs: 0,
                 error: ''
             })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' })
-            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '{"result":[]}', stderr: '', durationMs: 0, error: '' });
+            .mockResolvedValueOnce({ exitCode: 0, failed: false, stdout: '', stderr: '', durationMs: 0, error: '' });
 
         await createOrg({
             configuration,
             alias: 'scratch-org',
             durationDays: 14,
-            postSteps: [],
             usePool: true,
             poolTag: 'dev',
             poolDevHub: 'devhub',
             fallbackToCreate: true,
-            clearDependencySources: false,
-            refreshDependencySources: false,
             dryRun: false,
-            environment: {},
             operationId: 'workflow-plan',
             emit,
             runCommand
@@ -237,8 +391,8 @@ describe('create org workflow', () => {
         expect(emit).toHaveBeenCalledWith(
             expect.objectContaining({
                 kind: 'progress',
-                step: 'Create scratch org workflow',
-                message: expect.stringMatching(/existing scratch org alias before acquisition/i)
+                step: 'Create scratch org',
+                message: expect.stringMatching(/fetch a scratch org from the configured pool/i)
             })
         );
     });
@@ -268,14 +422,10 @@ describe('create org workflow', () => {
                 configuration,
                 alias: 'scratch-org',
                 durationDays: 14,
-                postSteps: [],
                 usePool: false,
                 poolTag: 'dev',
                 fallbackToCreate: true,
-                clearDependencySources: false,
-                refreshDependencySources: false,
                 dryRun: false,
-                environment: {},
                 operationId: 'command-output',
                 emit,
                 runCommand

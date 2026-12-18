@@ -16,7 +16,7 @@ dato: 2026-12-03
 
 Arbeidsforhold Admin skal få fem løyvesettgrupper (PSG): Brukarstøtte, Superbrukar, Admin, Full admin og Team Platforce. Ingen av dei skal ha `View All`, `Modify All`, `View All Data` eller `Modify All Data`.
 
-`Application__c`, `Agreement__c` og `Inquiry__c` har `Private` OWD. `Application_Decision__c` er `ControlledByParent`. Repoet har ingen sharing rules eller public groups. Utan `View All` ser ein admin-brukar derfor berre postar han eig eller har fått delt på anna vis.
+`Application__c`, `Agreement__c` og `Inquiry__c` har `Private` OWD. `Application_Decision__c` er `ControlledByParent`. På avgjerdstidspunktet hadde repoet ingen sharing rules eller public groups for denne løysinga. Utan `View All` ser ein admin-brukar derfor berre postar han eig eller har fått delt på anna vis.
 
 Vi vurderte to alternativ:
 

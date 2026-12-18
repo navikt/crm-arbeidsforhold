@@ -12,20 +12,33 @@ Dette dokumentet er et repo-lokalt oppslag basert på `sif-api.pdf`, utgitt av T
 
 PDF-en er kjelda for SIF-namn og felt. Salesforce-namna under er implementerte interne DTO-namn med fokuserte serialiseringstestar. Dei skal ikkje forvekslast med ein miljøverifisert ekstern SIF wire-kontrakt.
 
+Tabellane er eit arbeidsoppslag: feltnamna er kontrollerte mot PDF-en, men
+obligatoriskheit, standardverdiar og reglar for kvar operasjon er ikkje
+fullstendig kvalitetssikra. Kontroller dei i kjelda og med P360 før bruk.
+
 ## Implementeringsstatus
 
 - DTO-ar for dokumenterte delar av `CreateCase`, `UpdateCase`, `GetCases`, `CreateDocument`, `GetDocuments` og File-parameteren er implementerte.
 - Kontakt-, permission-, additional-field-, case-result- og document-result-kontraktar er implementerte som avgrensa DTO-slicer.
-- På `P360Test` byggjer adapteren `CreateCase`/`CreateDocument` og kallar ein
-  injisert RPC-klient. Standard RPC-klient stoppar kontrollert utan callout.
-- På same grein finst førebels søknadsmapping, serialisering og interne
-  kodeverdiar. Endepunkt, autentisering og endeleg miljøkontrakt er ikkje
-  implementerte eller stadfesta mot P360.
-- Intern Salesforce-idempotens og alle fire arkivjobbtypane (`ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument`, `AgreementDocument`) er implementerte; ekstern P360-recovery er ikkje stadfesta.
+- Adapteren kallar ein RPC-klient for mellom anna `CreateCase` og
+  `CreateDocument`. Standardklienten kan sende HTTP-førespurnader via ein
+  konfigurert Named Credential; sjå
+  [spesifikasjonen for HTTP-transport](../../../.github/specs/p360-rpc-http-transport.md).
+- Kode for transport og mapping er ikkje bevis for at endepunkt,
+  autentisering eller den eksterne miljøkontrakten er stadfesta mot P360.
+- Intern Salesforce-idempotens er implementert for dei fire opphavlege
+  dokumentjobbtypane (`ApplicationDocument`, `ApplicationAttachment`,
+  `DecisionDocument`, `AgreementDocument`). Sjå
+  [datamodellen](../../architecture/p360-data-model-og-arkiveringsjob.md#p360_archive_job__c)
+  for seinare jobbtypar; ekstern P360-recovery er ikkje stadfesta.
 
 Sjå [teknisk oversikt](teknisk-oversikt.md) for samanheng og diagram.
 
 ## Første integrasjonsomfang
+
+> Dette er det opphavlege faseforslaget, ikkje ei godkjend liste over
+> nødvendige live-kall. Den noverande implementasjonen serialiserer små filer
+> inline; separat opplasting og ekstern filkontrakt må avklarast med P360.
 
 ### Fase 1: nødvendige operasjoner
 
@@ -46,7 +59,10 @@ Sjå [teknisk oversikt](teknisk-oversikt.md) for samanheng og diagram.
 - `Upload large file`: separat `/v2/support/Uploadfile`-endpoint for store filer.
 - `CreateFileFromTemplate`: brukes via Document-service sin `FilesFromTemplate`-parameter.
 
-Fase 1 bør starte med `CreateCase`, `CreateDocument` og `Upload`. `Update*` og `Get*` trengs for idempotens, recovery og statusavstemming, men bør implementeres bak samme adaptergrense.
+Det opphavlege forslaget starta med `CreateCase`, `CreateDocument` og `Upload`.
+Det peika på `Update*` og `Get*` for idempotens, recovery og statusavstemming.
+Behov, ekstern semantikk og verifisert transport må avklarast før desse blir
+rekna som ein godkjend integrasjonsflyt.
 
 ## Transport-endepunkter fra PDF-en
 
@@ -107,7 +123,7 @@ The PDF does not define the Salesforce-side OAuth/Entra configuration. The repo'
 - SIF data contracts accept code values or `recno` for many code-table fields.
 - If a field supports both code and `recno`, the implementation must preserve the documented precedence and format. The PDF uses examples such as `recno:60001`.
 - Properties set to `null` on update are not changed. For supported string fields, an explicit empty string clears the field.
-- `ADContextUser`/`ADUserContext` represents the authenticated 360 user context and is a required security boundary for the relevant operations.
+- The PDF describes `ADContextUser` as an optional impersonated 360 user and discourages its use with RPC. It instead recommends a dedicated integration user. Confirm the environment's authentication and permitted user context with P360 before live use.
 - The SIF PDF defines the RPC URL with `[service]/[operation]` and an `authkey`; it recommends sending the auth key in a request header rather than the URL.
 - File service operations require `User`; the uploaded file is stored in that user's 360 cache and the same user must be used when the file is referenced later.
 - Results contain a success indicator or identifiers plus short and detailed error fields where documented.
@@ -123,7 +139,7 @@ The PDF does not define the Salesforce-side OAuth/Entra configuration. The repo'
 
 | Field                         | Required    | Meaning / rule                                                         |
 | ----------------------------- | ----------- | ---------------------------------------------------------------------- |
-| `ADContextUser`               | Context     | Authentication and 360 user context.                                   |
+| `ADContextUser`               | Optional    | Impersonated 360 user; the PDF discourages its use with RPC.           |
 | `Title`                       | Yes         | Case description/title.                                                |
 | `UnofficialTitle`             | No          | If omitted, `Title` is used.                                           |
 | `ExternalId`                  | No          | External ID for the case.                                              |
@@ -272,7 +288,7 @@ Used for Case and Document row permissions.
 
 | Field                         | Required    | Meaning / rule                                                        |
 | ----------------------------- | ----------- | --------------------------------------------------------------------- |
-| `ADUserContext`               | Context     | Authentication and 360 user context.                                  |
+| `ADUserContext`               | Context     | See authentication section; confirm the field with P360.              |
 | `Title`                       | Yes         | Document title.                                                       |
 | `UnofficialTitle`             | No          | If omitted, `Title` is used.                                          |
 | `DocumentDate`                | No          | Document date.                                                        |
@@ -416,9 +432,17 @@ If neither `FileName` with extension nor `FileFormat` is supplied, the file defa
 
 The PDF documents a separate `/v2/support/Uploadfile` endpoint configured through 360° web administration. This is a later-phase option and must not be confused with SIF `FileService/Upload`.
 
-## Proposed internal DTO mapping
+<span id="proposed-internal-dto-mapping"></span>
 
-These names are repo-internal proposals and should be implemented only after review:
+## Original proposed internal DTO mapping
+
+The following table is the original naming proposal, not an inventory of
+implemented classes. Several DTOs have since been implemented; for example,
+the document-create response is `P360_CreateDocumentResponseDto`, not the
+proposed shared `P360_DocumentOperationResponseDto`. Separate upload DTOs are
+not present in the current [DTO source directory](../../../force-app/integration/p360/classes/contract/dto/).
+Check current source and tests before using a name or assuming an operation
+is implemented.
 
 | SIF contract              | Proposed Apex DTO                                                      |
 | ------------------------- | ---------------------------------------------------------------------- |
@@ -435,7 +459,9 @@ These names are repo-internal proposals and should be implemented only after rev
 | `Upload`                  | `P360_UploadFileRequestDto`                                            |
 | `UploadFileResult`        | `P360_UploadFileResponseDto`                                           |
 
-The existing `P360_ArchiveRequestDto` and `P360_RpcRequest` are F2 placeholders and should not be silently treated as the final operation DTOs.
+`P360_ArchiveRequestDto` and `P360_RpcRequest` are now used by the archive
+adapter and RPC client. They remain distinct from operation-specific DTOs and
+do not establish a verified external wire contract.
 
 ## Still required before production transport
 

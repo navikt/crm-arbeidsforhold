@@ -15,7 +15,8 @@ Dokumentet er repo-eigd teknisk dokumentasjon. Det er skrive frå faktisk kode, 
 
 `crm-arbeidsforhold` er ei Salesforce DX-løysing for Aa-registeret. Salesforce fungerer både som saksbehandlingssystem for NAV og som portal for eksterne organisasjonar.
 
-Den viktigaste kjeda er:
+Den viktigaste kjeda er vist under. Pilene viser samanhengar, ikkje at alle
+steg alltid skjer: eit avslag fører til dømes ikkje til avtale.
 
 ```mermaid
 flowchart LR
@@ -158,31 +159,33 @@ Representative område:
 Brukarflater er delte i:
 
 - `externalAccess/`, `externalApplication/`, `externalAgreement/`: Experience Cloud og eksterne organisasjonar.
-- `internalApplication/`, `internalApplicationAgreement/`, `internalApplicationDecision/`, `internalApplication/`: interne saksbehandlarflater.
+- `internalApplication/`, `internalApplicationAgreement/`, `internalApplicationDecision/`, `internalAdmin/`: interne saksbehandlar- og administrasjonsflater.
 - `main/default/lwc` og `main/default/flows`: felles eller historisk plasserte flater/automatiseringar.
 
 Foldernamn og historisk struktur er ikkje heilt einsarta. Bruk eigarskapsdokumentasjonen og næraste komponent som fasit før du plasserer ny kode.
 
 ## 3. Datamodellen
 
-Den sentrale relasjonsmodellen kan lesast slik:
+Den sentrale objektflyten kan lesast slik. Pilene viser samanhengar, ikkje
+obligatoriske oppslag eller kardinalitetar. Filer blir knytte til postar
+gjennom Salesforce Files og er ikkje nødvendigvis direkte oppslag.
 
 ```mermaid
-erDiagram
-    ACCOUNT ||--o{ ACCESS_REQUEST : har
-    ACCESS_REQUEST ||--o{ APPLICATION : inneheld
-    APPLICATION ||--o{ APPLICATION_BASIS_CODE : har
-    APPLICATION ||--o{ RELATED_CONTACT : har
-    APPLICATION ||--o{ APPLICATION_DECISION : får
-    APPLICATION_DECISION ||--o{ APPLICATION_DECISION_DETAILS : består_av
-    APPLICATION_DECISION }o--o| AGREEMENT : kan_peike_til
-    APPLICATION ||--o{ AGREEMENT : gir_grunnlag_for
-    ACCESS_REQUEST ||--o{ AGREEMENT : grupperer
-    AGREEMENT ||--o{ RELATED_CONTACT : kan_ha
-    APPLICATION ||--o{ CONTENT_VERSION : har_vedlegg
-    APPLICATION_DECISION ||--o{ CONTENT_VERSION : har_vedtaksfil
-    INQUIRY ||--o{ THREAD : har
-    THREAD ||--o{ MESSAGE : består_av
+flowchart LR
+    ACCOUNT --> ACCESS_REQUEST
+    ACCESS_REQUEST --> APPLICATION
+    APPLICATION --> APPLICATION_BASIS_CODE
+    APPLICATION --> RELATED_CONTACT
+    APPLICATION --> APPLICATION_DECISION
+    APPLICATION_DECISION --> APPLICATION_DECISION_DETAILS
+    APPLICATION_DECISION --> AGREEMENT
+    APPLICATION --> AGREEMENT
+    ACCESS_REQUEST --> AGREEMENT
+    AGREEMENT --> RELATED_CONTACT
+    APPLICATION -.-> FILES["Salesforce Files"]
+    APPLICATION_DECISION -.-> FILES
+    INQUIRY --> THREAD
+    THREAD --> MESSAGE
 ```
 
 ### 3.1 Typisk objektflyt
@@ -198,7 +201,7 @@ erDiagram
 9. `Agreement__c` representerer avtalen som kan følgje av eit godkjent vedtak.
 10. Distribusjonstenesta får tilgangsendringar basert på avtalen.
 
-Relasjonane er avhengige av Salesforce metadata og kan ha krav frå master-detail, record type, Flow eller triggar. Diagrammet viser den konseptuelle modellen, ikkje ein full Salesforce-schema-export.
+Relasjonane er avhengige av Salesforce metadata og kan ha krav frå master-detail, record type, Flow eller triggar. Diagrammet viser den konseptuelle modellen, ikkje ein full Salesforce-schema-export. Sjå [P360-datamodellen](p360-data-model-og-arkiveringsjob.md) for aktuelle arkivrelasjonar.
 
 ## 4. Hovudflyt A: ekstern søknad
 
@@ -375,9 +378,9 @@ Kanttilfelle som er synlege i koden:
 
 ## 8. Hovudflyt E: P360-arkivering
 
-P360 er den mest eksplisitt lagdelte delen av løysinga. Diagrammet viser
-kjelde på `P360Test`; søknadsinngangen og førespurnadsbygginga er ikkje
-automatisk tilgjengelege på `main` eller i eit org.
+P360 er ein lagdelt del av løysinga. `main` har innsendingskopling,
+arkivjobbar og HTTP-klient, men kjeldekode beviser ikkje kva som er
+installert eller aktivert i eit org, eller at P360 har godkjent kontrakten.
 
 ```mermaid
 flowchart LR
@@ -400,24 +403,25 @@ flowchart LR
     ArchService --> ArchJob --> ArchClaim
     ArchClaim -->|"soknadsjobb"| ArchBuild
     ArchClaim --> ArchFactory
-    ArchBuild --> ArchAdapter
+    ArchBuild -->|"førespurnad"| ArchClaim
+    ArchClaim --> ArchAdapter
     ArchFactory --> ArchStub
     ArchFactory --> ArchAdapter --> ArchClient
-    ArchClient -.->|"ikkje implementert live"| ArchExternal
+    ArchClient -.->|"ekstern kontrakt må verifiserast"| ArchExternal
 ```
 
 ### 8.1 Steg for steg
 
-1. På `P360Test` ber innsending om ein søknadsjobb. Direkte filpublisering og
-   frigiving av vedtak har eigne inngangar.
-2. Prosesseringsporten må vere open. Vedtaksfrigiving har i tillegg eige
-   vern og permission.
+1. Innsending ber om ein søknadsjobb. Andre hendingar har eigne inngangar.
+2. Prosesseringsporten må vere open for arkivbehandling. Når porten er på,
+   kontrollerer vedtaksguarden også permission ved ny frigiving; når porten er
+   av, utfører han ikkje frigivings- eller låsekontrollen.
 3. Jobbservicen opprettar eller gjenbruker ei `P360_Archive_Job__c`-rad.
 4. Claim-servicen tek ein lease og aukar forsøksteljaren.
-5. Workeren byggjer ei førespurnad for søknadsdokument, og factory vel
-   suksess-stub eller arkivadapter med vald RPC-klient.
-6. Adapteren kan be om `CreateCase` og `CreateDocument`; standard
-   RPC-klient er ikkje implementert for ekte transport.
+5. Workeren kan byggje førespurnader for søknad, vedtak og avtale. Factory
+   vel suksess-stub eller arkivadapter med vald RPC-klient.
+6. Adapteren kan be om `CreateCase` og `CreateDocument`; standardklienten
+   kan sende HTTP-førespurnader gjennom ein konfigurert Named Credential.
 7. Workeren klassifiserer resultat og kjende integrasjonsfeil.
 
 ### 8.2 Status og avgrensing
@@ -438,16 +442,17 @@ flowchart LR
 ```
 
 Forfallen `Failed` går direkte til `In Progress` ved nytt claim. Ein utgått
-`In Progress`-lease blir ikkje automatisk henta opp att, og manuell frigiving
-er ikkje ein ferdig standardfunksjon. Ein suksess-stub kan gi `Succeeded`
-utan at noko er sendt til P360.
+`In Progress`-lease blir ikkje automatisk henta opp att. Admin har ei
+tilgangsstyrt retry-handling for kvalifiserte jobbar i `Failed` eller
+`Manual Review`; ho er ikkje automatisk recovery av ein fastlåst
+`In Progress`-jobb. Ein suksess-stub kan gi `Succeeded` utan at noko er sendt
+til P360.
 
-Workeren tek med eit tekstsamandrag og siste versjon av lenkja filer, ikkje
-eit frose brukarvalt innsendingssett. Andre jobbtypar har ikkje tilsvarande
-dokumentbygging. Endeleg mapping, filstrategi, autentisering, ekstern
-transport og godkjenning frå P360 står att. Sjå
-[P360 teknisk oversikt](../integrations/p360/teknisk-oversikt.md) for
-greinforskjellar, kjeldepeikarar og testgrenser.
+Innsendingsflyten kan bruke eit snapshot for å bevare innhald og filversjonar;
+sjå [snapshot og arkivflyt](../integrations/p360/innsending-snapshot-og-arkivflyt.md).
+Ekstern kontrakt, miljøoppsett og godkjenning frå P360 må vurderast separat.
+[P360-oversikta](../integrations/p360/README.md) skil aktuell kjelde frå
+historiske greingjennomgangar og testresultat.
 
 ## 9. Sikkerheit, tilgang og datagrense
 
@@ -483,7 +488,7 @@ Verifiserte mønster:
 - domeneobjekt er i stor grad private;
 - vedtak og detaljar kan vere `ControlledByParent`;
 - permission sets skil saksbehandling, support, community og P360-prosessering;
-- P360-release krev custom permission og skal ikkje kunne bypassast gjennom generelt trigger-bypass;
+- når prosesseringsporten er på, krev ny P360-frigiving custom permission og skal ikkje kunne bypassast gjennom generelt trigger-bypass;
 - nyare kode brukar `with sharing`, USER_MODE og FLS-kontrollar fleire stader.
 
 Viktig edge case:

@@ -10,17 +10,17 @@ config:
 ---
 flowchart LR
     A[Create application] --> B{AAREG_OrganizationCategory__c }
-    B -- STATE --> C[Legal Basis State]
+    B -- State --> C[Legal Basis State]
     C --> D[Purpose State]
-    B -- COUNTY --> E[Legal Basis County]
+    B -- County --> E[Legal Basis County]
     E --> F[Purpose County]
-    B -- MUNCIPALITY --> G[Legal Basis Municipality]
+    B -- Municipality --> G[Legal Basis Municipality]
     G --> H[Purpose Municipality]
-    B -- PENSION --> I[Legal Basis Pension]
+    B -- Pension --> I[Legal Basis Pension]
     I --> J[Purpose Pension]
-    B -- EL --> K[Legal Basis Electricity Supervision]
+    B -- Electricity Supervision --> K[Legal Basis Electricity Supervision]
     K --> L[Purpose Electricity Supervision]
-    B -- OTHER --> M[Legal Basis Other]
+    B -- Other --> M[Legal Basis Other]
     M --> N[Purpose Other]
 
 

@@ -4,6 +4,8 @@ Denne runbooken testar den interne P360-flyten utan live P360-kall. Han skal kø
 
 > Arbeid i eksisterande `crm-arbeidsforhold` scratch-org krev ikkje ny brukargodkjenning etter `AGENTS.md`. Verifiser eksplisitt mål og scratch-type før handling og respekter native verktøygodkjenningar. Andre ikkje-produksjonsorg krev fersk mål-/handlingsgodkjenning; produksjon er alltid forbode. Guiden dokumenterer instruksjonar, ikkje gjennomførte testar.
 
+> **Ikkje bruk smoke-runneren som bestått-test før [oppgåva om snapshotkravet](https://github.com/navikt/crm-arbeidsforhold/issues/1476) er avklart.** Kjelda tyder på at søknadsjobben skriptet opprettar manglar snapshotet som byggjaren no krev. Han kan dermed hamne i `Manual Review` også med mock-transport. Dette er eit statisk funn, ikkje ei ny orgkøyring.
+
 ## Slik brukar vi guiden saman
 
 Guiden er referanse for føresetnader, forventningar og tekniske detaljar. Han er ikkje ein automatisk wizard eller ei full klikk-for-klikk-skildring av Salesforce UI.
@@ -20,7 +22,7 @@ Svaralternativa for kvart steg skal vere: **Utført**, **Blokkert**, **Uventa re
 
 Testloggen skil mellom automatiserte testar og manuelle UI-scenario. Han skal føre dato, miljø, steg-ID, forventa og faktisk resultat, status, evidens, avvik og opprydding. Ikkje legg secrets, org-URL-ar eller ekte persondata i loggen.
 
-Mock-flyten verifiserer:
+Mock-flyten er meint å undersøkje:
 
 - at `P360_AdapterFactory` vel `P360_StubArchiveAdapter`;
 - at ApplicationDocument- og ApplicationAttachment-jobbar blir oppretta idempotent;
@@ -61,9 +63,9 @@ sf org display --target-org crm-arbeidsforhold
 Før smoke-testen må `P360_Archive_Job__c` vere komplett i **target orgen**, og brukaren som køyrer scriptet må ha tilgang til felta. Dette er to separate krav:
 
 1. **Metadata:** Felta må finnast på objektet i org-skjemaet.
-2. **FLS:** Felta må vere synlege for køyrande brukar. Elles blir dei filtrerte bort frå `Schema.Describe`, og scriptet kan rapportere dei som «manglande» sjølv om dei finst i orgen.
+2. **FLS:** Køyrande brukar må ha dei felttilgangane som operasjonane krev.
 
-Smoke-scriptet brukar metadata-preflighten til å kontrollere at desse felta er synlege på `P360_Archive_Job__c`:
+Smoke-scriptet sjekkar at desse feltnamna finst i `Schema.Describe`-kartet for `P360_Archive_Job__c`. Det kallar ikkje `isAccessible()` og er dermed ikkje ei sjølvstendig verifisering av FLS:
 
 - `Access_Request__c`
 - `Application__c`
@@ -85,7 +87,7 @@ Felta har desse rollene i testen:
 | `Archive_Event_Type__c`   | Angir hendingstype, til dømes `ApplicationDocument` eller `ApplicationAttachment`.                                         |
 | `Status__c`               | Styrer livsløpet, til dømes `Pending`, `In Progress` og `Succeeded`.                                                       |
 
-`Application_Decision__c` og `Agreement__c` er ikkje nødvendige for akkurat den enklaste ApplicationDocument-testen, men dei er med i preflighten fordi objektet støttar alle fire arkivhendingane og service-/worker-koden spør etter eit felles jobbskjema.
+`Application_Decision__c` og `Agreement__c` er ikkje nødvendige for akkurat den enklaste ApplicationDocument-testen, men dei er med i preflighten fordi objektet støttar fleire hendingstypar og service-/worker-koden spør etter eit felles jobbskjema.
 
 Kontroller først at felta finst som org-metadata:
 
@@ -107,7 +109,7 @@ sf org assign permset \
 
 Tilordninga er ei org-endring. Køyr henne berre når det er godkjent for scratch orgen. Permission set-et gir eksplisitt read/edit-FLS for dei valfrie lookup-felta `Application__c`, `Application_Decision__c` og `Agreement__c`; required-felt får ikkje eigne `<fieldPermissions>`-oppføringar fordi Salesforce handterer dei implisitt.
 
-Tidlegare feilmeldingar må tolkast med denne skilnaden i mente: `Application__c` mangla først faktisk i org-skjemaet, men etter at feltet var deploya var dei same feilmeldingane eit resultat av manglande FLS/permission-set-tilordning. Den noverande preflight-feilen betyr derfor ikkje automatisk at metadata må deployast på nytt.
+Tidlegare feilmeldingar må tolkast med denne skilnaden i mente: `Application__c` mangla først faktisk i org-skjemaet, men etter at feltet var deploya vart manglande FLS/permission-set-tilordning også undersøkt. Undersøk både metadata og tilgang; preflighten åleine avgjer ikkje om brukarens felttilgang er tilstrekkeleg.
 
 Preview utan org-endring:
 
@@ -133,19 +135,27 @@ Deployment er ein org-mutasjon og skal køyrast som eksplisitt godkjend handling
 
 ## Steg 1: Slå på eksplisitt mock
 
-For godkjend ikkje-produksjonstest må feature-flagget og mock-transporten aktiverast kvar for seg:
+Runneren kontrollerer ikkje sjølv at aliaset er den rette scratch-orgen.
+Verifiser mål og scratch-type uavhengig før køyring. Han set
+`Migration_Completed__c` til `true`, startar den vanlege scheduleren og kan
+dermed ta andre kvalifiserte jobbar enn dei testen opprettar. Han let også
+mock-transporten stå på. Bruk berre ei avklart, isolert kø og avtal kontroll
+og tilbakeføring av innstillingar og testdata før du startar.
 
-- I Setup under Custom Metadata Types, set `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c` til `true`.
-- I Setup under Custom Settings, `P360 Integration Setting`, set `Use Mock Transport` til `true`.
-- `Named Credential Name` kan stå tomt i mock-modus
+For ein avklart ikkje-produksjonstest må feature-flagget og mock-transporten
+aktiverast kvar for seg. Med prosesseringsflagget av:
 
-Eller køyr den repo-eigde smoke-runneren:
+1. I Setup under Custom Settings, `P360 Integration Setting`, set `Use Mock Transport` til `true`.
+   `Named Credential Name` kan stå tomt i mock-modus.
+2. Kontroller at mock-innstillinga faktisk er aktiv, og at ingen uønskte jobbar
+   kan bli behandla. Set deretter `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c`
+   til `true` under Custom Metadata Types.
 
-```bash
-npm run test:p360:mock
-```
-
-Runneren opprettar også testdata, dispatchar scheduler og verifiserer sluttstatus. Det skal ikkje gjere eit live callout.
+Når snapshotproblemet er avklart, kan smoke-runneren i [steg 3](#steg-3-køyr-smoke-scriptet)
+opprette testdata, dispatcha scheduleren og kontrollere jobbstatus.
+Sjølve mock-flyten skal ikkje gjere eit live callout. Før du eventuelt set
+mock-innstillinga tilbake, slå av prosesseringsflagget og kontroller at
+arbeidarar er ferdige. Følg den avtalte oppryddingsplanen.
 
 ## Steg 2: Køyr fokuserte testar
 
@@ -172,6 +182,8 @@ sf apex run test --tests AAREG_ArchiveApplicationOrchestratorTest --target-org c
 
 ## Steg 3: Køyr smoke-scriptet
 
+Vent med denne køyringa til [snapshotproblemet](https://github.com/navikt/crm-arbeidsforhold/issues/1476) er avklart. Kommandoen endrar innstillingar og opprettar data sjølv om testen feilar.
+
 ```bash
 npm run test:p360:mock
 ```
@@ -181,10 +193,10 @@ Runneren skriv ei kort rapport med:
 - Application-, ContentVersion- og ApplicationDocument-jobb-ID
 - Queueable worker-ID, status og feiltal
 - ApplicationDocument- og ApplicationAttachment-status med forsøkstal
-- kontroll av forventa jobbtypar, `Succeeded`, idempotens og mock transport
+- kontroll av forventa jobbtypar, `Succeeded`, forsøkstal og duplikatnøklar
 - endeleg `Result: PASS` eller `Result: FAIL`
 
-ContentVersion-triggeren opprettar ApplicationAttachment-jobben. Runneren spør etter statusen til den nyaste `P360_ArchiveJobWorker`-jobben opptil fem gonger utan eit synleg ventesteg mellom spørjingane. Han returnerer exitkode 1 dersom worker-jobben ikkje er `Completed` utan feil, eller dersom ein annan kontroll feilar. Ein worker som bruker lengre tid enn desse spørjingane kan difor føre til feil sjølv om han fullfører seinare; runneren ventar ikkje til async-behandlinga garantert er ferdig. For full Apex-debuglogg kan det underliggjande scriptet framleis køyrast direkte:
+ContentVersion-triggeren opprettar ApplicationAttachment-jobben. Runneren spør etter statusen til den nyaste `P360_ArchiveJobWorker`-jobben sidan start opptil fem gonger utan eit synleg ventesteg mellom spørjingane; han knyter ikkje worker-ID-en til testjobben. Han returnerer exitkode 1 dersom worker-jobben ikkje er `Completed` utan feil, eller dersom ein annan kontroll feilar. Ein worker som bruker lengre tid enn desse spørjingane kan difor føre til feil sjølv om han fullfører seinare. Linja som seier at mock-transport vart brukt, blir skriven utan ei eiga kontrollspørring og er ikkje åleine bevis for adapterval eller fråvær av callout. Det underliggjande skriptet har dei same sideeffektane og snapshotavgrensingane om det blir køyrt direkte:
 
 ```bash
 sf apex run \
@@ -219,18 +231,11 @@ Forklaring:
 
 ## Steg 5: Verifiser idempotens
 
-Køyr smoke-scriptet fleire gonger og query same felt. Kvar ny ContentVersion får ein ny ApplicationAttachment-nøkkel, men same servicekall med same `(ApplicationId, ContentVersionId)` skal gjenbruke eksisterande jobb.
-
-Kontroller duplikat per nøkkel:
-
-```bash
-sf data query \
-  --target-org crm-arbeidsforhold \
-  --query "SELECT Idempotency_Key__c, COUNT(Id) jobCount FROM P360_Archive_Job__c GROUP BY Idempotency_Key__c HAVING COUNT(Id) > 1" \
-  --result-format table
-```
-
-Forventa resultat er ingen rader.
+Smoke-runneren kontrollerer duplikatnøklar for søknaden han nettopp oppretta.
+Ei ny køyring opprettar ei ny søknad og ny ContentVersion; ho beviser derfor
+ikkje gjenbruk for same hending. Bruk `P360_ArchiveJobServiceTest` frå steg 2
+for den isolerte testen av gjentekne servicekall. Ingen av desse kontrollane
+beviser at samtidige kall eller eksterne P360-duplikat blir handterte.
 
 ## Steg 6: Forstå feilstiar
 
@@ -253,7 +258,8 @@ sf data query \
 
 Mock-modus er eksplisitt og fell ikkje automatisk tilbake frå ekte transport. Når testen er ferdig:
 
-- set `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c` til `false` etter testen slik at P360-triggerar, scheduler og workerar stoppar;
+- set `Feature_Flag__mdt.P360_Archive_Processing.Is_Enabled__c` til `false` og kontroller at påbyrja
+  arbeidarar er ferdige; ein worker som alt har passert flaggkontrollen, kan fullføre;
 - scratch org som berre skal brukast lokalt: la `Use Mock Transport` stå `true`;
 - org som skal klargjerast for ekte integrasjon: set `Use Mock Transport` til `false` først når auth, Named Credential og P360-kontrakt er stadfesta.
 
@@ -271,7 +277,7 @@ Ikkje legg secrets eller miljøspesifikke verdiar i scriptet eller Git.
 | Ekte callout blir forsøkt                 | Kontroller `P360_Integration_Setting__c.Use_Mock_Transport__c = true` og at testen bruker factory/orchestrator, ikkje `P360_ArchiveAdapter` direkte.            |
 | Testklassen blir ikkje funnen             | Koden/testen er ikkje deploya til `crm-arbeidsforhold` enno. Verifiser scratch-målet og køyr deploy-preview før deploy; ny brukargodkjenning trengst ikkje der. |
 
-Denne runbooken beviser intern mock-flyt og jobbstatus. Han beviser ikkje ekte P360 endpoint, auth, wire-format, upload eller eksterne feilkodar.
+Denne runbooken skildrar kontroll av intern mock-flyt og jobbstatus, ikkje eit bestått resultat. Han beviser ikkje ekte P360 endpoint, auth, wire-format, upload eller eksterne feilkodar.
 
 ## Record-detaljar: Processing Timeline
 
@@ -281,6 +287,6 @@ Kontroller at alle fem feltnamna er synlege, også når verdiar er tomme. Tomme 
 
 ### Last Attempt Date: kontrakt etter rettinga
 
-Worker-rettinga registrerer tidspunktet når eit faktisk adapterforsøk startar, og lagrar det med Succeeded-, Failed- eller Manual Review-utfallet. Feltet blir oppdatert ved nye forsøk, men ikkje ved claim åleine eller når feature-flagget avbryt worker før adapterkallet. Uventa feil som rullar tilbake worker-transaksjonen kan også rulle tilbake tidsstempelet; feltet er ikkje ei separat callout-auditløysing.
+Workeren registrerer tidspunktet rett før han behandlar kvar jobb, og lagrar det med Succeeded-, Failed- eller Manual Review-utfallet. Ein feil ved adapterval eller bygging av førespurnaden kan skje før adapteren blir kalla; tidsstempelet beviser derfor ikkje eit faktisk callout eller adapterkall. Feltet blir ikkje oppdatert ved claim åleine eller når feature-flagget avbryt workeren før behandlinga. Uventa feil som rullar tilbake worker-transaksjonen kan også rulle tilbake tidsstempelet; feltet er ikkje ei separat callout-auditløysing.
 
 Etter godkjend deploy skal ein ny mock-jobb som er ferdigbehandla ha Last Attempt Date. Dette må kontrollerast med ein ny jobb; rettinga fyller ikkje inn historiske verdiar. Sjå [testloggen](test-log.md) for gjeldande deploy- og verifikasjonsstatus.

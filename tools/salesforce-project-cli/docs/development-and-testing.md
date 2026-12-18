@@ -53,7 +53,7 @@ docs/                 handbook, ADR, and migration matrix
 | `npm run build:web`     | Build the Vite frontend into `web-dist/`                                                   |
 | `npm run build:core`    | Build the CLI/library with tsup into `dist/`                                               |
 | `npm run build`         | Build web, then core                                                                       |
-| `npm run check`         | Type-check, run both Vitest suites, then build                                             |
+| `npm run check`         | Validate TypeDoc, type-check, run both Vitest suites, then build                           |
 | `npm run test:e2e`      | Run Playwright against the deterministic fake server                                       |
 | `npm run test:pack`     | Build, pack, install production-only into a temporary project, and smoke-test the artifact |
 
@@ -114,6 +114,8 @@ For documentation changes, run Prettier against the touched Markdown files and a
 
 ## Adding a command safely
 
+Follow the [terminal output contract](terminal-output.md) for every CLI output path, including direct writes and help. It defines the CLI Guidelines and Salesforce CLI references, safety priorities, presentation rules, machine contracts, examples, and required output tests.
+
 1. Define observable behavior and stable exit semantics in a focused test.
 2. Add or extend domain types and policy only when behavior belongs there.
 3. Implement orchestration as an application service with injected command runner and event sink.
@@ -132,6 +134,7 @@ Do not forward arbitrary user strings to a shell. Continue to pass literal execu
 - deterministic emission order and stable step identifiers
 - redaction before output, storage, or transport
 - human renderer behavior and NDJSON coverage
+- applicable plain, color, dry-run, failure, and empty-state output tests as defined by the [terminal output contract](terminal-output.md)
 - replay/SSE and browser tolerance tests
 - documentation when externally observable
 

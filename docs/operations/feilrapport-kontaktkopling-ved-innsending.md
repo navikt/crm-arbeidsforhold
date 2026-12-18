@@ -1,5 +1,9 @@
 # Feilrapport: kontakt og e-post blir ikkje kopla til søknaden
 
+> **Historisk feilrapport:** Resultat og status nedanfor gjeld den dokumenterte
+> rettinga og køyringane i 2026. Dei stadfestar ikkje noverande kode eller
+> orgstatus. Sjå verifiseringsguiden for seinare oppfølging.
+
 | Felt         | Verdi                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------ |
 | Dato         | 2026-11-17                                                                                 |

@@ -24,6 +24,7 @@ const configuration: ProjectConfiguration = {
     permissionSets: [],
     dummyDataPlan: null,
     communityName: null,
+    workflows: {},
     coverage: { minimumPercent: 75, testClass: null, classNamePattern: '%' },
     postSteps: ['deploy'],
     customPostSteps: [],
@@ -72,17 +73,24 @@ describe('installPackages heartbeat', () => {
                         installedQueryCount === 1
                             ? []
                             : [
-                                {
-                                    SubscriberPackageName: 'shared-package',
-                                    SubscriberPackageVersionNumber: '1.0.0.3',
-                                    SubscriberPackageVersionId: '04t-shared'
-                                }
-                            ]
+                                  {
+                                      SubscriberPackageName: 'shared-package',
+                                      SubscriberPackageVersionNumber: '1.0.0.3',
+                                      SubscriberPackageVersionId: '04t-shared'
+                                  }
+                              ]
                     );
                 }
                 if (request.arguments?.[1] === 'version') {
                     return commandResult(request, [
-                        { PackageName: 'shared-package', MajorVersion: 1, MinorVersion: 0, PatchVersion: 0, BuildNumber: 3, SubscriberPackageVersionId: '04t-shared' }
+                        {
+                            PackageName: 'shared-package',
+                            MajorVersion: 1,
+                            MinorVersion: 0,
+                            PatchVersion: 0,
+                            BuildNumber: 3,
+                            SubscriberPackageVersionId: '04t-shared'
+                        }
                     ]);
                 }
                 if (request.arguments?.[1] === 'install' && request.arguments?.[2] === 'report') {
@@ -118,7 +126,9 @@ describe('installPackages heartbeat', () => {
                 })
             );
 
-            resolveInstall(commandResult({ executable: 'sf', arguments: [] }, { Id: '0Hf-shared-request', Status: 'IN_PROGRESS' }));
+            resolveInstall(
+                commandResult({ executable: 'sf', arguments: [] }, { Id: '0Hf-shared-request', Status: 'IN_PROGRESS' })
+            );
             await expect(installPromise).resolves.toBe(EXIT_CODES.SUCCESS);
             expect(commandKinds).toEqual([
                 'package installed list',
@@ -144,7 +154,14 @@ describe('installPackages polling', () => {
             }
             if (request.arguments?.[1] === 'version') {
                 return commandResult(request, [
-                    { PackageName: 'shared-package', MajorVersion: 1, MinorVersion: 0, PatchVersion: 0, BuildNumber: 3, SubscriberPackageVersionId: '04t-shared' }
+                    {
+                        PackageName: 'shared-package',
+                        MajorVersion: 1,
+                        MinorVersion: 0,
+                        PatchVersion: 0,
+                        BuildNumber: 3,
+                        SubscriberPackageVersionId: '04t-shared'
+                    }
                 ]);
             }
             if (request.arguments?.[1] === 'install' && request.arguments?.[2] === 'report') {
@@ -184,7 +201,14 @@ describe('installPackages polling', () => {
             }
             if (request.arguments?.[1] === 'version') {
                 return commandResult(request, [
-                    { PackageName: 'shared-package', MajorVersion: 1, MinorVersion: 0, PatchVersion: 0, BuildNumber: 3, SubscriberPackageVersionId: '04t-shared' }
+                    {
+                        PackageName: 'shared-package',
+                        MajorVersion: 1,
+                        MinorVersion: 0,
+                        PatchVersion: 0,
+                        BuildNumber: 3,
+                        SubscriberPackageVersionId: '04t-shared'
+                    }
                 ]);
             }
             if (request.arguments?.[1] === 'install') {

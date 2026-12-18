@@ -30,9 +30,11 @@ optionally, a minimal `sf-project.config.json`:
 }
 ```
 
-Run `npm run sf-project:setup` (or `node scripts/setup-project.mjs --non-interactive` for a
-non-interactive bootstrap) to generate this file interactively with portable defaults; see
-[Configuration](configuration.md#sf-projectconfigjson).
+From the Salesforce project directory, run `sf-project config init --dry-run` to preview a
+configuration and `sf-project config init` to write it. This command is non-interactive and
+does not contact Salesforce. It generates additional defaults and a `scratch-setup` workflow,
+so review the resulting steps before running the workflow. It refuses to overwrite an existing
+file without `--force`; see [Configuration](configuration.md#sf-projectconfigjson).
 
 With only this configuration:
 

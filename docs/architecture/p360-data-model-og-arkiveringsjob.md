@@ -6,7 +6,7 @@ dato: 2026-10-04
 
 # P360 datamodell og asynkron arkiveringsjobb
 
-**Beslutningsstatus:** Datamodell, fail-closed prosesseringsgate, frigivingsvern, idempotensnøklar, jobbservice, lease/claim, schedulable dispatch og worker-statusklassifisering finst i undersøkt kjelde. Testevidens og installert versjon må kontrollerast separat. SIF-kontrakt, endeleg event-/mappingomfang, org-schedule og live transport står att.
+**Beslutningsstatus:** Datamodell, fail-closed prosesseringsgate, frigivingsvern, idempotensnøklar, jobbservice, lease/claim, schedulable dispatch og worker-statusklassifisering finst i undersøkt kjelde. Testevidens og installert versjon må kontrollerast separat. Ein HTTP-klient finst i kjelda, men SIF-kontrakt, endeleg event-/mappingomfang, org-schedule og verifikasjon mot live P360 står att.
 
 **Implementeringsføresetnad:** Vidare implementering startar før teamet har landa alle vala. Dette er ein medviten risiko fordi modellen kan måtte justerast etter teamavklaring. Større endringar skal handterast som ein eksplisitt endringsbeslutning med oppdatert dokumentasjon, migreringsvurdering og relevante regresjonstestar.
 
@@ -25,10 +25,12 @@ evidens for eit miljø:
 - `Application_Decision__c.Ready_For_P360_Archive__c`
 - MyTriggers-basert frigivingsvern og låsing etter frigiving
 - `P360_Archive_Release` og `P360_Archive_Job_Processing`
-- deterministiske idempotensnøklar for fire arkivhendingar
-- idempotent jobbservice for `ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument` og `AgreementDocument`
+- deterministiske idempotensnøklar for fem dokumenthendingar og oppdatering av saksansvarleg
+- jobbservice for `ApplicationDocument`, `ApplicationAttachment`, `DecisionDocument`,
+  `AgreementDocument`, `AgreementTermination` og `CaseResponsiblePerson`
 - automatisk `ContentVersion`-after-insert kopling til `ApplicationAttachment`-jobb for filer publiserte direkte på `Application__c`, når prosesseringsflagget er på
 - automatisk `DecisionDocument`-jobb etter autorisert frigiving av vedtak, når prosesseringsflagget er på
+- avtaletrigger som ber om arkivjobb ved oppretting og overgang til `Deactivated`, med gate og andre føresetnader for jobboppretting
 - fail-closed `P360_Archive_Processing`-gate rundt P360-spesifikk DML, jobboppretting, claims, scheduler og worker; metadata-defaulten er av
 - schedulable dispatcher og worker som kan køyrast eksplisitt; aktiv
   org-schedule er ikkje stadfesta av kjelda
@@ -37,11 +39,11 @@ Ikkje ferdig eller ikkje avgjort:
 
 - komplettheitsvalidering av vedtak før frigiving
 - godkjend og fullt verifisert forretningsflyt for `ApplicationDocument`
-- om `AgreementDocument` høyrer til MVP, og eventuell automatisk utløyser
+- endeleg scope og verifikasjon av avtalehendingane i målmiljøet
 - org-schedule, frekvens, overlapp og driftsansvar
 - ekstern duplicate-/idempotenskontrakt, permanent-feilklassifisering og endeleg recovery-prosess
 - `Succeeded_Date__c` og `Failed_Date__c`
-- godkjend P360/SIF-feltmapping, live transport, Named Credential og autentisering
+- godkjend P360/SIF-feltmapping og verifisert live-transport, Named Credential og autentisering
 - ContentVersion-storleik, filopplasting, cleanup og delvis-feil-handtering
 
 Sjå [teknisk oversikt](../integrations/p360/teknisk-oversikt.md) for diagram og runtime-flyt.
@@ -192,7 +194,8 @@ For MVP gjeld desse reglane for dei nye P360-referansefelta:
 
 `P360_Archive_Job__c` er eit eige teknisk objekt for éi asynkron arkiveringshending. Objektet eig jobbstatus, retry, feilkontekst og korrelasjon. Det eig ikkje dei autoritative P360-identifikatorane.
 
-Det skal opprettast éin jobb per konkret arkiveringshending, ikkje éin jobb per `Application__c` eller per `Access_Request__c`:
+Tabellen viser nøkkelformer for dokumenthendingar, ikkje éin samla jobb per
+`Application__c` eller `Access_Request__c`:
 
 | Salesforce-kontekst                         | Jobbtype                | Idempotensnøkkel                                            |
 | ------------------------------------------- | ----------------------- | ----------------------------------------------------------- |
@@ -200,10 +203,26 @@ Det skal opprettast éin jobb per konkret arkiveringshending, ikkje éin jobb pe
 | `Application__c` + kvart søknadsvedlegg     | `ApplicationAttachment` | `APPLICATION_ATTACHMENT:{ApplicationId}:{ContentVersionId}` |
 | `Application_Decision__c` + vedtaksdokument | `DecisionDocument`      | `DECISION_DOCUMENT:{ApplicationDecisionId}`                 |
 | `Agreement__c` + avtaledokument             | `AgreementDocument`     | `AGREEMENT_DOCUMENT:{AgreementId}`                          |
+| `Agreement__c` + avslutningsdokument        | `AgreementTermination`  | `AGREEMENT_TERMINATION:{AgreementId}`                       |
 
 Idempotensnøkkelen skal vere unik på `P360_Archive_Job__c`. Aa-register-nummeret skal framleis brukast til domenekopling og P360-søk, men ikkje åleine som teknisk jobbidentitet.
 
 Retry skal alltid gjenbruke jobben med same idempotensnøkkel. Det skal ikkje opprettast ein ny jobb for same arkiveringshending.
+
+Tabellen viser nøkkelforma for den første søknadsjobben. I den nyare
+innsendingsflyten blir jobb for same snapshot-ID gjenbrukt, medan nye
+snapshot får forsøkt oppretta jobbar med nummererte nøklar. Sjå
+[snapshot- og arkivflyten](../integrations/p360/innsending-snapshot-og-arkivflyt.md);
+samtidige innsendingar og køleggingsfeil krev eiga verifikasjon.
+Avslutningsnøkkelen blir gjenbrukt dersom same avtale blir aktivert og
+avslutta på nytt; ny avslutning gir ikkje automatisk ein ny jobb.
+
+I tillegg bruker `CaseResponsiblePerson` nøkkelen
+`CASE_RESPONSIBLE_PERSON:{ApplicationId}:{updateNumber}`. Når ein jobb for
+søknaden er `Pending` eller `Failed`, blir ei ny eigarendring med i den ventande
+jobben; elles kan ei endring gi ein ny, nummerert jobb. Jobben les gjeldande
+saksansvarleg under behandling. Dette er kjeldeåtferd, ikkje bevis for at
+oppdateringa er utført i P360.
 
 ### Søknad og vedlegg under same P360-sak
 
@@ -268,6 +287,9 @@ Ei ny dokumentversjon eller ei ny arkiveringshending skal få ein ny idempotensn
 
 ### Frigivingsvalidering for vedtak
 
+Dette er eit målkrav, ikkje ei skildring av eksisterande komplettheitskontroll.
+Kjeldekoden handhevar frigivingsvern, men ikkje heile minimumssettet nedanfor.
+
 `Ready_For_P360_Archive__c` kan berre setjast til `true` når eit felles minimumssett er oppfylt, og når eventuelle tilleggskrav for den aktuelle vedtakstypen er oppfylte.
 
 Det felles minimumssettet skal minst omfatte:
@@ -304,8 +326,10 @@ Retrybare feil er mellombelse timeoutar, nettverksfeil, rate limiting og mellomb
 
 ### Manuell frigiving
 
-Dette avsnittet er forslag til framtidig åtferd, ikkje ein implementert
-manuell frigivingsfunksjon.
+Dette avsnittet er forslag til framtidig åtferd, ikkje ei skildring av den
+eksisterande Admin-retryhandlinga. Ho kan setje kvalifiserte jobbar tilbake
+til `Pending`, men oppfyller ikkje dermed alle forslaga nedanfor. Sjå
+[faktisk jobbstatus](../integrations/p360/teknisk-oversikt.md#jobbstatus-og-retry).
 
 `Manual Review` kan berre frigivast eksplisitt av autoriserte interne roller:
 
@@ -328,11 +352,12 @@ Ved frigiving skal `Attempt_Count__c`, tidlegare feilkode og feilmelding bevaras
 ## Arkiveringsreglar
 
 Reglane nedanfor beskriv målsemantikken. Dei er ikkje alle implementerte
-eller godkjende. På `P360Test` ber søknadsinnsending om ein
-`ApplicationDocument`-jobb, og direkte filpublisering og vedtaksfrigiving kan
-opprette jobbar når `P360_Archive_Processing` er på. Dette beviser ikkje eit
-komplett innsendingssett eller fungerande ekstern arkivering. Ein automatisk
-`AgreementDocument`-inngang er ikkje stadfesta.
+eller godkjende. Kjelda på `main` inneheld inngangar for innsending,
+filpublisering, vedtaksfrigiving og avtalehendingar. Avtaletriggeren ber om
+arkivjobb ved oppretting og ved overgang til `Deactivated`; sjølve
+jobbopprettinga er styrt av `P360_Archive_Processing` og relevante
+føresetnader. Kode i repoet beviser ikkje at noko er aktivert i eit org,
+eller at ekstern arkivering har lukkast.
 
 - Utkast skal ikkje opprette arkiveringsjobb.
 - Ved innsending kan ein jobb av typen `ApplicationDocument` opprettast når produkteigar har stadfesta nøyaktig innsendingstidspunkt og nødvendige data.

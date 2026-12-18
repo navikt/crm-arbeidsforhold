@@ -84,7 +84,9 @@ Dokumentasjon blir oppdatert i same PR som endringa når endringa påverkar ein 
 
 - Endra API-, event-, auth- eller mappingkontrakt: oppdater integrasjonsdokumentet og relevante testar.
 - Nytt tverrgåande arkitekturval: opprett eller oppdater ADR.
-- Ny eller endra funksjon: oppdater feature-spec og Issue-lenkjer.
+- Ny eller endra funksjon: oppdater aktiv feature-spec og Issue-lenkjer.
+  Bevar avslutta spesifikasjonar som arbeidsavtalar; dokumenter eventuelle
+  avvik og sluttresultat separat.
 - Endra operativ prosess: oppdater Confluence-runbook og lenk frå Issue/PR; ikkje rediger `speilkopi: ja` utan å oppdatere kjelda.
 - Vedlikehaldsendringar utan dokumentert åtferdsendring treng normalt ikkje nytt dokument, men PR-en skal forklare kvifor.
 

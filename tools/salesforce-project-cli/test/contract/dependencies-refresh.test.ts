@@ -85,6 +85,27 @@ function successfulResult(request: CommandRequest): CommandResult {
 }
 
 describe('dependencies refresh', () => {
+    it('routes the legacy scratch-org refresh option without org lifecycle or package setup', async () => {
+        const projectDirectory = await createProject();
+        const requests: CommandRequest[] = [];
+        const runner = vi.fn(async (request: CommandRequest) => {
+            requests.push(request);
+            return successfulResult(request);
+        });
+
+        const exitCode = await runCli(
+            ['compat', 'scratch-org', '--project-dir', projectDirectory, '--refresh-dependency-sources'],
+            { stdout: () => undefined, stderr: () => undefined },
+            { runCommand: runner, environment: { ORG_ALIAS: 'scratch-org' } }
+        );
+
+        expect(exitCode).toBe(0);
+        expect(requests.map(({ arguments: arguments_ }) => arguments_)).toEqual([
+            ['project', 'retrieve', 'start', '--target-org', 'scratch-org', '-n', 'shared-one'],
+            ['project', 'retrieve', 'start', '--target-org', 'scratch-org', '-n', 'shared-two']
+        ]);
+    });
+
     it('automatically recovers an unambiguous interrupted transaction before refreshing', async () => {
         const projectDirectory = await createProject();
         await createInterruptedForceignoreTransaction(projectDirectory, 'original ignore\n');
@@ -217,15 +238,13 @@ describe('dependencies refresh', () => {
     it('restores forceignore when retrieval is canceled', async () => {
         const originalForceignore = 'cancel-safe\n';
         const projectDirectory = await createProject({ forceignore: originalForceignore });
-        const runner = vi.fn(
-            async (request: CommandRequest): Promise<CommandResult> => ({
-                ...successfulResult(request),
-                exitCode: null,
-                failed: true,
-                canceled: true,
-                error: 'Command was canceled'
-            })
-        );
+        const runner = vi.fn(async (request: CommandRequest): Promise<CommandResult> => ({
+            ...successfulResult(request),
+            exitCode: null,
+            failed: true,
+            canceled: true,
+            error: 'Command was canceled'
+        }));
 
         const exitCode = await runCli(
             ['dependencies', 'refresh', '--project-dir', projectDirectory],
@@ -300,6 +319,32 @@ describe('dependencies refresh', () => {
         expect(signalTarget.listenerCount('SIGINT')).toBe(0);
         expect(signalTarget.listenerCount('SIGTERM')).toBe(0);
         await lease.restore();
+    });
+
+    it('joins an explicit restore with an in-flight signal restore', async () => {
+        const projectDirectory = await createProject({ forceignore: 'signal-safe\n' });
+        const signalTarget = new EventEmitter();
+        const lease = await disableForceignore(projectDirectory, 'signal-overlap', signalTarget);
+
+        signalTarget.emit('SIGINT');
+        await lease.restore();
+
+        await expect(readFile(path.join(projectDirectory, '.forceignore'), 'utf8')).resolves.toBe('signal-safe\n');
+        expect(signalTarget.listenerCount('SIGINT')).toBe(0);
+        expect(signalTarget.listenerCount('SIGTERM')).toBe(0);
+    });
+
+    it('reports an interrupted restoration failure rather than dropping the rejection', async () => {
+        const projectDirectory = await createProject({ forceignore: 'signal-safe\n' });
+        const signalTarget = new EventEmitter();
+        const reportError = vi.fn();
+        const lease = await disableForceignore(projectDirectory, 'signal-failure', signalTarget, reportError);
+        await writeFile(path.join(projectDirectory, '.forceignore.sf-project-signal-failure.backup'), 'tampered');
+
+        signalTarget.emit('SIGTERM');
+        await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce());
+        expect(reportError).toHaveBeenCalledWith(expect.any(Error));
+        await expect(lease.restore()).rejects.toThrow();
     });
 
     it('retries a transient dependency retrieval failure before succeeding', async () => {

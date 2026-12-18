@@ -210,8 +210,8 @@ export async function recoverForceignoreTransaction(options: RecoverForceignoreO
                 result === 'planned'
                     ? 'Would restore .forceignore from the validated interrupted transaction'
                     : result === 'restored'
-                        ? 'Restored .forceignore from the validated interrupted transaction'
-                        : 'Validated the active .forceignore and cleaned the interrupted transaction',
+                      ? 'Restored .forceignore from the validated interrupted transaction'
+                      : 'Validated the active .forceignore and cleaned the interrupted transaction',
             dryRun: options.dryRun
         });
         return EXIT_CODES.SUCCESS;
@@ -253,6 +253,7 @@ async function writeSyncedExclusive(filePath: string, content: Buffer): Promise<
  * @param projectDirectory - Project root containing `.forceignore` and transaction artifacts.
  * @param operationId - Safe transaction identifier used in the backup filename and marker.
  * @param signalTarget - Injectable process-like signal target; defaults to the current process.
+ * @param onSignalError - Reports an interruption-time restoration failure.
  * @returns A lease whose idempotent `restore` method validates and restores the original state.
  * @throws `Error` When paths or files are unsafe, a transaction already exists, content
  * changes during setup, the operation identifier is invalid, or filesystem persistence fails.
@@ -260,7 +261,12 @@ async function writeSyncedExclusive(filePath: string, content: Buffer): Promise<
 export async function disableForceignore(
     projectDirectory: string,
     operationId: string,
-    signalTarget: SignalTarget = process
+    signalTarget: SignalTarget = process,
+    onSignalError: (error: unknown) => void = (error) => {
+        console.error(
+            `Unable to restore .forceignore after interruption: ${error instanceof Error ? error.message : String(error)}`
+        );
+    }
 ): Promise<ForceignoreLease> {
     const projectRealPath = await realpath(projectDirectory);
     const forceignorePath = path.join(projectRealPath, FORCEIGNORE_FILE);
@@ -317,13 +323,18 @@ export async function disableForceignore(
     }
 
     let restored = false;
-    const restore = async (): Promise<void> => {
-        if (restored) {
-            return;
-        }
-        const transaction = await loadValidatedTransaction(projectRealPath);
-        await restoreValidatedTransaction(transaction, false);
-        restored = true;
+    let restoration: Promise<void> | undefined;
+    const restore = (): Promise<void> => {
+        if (restored) return Promise.resolve();
+        if (restoration !== undefined) return restoration;
+        restoration = (async () => {
+            const transaction = await loadValidatedTransaction(projectRealPath);
+            await restoreValidatedTransaction(transaction, false);
+            restored = true;
+        })().finally(() => {
+            restoration = undefined;
+        });
+        return restoration;
     };
 
     // Listener removal precedes explicit restore so completed leases cannot react to later process signals.
@@ -333,7 +344,7 @@ export async function disableForceignore(
     };
     const onSignal = (): void => {
         removeSignalListeners();
-        void restore();
+        void restore().catch(onSignalError);
     };
     signalTarget.once('SIGINT', onSignal);
     signalTarget.once('SIGTERM', onSignal);

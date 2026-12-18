@@ -1,27 +1,33 @@
 # How to use dummy data with SFDX
 
+For current setup and safe use of `sf-project`, start with the
+[scratch-org guide](../docs/scratch-org-steg-for-steg.md) and
+[test-data strategy](../docs/testing/aaregisteret-testdata-strategi.md).
+The export examples use Salesforce CLI and read from an org, then write local
+files. Verify the explicit target and authorization first. Use only approved
+synthetic data; never export real personal data into Git.
+
 ## Exporting with record types
 
-Always add `RecordType.DeveloperName` to your SOQL query when exporting, if you want to keep the record type intact. A plugin is fixing the record type ID before it is imported to the new scratch org, so you won't have to do a single thing.
+The older export workflow used `RecordType.DeveloperName` to identify record
+types. Do not assume that `sf-project` translates record type IDs during
+import; verify the data and its references for the intended scratch org.
 
 ## Exporting data from an org
 
-For exporting with lookups, the easiest method is to export the parent and use relationship queries. (e.g., `SELECT Name, RecordType.DeveloperName, (SELECT LastName FROM Contacts) FROM Account`). This command will export your query:
+For exporting with lookups, the easiest method is to export the parent and use relationship queries. (e.g., `SELECT Name, RecordType.DeveloperName, (SELECT LastName FROM Contacts) FROM Account`). Replace the query and folder placeholders with an approved synthetic-data query and a suitable folder before running:
 
-```java
-sfdx force:data:tree:export --query "SELECT [fields] FROM [sObject]" --outputdir dummy-data/[name] --plan
+```sh
+sf data export tree --target-org crm-arbeidsforhold --query "SETT_INN_SOQL" --output-dir "dummy-data/SETT_INN_MAPPENAMN" --plan
 ```
 
 Use a name for the feature this data is suitable for, OR the name of the object.
 
 Sometimes, you'll need to export from the child with numerous parents (many lookups).
 
-- For the child records
-    - `sfdx force:data:tree:export --query "SELECT [fields] FROM [child sObject]" --outputdir dummy-data/[name] --plan`
-- For the parents
-    - `sfdx force:data:tree:export --query "SELECT [fields] FROM [parent sObject 1]" --outputdir dummy-data/[name]` (remove --plan)
-    - `sfdx force:data:tree:export --query "SELECT [fields] FROM [parent sObject 2]" --outputdir dummy-data/[name]` (remove --plan)
-    - `sfdx force:data:tree:export --query "SELECT [fields] FROM [parent sObject 3]" --outputdir dummy-data/[name]` (remove --plan)
+- Export the child records with `--plan`.
+- Export each parent using the same explicit target and output directory, but
+  omit `--plan`. Check the generated filenames before combining the plan.
 
 You'll then **_rename_** `dummy-data/[name]/[Child sObject]s-plan.json` to **ONLY be plan.json** (in the same folder). Then edit the file, and make sure each json file containing data is present in the plan. The plan.json file is the plan for what is imported.
 
@@ -104,17 +110,24 @@ Example `myFeature-Cases.json`:
 
 ## File and folder structure
 
-**ALWAYS** have dummy-data self-contained in its own folder, both for readability and avoiding overwriting existing data. If you want ALL scratch orgs to have your dummy data, add the data as `dummy-data/[name]/`, which contains ONE `plan.json` file and one or more `[sObjects].json` files, which are also referenced in the plan.sjon.
+Keep related dummy data self-contained and ensure the import plan references
+the required JSON files. Adding a folder or a `plan.json` file alone does not
+make `sf-project` discover it automatically.
 
-The init scripts for scratch org creation automatically find these `plan.sjon` files and imports them for you. If you don't want auto importing, have the `plan.sjon` file renamed to anything else, and it won't be imported.
+The `data` post-step imports the plan configured by `dummyDataPlan` in
+[`sf-project.config.json`](../sf-project.config.json). The checked-in default
+is `dummy-data/Plan.json`; inspect that plan and its referenced files before
+changing the data or choosing another plan.
 
 ## Importing dummy data
 
-All data is automatically imported using the init scripts for macOS or Windows, as long as they follow the folder structures defined above. See `./scripts/mac/createScratchOrg.command` and `./scripts/windows/createScratchOrg.sh`.
+The configured `data` post-step imports the configured plan, not every plan in
+this directory. A repeated import can create duplicates. Review the selected
+target and plan before running it; see the scratch-org guide.
 
 ## Test users (`User.json`)
 
-`User.json` is **not** part of `Plan.json` (Record Ids such as `ProfileId` are org-specific, so a `ProfileId` exported from one org would not exist in a freshly created scratch org). Instead, `bin/create-scratch-org.sh` imports it as its own step whenever the `data` post step runs (`--post-steps data`, `--post-steps all`, or the default):
+`User.json` is **not** part of `Plan.json` (Record Ids such as `ProfileId` are org-specific, so a `ProfileId` exported from one org would not exist in a freshly created scratch org). The CLI processes the configured dummy-user file separately when the `data` post-step runs:
 
 1. Resolves the `Standard User` profile Id dynamically for the target org (no hardcoded Id involved).
 2. Imports only the users from `User.json` that don't already exist in the target org (matched by `Username`), so the step is safe to re-run.
@@ -129,13 +142,17 @@ All data is automatically imported using the init scripts for macOS or Windows, 
 | Kari Brukerstøtte 1   | `karibrukerstotte1@nav.no`   | Brukerstøtte  | `AAREG_Arbeidsforhold_Support`, `AAREG_Arbeidsforhold_Support_Read_Only` |
 | Ola Brukerstøtte 2    | `olabrukerstotte2@nav.no`    | Brukerstøtte  | `AAREG_Arbeidsforhold_Support`, `AAREG_Arbeidsforhold_Support_Read_Only` |
 
-All four users share the `Standard User` profile; access is granted through permission sets, not the profile. The user file, profile name and permission-set assignments are configured in the `dummyUsers` section of [`sf-project.config.json`](../sf-project.config.json). They can be overridden with `DUMMY_USER_FILE`, `DUMMY_USER_PROFILE_NAME` and `DUMMY_USER_PERMSET_ASSIGNMENTS`; see `./bin/create-scratch-org.sh --help`.
+The user file, profile name and permission-set assignments are configured in the `dummyUsers` section of [`sf-project.config.json`](../sf-project.config.json). Check the active configuration before running the step.
 
-To run just this step against an already-existing org, without recreating the org or reinstalling packages:
+To preview the data post-step against the existing scratch org, without recreating the org or reinstalling packages:
 
 ```bash
-./bin/create-scratch-org.sh --alias <alias> --post-steps-only --post-steps data
+sf-project project configure --target-org crm-arbeidsforhold --post-steps data --skip-packages --dry-run
 ```
+
+Remove `--dry-run` only after verifying the scratch org, target and plan. This
+imports the configured data plan as well as processing dummy users; it is not
+a users-only operation.
 
 ## Altinn community scenario users
 
@@ -156,9 +173,11 @@ To run only this seed against an existing scratch org, after deploying the Altin
 metadata and publishing the configured community:
 
 ```bash
-./bin/create-scratch-org.sh --alias <alias> --post-steps-only --post-steps altinn-scenario-users
+sf-project project configure --target-org crm-arbeidsforhold --post-steps altinn-scenario-users --skip-packages --dry-run
 ```
 
-The seed is scratch setup data; do not use it against shared or production orgs.
+Review the target and plan, then remove `--dry-run` to execute. The seed is
+scratch setup data; do not use it against shared or production orgs.
 
-`--post-steps-only` is a shortcut for `--skip-org --skip-packages` that runs only the requested post steps (`deploy`, `permsets`, `data`, `community`).
+Available configured post-steps include `deploy`, `permsets`, `data`,
+`community` and `altinn-scenario-users`.

@@ -3,6 +3,10 @@
 Denne guiden tar deg fra lokale verktøy til en første endring i
 `crm-arbeidsforhold`. Kjør kommandoene fra prosjektroten hvis ikke annet er angitt.
 
+Vil du installere og bruke `sf-project`? Følg
+[sf-project steg for steg](sf-project-kom-i-gang.md), som samler installasjon,
+første kommandoer og veien videre.
+
 1. [Installer verktøy](#1-installer-verktøy)
 2. [Klon og kontroller prosjektet lokalt](#2-klon-og-kontroller-prosjektet-lokalt)
 3. [Avklar Salesforce-miljø og scratch-org](#3-avklar-salesforce-miljø-og-scratch-org)
@@ -24,30 +28,28 @@ og kontroller at de også finnes i VS Code-terminalens PATH.
 | Java                                                                                                            | Apex Language Server krever en kompatibel JDK; følg [Salesforces Java-veiledning](https://developer.salesforce.com/docs/platform/sfvscode-extensions/guide/java-setup.html) og Navs godkjente JDK-valg |
 
 <details>
-<summary><strong>Mac (macOS): Bash, jq og eventuell Keychain</strong></summary>
+<summary><strong>Mac (macOS): Bash og eventuell Keychain</strong></summary>
 
-Scratch-org-skriptene bruker Bash. Installer `jq` gjennom en godkjent kanal.
-Systemets Bash 3.2 har egen offline-regresjon i CI; nyere Bash er ikke et krav.
+Startskriptet for Bash videresender til TypeScript-CLI-en og krever Node.js.
+Systemets Bash 3.2 har egen offline-regresjon i CI; nyere Bash og `jq` er ikke krav for startskriptet.
 Installasjonsnøkkelen kan hentes fra macOS Keychain etter konfigurering.
 Se [plattformmatrisen](../bin/COMPATIBILITY.md) for begrensninger.
 
 ```bash
 bash --version
-jq --version
 ```
 
 </details>
 
 <details>
-<summary><strong>Linux: Bash og jq</strong></summary>
+<summary><strong>Linux: Bash</strong></summary>
 
-Scratch-org-skriptene bruker Bash og krever `jq`.
+Startskriptet for Bash videresender til TypeScript-CLI-en og krever Node.js, ikke `jq`.
 Installasjonsnøkkelen leveres gjennom den konfigurerte miljøvariabelen;
 macOS Keychain-oppslaget er ikke tilgjengelig på Linux.
 
 ```bash
 bash --version
-jq --version
 ```
 
 </details>
@@ -55,9 +57,9 @@ jq --version
 <details>
 <summary><strong>Windows: PowerShell 7 LTS og Git for Windows</strong></summary>
 
-Bruk PowerShell 7 LTS (`pwsh`), ikke Windows PowerShell 5.1 (`powershell`).
-CMD-launcheren krever også `pwsh.exe`; WSL og Git Bash er ikke den native
-Windows-flyten. `jq` kreves ikke av PowerShell-motoren.
+For PowerShell-startskriptet og PowerShell-testene, bruk PowerShell 7 LTS
+(`pwsh`), ikke Windows PowerShell 5.1 (`powershell`). CMD-startskriptet og
+npm-kommandoen starter Node direkte og krever ikke PowerShell eller `jq`.
 
 ```powershell
 pwsh -NoLogo -NoProfile -Command '$PSVersionTable'
@@ -88,11 +90,15 @@ git clone https://github.com/navikt/crm-arbeidsforhold.git
 cd crm-arbeidsforhold
 npm ci
 npm run test:node
+npm --prefix tools/salesforce-project-cli ci
+npm --prefix tools/salesforce-project-cli run build:core
 ```
 
 Åpne mappen med **File → Open Folder** i VS Code, eller `code .` hvis CLI-en
 er installert. `npm ci` bruker lockfila og installerer Husky-hooken.
 Det oppretter ikke org eller installerer Salesforce-pakkeavhengigheter.
+De to siste kommandoene installerer CLI-ens Node-avhengigheter og bygger
+CLI-en som startskriptene bruker.
 
 Du kan nå lese og endre kode, kjøre lokale tester og formatere filer.
 Ingen Salesforce-innlogging kreves for [de lokale kontrollene](../README.md#lokal-validering).
@@ -117,104 +123,23 @@ Før oppsett:
 2. Avklar hvilken Dev Hub og hvilke org-operasjoner som er godkjent.
 3. Avklar sikker tilgang til installasjonsnøkkelen. Ikke skriv den i kommandoer,
    dokumentasjon eller konfigurasjonsfiler.
-4. Avklar pool-bruk. Repoet har pool aktivert; det krever `sfp`.
-5. Kontroller valgte post-steg: oppsett kan erstatte eksisterende scratch-org,
-   installere pakker, deploye metadata og endre data eller tilgang.
+4. Avklar pool-bruk. Repoet har pool slått av som standard; aktivert pool krever `sfp`.
+5. Kontroller valgte post-steg: oppsett kan opprette en scratch-org, installere
+   pakker, deploye metadata og endre data eller tilgang. En eksisterende org
+   erstattes bare gjennom en eksplisitt erstatningskommando med bekreftelse.
 
-Velg plattform nedenfor. **Hjelp er offline. Avhengighetskontroll og dry-run kan
-kontakte Salesforce og skrive lokale rapporter.** Fullt oppsett endrer org-et.
-Eksemplene er ikke dokumentasjon på gjennomførte eller godkjente org-operasjoner.
-Ved agentkjøring må hver kommando i eksemplene avklares separat før den kjøres.
-
-<details>
-<summary><strong>Mac (macOS)</strong></summary>
-
-Offline hjelp:
-
-```bash
-npm run scratch-org -- --help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```bash
-npm run scratch-org -- --check-dependencies
-npm run scratch-org -- --dry-run
-npm run scratch-org
-```
-
-</details>
-
-<details>
-<summary><strong>Linux</strong></summary>
-
-Offline hjelp:
-
-```bash
-npm run scratch-org -- --help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```bash
-npm run scratch-org -- --check-dependencies
-npm run scratch-org -- --dry-run
-npm run scratch-org
-```
-
-</details>
-
-<details>
-<summary><strong>Windows – PowerShell 7</strong></summary>
-
-Offline hjelp; merk det siterte npm-skilletegnet:
-
-```powershell
-npm run scratch-org '--' -Help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```powershell
-npm run scratch-org '--' -CheckDependencies
-npm run scratch-org '--' -DryRun
-npm run scratch-org
-```
-
-Direkte PowerShell-alternativ for hjelp:
-
-```powershell
-pwsh -NoProfile -File .\bin\create-scratch-org.ps1 -Help
-```
-
-</details>
-
-<details>
-<summary><strong>Windows – CMD</strong></summary>
-
-Offline hjelp:
-
-```cmd
-bin\create-scratch-org.bat -Help
-```
-
-Etter godkjenning av mål og handlinger:
-
-```cmd
-bin\create-scratch-org.bat -CheckDependencies
-bin\create-scratch-org.bat -DryRun
-bin\create-scratch-org.bat
-```
-
-CMD-filen starter PowerShell 7 og viderefører argumenter og exitkode.
-
-</details>
+Følg [sf-project steg for steg](sf-project-kom-i-gang.md) for installasjon,
+dry-run og oppsett. Dry-run kan gjøre lesende Salesforce-kall; selve oppsettet
+oppretter og endrer org-et. For agentkjøring gjelder reglene i
+[AGENTS.md](../AGENTS.md).
 
 Ikke bruk GitHub-helperen for scratch-org før de kjente feilene i den delte
 implementasjonen er løst. Se [workflowbegrensningene](operations/workflows.md#kjente-begrensninger).
 Detaljer om flagg, pool, pakker og post-steg ligger i
 [skriptguiden](../bin/README.md) og [kommandoreferansen](../bin/COMMANDS.md).
-Den valgfrie Salesforce Project CLI-en kreves ikke.
+Startskriptene bruker alle den samme [Salesforce Project CLI-en](../tools/salesforce-project-cli/README.md).
+Se [hele CLI-håndboken](../tools/salesforce-project-cli/docs/README.md) for
+kommandoer, konfigurasjon, output og feilsøking.
 
 ## 4. Gjør en endring og opprett PR
 
@@ -234,22 +159,22 @@ Se [pre-commit-guiden](../scripts/README.md#pre-commit-og-formatering) hvis hook
 
 ## 5. Hvis noe stopper
 
-| Problem                               | Neste steg                                                                                                                                  |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node`, `sf` eller `pwsh` finnes ikke | Kontroller installasjon og PATH; åpne terminalen og VS Code på nytt                                                                         |
-| `npm ci` avviser Node-versjonen       | Bruk Node 22 LTS som oppfyller minsteversjonen; ikke ignorer engine-krav                                                                    |
-| PowerShell 5.1 blir brukt             | Start `pwsh` eller en PowerShell 7-terminal; ikke bruk policy-bypass                                                                        |
-| Bash-oppsettet finner ikke `jq`       | Installer `jq` via godkjent kanal; Windows-motoren krever det ikke                                                                          |
-| Preflight feiler                      | Les rapporten og [forklaringen av PASS/FAIL og autofiks](../bin/README.md#complete-package-dependency-preflight); ikke hopp over kontrollen |
-| Scratch-org-/pakkeoppsett feiler      | Se [feilsøking og exitstatus](../bin/COMMANDS.md#9-feilsøking-og-exitstatus); ikke start en ny org-operasjon uten avklart mål               |
-| Behov for plattformverifisering       | Bruk [testmatrisen](../bin/COMPATIBILITY.md); tester på Mac beviser ikke Windows-entrypoints                                                |
+| Problem                               | Neste steg                                                                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `node`, `sf` eller `pwsh` finnes ikke | Kontroller installasjon og PATH; åpne terminalen og VS Code på nytt                                                                       |
+| `npm ci` avviser Node-versjonen       | Bruk Node 22 LTS som oppfyller minsteversjonen; ikke ignorer engine-krav                                                                  |
+| PowerShell 5.1 blir brukt             | Start `pwsh` eller en PowerShell 7-terminal; ikke bruk policy-bypass                                                                      |
+| CLI-en er ikke bygget                 | Kjør `npm --prefix tools/salesforce-project-cli ci` og `npm --prefix tools/salesforce-project-cli run build:core`                         |
+| Preflight feiler                      | Les rapporten og [CLI-ens feilsøking](../tools/salesforce-project-cli/docs/operations-and-troubleshooting.md); ikke hopp over kontrollen  |
+| Scratch-org-/pakkeoppsett feiler      | Se [feilsøking og exitstatus](../tools/salesforce-project-cli/docs/cli-reference.md#output-contracts); avklar mål før en ny org-operasjon |
+| Behov for plattformverifisering       | Bruk [testmatrisen](../bin/COMPATIBILITY.md); tester på Mac beviser ikke Windows-entrypoints                                              |
 
 Offline skripttester, i tillegg til `npm run test:node`:
 
-| Plattform                  | Kommando                                    |
-| -------------------------- | ------------------------------------------- |
-| Mac/Linux med Bash og `jq` | `bash bin/tests/create-scratch-org.test.sh` |
-| PowerShell 7 LTS           | `npm run test:scratch-org:powershell`       |
+| Plattform          | Kommando                                    |
+| ------------------ | ------------------------------------------- |
+| Mac/Linux med Bash | `bash bin/tests/create-scratch-org.test.sh` |
+| PowerShell 7 LTS   | `npm run test:scratch-org:powershell`       |
 
 PowerShell-testene kan kjøres på Mac med `pwsh`, men Windows-only CMD-/npm-tester
 krever Windows. Rapportens interaksjonstester kjøres separat med

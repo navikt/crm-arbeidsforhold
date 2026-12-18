@@ -10,7 +10,7 @@ av den lokale valideringen.
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `[PUSH] Create Package`         | Push til `main` som endrer `force-app/**`, `sfdx-project.json` eller `.forceignore`, og manuell start. Oppretter pakke, validerer installasjon i SIT og lager release via delt workflow.                                                    |
 | `[PUSH] Deploy to Dev`          | Bare manuell kildedeploy fra `main` til dev, med oppdatering av avhengigheter og `RunLocalTests`. Andre brancher hopper over deployjobben før checkout og autentisering.                                                                    |
-| `[PR] Validate`                 | Ikke-utkast-PR-er til alle brancher, også navn med `/`. Bruker behovsstyrt Salesforce-validering.                                                                                                                                           |
+| `[PR] Validate`                 | Lytter på PR-er til alle brancher. Selve Salesforce-ruten er avgrenset til ikke-utkast-PR-er fra samme repository mot `main` og kjører bare ved relevante endringer.                                                                        |
 | `[CI] Maintain CI scratch org`  | Dagleg og manuelt frå `main`. Oppgraderer pakkeversjonar trygt i den registrerte CI-orgen, røyketestar endringar og opprettar/oppdaterer ei issue til repo-eigarteamet når manuell utskifting trengst. Opprettar eller slettar ikkje orgar. |
 | `[PR] LWC tests and formatting` | Alle PR-er. Kjører Node-kontrakter, relevante rapport-/LWC-tester og formateringskontroll av endrede filer.                                                                                                                                 |
 | `Salesforce validation`         | Lokal gjenbrukbar workflow kalt av PR-valideringen. Bevarer påkrevde sjekknavn og krever vellykket delt validering når den er relevant.                                                                                                     |
@@ -36,8 +36,13 @@ bygge de upubliserte dokumentasjonsendringene. `Scratch org offline` bruker
 samme prinsipp for utestede skriptendringer på `main`.
 
 Push-utløseren gjelder også direkte push, ikke bare PR-merge.
-Rene dokumentasjonsendringer lager ikke pakke. Direkte dev-deploy kjører ikke
-automatisk parallelt ved merge.
+Dokumentasjonsendringer under `force-app/**`, for eksempel README-filer,
+utløser også pakkeoppretting. Den delte workflowen forsøker SIT-installasjon
+etter vellykket pakkeoppretting og bruker en produksjonstilknyttet Dev Hub
+for pakkeopprettingen. Agenter skal ikke selv aksessere produksjon eller
+produksjonstilknyttet Dev Hub, heller ikke for å undersøke en slik kjøring.
+Dokumentasjonsendringer utenfor de angitte pakkestiene utløser ikke denne
+push-workflowen. Direkte dev-deploy kjører ikke automatisk parallelt ved merge.
 
 Pages-bygg har bare lesetilgang. Publiseringsjobben trenger `pages: write` for
 selve deployen, `id-token: write` for GitHub Pages sin identitetskontroll og

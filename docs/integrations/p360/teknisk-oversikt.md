@@ -1,5 +1,11 @@
 # P360 teknisk oversikt
 
+> Historisk greinsamanlikning: tabellen skildrar ei eldre utgåve av
+> `P360Test`, ikkje dagens implementasjon. Mellom anna er påstandane om
+> innsendingssnapshot, jobboppretting, dokumentbyggjarar og HTTP-transport
+> utdaterte. Sjå [P360-oversikta](README.md) og
+> [snapshotflyten](innsending-snapshot-og-arkivflyt.md).
+
 **Grunnlag:** lokal kjelde på `P360Test`. Funksjonalitet som berre finst på
 denne greina er ikkje dokumentasjon på leveranse til `main`, eit org eller
 produksjon. [Tidlegare oversikt](../../archive/p360/teknisk-oversikt-2026-11-05.md)
@@ -14,10 +20,9 @@ er arkivert.
 | Test            | Stub og scratch-only testmottak er separate val                      | Stub-suksess eller scratch-kvittering er ikkje live-arkivering                         |
 | Andre hendingar | Jobbtypar og nokre inngangar finst                                   | Worker manglar dokumentbygging for vedlegg, vedtak og avtale                           |
 
-På `main` finst grunnlag for jobb/claim/worker og adaptergrense, men
-søknadscontrolleren har ikkje denne innsendingskoplinga, og adapteren er eit
-skjelett. Kontroller alltid aktuell commit og installert versjon før du
-bruker denne samanlikninga i ei seinare leveranse.
+På `main` finst både innsendingskopling og HTTP-klient. Kontroller aktuell
+commit og installert versjon før du brukar den historiske samanlikninga ovanfor.
+Implementert kode er ikkje bevis på at den eksterne kontrakten er verifisert.
 
 ## Jobbstatus og retry
 
@@ -34,12 +39,17 @@ flowchart LR
     StatusProgress -->|"retrybar feil"| StatusFailed
     StatusProgress -->|"ikkje retrybar eller maks forsøk"| StatusManual
     StatusProgress -->|"gate av ved workerstart"| StatusPending
+    StatusManual -->|"autorisert Admin-retry, ikkje migrering"| StatusPending
+    StatusFailed -->|"autorisert Admin-retry, ikkje migrering"| StatusPending
 ```
 
 Claim set ti minutts lease. Ein utgått `In Progress`-lease blir ikkje
-automatisk henta opp att av dagens claim-query, og manuell frigiving er ikkje
-ein implementert standardhandling. Retry-planen i workeren har maks fem
-forsøk; ikkje anta sikker ekstern retry etter eit ukjent utfall.
+automatisk henta opp att av dagens claim-query. Kjeldekoden for Admin har ei
+flagg- og tilgangsstyrt retryhandling for `Failed` og `Manual Review`, men
+ikkje for migreringsjobbar. Ho krev grunngiving og beheld forsøksteljaren.
+Dette er ikkje bevis på at handlinga er aktiv i eit org. Retry-planen i
+workeren har maks fem forsøk; ikkje anta sikker ekstern retry etter eit ukjent
+utfall.
 
 ## Kontraktgrensa mot SIF
 

@@ -1,13 +1,15 @@
 # Scratch-org: steg for steg
 
-Denne guida er for deg som er ny i prosjektet. Følg ho frå toppen. Når du er
-ferdig, har du:
+Denne guida forklarer føresetnader og testoppsett for ein scratch-org.
+Start med [sf-project steg for steg](sf-project-kom-i-gang.md) for å installere
+CLI-en og opprette orgen. Gå deretter til [steg 5](#steg-5-kople-testverktøya-til-orgen-din-kvar-gong-du-opnar-ny-terminal)
+her for testoppsettet. Når alle aktuelle steg er fullførte, har du:
 
 - alle verktøya du treng på maskina di
 - din eigen Salesforce-testorg (ein _scratch-org_) med Aa-registeret installert
 - testdata og testbrukarar
-- all ny funksjonalitet slått på
-- grøne testar
+- den kontaktmodellfasen du har valt
+- resultat frå dei testane du faktisk har køyrt
 
 Rekn med ein heil arbeidsdag første gongen. Mykje av tida går til venting
 medan skripta køyrer.
@@ -16,7 +18,7 @@ medan skripta køyrer.
 
 | Ord                   | Kva det betyr                                                                                                      |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Scratch-org**       | Ein tom, mellombels Salesforce-org berre for deg. Han blir sletta automatisk etter 14 dagar.                       |
+| **Scratch-org**       | Ein mellombels Salesforce-org med avgrensa levetid. Prosjektet har 14 dagar som standard; sjekk utløpsdatoen.      |
 | **Dev Hub**           | Salesforce-orgen som lagar scratch-orgar. Du loggar inn på han éin gong.                                           |
 | **Alias**             | Eit kallenamn på ein org. Vår scratch-org skal alltid heite `crm-arbeidsforhold`.                                  |
 | **Deploy**            | Å sende koden frå maskina di til orgen.                                                                            |
@@ -28,18 +30,18 @@ medan skripta køyrer.
 
 ## Kva er automatisk, og kva må du gjere sjølv?
 
-| Steg                                   | Automatisk eller manuelt                  | Kommando eller handling                 |
-| -------------------------------------- | ----------------------------------------- | --------------------------------------- |
-| 1. Installer verktøy                   | Manuelt, éin gong per maskin              | Sjå steg 1                              |
-| 2. Få tilgang                          | Manuelt, éin gong. Tech Lead hjelper deg. | Sjå steg 2                              |
-| 3. Hent koden                          | Manuelt, men berre tre kommandoar         | `git clone`, `npm ci`                   |
-| 4. Lag scratch-org med grunndata       | **Automatisk** med skript                 | `npm run scratch-org`                   |
-| 5. Kople testverktøya til orgen        | Manuelt, éin kommando per terminal        | Set `AAREG_SCRATCH_ORG_ID`              |
-| 6. Ny funksjonalitet og kontaktdata    | **Automatisk** med skript                 | `npm run contact-model -- ...`          |
-| 7. Gi deg sjølv admin-rettar           | Halvautomatisk, éin kommando              | `sf org assign permset ...`             |
-| 8. Meldingstråd for E2E                | **Manuelt**, berre i ny org               | Send ei henvendelse som portalbrukar    |
-| 9. Køyr alle testane                   | **Automatisk**                            | `npm run test:node`, `test:unit`, `e2e` |
-| 10. P360- og Admin-testdata (valfritt) | **Automatisk**                            | `npm run p360:scratch`, `admin:scratch` |
+| Steg                                   | Automatisk eller manuelt                  | Kommando eller handling                                                     |
+| -------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------- |
+| 1. Installer verktøy                   | Manuelt, éin gong per maskin              | Sjå steg 1                                                                  |
+| 2. Få tilgang                          | Manuelt, éin gong. Tech Lead hjelper deg. | Sjå steg 2                                                                  |
+| 3. Hent koden                          | Manuelt, men berre tre kommandoar         | `git clone`, `npm ci`                                                       |
+| 4. Lag scratch-org med grunndata       | **Automatisk** med arbeidsflyt            | Sjå [sf-project-guiden](sf-project-kom-i-gang.md#4-set-opp-ein-scratch-org) |
+| 5. Kople testverktøya til orgen        | Manuelt, éin kommando per terminal        | Set `AAREG_SCRATCH_ORG_ID`                                                  |
+| 6. Ny funksjonalitet og kontaktdata    | **Automatisk** med skript                 | `npm run contact-model -- ...`                                              |
+| 7. Gi deg sjølv admin-rettar           | Halvautomatisk, éin kommando              | `sf org assign permset ...`                                                 |
+| 8. Meldingstråd for E2E                | **Manuelt**, berre i ny org               | Send ei henvendelse som portalbrukar                                        |
+| 9. Køyr alle testane                   | **Automatisk**                            | `npm run test:node`, `test:unit`, `e2e`                                     |
+| 10. P360- og Admin-testdata (valfritt) | **Automatisk**                            | `npm run p360:scratch`, `admin:scratch`                                     |
 
 ## Før du startar: tre reglar
 
@@ -55,15 +57,19 @@ medan skripta køyrer.
 
 Du treng desse verktøya:
 
-| Verktøy                             | Kva det brukast til                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| Git                                 | Hente og lagre kode                                                            |
-| Node.js **22** (minst 22.22.1)      | Køyre skripta og testane våre                                                  |
-| Salesforce CLI **2.158.7** (`sf`)   | Snakke med Salesforce frå terminalen                                           |
-| VS Code + Salesforce Extension Pack | Skrive kode                                                                    |
-| Java (JDK 21)                       | Gjer at VS Code forstår Apex-kode                                              |
-| Mac/Linux: `jq`                     | Brukast av oppsettskriptet                                                     |
-| Windows: PowerShell 7               | Oppsettskriptet krev dette. Den gamle «Windows PowerShell 5.1» fungerer ikkje. |
+| Verktøy                             | Kva det brukast til                                    |
+| ----------------------------------- | ------------------------------------------------------ |
+| Git                                 | Hente og lagre kode                                    |
+| Node.js **22** (minst 22.22.1)      | Køyre skripta og testane våre                          |
+| Salesforce CLI **2.158.7** (`sf`)   | Snakke med Salesforce frå terminalen                   |
+| VS Code + Salesforce Extension Pack | Skrive kode                                            |
+| Java (JDK 21)                       | Gjer at VS Code forstår Apex-kode                      |
+| Mac/Linux: Bash                     | Brukast av den valfrie Bash-startaren                  |
+| Windows: PowerShell 7               | Trengst for PowerShell-startaren og PowerShell-testane |
+
+Scratch-org-startarane bruker alle den same Node-/TypeScript-CLI-en. `jq` er
+ikkje nødvendig for desse startarane; Windows CMD- og npm-startarane treng ikkje
+PowerShell.
 
 Nav-maskiner kan vere låste. Får du ikkje lov til å installere, bruk Nav sitt
 programvaresenter eller spør IT. Ikkje prøv å omgå sperrer.
@@ -74,11 +80,15 @@ Installer [Homebrew](https://brew.sh/) om du ikkje har det. Opne **Terminal**
 og køyr:
 
 ```bash
-brew install git node@22 jq
+brew install git node@22
 brew install --cask visual-studio-code temurin@21
-brew link --overwrite --force node@22
+export PATH="$(brew --prefix node@22)/bin:$PATH"
 npm install --global @salesforce/cli@2.158.7
 ```
+
+`PATH`-endringa gjeld berre den aktuelle terminalen. Bruk godkjend lokal
+oppsettsmetode dersom du vil gjere ho permanent; kommandoane over overskriv
+ikkje eksisterande Homebrew-lenkjer.
 
 ### Windows 11
 
@@ -107,7 +117,7 @@ Bruk alltid PowerShell 7 for kommandoane i denne guida.
 
 ```bash
 sudo apt update
-sudo apt install -y git jq openjdk-21-jdk
+sudo apt install -y git openjdk-21-jdk
 ```
 
 Installer Node.js 22 med [nvm](https://github.com/nvm-sh/nvm) eller
@@ -134,9 +144,9 @@ sf --version
 java -version
 ```
 
-**Du skal sjå:** `node` startar med `v22.`, og `sf` viser `@salesforce/cli/2.158.7`.
-På Mac/Linux skal også `jq --version` virke. På Windows skal
-`$PSVersionTable.PSVersion` vise 7.x.
+**Du skal sjå:** Node-versjonen er `v22.22.1` eller nyare innan versjon 22,
+og `sf` viser `@salesforce/cli/2.158.7`.
+På Windows skal `$PSVersionTable.PSVersion` vise 7.x når du brukar PowerShell-startaren.
 
 ---
 
@@ -155,17 +165,18 @@ Logg deretter inn på Dev Hub. Det opnar nettlesaren, der du loggar inn som
 vanleg:
 
 ```text
-sf org login web --set-default-dev-hub --alias <devhub-alias>
+sf org login web --set-default-dev-hub --alias "SETT_INN_DEVHUB_ALIAS"
 ```
 
-Byt `<devhub-alias>` med aliaset du fekk av Tech Lead.
+Byt `SETT_INN_DEVHUB_ALIAS` med aliaset du fekk av Tech Lead.
 
 **Kva skjer:** CLI-en hugsar innlogginga på maskina di. Du treng ikkje gjere
 dette på nytt før innlogginga går ut.
 
-> **Merk:** Dev Hub høyrer til produksjonsmiljøet til Salesforce. Det er
-> derfor _du_ som loggar inn. AI-agentar skal aldri bruke Dev Hub eller
-> produksjon.
+> **Merk:** Du loggar inn sjølv. Agentar skal aldri bruke produksjon eller ein
+> produksjonstilknytt Dev Hub. For ein annan Dev Hub gjeld godkjenning av
+> eksakt mål og handling før kvar kommando, sjå
+> [miljøreglane](../AGENTS.md#org-safety).
 
 ---
 
@@ -177,6 +188,8 @@ Opne terminalen i mappa der du vil ha koden, og køyr:
 git clone https://github.com/navikt/crm-arbeidsforhold.git
 cd crm-arbeidsforhold
 npm ci
+npm --prefix tools/salesforce-project-cli ci
+npm --prefix tools/salesforce-project-cli run build:core
 npx playwright install chromium
 npm run test:node
 ```
@@ -185,6 +198,7 @@ npm run test:node
 
 - `git clone` lastar ned koden.
 - `npm ci` installerer JavaScript-verktøya prosjektet treng.
+- Dei to `--prefix`-kommandoane installerer og byggjer CLI-en som startaren bruker.
 - `npx playwright install chromium` lastar ned nettlesaren som E2E-testane
   og eitt av oppsettskripta bruker. På Linux: legg til `--with-deps`.
 - `npm run test:node` sjekkar at verktøya virkar. **Du skal sjå** at alle
@@ -196,74 +210,53 @@ Opne prosjektet i VS Code: **File → Open Folder** og vel `crm-arbeidsforhold`.
 
 ## Steg 4: Lag scratch-orgen (automatisk)
 
-Eitt skript gjer nesten alt. Det:
+Følg [sf-project-guiden for scratch-oppsett](sf-project-kom-i-gang.md#4-set-opp-ein-scratch-org).
+Arbeidsflyten opprettar ein org og konfigurerer han etter
+`sf-project.config.json`. Standardoppsettet omfattar pakkeinstallasjon,
+deploy, rettar, testdata og publisering av nettstaden. Les dry-run-planen:
+lokal konfigurasjon kan ha andre ettersteg.
 
-1. lagar ein ny scratch-org med aliaset `crm-arbeidsforhold`
-2. installerer alle pakkane vi er avhengige av
-3. deployar koden vår
-4. gir deg grunnrettane: `AAREG_Arbeidsforhold_Saksbehandling`,
-   `AAREG_Arbeidsforhold_Support` og `AAREG_CommunityPermission`
-5. legg inn grunndata frå mappa `dummy-data/`: verksemder, søknader,
-   avtalar, vedtak og fire interne testbrukarar (saksbehandlarar og brukarstøtte)
-6. publiserer nettstaden Aa-registeret
-7. lagar ein falsk portalbrukar med eit simulert Altinn-svar, så du kan
-   teste som arbeidsgjevar utan ekte Altinn
-
-> **Åtvaring:** Har du alt ein org med aliaset `crm-arbeidsforhold`, kan
-> skriptet slette og erstatte han. Spør Tech Lead om du er usikker.
+> **Viktig:** Har du alt ein org med aliaset `crm-arbeidsforhold`, feilar
+> opprettinga utan å slette han. Erstatting er ein eigen, eksplisitt
+> `sf-project org replace`-operasjon som krev mål og `--yes`.
 
 ### 4a. Legg installasjonsnøkkelen i terminalen
 
-Nøkkelen blir berre verande i denne terminalfana. Han blir ikkje lagra.
-Lim inn nøkkelen når terminalen ventar. Du ser ikkje teksten medan du skriv.
-
-**Mac/Linux:**
-
-```bash
-read -rs PACKAGE_INSTALL_KEY && export PACKAGE_INSTALL_KEY
-```
-
-**Windows (PowerShell 7):**
-
-```powershell
-$env:PACKAGE_INSTALL_KEY = Read-Host 'Installasjonsnøkkel' -MaskInput
-```
+Sjå [nøkkelsteget i sf-project-guiden](sf-project-kom-i-gang.md#4-set-opp-ein-scratch-org)
+for Mac, Linux og Windows.
 
 ### 4b. Prøvekøyr og køyr
 
-**Mac/Linux:**
+Køyr først dry-run og deretter sjølve arbeidsflyten slik det er vist i
+[sf-project-guiden](sf-project-kom-i-gang.md#4-set-opp-ein-scratch-org).
+Dry-run endrar ikkje org eller filer, men kan gjere lesande Salesforce-kall.
+Les planen før du køyrer vidare.
 
-```bash
-npm run scratch-org -- --alias crm-arbeidsforhold --dry-run
-npm run scratch-org -- --alias crm-arbeidsforhold
-```
+**Du skal sjå:** ei oppsummering av arbeidsflyten og etterstega, med status,
+åtvaringar og eventuelle feil. Kontroller at dei valde etterstega er utførte.
+Eit `FAILED`, `SKIPPED` eller `WARNING` krev oppfølging; sjå
+[terminaleksempla](../tools/salesforce-project-cli/docs/terminal-output.md).
+Ikkje del skjermbilete som inneheld org-ID-ar, brukarnamn eller hemmelegheiter.
 
-**Windows (PowerShell 7).** Hermeteikna rundt `--` må vere med:
-
-```powershell
-npm run scratch-org '--' -OrgAlias crm-arbeidsforhold -DryRun
-npm run scratch-org '--' -OrgAlias crm-arbeidsforhold
-```
-
-**Kva skjer:** Første kommando (`dry-run`) viser kva skriptet _vil_ gjere,
-utan å endre noko. Les gjennom. Den andre kommandoen gjer jobben. Han tek
-lang tid. Ikkje lukk terminalen eller set maskina i dvale.
-
-**Du skal sjå:** ein **Run summary** til slutt med:
-
-- `Status`: `SUCCESS`
-- `Post steps` → `Ran:` `deploy permsets data community altinn-scenario-users`
-- `Skipped:` `none`
-
-Står det `FAILED`, eller er eit steg under `Skipped`, er det ikkje gjort.
-Ta skjermbilete av oppsummeringa og spør Tech Lead.
-
-**Viktig om aliaset:** Bruk alltid `crm-arbeidsforhold`. Alle testverktøya
-våre stoppar om aliaset heiter noko anna, til dømes `crm-arbeidsforhold-2`.
+**Viktig om aliaset:** Denne rettleiinga bruker `crm-arbeidsforhold`.
+Scratch-skripta for kontaktmodellen, P360 og Admin krev dette aliaset og
+kontrollerer i tillegg den eksplisitte org-identiteten.
 
 ---
 
 ## Steg 5: Kople testverktøya til orgen din (kvar gong du opnar ny terminal)
+
+Første gong må du installere testverktøya frå prosjektrota. Har du allereie
+køyrt desse kommandoane i steg 3, treng du ikkje gjenta dei:
+
+```shell
+npm ci
+npx playwright install chromium
+npm run test:node
+```
+
+På Linux kan Chromium-installasjonen krevje `--with-deps`, som òg installerer
+systempakkar. Kommandoane opprettar ikkje ein org.
 
 Testverktøya må vite nøyaktig kva org dei får endre. Det hindrar at du ved
 eit uhell endrar feil org. Du gir dei org-ID-en.
@@ -274,10 +267,12 @@ Finn ID-en:
 sf org display --target-org crm-arbeidsforhold
 ```
 
-**Sjekk to ting i svaret:**
+Kontroller òg orgen med `sf-project org info crm-arbeidsforhold` og samanlikn
+med den forventa scratch-orgen din:
 
-- **Instance Url** inneheld `.scratch.my.salesforce.com`. Då er det ein scratch-org.
-- **Id** startar med `00D`. Det er org-ID-en.
+- Orgtypen skal vere `scratch`, og org-ID-en skal stemme med det forventa målet.
+- **Instance Url** skal ha eit scratch-domene. Domenet eller aliaset åleine
+  er ikkje nok til å fastslå identiteten.
 
 Set ID-en i terminalen. Byt ut `00D...` med din ID:
 
@@ -320,16 +315,18 @@ npm run contact-model -- status
 
 **Kva gjer kvar kommando?**
 
-| Kommando       | Kva skjer                                                                                                   |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| `setup`        | Gir deg rettane `AAREG_ContactModel_Admin` og `AAREG_ContactModel_Pilot`.                                   |
-| `seed`         | Lagar falske verksemder, kontaktpersonar og søknader. Opnar Chromium kort for å endre ei Setup-innstilling. |
-| `phase shadow` | Slår på at nye data blir skrivne i bakgrunnen. Brukarane ser ingen endring enno.                            |
-| `plan`         | Viser kva `apply` kjem til å endre. Endrar ingenting.                                                       |
-| `apply`        | Koplar eksisterande kontaktdata til den nye modellen.                                                       |
-| `verify`       | Kontrollerer at koplinga vart rett.                                                                         |
-| `phase switch` | Slår på **alle ni** feature-flagga for kontaktmodellen for alle brukarar.                                   |
-| `status`       | Viser kva flagg som er på.                                                                                  |
+| Kommando       | Kva skjer                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| `setup`        | Tildeler kontaktmodellrettar og opprettar ved behov standardkontakt, org-innstilling og teknisk primærkonto. |
+| `seed`         | Endrar ei Setup-innstilling, deployar og tildeler eit seed-permission-set og lagar syntetiske testdata.      |
+| `phase shadow` | Slår på at nye data blir skrivne i bakgrunnen. Brukarane ser ingen endring enno.                             |
+| `plan`         | Klassifiserer søknader utan å endre dei, men lagrar ei migreringskøyring og resultatpostar i orgen.          |
+| `apply`        | Koplar eksisterande kontaktdata til den nye modellen.                                                        |
+| `verify`       | Kontrollerer at koplinga vart rett.                                                                          |
+| `phase switch` | Slår på **alle ni** feature-flagga for kontaktmodellen for alle brukarar.                                    |
+| `status`       | Viser kva flagg som er på.                                                                                   |
+
+`seed` opnar Chromium for å endre Setup-innstillinga.
 
 **Du skal sjå:** etter `verify` står det `failed=0` og `deviations=0`.
 Etter `status` står alle flagga som `all`. P360-arkivering er med vilje
@@ -445,7 +442,7 @@ over (`skipped`), er ikkje testa. Skip-meldinga seier kva som manglar:
 
 | Skip-melding seier …                    | Gjer dette                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Portalbrukaren eller nettstaden manglar | Steg 4 er ikkje fullført. Sjå Run summary.                                                                                  |
+| Portalbrukaren eller nettstaden manglar | Kontroller oppsummeringa frå steg 4 og om deploy og ettersteg lukkast.                                                      |
 | Køyr `contact-model -- apply` først     | Køyr steg 6 på nytt.                                                                                                        |
 | Ingen delt Aa-registeret-melding        | Gjer steg 8.                                                                                                                |
 | Rapport eller dashboard manglar         | Deployen i steg 4 er ufullstendig. Spør Tech Lead.                                                                          |
@@ -462,14 +459,23 @@ Gjer dette når du skal jobbe med arkivering til P360 eller admin-appen.
 
 ### P360-arkivering, simulert
 
+Avklar først at scratch-orgen er isolert frå ordinær arkivbehandling og
+live P360. Skriptet slår på eit felles prosesseringsflagg før testkoden
+kontrollerer køen og set den simulerte klienten. Ein annan scheduler eller
+worker kan dermed bli påverka. Stopp dersom kø, samtidige jobbar eller
+tilkoplingar ikkje er avklarte.
+
 ```text
 npm run p360:scratch -- verify
 npm run p360:scratch -- e2e
 ```
 
-**Kva skjer:** Skriptet set opp ein falsk P360-mottakar i orgen din, slår
-P360-flagget på ei kort stund, sender ein søknad med vedlegg og slår flagget
-**av** igjen til slutt. Ingenting går til ekte P360.
+**Kva skjer:** Skriptet brukar ein simulert P360-adapter, slår P360-flagget
+på ei kort stund og prøver å gjenopprette flagget frå kjelda etterpå.
+Kontroller resultatet og eventuelle åtvaringar: dersom gjenopprettinga feilar,
+må flagget gjenopprettast manuelt før du held fram. Testen er laga for å køyre
+utan kall til ekte P360, men dette beviser ikkje at andre samtidige jobbar
+ikkje kan gjere kall.
 
 **Du skal sjå:** `jobStatus=Succeeded`, `filesVerified=2` og `callouts=0`.
 
@@ -487,15 +493,18 @@ npm run admin:scratch -- inspect
 **Kva skjer:** `testlab` installerer eit lite testverktøy. `seed` lagar ein
 tenkt tilstand, her ein feila P360-jobb. Andre val er `soknad-ny`,
 `p360-arkivert`, `p360-manuell` og `p360-utgatt-lease`. `inspect` viser
-kva som finst. `npm run admin:scratch -- reset` fjernar det `testlab` laga.
+synlege søknader på kontoar med testlab-prefiks, ikkje heile slettescope.
+Ikkje køyr `reset`: han kan slette postar som ikkje er laga av testlaben.
+Les [åtvaringa om sletting](surfaces/aareg-admin-app.md#slik-brukar-du-testlaben)
+og følg [oppgåva om trygg reset](https://github.com/navikt/crm-arbeidsforhold/issues/1307).
 
 ---
 
 ## Sjekkliste: er alt 100 % sett opp?
 
-- [ ] `node`, `sf`, `git`, `java` (og `jq` eller PowerShell 7) svarar med rett versjon
+- [ ] `node`, `sf`, `git` og `java` svarar med rett versjon; PowerShell 7 er tilgjengeleg om du brukar PowerShell
 - [ ] `npm run test:node` er grøn
-- [ ] Run summary frå `npm run scratch-org` viser `SUCCESS` og `Skipped: none`
+- [ ] Oppsummeringa frå `sf-project workflow run scratch-setup` viser at alle valde steg er utførte utan feil eller uavklarte åtvaringar
 - [ ] `sf org display --target-org crm-arbeidsforhold` viser ein scratch-org
 - [ ] `verify` gav `failed=0` og `deviations=0`
 - [ ] `status` viser alle kontaktmodell-flagga som `all`
@@ -508,20 +517,22 @@ kva som finst. `npm run admin:scratch -- reset` fjernar det `testlab` laga.
 
 ## Kvardagen: ting som er lette å gløyme
 
-| Situasjon                      | Gjer dette                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Ny terminalfane                | Set `AAREG_SCRATCH_ORG_ID` på nytt (steg 5).                                                                              |
-| Du har deploya kode            | Deploy slår flagga av igjen. Køyr `npm run contact-model -- phase switch`.                                                |
-| Deploy av berre din endring    | `sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold`                                          |
-| Orgen er eldre enn 14 dagar    | Han er sletta. Start på nytt frå steg 4.                                                                                  |
-| Endringar i Experience Builder | Hent dei inn i Git før neste deploy, elles blir dei overskrivne. Sjå [nettstadguiden](surfaces/aaregisteret-nettstad.md). |
-| Vil køyre `dummy-data` på nytt | Ikkje gjer det. Det gir duplikat. Lag heller ny org.                                                                      |
+| Situasjon                      | Gjer dette                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ny terminalfane                | Set `AAREG_SCRATCH_ORG_ID` på nytt (steg 5).                                                                                                                                         |
+| Du har deploya flaggmetadata   | Kontroller flagga med `npm run contact-model -- status`. Vel fase på nytt dersom deployen endra dei.                                                                                 |
+| Deploy av berre din endring    | `sf project deploy start --source-dir force-app --target-org crm-arbeidsforhold`                                                                                                     |
+| Orgen er utløpt                | Kontroller utløpsdatoen med `sf-project org info crm-arbeidsforhold`. Start på nytt frå steg 4 ved behov.                                                                            |
+| Endringar i Experience Builder | Hent dei inn i Git før neste deploy, elles blir dei overskrivne. Sjå [nettstadguiden](surfaces/aaregisteret-nettstad.md).                                                            |
+| Vil køyre `dummy-data` på nytt | Ikkje køyr blindt på nytt: det kan gi duplikat. Undersøk eksisterande data og [rettleiinga](../dummy-data/README.md) først. Ikkje erstatt orgen utan at det er ønskjeleg og avklart. |
 
 ---
 
 ## Når du vidareutviklar
 
-### 1. Ny funksjonalitet skal alltid bak eit feature-flagg
+<a id="1-ny-funksjonalitet-skal-alltid-bak-eit-feature-flagg"></a>
+
+### 1. Bruk feature-flagg for uferdig funksjonalitet
 
 Flagga er Custom Metadata (`Feature_Flag__mdt`) frå pakka `feature-toggle`.
 Eit døme er [AAREG_ContactModelGate.cls](../force-app/contactModel/classes/AAREG_ContactModelGate.cls),
@@ -530,7 +541,7 @@ som sjekkar om eit flagg er på for brukaren som køyrer koden.
 Reglar:
 
 - **Lever flagget som av** i Git. Då kan koden gå i produksjon før funksjonen
-  er klar.
+  er klar, når funksjonaliteten skal leverast før ho er ferdig.
 - **Gammal løysing skal virke** når flagget er av.
 - **Test både av og på.** Test også med og utan pilot-permission set.
 - **Ikkje commit eit flagg som er på**, sjølv om det er lettvint.
@@ -540,7 +551,7 @@ Kontaktmodellen har fem ferdige fasar. Du vel fase, ikkje enkeltflagg:
 
 | Fase     | Kva skjer                                                     |
 | -------- | ------------------------------------------------------------- |
-| `dark`   | Alt av. Slik er det i produksjon før lansering.               |
+| `dark`   | Alle kontaktmodellflagga er av.                               |
 | `shadow` | Data blir skrivne i bakgrunnen. Brukarane ser ingenting nytt. |
 | `pilot`  | Ny skjerm berre for brukarar med `AAREG_ContactModel_Pilot`.  |
 | `broad`  | Ny skjerm for alle, men gammal kontaktkopling.                |
@@ -583,7 +594,7 @@ Byt fase med `npm run contact-model -- phase <fase>`. Les meir i
 | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | `sf`, `node` eller `pwsh` blir ikkje funne       | Lukk og opne terminalen og VS Code på nytt. Sjekk installasjonen.                       |
 | Windows: skriptet klagar på PowerShell           | Du brukar «Windows PowerShell». Opne «PowerShell» (versjon 7).                          |
-| Mac/Linux: `jq: command not found`               | Installer `jq` (steg 1).                                                                |
+| `sf-project is not built`                        | Følg [installasjonen av sf-project](sf-project-kom-i-gang.md#2-installer-sf-project).   |
 | `STOP: Set AAREG_SCRATCH_ORG_ID`                 | Gjer steg 5 i denne terminalen.                                                         |
 | `STOP: ... not a locally identified scratch org` | Aliaset peikar ikkje på ein scratch-org, eller du brukar feil alias. Sjekk steg 4 og 5. |
 | Pakkeinstallasjon feilar på nøkkel               | Gjer steg 4a på nytt i same terminal som du køyrer skriptet i.                          |

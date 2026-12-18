@@ -31,6 +31,8 @@ Objekt her skal ikkje:
 P360_Archive_Job__c
 P360_Integration_Setting__c
 P360_Code_Table_Value__mdt
+Application_Submission_Snapshot__c
+AAREG_Letter_Element__mdt
 ```
 
 ## Namnestandard
@@ -59,8 +61,7 @@ Typiske felt:
 ```text
 P360_Case_Number__c
 P360_Document_Number__c
-P360_External_Id__c
-Archive_Status__c
+Status__c
 Correlation_Id__c
 Last_Error_Message__c
 ```

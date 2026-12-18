@@ -5,13 +5,16 @@ kilde: docs/integrations/p360/source/sif-api.pdf
 
 # PDF og arkivformat (PDF/A) for P360-dokument
 
-Søknad, vedtak og avtale blir i dag sende til P360 som lesbare HTML-dokument (`Format = html`, `VersionFormat = P`). Dette dokumentet samlar det SIF-dokumentasjonen seier om PDF og PDF/A, kva alternativ vi har, og kva vi tilrår.
+Koden byggjer lesbare HTML-dokument for søknad, vedtak og avtale til
+P360-flyten (`Format = html`, `VersionFormat = P`). Det beviser ikkje at
+dokument blir sende til eit live miljø. Dette dokumentet samlar det
+SIF-dokumentasjonen seier om PDF og PDF/A og aktuelle alternativ.
 
 ## Kort svar
 
 - Salesforce kan berre lage vanleg PDF (`Blob.toPdf()` eller Visualforce `renderAs="pdf"`), ikkje PDF/A. Kvaliteten på layout og teikn er dessutan avgrensa.
 - SIF-API-et har ingen operasjon som gjer HTML om til PDF.
-- Det enklaste vegen til PDF/A er at **P360 sjølv konverterer** HTML-fila med 360° Format Converter. Det krev berre konfigurasjon hos P360-forvaltarane, ingen kodeendring hos oss.
+- Eit mogleg val er at **P360 sjølv konverterer** HTML-fila med 360° Format Converter. Om denne løysinga kan brukast i NAV sitt miljø, må avklarast og verifiserast med P360-forvaltarane.
 - Viss vi må ha PDF/A før dokumentet kjem til P360, er neste enklaste vegen **éin HTTP-kall** til ei teneste som gjer HTML om til PDF/A, til dømes NAV sin `pdfgen` på Nais.
 
 ## Kva SIF-dokumentasjonen seier
@@ -28,12 +31,12 @@ Søknad, vedtak og avtale blir i dag sende til P360 som lesbare HTML-dokument (`
 
 ## Alternativ
 
-| Alternativ                                                           | PDF/A                                     | Innsats                                         | Vurdering                                                                                            |
-| -------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 1. P360 Format Converter konverterer HTML-fila                       | Ja                                        | Konfigurasjon i P360, ingen kode                | **Tilrådd.** Arkivformatet blir ansvaret til arkivsystemet, og vi held fram med å sende lesbar HTML. |
-| 2. Salesforce `Blob.toPdf()` / Visualforce `renderAs="pdf"`          | Nei                                       | Lite                                            | Gir berre vanleg PDF med avgrensa CSS-støtte. Løyser ikkje arkivkravet.                              |
-| 3. Eiga Nais-teneste (`pdfgen` / openhtmltopdf) bak Named Credential | Ja (PDF/A-2u, kan validerast med veraPDF) | Ny integrasjon, Named Credential og godkjenning | Godt alternativ viss P360 ikkje kan konvertere. Same HTML kan sendast vidare.                        |
-| 4. OmniStudio Document Generation eller AppExchange-produkt          | Ikkje garantert                           | Lisens og oppsett                               | Ikkje tilrådd for dette behovet.                                                                     |
+| Alternativ                                                           | PDF/A                                     | Innsats                                         | Vurdering                                                                                         |
+| -------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1. P360 Format Converter konverterer HTML-fila                       | Må verifiserast i målmiljøet              | Avheng av P360-oppsett                          | **Mogleg val.** Avklar HTML-støtte, arkivformat og nødvendig konfigurasjon med P360-forvaltarane. |
+| 2. Salesforce `Blob.toPdf()` / Visualforce `renderAs="pdf"`          | Nei                                       | Lite                                            | Gir berre vanleg PDF med avgrensa CSS-støtte. Løyser ikkje arkivkravet.                           |
+| 3. Eiga Nais-teneste (`pdfgen` / openhtmltopdf) bak Named Credential | Ja (PDF/A-2u, kan validerast med veraPDF) | Ny integrasjon, Named Credential og godkjenning | Godt alternativ viss P360 ikkje kan konvertere. Same HTML kan sendast vidare.                     |
+| 4. OmniStudio Document Generation eller AppExchange-produkt          | Ikkje garantert                           | Lisens og oppsett                               | Ikkje tilrådd for dette behovet.                                                                  |
 
 Med alternativ 3 kan den genererte PDF/A-fila anten erstatte HTML-fila ved opprettinga, eller leggjast til i ettertid som arkivvariant med `CreateFileVariant`.
 
@@ -44,7 +47,13 @@ Med alternativ 3 kan den genererte PDF/A-fila anten erstatte HTML-fila ved oppre
 3. Kor ofte køyrer jobben, og kvar ser vi resultatet av konverteringa?
 4. Er `CreateFileVariant` tilgjengeleg i versjonen vi køyrer mot?
 
-## Verifisert i P360-test
+<a id="verifisert-i-p360-test"></a>
+
+## Tidlegare rapporterte testobservasjonar
+
+Dette er tidlegare rapporterte observasjonar. Dokumentet viser ikkje tidspunkt,
+testmiljø eller lenkje til testbevis, og punkta er ikkje stadfesta på nytt her.
+Dei er ikkje bevis for dagens miljø eller for at PDF/A-konvertering er aktiv.
 
 - Søknad (`Dokument inn`), vedtak og avtale (`Dokument ut`) blir arkiverte som HTML i same sak, med søkjarorganisasjonen som høvesvis avsendar og mottakar.
 - Dokumentarkivet må vere ein kode som finst i `code table: Document archive`, til dømes `Saksdokument`.

@@ -1,8 +1,10 @@
 # Brief til Claude: skisser for kontaktmodellen i Aa-registeret
 
-**Status: Grunnlag for design. Avgjerdene i [spesifikasjonen](../../../.github/specs/aareg-contact-model.md) gjeld føre denne briefen.**
+**Status: Historisk designgrunnlag, ikkje ei oppdatert bestilling.** Briefen inneheld utdaterte forslag,
+mellom anna om lagring av adresser på ACR. Bruk [spesifikasjonen](../../../.github/specs/aareg-contact-model.md)
+og [ADR-0007](../../adr/0007-kontaktpunkt-i-eige-objekt.md) som gjeldande grunnlag.
 
-Avgjort 23. november 2026: **rolle først, på forsida**, deretter søkbar organisasjonsveljar på rollesida. Søknaden har ikkje eige rolleval. Sjå [inngangsportal.md](inngangsportal.md). E-post per organisasjon blir lagra på ACR.
+Avgjort 23. november 2026: **rolle først, på forsida**, deretter søkbar organisasjonsveljar på rollesida. Søknaden har ikkje eige rolleval. Sjå [inngangsportal.md](inngangsportal.md). Det opphavlege forslaget om e-post på ACR er erstatta av ADR-0007.
 
 Dette dokumentet er laga for å limast inn i Claude, eller ein annan designassistent, i sin heilskap.
 Det inneheld alt som trengst for å lage wireframes, diagram og flytskjema for eksterne og interne

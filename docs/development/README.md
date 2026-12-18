@@ -9,6 +9,8 @@ erstattar ikkje Salesforce-reglane i `AGENTS.md` eller detaljdokumentasjonen.
 | Eg skal …                                       | Start her                                                                                                                                       |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Setje opp Mac, Linux eller Windows              | [Kom i gang](../kom-i-gang.md)                                                                                                                  |
+| Installere og prøve sf-project                  | [sf-project steg for steg](../sf-project-kom-i-gang.md) og [kommandoreferansen](../../tools/salesforce-project-cli/docs/cli-reference.md)       |
+| Setje opp ein scratch-org frå starten           | [Scratch-org: steg for steg](../scratch-org-steg-for-steg.md)                                                                                   |
 | Forstå kva eg kan endre og kven som eig pakkane | [Repositorystruktur](../architecture/repositorystruktur.md) og [utviklingsstandardar](../utviklingsstandarder.md)                               |
 | Finne kommandoen for ei lokal oppgåve           | [Kommandooversikta](../operations/kommandoar.md)                                                                                                |
 | Finne ut kva testar eg skal køyre               | [Testing og E2E](testing-og-e2e.md)                                                                                                             |
@@ -46,10 +48,10 @@ Følg alltid `AGENTS.md`: verifiser det eksplisitte målet, bruk godkjend
 verts-terminal og skil scratch-org frå andre miljø. Agentar skal aldri aksessere
 produksjon.
 
-Scratch-org-oppsett kan erstatte ein org og køyre fleire ettersteg. Les
-[førsteoppsett og tryggleik](../../bin/README.md#first-run-checklist) og
-[kommandoreferansen](../../bin/COMMANDS.md#1-køyring-tryggleik-og-føresetnader)
-før du køyrer det.
+Scratch-org-oppsett kan opprette ein org og køyre fleire ettersteg. Erstatting
+krev ei eiga, uttrykkeleg stadfesting. Les
+[førsteoppsett og tryggleik](../../bin/README.md#tryggleik) og
+[kommandoreferansen](../../bin/COMMANDS.md#vanlege-oppgåver) før du køyrer det.
 
 ## Hald dokumentasjonen ryddig
 

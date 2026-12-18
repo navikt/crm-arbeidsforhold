@@ -17,7 +17,7 @@ Use one vertical slice at a time. A test is a behavioural specification at a pub
 3. Read the nearest existing test and test-data factory before adding a fixture.
 4. Write one focused failing test with a descriptive behaviour name.
 5. Run the narrowest command that can execute it:
-   - LWC: `npm test -- --runInBand <focused-test>` or the repository's Jest equivalent.
+   - LWC: `npm run test:unit -- -- --runInBand <focused-test>`.
    - Apex: the smallest authenticated Salesforce test run that reaches the seam.
    - Metadata: `sf project deploy preview --source-dir force-app` when no executable unit seam exists.
 6. Implement only enough production code to make the test pass.

@@ -18,8 +18,10 @@ flowchart TD
     F -- GRANTED --> G[Godkjente tjenestepaneler]
     F -- Ugyldig orgkontekst --> H[Organisasjonsvelger]
     H --> F
-    F -- Avslag / rolle ikke aktiv --> A
-    F -- TECHNICAL_ERROR --> I[Feil og prøv igjen]
+    F -- DENIED no-access fra direkte lenke --> A
+    F -- DENIED role-not-active / unknown-role --> A
+    F -- DENIED no-access fra velger --> J[Velg annen virksomhet]
+    F -- TECHNICAL_ERROR eller kallfeil --> I[Feil og prøv igjen]
 ```
 
 | Del                                     | Ansvar                                                            |
@@ -56,6 +58,9 @@ parallelle rollesider skal bygges.
 
 `decide(roleKey, contextKey)` returnerer `outcome`, `reason`, `roleKey`,
 `contextType`, `organizationNumber` og `capabilities`. Bevar `outcome`.
+Feil under kontekstavklaringen blir til `TECHNICAL_ERROR`, mens feil ved
+rolleoppslag eller tilgjengelighetskontroll før `try`-blokken kan forplante seg.
+Rollesiden viser også teknisk feil når selve kallet feiler.
 
 - `GRANTED`: godkjent organisasjonscapability, eller gyldig personpolicy.
 - `DENIED`: blant annet ukjent/inaktiv rolle, ugyldig kontekst eller manglende tilgang.
@@ -72,7 +77,8 @@ brukerfeltet; feltet skal aldri brukes til privat autorisasjon.
 
 Brødsmulesti og kontekstlinje gjenbrukes på portal- og tjenestesider.
 Klientens sessionStorage husker rolle, organisasjonsnummer og eventuelt
-organisasjonsnavn, men gir ikke autorisasjon.
+organisasjonsnavn, men gir ikke autorisasjon. Organisasjonsopplysninger kan
+i noen tilfeller knyttes til en person.
 Gammel brødsmulesti/banner vises ved deaktivert portal eller relevant feil.
 
 Bruk eksisterende Aksel v8-komponenter/stiler og tilgjengelig navigasjon.
@@ -90,8 +96,10 @@ custom permission; feil/manglende bryter gir av. Se [utrulling](utrulling.md).
   ingen Private tjenestecapabilities i repoet.
 - Privat «Min profil»-panel og profilserver har separate gateplasseringer;
   test rolle-/profilkombinasjonen.
-- Støtteutkastvalidering er **delvis** koblet via MessageUploadService.
-  Produktet bruker ennå gammel utkastopprettelse, ikke `beginDraft`.
+- L1s tekstflyt bruker `beginDraft` via MessageUploadService bak pilotflagget;
+  gammel utkastflyt bevares når flagget er av. Vedlegg er sperret i L1,
+  og teknisk løsning for søknadsvalg ved organisasjonsbytte er ikke ferdig
+  implementert og verifisert.
 - Personlig innsending, Flows, varsling, trådliste, viewer, svar og filer må
   fullføres sammen med godkjent eierskap før personrolle aktiveres.
 

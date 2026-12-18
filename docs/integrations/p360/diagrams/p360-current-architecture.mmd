@@ -24,14 +24,16 @@ flowchart LR
         Public360["Public 360"]
     end
     InputSubmit --> Gate
-    InputDecision --> DecisionGuard --> Gate
+    InputDecision -->|"gate på"| DecisionGuard --> Gate
     InputFile --> Gate
     Gate --> Queue --> Job --> Claim
     Claim -->|"søknadsjobb"| Builder
     Claim --> Factory
-    Builder --> Adapter
+    Builder -->|"førespurnad"| Claim
+    Claim -->|"kallar vald adapter"| Stub
+    Claim -->|"kallar vald adapter"| Adapter
     Factory --> Stub
     Factory --> Adapter
     Adapter --> Scratch
     Adapter --> Rpc
-    Rpc -.->|"live ikkje implementert"| Public360
+    Rpc -.->|"HTTP ved konfigurert credential; eksternt ikkje verifisert"| Public360

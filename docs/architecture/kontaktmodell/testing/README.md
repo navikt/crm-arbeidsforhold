@@ -1,6 +1,7 @@
 # Testing av kontaktmodellen
 
-Kontaktmodellen kan testast heilt i scratch-orgen `crm-arbeidsforhold`. Alle data er syntetiske.
+Kontaktmodellen kan testast i scratch-orgen `crm-arbeidsforhold`. Bruk berre
+syntetiske testdata; testskripta garanterer ikkje at alle postar i orgen er syntetiske.
 
 | Dokument                                      | Bruk                                                                          |
 | --------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -18,8 +19,11 @@ Krava og klassane A–E står i [spesifikasjonen](../../../../.github/specs/aare
 3. `npm ci` og `npx playwright install chromium`.
 4. Orgen er sett opp etter [operatørrettleiinga](operatorrettleiing.md#første-oppsett).
 
+Finn org-ID-en med `sf org display --target-org crm-arbeidsforhold`, kontroller at målet er
+rett scratch-org, og erstatt plasshaldaren før du køyrer:
+
 ```bash
-export AAREG_SCRATCH_ORG_ID=<org-ID frå «sf org display --target-org crm-arbeidsforhold»>
+export AAREG_SCRATCH_ORG_ID="SET_INN_ORG_ID"
 ```
 
 ## Automatiske testar
@@ -39,34 +43,58 @@ Suiten ligg i `e2e/contact-model/` og køyrer mot den verifiserte scratch-orgen.
 
 ```bash
 npm run e2e:contact-model
-npx playwright show-report        # HTML-rapport etter køyringa
+npx playwright show-report e2e/contact-model/playwright-report
 ```
 
-Global setup stadfestar org-ID-en, opnar ei innlogga økt utan å logge URL-en og hentar ID-ar til
-syntetiske testdata. Meldingstesten krev at `npm run contact-model -- seed` har delt ei syntetisk melding med
+Global setup stadfestar org-ID-en, opnar ei innlogga økt utan å logge URL-en og hentar post-ID-ar.
+Nokre oppslag vel den nyaste tilgjengelege posten utan å kontrollere at han er syntetisk.
+Sørg derfor for eit isolert, syntetisk datagrunnlag før du køyrer testen eller tek skjermbilete.
+Oppsettet lagrar òg innloggingsstatus og testkontekst i `e2e/contact-model/.auth/`;
+behandle innhaldet som sensitivt, og ikkje del eller commit det.
+Meldingstesten krev at `npm run contact-model -- seed` har delt ei syntetisk melding med
 portalbrukaren (`seed-4-portal-message.apex`). Elles blir han hoppa over. Køyringa tek om lag tre til ti minutt, avhengig av orgen.
+For ny scratch-org, sjå [teststega](../../../scratch-org-steg-for-steg.md#steg-9-køyr-testane)
+for kvifor testane for eldre metadata kan måtte utelatast.
 
 | Fil                         | Testar | Kontrollerer                                                                                            |
 | --------------------------- | -----: | ------------------------------------------------------------------------------------------------------- |
 | `admin.spec.ts`             |      5 | Seksjonar og knappar på admin-sida, stadfesting og avbryting av APPLY og ROLLBACK, fana i tre appar.    |
 | `record-panels.spec.ts`     |      3 | Kontaktmodellpanelet på søknad, organisasjon og kontakt.                                                |
 | `reports.spec.ts`           |      7 | Dei fem rapportane, dashboardet og at diagramma blir teikna.                                            |
-| `portal-profile.spec.ts`    |      3 | «Min profil»: ingenting vist før val, lagring for «Meg selv» og søk på organisasjon.                    |
+| `portal-profile.spec.ts`    |      4 | «Min profil»: ingenting vist før val, lagring for «Meg selv», organisasjonssøk og inngang frå forsida.  |
 | `entry-portal.spec.ts`      |      6 | Forsida med rolleval, rollesider, direktelenkjer, faste meldingar og «Bytt rolle».                      |
 | `portal-navigation.spec.ts` |      5 | Brødsmulesti, vald virksomheit på undersidene og «Bytt virksomhet», breitt søkjefelt, smal skjerm.      |
 | `record-pages.spec.ts`      |      4 | Dei tolv listevisningane, listevisning og postside for kontaktpunkt, og postside for migreringskøyring. |
 | `admin-access.spec.ts`      |      5 | Snarvegar i Arbeidsforhold Admin, løyveoversikta, brukaroversikta og effektiv tilgang for ein brukar.   |
+| `admin-cleanup.spec.ts`     |      3 | Metadataoversikt, filter, arkiverte komponentar og snarvegen frå startsida.                             |
 
 Testane stadfestar aldri ei migreringskøyring. Dei trykkjer berre «Avbryt» i stadfestingsdialogen.
 Profiltesten lagrar ei syntetisk privatadresse på testbrukaren.
 
 ### Skjermbilete
 
+På Mac/Linux:
+
 ```bash
 CM_DOC_SCREENSHOTS=1 npm run e2e:contact-model
 ```
 
-Skjermbileta blir lagra i `skjermbilete/` og viser berre syntetiske data.
+På Windows med PowerShell:
+
+```powershell
+$env:CM_DOC_SCREENSHOTS = '1'
+npm run e2e:contact-model
+Remove-Item Env:CM_DOC_SCREENSHOTS
+```
+
+Køyringa kan overskrive versjonerte bilete i `skjermbilete/`. Bruk berre
+syntetiske testdata og kontroller bileta for personopplysningar og annan
+sensitiv informasjon før dei blir delte eller committa. Rapportar og
+testresultat kan òg innehalde sensitiv informasjon.
+
+Bileta er døme frå ei tidlegare scratch-køyring, ikkje dokumentasjon på
+noverande status i ein org. Dashboardbiletet har eit panel utan data, og
+nokre adminbilete har delar som lastar eller er dekte av ein fast meny.
 
 | Bilete                                                                                                  | Flate                                          |
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -97,13 +125,14 @@ Skjermbileta blir lagra i `skjermbilete/` og viser berre syntetiske data.
 | [27-admin-loyveoversikt](skjermbilete/27-admin-loyveoversikt.png)                                       | Løyveoversikta med detaljar om eitt løyve.     |
 | [28-admin-interne-brukarar](skjermbilete/28-admin-interne-brukarar.png)                                 | Interne brukarar med problem.                  |
 | [29-admin-brukar-tilgang](skjermbilete/29-admin-brukar-tilgang.png)                                     | Effektiv tilgang for éin brukar.               |
-| [30-admin-metadata-opprydding](skjermbilete/30-admin-metadata-opprydding.png)                           | Fjerna metadata og status i orgen.             |
+| [30-admin-metadata-opprydding](skjermbilete/30-admin-metadata-opprydding.png)                           | Fjerna frå repoet, orgstatus ved opptak.       |
 | [31-admin-metadata-filter](skjermbilete/31-admin-metadata-filter.png)                                   | Søk og filter i oppryddingsoversikta.          |
-| [32-admin-metadata-arkivering](skjermbilete/32-admin-metadata-arkivering.png)                           | Miljø, verifisert sletting og arkivering.      |
+| [32-admin-metadata-arkivering](skjermbilete/32-admin-metadata-arkivering.png)                           | Same som 30; arkiverte er skjulte.             |
 
 ## Kjende avgrensingar
 
-- Berre `Synthetic Community Test User` har portaltilgang i scratch. Seed-brukarane finst berre for migreringa.
+- Testoppsettet leitar etter den syntetiske portalbrukaren. Kven som faktisk har
+  portaltilgang i ein org, må kontrollerast separat.
 - Portaltesten loggar inn som Experience-brukaren med «Log in to Experience as User». Altinn er
   ikkje kopla til i scratch, så organisasjonslista kan vere tom. Søketesten blir då hoppa over.
 - Skjerma personar (klasse D) og delingsreglar må testast manuelt, sjå

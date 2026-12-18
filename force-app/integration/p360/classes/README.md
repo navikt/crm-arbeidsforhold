@@ -18,6 +18,8 @@ classes/
     dto/
   exception/
   codetable/
+  job/
+  view/
 ```
 
 ## Plasseringsregel
@@ -32,7 +34,9 @@ Styrer use case-flyten.
 
 ### domain
 
-Hentar og validerer internt datagrunnlag for arkivering.
+Inneheld grunnlag for intern arkivkontekst. Dei noverande domenetenestene
+kontrollerer at søknaden eller avtalen finst og returnerer ID-en; dei hentar
+ikkje resten av datagrunnlaget.
 
 ### adapter
 
@@ -48,7 +52,11 @@ Transformerer mellom intern modell og P360-kontrakt.
 
 ### document
 
-Byggjer lesbare, tilgjengelege HTML-dokument (bokmål) for søknad, endringssøknad, vedtak og avtale via `P360_HtmlDocument`. Alle verdiar blir escapa, og rik tekst går gjennom ei allowlist-sanering. P360 skal konvertere HTML til arkivformat; Salesforce genererer ikkje PDF.
+Byggjer HTML-arkivdokument (bokmål) for søknad, endringssøknad, vedtak og avtale
+via `P360_HtmlDocument`. Konvertering til PDF/A i P360 er ikkje stadfesta og
+må verifiserast i målmiljøet; sjå
+[PDF og arkivformat](../../../../docs/integrations/p360/pdf-og-arkivformat.md).
+Salesforce lagar òg PDF-ar i andre dokumentflytar.
 
 ### contract
 
@@ -61,6 +69,14 @@ Inneheld P360-spesifikke feilklassar.
 ### codetable
 
 Slår opp P360-kodeverk (`P360_Code_Table_Value__mdt`) via `P360_ICodeTableService`.
+
+### job
+
+Opprettar, planlegg og handsamar arkivjobbar.
+
+### view
+
+Hentar P360-saksinformasjon til vising.
 
 ## Reglar
 

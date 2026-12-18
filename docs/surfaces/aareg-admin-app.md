@@ -3,8 +3,12 @@
 Status: vedteke 2026-11-15, under arbeid. Spec:
 [Aa-register Admin på `P360Test`](https://github.com/navikt/crm-arbeidsforhold/blob/807fdcf12f3f281beb780173d0db427cf7fa0142/.github/specs/aareg-admin-app.md).
 
-Denne planen omtalar både funksjonar på `main` og vidare arbeid på
-`P360Test`. Scratch-testlaben og saksreisa er ikkje del av `main`.
+Dette er ein historisk plan som omtalar både dåverande `main` og vidare
+arbeid på `P360Test`. `main` inneheld no kjelde for saksreisa; det er ikkje
+bevis på at funksjonen er installert eller aktivert i eit org. Scratch-
+testverktøya ligg utanfor pakken. Sjå òg
+[kommandosenterplanen](arbeidsforhold-admin-kommandosenter.md) og dei
+aktuelle spesifikasjonane før vidare arbeid.
 
 ## 1. Kva er problemet?
 
@@ -39,10 +43,10 @@ Ingen stad svarar på dei tre spørsmåla ein faktisk har:
 ## 3. Prinsipp
 
 1. **Bygg vidare på det som finst.** Den pakkeeigde appen `Arbeidsforhold_Admin` er nesten tom: berre heimeside, e-postmalar, dashboard og rapportar. Han blir utvida. API-namnet blir ikkje endra. Om etiketten skal endrast til «Aa-register Admin», er eit eige vedtak.
-2. **Les, ikkje skriv, i pakka.** Den pakkeeigde delen viser og forklarer. Han endrar ikkje domenedata, startar ikkje integrasjonar og omgår ikkje tilgangskontroll.
+2. **Opphavleg plan: les, ikkje skriv, i pakka.** Seinare arbeid omfattar også tilgangsstyrte handlingar, mellom anna kølegging av P360-migrering. Sjå [kommandosenterplanen](arbeidsforhold-admin-kommandosenter.md) og aktuell kode.
 3. **Testverktøy blir berre i scratch.** Alt som lagar testdata, simulerer P360 eller nullstiller data ligg under `scripts/scratch/` og blir aldri pakka.
 4. **Standard Salesforce før eigen kode.** Bruk listevisingar, rapportar, dashboard, dynamiske relaterte lister og `flexipage:richText` først. Lag LWC berre der standarden ikkje kan svare på spørsmålet, til dømes saksreisa.
-5. **Ingen nye eksterne kall.** Appen les Salesforce-data. Han kontaktar ikkje P360, Altinn, distribusjonstenesta, KRR eller andre tenester.
+5. **Opphavleg plan: ingen nye eksterne kall.** Seinare P360-saksvising har kode for oppslag mot P360. Installasjon, tilgang og faktisk kall må verifiserast separat.
 6. **Forklar i GUI-et.** Kvar side skal seie kva ein ser på, kva som er normalt og kva ein bør gjere vidare.
 
 ## 4. Arkitektur
@@ -211,9 +215,23 @@ Køyr kommandoane i ein terminal i VS Code, eller vel **Terminal → Run Task** 
 | Steg | Kommando                                   | Kva skjer                                                                                     |
 | ---- | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
 | 1    | `npm run admin:scratch -- seed p360-feila` | Lagar eitt scenario. Byt ut `p360-feila` med eit anna namn frå tabellen under.                |
-| 2    | `npm run admin:scratch -- inspect`         | Viser alle testlab-søknader med søknadsnummer, status og P360-jobbstatus.                     |
+| 2    | `npm run admin:scratch -- inspect`         | Viser synlege søknader på kontoar med testlab-prefiks og status på den nyaste P360-jobben.    |
 | 3    | Opne appen **Arbeidsforhold Admin**        | Sjå scenarioet på heimesida, i Integrasjonsmonitoren og i Saksreisa (søk på søknadsnummeret). |
-| 4    | `npm run admin:scratch -- reset`           | Slettar berre testlab-postar. Anna data blir ikkje rørt.                                      |
+| 4    | `npm run admin:scratch -- reset`           | Ikkje køyr: verna mot sletting av umerkte data er ikkje på plass. Sjå åtvaringa under.        |
+
+> **Ikkje køyr `reset` før verna er på plass.** Risikoen og oppfølginga er
+> dokumenterte i [oppgåva om trygg testlab-reset](https://github.com/navikt/crm-arbeidsforhold/issues/1307).
+> Postar som ikkje er laga av testlaben, inkludert avhengige postar, kan bli
+> sletta.
+
+`reset` vel alle synlege P360-jobbar med nøkkel som startar med
+`AAREG-TESTLAB-`, også utanfor kontoane som `inspect` viser. Han vel òg
+synlege kontoar med namn som startar med `AAREG TESTLAB ` og søknadene
+deira. Søknader med umerkte jobbar blir haldne att; kontoar og
+tilgangsførespurnader blir haldne att når ei attverande søknad brukar dei.
+Prefiksa er ikkje bevis på at data er syntetiske, og `inspect` viser ikkje
+heile slettescope. Kontroll med `inspect` er derfor ikkje tilstrekkeleg til å
+gjere dagens `reset` trygg.
 
 | Scenario            | Kva du får                                                         | Kvar du ser det                                                |
 | ------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
@@ -223,12 +241,17 @@ Køyr kommandoane i ein terminal i VS Code, eller vel **Terminal → Run Task** 
 | `p360-manuell`      | Innsend søknad der P360-jobben ventar på manuell vurdering         | Monitoren (`Manual Review`)                                    |
 | `p360-utgatt-lease` | Innsend søknad der P360-jobben står fast med utgått lease          | Heimesida («P360-jobbar med utgått lease»), Monitoren          |
 
-Kvifor dette er trygt:
+Andre tryggleikstiltak i testlaben:
 
 - **Berre scratch.** Køyraren kontrollerer alias, scratch-domene og `IsSandbox=true` før han gjer noko. Apex-klassen kontrollerer det same éin gong til.
 - **Ikkje i pakka.** `AAREG_AdminTestLab` ligg i `scripts/scratch/admin/classes/`, og testen ligg i `scripts/scratch/admin/tests/`. Ingen av dei ligg under `force-app/`. Køyraren deployar dei som upakka metadata.
-- **Ingen kall ut.** P360-jobbane blir berre laga med statusar som arkivarbeidaren aldri hentar (`Succeeded`, `Manual Review`, `In Progress`, og `Failed` utan neste forsøk). Ein Apex-test sjekkar dette. Køyraren stoppar om ein operasjon rapporterer eitt eller fleire kall.
-- **Merkte postar.** Kontoane heiter `AAREG TESTLAB <scenario> <tidsstempel>`, og jobbane har nøkkel `AAREG-TESTLAB-…`. `reset` slettar berre det som er merkt.
+- **Avgrensa vern mot kall ut.** P360-jobbane blir laga med statusar som
+  arbeidaren ikkje hentar direkte (`Succeeded`, `Manual Review`, `In Progress`
+  og `Failed` utan neste forsøk). Køyraren stoppar om operasjonen rapporterer
+  kall, men teljaren viser berre den aktuelle Apex-transaksjonen. Han beviser
+  ikkje at seinare asynkron behandling eller annan automasjon ikkje gjer kall.
+  Kontroller isolasjon og aktive integrasjonar før køyring.
+- **Utval med prefiks.** Kontoar og jobbar blir valde etter namna og nøklane over. Søknader og relaterte postar blir vurderte ut frå desse, ikkje ut frå eit eige testlab-merke.
 - **Brukartilgang.** All lesing og skriving skjer i brukarmodus. Ein brukar utan tilgang til objekta får feil, ikkje data.
 
 ### 5.8 Hjelp
@@ -323,10 +346,10 @@ Flyten:
    Scratch-orgar blir aldri rekna som miljø.
 2. Knappen «Lag verifikasjon for SIT2 (n)» lagar ein JSON-eksport med alle komponentar som er fjerna, ikkje
    finst i miljøet og manglar verifikasjon der. Eksporten inneheld berre miljø, dato og komponentnamn.
-3. Lagre eksporten som fil og køyr:
+3. Lagre eksporten som fil. Byt ut plasshaldarane med GitHub-brukarnamn og evidenslenkje før du køyrer:
 
     ```bash
-    npm run metadata:verify -- --from eksport.json --by <github-brukar> --evidence <lenkje til PR, issue eller køyring>
+    npm run metadata:verify -- --from eksport.json --by "SETT_INN_GITHUB_BRUKAR" --evidence "SETT_INN_EVIDENSLENKJE"
     ```
 
     Enkeltkomponentar kan registrerast med `--env SIT2 --type ApexClass --name <namn> [--date YYYY-MM-DD]`. Skriptet
@@ -389,6 +412,14 @@ Produkteigar bad agenten avgjere spørsmåla han kunne svare på sjølv. Alle va
 | Diagnose av andre brukarar?         | Nei, berre eigen brukar                                                                                                                                     | Krev lesing av andre sine tilgangar                               |
 | Produksjon?                         | Scratch og SIT2. Produksjon berre etter Team Platforce-godkjenning og menneskeleg utføring                                                                  | Org-reglane                                                       |
 
+**Presisering til det historiske vedtaket:** `CasehandlerOwner__c` er ein
+sporingsaktivert referanse til `User`. Historikk kan dermed knytast til ein
+person; omtalen «utan persondata» ovanfor er ikkje dekkjande. Faktisk tilgang
+til og lagring av historikken er ikkje verifisert i eit org her.
+Testlab-skildringa nedanfor er òg historisk: dagens `seed` lagar konto,
+tilgangsførespurnad, søknad og eventuelt P360-jobb, ikkje avtale eller
+henvending. Teljaren for kall dokumenterer ikkje seinare asynkron behandling.
+
 **Testlaben startar ingen eksterne kall.** Avtalar blir oppretta med status `Under review`, fordi `Active` ved oppretting startar callout til distribusjonstilgang. Søknader blir berre sette inn, aldri oppdaterte, fordi endring av saksbehandlarstatus sender e-post. Henvendingar brukar aldri typane «Sikkerhetsbrudd» eller «Feil i løsningen», fordi dei sender SMS.
 
 ## 8. Teststrategi
@@ -421,7 +452,10 @@ Epic: [#1186](https://github.com/navikt/crm-arbeidsforhold/issues/1186).
 
 ## 10. Status (15.11.2026)
 
-Alt under er verifisert i scratch-orgen `crm-arbeidsforhold`. Koden ligg berre i den lokale arbeidskopien og er ikkje committa. Issuane står opne til endringa er merga via PR.
+Dette er eit historisk statusnotat frå 15.11.2026, ikkje bevis for dagens
+orgtilstand eller issuestatus. Då vart resultata under rapporterte frå
+scratch-orgen `crm-arbeidsforhold`, medan koden framleis berre låg i
+arbeidskopien.
 
 | Fase | Status               | Evidens                                                                                                 |
 | ---- | -------------------- | ------------------------------------------------------------------------------------------------------- |

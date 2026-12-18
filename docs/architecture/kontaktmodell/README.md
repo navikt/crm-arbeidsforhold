@@ -25,6 +25,8 @@ utgangspunkt i støtteoppdraget, men ADR-0006/0007/0008 står formelt
 
 ## Godkjent modell, observert implementasjon
 
+- Forsiden tilbyr rollevalg. For organisasjonsroller brukes en søkbar
+  virksomhetsvelger med grunnlag i Altinn.
 - `Contact.AAREG_Identity_Key__c` knytter domenekontakten til portalbrukeren.
   Teknisk primærkonto konfigureres i `AAREG_Default_Settings__c`.
 - ACR dokumenterer forvaltet organisasjonsrelasjon med `AAREG_Managed__c`

@@ -24,13 +24,18 @@ Use `npm run check` to combine docs validation with type-checking and the projec
 
 ## Installation
 
-Run setup from this directory:
+From the repository root, install and check the linked command:
 
 ```bash
+cd tools/salesforce-project-cli
 npm run setup
+cd ../..
+sf-project --help
 ```
 
-The single setup command installs dependencies, builds the CLI and web assets, reviews the host project's `sf-project.config.json`, and links the local `sf-project` executable. Every setting shows its current value and default value. Press Enter to preserve the current value; when a setting is missing, Enter uses the default.
+Setup installs dependencies, builds the CLI and web assets, writes the host project's `sf-project.config.json`, and links the local `sf-project` executable with `npm link`. It does not create, delete, or configure a Salesforce org. Every setting shows its current value and default value. Press Enter to preserve the current value; when a setting is missing, Enter uses the default.
+
+For prerequisites and a complete beginner walkthrough, see [sf-project steg for steg](https://navikt.github.io/crm-arbeidsforhold/sf-project-kom-i-gang/).
 
 From the host project root, use the linked executable. The setup flow places the project configuration in that root, and the CLI uses the current directory automatically:
 
@@ -59,6 +64,9 @@ Run commands from a Salesforce DX project or pass `--project-dir <path>`. Packag
         "classNamePattern": "%"
     },
     "postSteps": ["deploy"],
+    "workflows": {
+        "scratch-setup": [{ "type": "org.create" }, { "type": "project.configure" }]
+    },
     "pool": {
         "use": false,
         "tag": "dev",
@@ -71,13 +79,14 @@ Run commands from a Salesforce DX project or pass `--project-dir <path>`. Packag
 }
 ```
 
-Keep installation keys in the configured environment variable. Do not place secrets, access tokens, auth URLs, or credentials in either configuration file.
+Keep installation keys in the configured environment variable or opt in to a macOS Keychain entry. Do not place secrets, access tokens, auth URLs, or credentials in either configuration file. See [Configuration](docs/configuration.md#environment-variables-and-secrets) for precedence and limitations.
 
 ## Commands
 
 ```text
 sf-project doctor
 sf-project org create
+sf-project org replace --target-org my-scratch-org --yes
 sf-project org delete
 sf-project org list
 sf-project org status [alias]
@@ -91,8 +100,12 @@ sf-project coverage check --target-org my-scratch-org --dry-run
 sf-project dependencies clear
 sf-project dependencies recover
 sf-project dependencies refresh
+sf-project workflow list
+sf-project workflow run scratch-setup --dry-run
 sf-project web start
 ```
+
+`workflow list` displays configured workflows and shows how to add one in `sf-project.config.json`. `org create` only acquires a scratch org and fails if its alias is already in use. It never deletes an existing org or installs/configures packages. Use `org replace` for an explicitly confirmed replacement, or define a named workflow in `sf-project.config.json` to chain create and configuration. `dependencies refresh` refreshes local dependency sources only; it does not run org setup.
 
 Use `--project-dir` on commands that read a project, `--dry-run` on mutating workflows, and `--yes` where destructive confirmation is required. Global `--no-color` disables ANSI styling. Global `--verbose` adds sanitized command diagnostics. Put global options before the command, for example:
 
@@ -102,6 +115,10 @@ sf-project --no-color --verbose packages plan --target-org my-org
 
 `doctor` performs read-only checks for Node.js 22, Salesforce CLI availability, project configuration, Salesforce authentication/org read access, and `sfp` when pool support is configured. It reports each check as pass, fail, or skip and never prints raw subprocess errors that may contain secrets.
 
+Its org-list check can contact authenticated orgs and their associated Dev Hubs.
+The same applies when `org status` lists orgs to resolve its target. Agents
+must follow the repository's org-safety rules even for read-only commands.
+
 Mutating commands are restricted to scratch orgs by default. This includes package installation/update, project configuration, and org deletion. Read-only commands such as `org list`, `org status`, `org info`, `doctor`, and `packages plan` can target any authenticated org. To deliberately override the policy for a non-scratch org, provide the exact command-and-org token shown in the error, for example:
 
 ```bash
@@ -109,6 +126,11 @@ sf-project packages install --target-org sandbox-org --confirm-mutation "MUTATE 
 ```
 
 The token must match both the command and the selected org. A token for one command or alias cannot authorize another operation.
+
+These checks do not sandbox configured custom post-steps. Their commands run
+with their own literal arguments and can affect a different target; review
+them separately before using CLI or web-based project configuration. See
+[Security](SECURITY.md#residual-risks).
 
 ### Dependency source safety
 
@@ -147,7 +169,7 @@ GET /api/v1/operations/:id/events
 
 The events endpoint uses Server-Sent Events and replays retained events before streaming live events. Operation and event history is bounded in memory and is discarded when the process exits.
 
-`POST /api/v1/operations` accepts only `dependencies.clear`, `dependencies.refresh`, `packages.plan`, `packages.install`, `packages.update`, `org.create`, `org.delete`, and `project.configure`. Payloads reject unknown fields. Mutations against production or unknown orgs are rejected; dry runs remain available. `POST /api/v1/operations/:id/cancel` returns a conflict response unless the injected service facade supports cancellation.
+`POST /api/v1/operations` accepts only `dependencies.clear`, `dependencies.refresh`, `packages.plan`, `packages.install`, `packages.update`, `org.create`, `org.delete`, and `project.configure`. Payloads reject unknown fields. Mutations against production or unknown orgs are rejected; dry runs remain available. `POST /api/v1/operations/:id/cancel` signals cancellation for a running operation; an unknown or finished operation returns a conflict response. Cancellation does not roll back completed side effects, so inspect the final result and target state before retrying.
 
 Every POST requires both `Authorization: Bearer <session-token>` and an `Origin` header matching the loopback `Host` exactly. Responses and retained events redact Salesforce access tokens and configured installation keys, and omit auth-file and environment fields. The server does not expose raw command environments or Salesforce credentials.
 
@@ -168,6 +190,8 @@ Component tests use Vitest, Testing Library, and axe. Playwright starts a determ
 ## Output And Exit Codes
 
 Human output groups operations, steps, progress, retries, warnings, durations, failures, next actions, and resource summaries. Color is enabled only for a TTY and can always be disabled with `--no-color`.
+
+The [terminal output contract](docs/terminal-output.md) defines the style, Salesforce CLI and CLI Guidelines references, examples, and checks required for future output changes.
 
 For operation commands, `--json` writes one JSON event per line to stdout and ends with `operation-completed`. Non-JSON diagnostics and parser errors go to stderr. Org query commands emit one normalized JSON document. Never parse human output in automation.
 
@@ -194,6 +218,7 @@ Prefer the new CLI for new automation. Typical mappings are:
 | `create-scratch-org.sh --dry-run`                                                          | `sf-project org create --dry-run`              |
 | `create-scratch-org.sh --skip-org --skip-packages` (also available as `--post-steps-only`) | `sf-project project configure --skip-packages` |
 
-The Bash script remains the authoritative compatibility implementation for now. It has options and environment behavior without safe one-to-one CLI mappings, including custom project/definition files, macOS Keychain install-key lookup, and version-check suppression. Converting it to a forwarding wrapper before those contracts have parity tests would lose behavior. Batch and PowerShell entry points are likewise unchanged.
+The Bash, Batch, PowerShell, and Node entry points are compatibility launchers. They translate supported legacy options and run the TypeScript CLI; they do not contain a second setup or dependency-check implementation. `--check-dependencies` and `--apply-dependencies` map to `sf-project dependencies check`.
+Their `--help` (or `help`) output lists the supported legacy modes and options; use the linked `sf-project` executable for the current subcommands. When invoking a launcher through npm, put `--` before its arguments, for example `npm run scratch-org -- --refresh-dependency-sources`.
 
-Migration is complete only when a legacy invocation has an explicit equivalent and matching argument, environment, summary, and exit-code tests. Until then, existing automation may continue using the script while new workflows adopt `sf-project` directly.
+The dependency checker can write Markdown and standalone offline HTML reports with `--report <path>`. The HTML includes an interactive dependency graph with keyboard navigation and a readable table fallback when JavaScript is unavailable. The legacy Node entry point keeps its default report path. The legacy Keychain service and account options are supported as explicit macOS opt-ins. Other unsupported historical options fail explicitly rather than being ignored.

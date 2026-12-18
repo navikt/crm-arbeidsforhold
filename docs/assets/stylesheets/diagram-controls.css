@@ -1,0 +1,75 @@
+.diagram-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.8rem 0 0.4rem;
+}
+
+.diagram-controls button {
+    padding: 0.35rem 0.65rem;
+    border: 1px solid currentColor;
+    border-radius: 0.25rem;
+    color: var(--md-default-fg-color);
+    background: var(--md-default-bg-color);
+    cursor: pointer;
+    font: inherit;
+}
+
+.diagram-controls button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.diagram-controls button:focus-visible,
+.diagram-viewport:focus-visible {
+    outline: 3px solid var(--md-accent-fg-color);
+    outline-offset: 2px;
+}
+
+.diagram-viewport {
+    max-height: 70vh;
+    overflow: auto;
+    border: 1px solid var(--md-default-fg-color--lightest);
+}
+
+.diagram-viewport .mermaid {
+    margin: 0;
+    text-align: left;
+}
+
+.diagram-viewport svg {
+    display: block;
+}
+
+.diagram-frame:fullscreen,
+.diagram-window[open] {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+    background: var(--md-default-bg-color);
+}
+
+.diagram-window[open] {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+}
+
+.diagram-frame:fullscreen .diagram-viewport,
+.diagram-window .diagram-viewport {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.diagram-frame:fullscreen .diagram-dragging,
+.diagram-window .diagram-dragging {
+    cursor: grabbing;
+}

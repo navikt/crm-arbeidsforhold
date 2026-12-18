@@ -266,6 +266,7 @@ function normalizeDisplayOrg(
 ): OrgInfo {
     const summary = normalizeOrg(record, classification === 'scratch' ? 'scratchOrgs' : 'display', now);
     const orgType = classification ?? summary.orgType;
+    const devHubId = stringValue(record, 'devHubId');
     return {
         ...summary,
         alias: summary.alias ?? alias,
@@ -278,7 +279,7 @@ function normalizeDisplayOrg(
         apiVersion: stringValue(record, 'apiVersion'),
         edition: stringValue(record, 'edition'),
         createdDate: stringValue(record, 'createdDate', 'created'),
-        devHubUsername: stringValue(record, 'devHubUsername')
+        devHubUsername: stringValue(record, 'devHubUsername') ?? (devHubId?.includes('@') ? devHubId : null)
     };
 }
 
@@ -331,7 +332,42 @@ async function displayOrg(
         return normalizeDisplayFailure(alias, result, now);
     }
     if (commandFailed(result, payload)) return normalizeDisplayFailure(alias, result, now);
-    return normalizeDisplayOrg(isRecord(payload.result) ? payload.result : {}, alias, now, classification);
+    const org = normalizeDisplayOrg(isRecord(payload.result) ? payload.result : {}, alias, now, classification);
+    if (org.orgType !== 'scratch' || org.authStatus !== 'unknown') return org;
+
+    const inaccessible: OrgInfo = { ...org, connectionStatus: 'disconnected', authStatus: 'inaccessible' };
+    if (org.orgId === null) return inaccessible;
+    const verification = await runCommand({
+        executable: 'sf',
+        arguments: [
+            'data',
+            'query',
+            '--target-org',
+            alias,
+            '--query',
+            'SELECT Id, IsSandbox FROM Organization',
+            '--json'
+        ],
+        cwd: projectDirectory
+    });
+    let verificationPayload: UnknownRecord;
+    try {
+        verificationPayload = parseJsonOutput(verification.stdout);
+    } catch {
+        return inaccessible;
+    }
+    if (commandFailed(verification, verificationPayload)) {
+        return isSalesforceAuthFailure({ ...verification, message: verificationPayload.message })
+            ? { ...inaccessible, authStatus: 'unauthenticated' }
+            : inaccessible;
+    }
+    const queryResult = verificationPayload.result;
+    if (!isRecord(queryResult) || !Array.isArray(queryResult.records) || queryResult.records.length !== 1) {
+        return inaccessible;
+    }
+    const record = queryResult.records[0];
+    if (!isRecord(record) || record.IsSandbox !== true || record.Id !== org.orgId) return inaccessible;
+    return { ...org, connectionStatus: 'connected', authStatus: 'authenticated' };
 }
 
 async function getDefaultOrg(projectDirectory: string, runCommand: CommandRunner): Promise<string | null> {

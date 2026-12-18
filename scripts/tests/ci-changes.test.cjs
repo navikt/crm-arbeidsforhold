@@ -15,6 +15,32 @@ test('tooling and documentation changes do not require Salesforce or LWC validat
     });
 });
 
+test('Salesforce Markdown filter skips documentation without weakening mixed changes', () => {
+    for (const file of [
+        'force-app/integration/p360/README.md',
+        'force-app/main/default/classes/NOTES.MD',
+        'reference-package/README.md',
+        'config/README.md',
+        'manifest/README.md',
+        'scripts/apex/README.md'
+    ]) {
+        assert.equal(classifyChanges([file], packageDirectories).salesforce, false, file);
+        assert.equal(
+            classifyChanges([file, 'force-app/main/default/classes/Example.cls'], packageDirectories).salesforce,
+            true
+        );
+    }
+    assert.equal(
+        classifyChanges(['force-app/customMetadata/Example.md-meta.xml'], packageDirectories).salesforce,
+        true
+    );
+    assert.equal(classifyChanges(['force-app/main/default/lwc/example/README.md'], packageDirectories).lwc, true);
+    assert.equal(
+        classifyChanges(['force-app/main/default/staticresources/example/content.md'], packageDirectories).salesforce,
+        true
+    );
+});
+
 for (const file of [
     'force-app/main/default/classes/Example.cls',
     'force-app/tests/classes/ExampleTest.cls',
@@ -208,9 +234,9 @@ test('CLI reports no Salesforce or LWC work for a tooling-only diff', (t) => {
 });
 
 for (const file of [
-    'bin/package-dependency-report.js',
-    'bin/tests/package-dependency-report.dom.test.cjs',
-    'bin/tests/package-dependency-report.jest.config.cjs',
+    'tools/salesforce-project-cli/src/application/dependency-report.ts',
+    'tools/salesforce-project-cli/test/unit/dependency-report.test.ts',
+    'bin/tests/package-dependencies.test.js',
     'sf-project.config.json'
 ]) {
     test(`CLI runs dependency report tests without unrelated LWC tests for ${file}`, (t) => {
@@ -367,7 +393,19 @@ for (const scenario of [
     });
 }
 
-for (const operation of ['delete', 'rename-out', 'rename-in', 'large-diff']) {
+test('CLI skips Salesforce validation for Markdown-only package changes', (t) => {
+    const f = fixture(t);
+    f.write('force-app/README.md');
+    f.commit();
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+        fs.readFileSync(f.output, 'utf8'),
+        'salesforce=false\nlwc=true\npackage_version_only=false\ndependency_report=false\n'
+    );
+});
+
+for (const operation of ['delete', 'rename-out', 'rename-in', 'rename-to-markdown', 'large-diff']) {
     test(`CLI detects relevant paths in ${operation} diffs`, (t) => {
         const f = fixture(t);
         if (operation === 'delete') {
@@ -376,6 +414,8 @@ for (const operation of ['delete', 'rename-out', 'rename-in', 'large-diff']) {
             f.git('mv', 'force-app/renamed.cls', 'bin/renamed.cls');
         } else if (operation === 'rename-in') {
             f.git('mv', 'bin/source.cls', 'force-app/file with spaces.cls');
+        } else if (operation === 'rename-to-markdown') {
+            f.git('mv', 'force-app/renamed.cls', 'force-app/renamed.md');
         } else {
             for (let index = 0; index < 350; index++) {
                 f.write(`bin/file-${index}.txt`);

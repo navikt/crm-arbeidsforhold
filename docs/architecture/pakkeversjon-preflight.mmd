@@ -1,17 +1,15 @@
 flowchart TB
-    START["Les manifest og pakkemetadata"] --> METADATA{"Metadata og deklarasjonar gyldige?"}
-    METADATA -->|"Nei"| STOP["Stopp utan oppsettsplan"]
-    METADATA -->|"Ja"| CHECK{"Minimum, deklarasjonar og rekkjefølgje OK?"}
-    CHECK -->|"Ja"| PASS["PASS<br/>Høgare versjonar er berre informasjon"]
-    PASS --> PLAN["Versjonsplan for denne køyringa"]
-    CHECK -->|"Nei, interaktiv køyring"| CHOICE{"Vis konkret problem og be om val"}
-    CHECK -->|"Nei, utan interaksjon og utan eksplisitt apply"| STOP
-    CHOICE -->|"s / Enter / EOF"| STOP
-    CHOICE -->|"c"| ACCEPT["Fortset uendra med åtvaring<br/>Problema er ikkje retta"]
-    ACCEPT --> PLAN
-    CHOICE -->|"f"| FIX["Foreslå oppgradering, manglande pakkar og rett rekkjefølgje"]
-    FIX --> VALIDATE{"Heile den foreslåtte grafen består?"}
-    VALIDATE -->|"Nei"| STOP
-    VALIDATE -->|"Ja"| SAVE["Ta backup og skriv validert manifest"]
+    START["Les manifest og pakkemetadata"] --> CHECK{"Avhengigheitsgraf gyldig?"}
+    CHECK -->|"Ja"| REPORT["Skriv rapport dersom bestilt"]
+    CHECK -->|"Nei, utan apply"| REPORT
+    CHECK -->|"Nei, med apply"| FIX["Foreslå og valider trygge rettingar"]
+    FIX --> VALIDATE{"Heile grafen gyldig?"}
+    VALIDATE -->|"Nei / feil"| ERROR["Stopp med feil<br/>Ikkje skriv manifest"]
+    VALIDATE -->|"Ja"| REPORT
+    REPORT --> APPLY{"Apply og gyldig graf?"}
+    APPLY -->|"Ja, manifest endra"| SAVE["Ta backup og skriv manifest"]
+    APPLY -->|"Nei, eller ingen endring"| PLAN{"Plan bestilt og graf gyldig?"}
     SAVE --> PLAN
-    PLAN --> SETUP["Fortset det godkjende org-oppsettet"]
+    PLAN -->|"Ja"| WRITE["Skriv plan"]
+    PLAN -->|"Nei"| DONE["Returner resultat<br/>Ugyldig graf gir feil"]
+    WRITE --> DONE

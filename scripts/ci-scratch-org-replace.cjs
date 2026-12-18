@@ -278,7 +278,7 @@ function verifyLocalSource(run, repositoryPath) {
             'force-app',
             '.forceignore',
             'bin/package-dependencies.js',
-            'bin/package-dependency-report.js',
+            'tools/salesforce-project-cli',
             'scripts/ci-scratch-plan.cjs',
             'scripts/ci-scratch-org-replace.cjs'
         ],

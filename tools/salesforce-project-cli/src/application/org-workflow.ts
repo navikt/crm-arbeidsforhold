@@ -2,11 +2,14 @@
  * Orchestrates org acquisition, configuration, post-steps, and deletion across application services.
  * Mutation requires an allowed org classification, and real deletion additionally requires explicit confirmation.
  */
+import { readdir } from 'node:fs/promises';
+import path from 'node:path';
 import { BUILTIN_POST_STEPS, type PostStep, type ProjectConfiguration } from '../domain/config.js';
 import { EXIT_CODES, type EventSink, type ExitCode } from '../domain/events.js';
 import { isOrgMutationConfirmed, type OrgClassification } from '../domain/org-policy.js';
 import type { CommandRequest, CommandResult } from '../infrastructure/command-runner.js';
 import { withProgressHeartbeat } from '../infrastructure/progress-heartbeat.js';
+import { listOrgs } from './org-inspection.js';
 import {
     classifySalesforceFailure,
     describeCommandFailure,
@@ -40,6 +43,8 @@ export interface ConfigureProjectOptions {
      * post-steps against the resolved target org. Defaults to `false`.
      */
     skipPackages?: boolean;
+    /** Whether package installation should select the newest released package versions. */
+    installLatest?: boolean;
     /**
      * When `true`, the `deploy` post-step deletes local source tracking first so every local source
      * file is deployed instead of only tracked changes. Defaults to `false`.
@@ -61,8 +66,10 @@ export interface ConfigureProjectOptions {
 
 type ResolvedConfigureProjectOptions = ConfigureProjectOptions & { alias: string };
 
-/** Inputs for acquiring a scratch org and then configuring it. */
-export interface CreateOrgOptions extends Omit<ConfigureProjectOptions, 'alias'> {
+/** Inputs for acquiring a scratch org without deleting or configuring an existing org. */
+export interface CreateOrgOptions {
+    /** Validated project configuration used for scratch and pool settings. */
+    configuration: ProjectConfiguration;
     /** Alias assigned to the acquired or created scratch org. */
     alias: string;
     /** Requested scratch-org lifetime in days. */
@@ -75,8 +82,16 @@ export interface CreateOrgOptions extends Omit<ConfigureProjectOptions, 'alias'>
     poolDevHub?: string;
     /** Whether an unavailable or empty pool may fall back to direct scratch-org creation. */
     fallbackToCreate: boolean;
-    /** Whether dependency source directories are cleared before acquisition. */
-    clearDependencySources: boolean;
+    /** When `true`, reports acquisition intent without checking or changing org state. */
+    dryRun: boolean;
+    /** Correlation identifier copied to emitted workflow events. */
+    operationId: string;
+    /** Event sink receiving command and org summary events. */
+    emit: EventSink;
+    /** Injected runner used for every external command in the acquisition. */
+    runCommand: CommandRunner;
+    /** Optional cancellation signal aborting in-flight commands. */
+    signal?: AbortSignal;
 }
 
 /** Inputs and injected dependencies for deleting a scratch org. */
@@ -101,6 +116,14 @@ export interface DeleteOrgOptions {
     runCommand: CommandRunner;
     /** Optional cancellation signal aborting the delete command. */
     signal?: AbortSignal;
+}
+
+/** Inputs for explicitly deleting and recreating a verified scratch org. */
+export interface ReplaceOrgOptions extends CreateOrgOptions {
+    /** Previously inspected org classification; replacement is restricted to scratch orgs. */
+    classification: OrgClassification;
+    /** Explicit confirmation for deleting the target scratch org. */
+    confirmed: boolean;
 }
 
 function failed(result: CommandResult): boolean {
@@ -138,19 +161,69 @@ interface PostStepCommand {
     arguments: string[];
 }
 
-function postStepCommands(
+async function deployPostStepCommands(configuration: ProjectConfiguration, alias: string): Promise<PostStepCommand[]> {
+    const root = 'force-app';
+    const collect = async (directory: string): Promise<{ base: string[]; experiences: string[] }> => {
+        const entries = await readdir(path.resolve(configuration.projectDirectory, directory), { withFileTypes: true });
+        const base: string[] = [];
+        const experiences: string[] = [];
+        for (const entry of entries) {
+            if (entry.name.startsWith('.')) continue;
+            const child = path.join(directory, entry.name);
+            if (entry.isDirectory() && entry.name === 'experiences') {
+                experiences.push(child);
+            } else if (entry.isDirectory()) {
+                const nested = await collect(child);
+                base.push(...nested.base);
+                experiences.push(...nested.experiences);
+            } else {
+                base.push(child);
+            }
+        }
+        return experiences.length === 0 ? { base: [directory], experiences } : { base, experiences };
+    };
+
+    let sources: { base: string[]; experiences: string[] };
+    try {
+        sources = await collect(root);
+    } catch (error) {
+        if (
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'ENOENT' &&
+            'path' in error &&
+            error.path === path.resolve(configuration.projectDirectory, root)
+        ) {
+            sources = { base: [], experiences: [] };
+        } else {
+            throw error;
+        }
+    }
+
+    const command = (directories: string[]): PostStepCommand => ({
+        executable: 'sf',
+        arguments: [
+            'project',
+            'deploy',
+            'start',
+            '--target-org',
+            alias,
+            ...directories.flatMap((directory) => ['--source-dir', directory]),
+            '--ignore-conflicts'
+        ]
+    });
+    if (sources.experiences.length === 0) return [command([])];
+    return [...(sources.base.length === 0 ? [] : [command(sources.base)]), command(sources.experiences)];
+}
+
+async function postStepCommands(
     configuration: ProjectConfiguration,
     alias: string,
     postStep: PostStep
-): PostStepCommand[] | undefined {
+): Promise<PostStepCommand[] | undefined> {
     switch (postStep) {
         case 'deploy':
-            return [
-                {
-                    executable: 'sf',
-                    arguments: ['project', 'deploy', 'start', '--target-org', alias, '--ignore-conflicts']
-                }
-            ];
+            return deployPostStepCommands(configuration, alias);
         case 'permsets':
             return configuration.permissionSets.length === 0
                 ? undefined
@@ -277,7 +350,43 @@ async function runPostSteps(options: ResolvedConfigureProjectOptions): Promise<E
             emitPostStepResult(options, postStep, 'skipped', `${postStep} was not selected`);
             continue;
         }
-        const commands = postStepCommands(options.configuration, options.alias, postStep);
+        if (options.dryRun && postStep === 'deploy') {
+            run += 1;
+            emitPostStepResult(
+                options,
+                postStep,
+                'run',
+                options.fullDeploy ? 'Would delete local source tracking and run deploy' : 'Would run deploy'
+            );
+            continue;
+        }
+        let commands: PostStepCommand[] | undefined;
+        try {
+            commands = await postStepCommands(options.configuration, options.alias, postStep);
+        } catch (error) {
+            options.emit({
+                kind: 'step-failed',
+                operationId: options.operationId,
+                timestamp: new Date().toISOString(),
+                stepId: `post-step:${postStep}`,
+                step: postStepLabel(options.configuration, postStep),
+                exitCode: null,
+                durationMs: 0,
+                error: error instanceof Error ? error.message : String(error)
+            });
+            emitPostStepResult(options, postStep, 'failure', `${postStep} failed`);
+            options.emit({
+                kind: 'workflow-summary',
+                operationId: options.operationId,
+                timestamp: new Date().toISOString(),
+                run,
+                skipped,
+                warnings,
+                failed: 1,
+                dryRun: options.dryRun
+            });
+            return EXIT_CODES.OPERATION_FAILURE;
+        }
         if (commands === undefined) {
             warnings += 1;
             emitPostStepResult(options, postStep, 'warning', `${postStep} has no configured value`);
@@ -285,14 +394,7 @@ async function runPostSteps(options: ResolvedConfigureProjectOptions): Promise<E
         }
         if (options.dryRun) {
             run += 1;
-            emitPostStepResult(
-                options,
-                postStep,
-                'run',
-                postStep === 'deploy' && options.fullDeploy
-                    ? 'Would delete local source tracking and run deploy'
-                    : `Would run ${postStep}`
-            );
+            emitPostStepResult(options, postStep, 'run', `Would run ${postStep}`);
             if (postStep === 'data') await importDummyUsers(options);
             continue;
         }
@@ -486,7 +588,7 @@ async function configureResolvedProject(options: ResolvedConfigureProjectOptions
             packageExitCode = await installPackages({
                 configuration: options.configuration,
                 targetOrg: options.alias,
-                installLatest: false,
+                installLatest: options.installLatest ?? false,
                 dryRun: false,
                 environment: options.environment,
                 operationId: options.operationId,
@@ -680,50 +782,6 @@ async function acquireFromPool(options: CreateOrgOptions): Promise<'acquired' | 
     return fetched === EXIT_CODES.SUCCESS ? 'acquired' : fetched;
 }
 
-async function deleteExistingScratchOrgIfPresent(options: CreateOrgOptions): Promise<void> {
-    if (options.dryRun) {
-        options.emit({
-            kind: 'progress',
-            operationId: options.operationId,
-            timestamp: new Date().toISOString(),
-            stepId: 'org-delete-existing',
-            step: 'Delete existing scratch org',
-            message: `Would delete the existing scratch org alias ${options.alias} before acquisition to avoid stale state`,
-            dryRun: true
-        });
-        return;
-    }
-
-    const deleteResult = await options.runCommand(
-        withCommandOutput(options, 'org-delete-existing', 'Delete existing scratch org', {
-            executable: 'sf',
-            arguments: ['org', 'delete', 'scratch', '--no-prompt', '--target-org', options.alias],
-            cwd: options.configuration.projectDirectory
-        })
-    );
-    if (failed(deleteResult)) {
-        options.emit({
-            kind: 'warning',
-            operationId: options.operationId,
-            timestamp: new Date().toISOString(),
-            stepId: 'org-delete-existing',
-            step: 'Delete existing scratch org',
-            message: `Could not delete existing scratch org ${options.alias}; continuing`,
-            code: 'ORG_NOT_FOUND_OR_DELETE_FAILED'
-        });
-        return;
-    }
-
-    options.emit({
-        kind: 'progress',
-        operationId: options.operationId,
-        timestamp: new Date().toISOString(),
-        stepId: 'org-delete-existing',
-        step: 'Delete existing scratch org',
-        message: `Deleted the existing scratch org alias ${options.alias} before acquisition`
-    });
-}
-
 async function acquireByCreation(options: CreateOrgOptions): Promise<ExitCode> {
     return runStep(options, 'org-create', 'Create scratch org', 'sf', [
         'org',
@@ -740,20 +798,49 @@ async function acquireByCreation(options: CreateOrgOptions): Promise<ExitCode> {
 }
 
 /**
- * Acquires a scratch org from a pool or direct creation and composes project configuration.
+ * Acquires a scratch org from a pool or direct creation.
  *
- * Pool configuration is validated before any cleanup. In dry-run mode no acquisition command is
- * executed, though configured dependency cleanup is delegated in dry-run mode and the complete
- * configuration plan is emitted. After successful acquisition, configuration failures become
- * `EXIT_CODES.PARTIAL_COMPLETION`, except authentication/authorization failures retain their
- * specific code because user action can resume the workflow.
+ * Existing aliases are detected before acquisition and fail without mutation. This operation
+ * never deletes an existing org or installs packages/runs project configuration; compose those
+ * operations explicitly with `project configure` or a named workflow. Dry-run performs no
+ * Salesforce commands.
  *
- * @param options - Scratch-org acquisition, configuration, dry-run, and injected service inputs.
- * @returns A stable exit code describing validation, acquisition, configuration, or partial completion.
- * @throws `Error` When dependency cleanup or another injected dependency throws outside a
- * command-failure translation boundary.
+ * @param options - Scratch-org acquisition, dry-run, and injected service inputs.
+ * @returns A stable exit code describing validation or acquisition.
+ * @throws `Error` When the org list is unavailable or another injected dependency throws outside
+ * a command-failure translation boundary.
  */
 export async function createOrg(options: CreateOrgOptions): Promise<ExitCode> {
+    if (!options.dryRun) {
+        const existingOrgs = await listOrgs({
+            projectDirectory: options.configuration.projectDirectory,
+            runCommand: options.runCommand
+        });
+        if (existingOrgs.orgs.some((org) => org.alias === options.alias || org.username === options.alias)) {
+            options.emit({
+                kind: 'step-failed',
+                operationId: options.operationId,
+                timestamp: new Date().toISOString(),
+                stepId: 'org-create-alias',
+                step: 'Check scratch org alias',
+                exitCode: null,
+                durationMs: 0,
+                error: `An org already uses alias or username ${options.alias}; choose another alias or use org replace explicitly`
+            });
+            return EXIT_CODES.INVALID_INPUT_OR_CONFIG;
+        }
+    } else {
+        options.emit({
+            kind: 'progress',
+            operationId: options.operationId,
+            timestamp: new Date().toISOString(),
+            stepId: 'org-create-alias',
+            step: 'Check scratch org alias',
+            message: `Would verify that alias ${options.alias} is available`,
+            dryRun: true
+        });
+    }
+
     const resolvedPoolDevHub = options.usePool ? await resolvePoolDevHub(options) : options.poolDevHub;
     const resolvedOptions = resolvedPoolDevHub === undefined ? options : { ...options, poolDevHub: resolvedPoolDevHub };
     if (resolvedOptions.usePool && resolvedOptions.poolDevHub === undefined) {
@@ -770,37 +857,18 @@ export async function createOrg(options: CreateOrgOptions): Promise<ExitCode> {
         return EXIT_CODES.INVALID_INPUT_OR_CONFIG;
     }
 
-    if (!options.dryRun) {
-        await deleteExistingScratchOrgIfPresent(options);
-    } else {
-        options.emit({
-            kind: 'progress',
-            operationId: options.operationId,
-            timestamp: new Date().toISOString(),
-            stepId: 'org-delete-existing',
-            step: 'Delete existing scratch org',
-            message: `Would delete the existing scratch org alias ${options.alias} before acquisition to avoid stale state`,
-            dryRun: true
-        });
-    }
-
-    if (options.clearDependencySources) {
-        await clearDependencySources(options);
-    }
-
     resolvedOptions.emit({
         kind: 'progress',
         operationId: resolvedOptions.operationId,
         timestamp: new Date().toISOString(),
         stepId: 'create-org-workflow',
-        step: 'Create scratch org workflow',
-        message:
-            'Validate pool config, Delete the existing scratch org alias before acquisition, then fetch from pool or create a new scratch org, configure the project, run selected post steps, and refresh dependency sources.'
+        step: 'Create scratch org',
+        message: 'Fetch a scratch org from the configured pool or create a new scratch org with the selected alias.'
     });
 
     if (resolvedOptions.dryRun) {
         emitOrgSummary(resolvedOptions, resolvedOptions.usePool ? 'pool' : 'create');
-        return configureProject(resolvedOptions);
+        return EXIT_CODES.SUCCESS;
     }
 
     let acquisition: 'create' | 'pool' = 'create';
@@ -827,12 +895,7 @@ export async function createOrg(options: CreateOrgOptions): Promise<ExitCode> {
         }
     }
     emitOrgSummary(resolvedOptions, acquisition);
-
-    const configureExitCode = await configureProject(resolvedOptions);
-    if (configureExitCode === EXIT_CODES.SUCCESS || configureExitCode === EXIT_CODES.AUTH_OR_AUTHORIZATION_FAILURE) {
-        return configureExitCode;
-    }
-    return EXIT_CODES.PARTIAL_COMPLETION;
+    return EXIT_CODES.SUCCESS;
 }
 
 /**
@@ -868,4 +931,32 @@ export async function deleteOrg(options: DeleteOrgOptions): Promise<ExitCode> {
     ]);
     emitOrgSummary(options, 'delete', deleteExitCode === EXIT_CODES.SUCCESS ? 'run' : 'failed');
     return deleteExitCode;
+}
+
+/**
+ * Deletes and recreates one previously inspected scratch org.
+ *
+ * A failed creation after successful deletion is reported as partial completion because the
+ * original org cannot be restored automatically. Dry-run reports both intended operations.
+ *
+ * @param options - Exact target, verified classification, explicit confirmation, and injected services.
+ * @returns Success, a precondition failure, or partial completion after deletion has succeeded.
+ */
+export async function replaceOrg(options: ReplaceOrgOptions): Promise<ExitCode> {
+    const deleteExitCode = await deleteOrg({
+        configuration: options.configuration,
+        alias: options.alias,
+        classification: options.classification,
+        confirmed: options.confirmed,
+        dryRun: options.dryRun,
+        operationId: options.operationId,
+        emit: options.emit,
+        runCommand: options.runCommand,
+        ...(options.signal === undefined ? {} : { signal: options.signal })
+    });
+    if (deleteExitCode !== EXIT_CODES.SUCCESS) return deleteExitCode;
+    if (options.dryRun) return createOrg(options);
+
+    const createExitCode = await createOrg(options);
+    return createExitCode === EXIT_CODES.SUCCESS ? createExitCode : EXIT_CODES.PARTIAL_COMPLETION;
 }

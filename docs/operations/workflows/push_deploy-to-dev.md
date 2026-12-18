@@ -11,13 +11,14 @@ This workflow runs only through `workflow_dispatch` with `main` selected in
 GitHub. Dispatches on other branches skip the deployment job before checkout or
 authentication. It does not run automatically on `main` or `dev`.
 
-It authenticates the existing Dev Hub and dev sandbox, then reuses
-`bin/create-scratch-org.sh --no-config --alias dev --update-packages --skip-version-check`
-to install missing or outdated manifest dependencies. This mode neither creates
-nor deletes an org and does not run scratch-org post-steps. The installation key
-is supplied through `PACKAGE_INSTALL_KEY`, not through step outputs.
+The workflow installs and builds `sf-project`, authenticates the existing Dev Hub
+and dev sandbox, and queries the explicit `dev` target to verify that it is a
+sandbox. It stops if verification fails. It then invokes
+`sf-project packages update --target-org dev --confirm-mutation "MUTATE packages.update dev"`
+to install missing or outdated manifest dependencies. The installation key is
+supplied through `PACKAGE_INSTALL_KEY`, not through step outputs.
 
-Finally, `sf project deploy start` deploys `force-app` to `dev` with
+If dependency installation succeeds, `sf project deploy start` deploys `force-app` to `dev` with
 `RunLocalTests` and waits up to 60 minutes. A failed dependency update or deployment
 fails the job. Direct source deployments from this workflow are serialized.
 No org operation is performed by the local workflow regression tests.

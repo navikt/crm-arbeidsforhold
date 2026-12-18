@@ -115,6 +115,6 @@ Before a release that claims Salesforce support, run an authenticated gate again
 
 ## Legacy handover
 
-Use the [legacy behaviour matrix](legacy-behavior-matrix.md) as the extraction acceptance ledger. Deferred shell behavior must either receive an explicit tested contract or remain with the legacy entry point. Do not replace existing scripts with a forwarding wrapper until argument, environment, summary, and exit-code parity has been accepted.
+Use the [legacy behaviour matrix](legacy-behavior-matrix.md) as the extraction acceptance ledger. The existing compatibility entry points already forward supported arguments to the CLI; unsupported historical options fail explicitly. Do not remove those entry points until the extraction, compatibility boundary, and ownership have been accepted.
 
 The architecture rationale remains in [ADR-0001](adr/0001-cli-first-shared-application-core.md), and the extracted repository must retain [Security](../SECURITY.md) with its local trust boundary and reporting route.

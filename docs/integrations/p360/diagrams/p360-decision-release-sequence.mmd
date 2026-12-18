@@ -8,19 +8,28 @@ sequenceDiagram
     participant Framework as MyTriggers
     participant Guard as Archive guard
     participant Permission as Custom permission
+    participant Service as ArchiveJobService
 
-    User->>Decision: Set Ready_For_P360_Archive__c = true
+    User->>Decision: Set Ready_For_P360_Archive__c from false to true
     Decision->>Trigger: before update
     Trigger->>Framework: run()
     Framework->>Guard: onBeforeUpdate(oldMap)
-    Guard->>Permission: check P360_Archive_Release
-    alt Permission missing
-        Guard-->>Decision: addError
-    else Permission granted
-        Guard-->>Decision: allow one-way release
+    alt Archive processing gate disabled
+        Guard-->>Decision: no release guard checks
+    else Archive processing gate enabled
+        Guard->>Permission: check P360_Archive_Release
+        alt Permission missing
+            Guard-->>Decision: addError
+        else Permission granted
+            Guard-->>Decision: allow release
+            Decision->>Trigger: after update
+            Trigger->>Framework: run()
+            Framework->>Guard: onAfterUpdate(oldMap)
+            Guard->>Service: requestDecisionDocumentArchive
+            Note over Guard,Service: New release with a related access request can create a job.
+        end
     end
 
-    Note over Guard,Decision: After release, regular fields are locked.
-    Note over Guard,Decision: P360_Document_Id__c, P360_Document_Number__c and P360_File_Id__c remain writable.
-    Note over Decision: Automatic DecisionDocument job creation runs after authorized release, while business-completeness validation remains separate work.
-    Note over Guard,Decision: Document/file reference fields remain writable for the archive worker.
+    Note over Guard,Decision: With the gate enabled, the guard locks regular fields after release.
+    Note over Guard,Decision: The guard allows changes to P360 document and file reference fields.
+    Note over Guard,Service: The guard does not validate business completeness; a duplicate job is retained.

@@ -18,8 +18,9 @@ This workflows does the following:
 ## Input
 
 - Package ID
-    - 18 digit Unlocked Package ID (or even managed packages)
-    - Can be found from the Release page on each GitHub repository
+    - Salesforce package version ID with 15 or 18 alphanumeric characters.
+    - The workflow checks the ID format, not whether the version exists or can be promoted.
+    - Can be found on the package's GitHub Release page.
 - Description field used in the GitHub Release
 
 ## Jobs

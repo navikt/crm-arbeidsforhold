@@ -21,17 +21,19 @@ versjonskrava betyr. Kommandoar og operasjonelle scenario ligg i
 Dette er eit repo-eigd forklaringsdokument, ikkje ein generert installasjonsrapport
 eller eit nytt arkitekturvedtak.
 
-| Kjelde                                                       | Kva ho fortel                                                         |
-| ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| [sfdx-project.json](../../sfdx-project.json)                 | Deklarerte avhengigheiter, versjonsseriar, pakkealias og kjeldemapper |
-| Avhengigheitsrapport frå `2026-10-24T20:35:55.965Z`          | Konkret oppløyste versjonar og observerte minimumskrav i den køyringa |
-| README i kvar referansemappe                                 | Dokumentasjon og avgrensingar for den lokale pakkekjelda              |
-| [package-dependencies.js](../../bin/package-dependencies.js) | Implementasjonen av minimumskontroll, rapport og autofiks             |
+| Kjelde                                                                                                                  | Kva ho fortel                                                         |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [sfdx-project.json](../../sfdx-project.json)                                                                            | Deklarerte avhengigheiter, versjonsseriar, pakkealias og kjeldemapper |
+| Avhengigheitsrapport frå `2026-10-24T20:35:55.965Z`                                                                     | Konkret oppløyste versjonar og observerte minimumskrav i den køyringa |
+| README i kvar referansemappe                                                                                            | Dokumentasjon og avgrensingar for den lokale pakkekjelda              |
+| [package-dependencies.js](../../bin/package-dependencies.js)                                                            | Kompatibilitetsstartar for `sf-project dependencies check`            |
+| [dependency-preflight-workflow.ts](../../tools/salesforce-project-cli/src/application/dependency-preflight-workflow.ts) | Arbeidsflyten for minimumskontroll, rapport og autofiks               |
 
 Versjonstabellen og sambandsdiagrammet nedanfor er eit **datert øyeblikksbilete**
-frå desse kjeldene. `LATEST` kan seinare bli løyst til eit anna bygg. Bruk manifestet
-og ein fersk, godkjend metadata-sjekk for ei ny køyring; ikkje kopier denne tabellen
-til manifestet som ei oppgraderingsliste.
+frå desse kjeldene. Både deklarerte versjonsseriar og løysinga av `LATEST` kan
+ha endra seg sidan rapporten. Bruk manifestet og ein fersk, godkjend
+metadata-sjekk for ei ny køyring; ikkje kopier denne tabellen til manifestet
+som ei oppgraderingsliste.
 
 Rapporten viste:
 
@@ -133,27 +135,27 @@ flowchart LR
 Lenkjene i første kolonne går til kvar pakke si lokale README. Desse mappene
 er pakkeeigde referansar og skal ikkje endrast som del av vanleg produktarbeid.
 
-| Pakke                                                                          | Deklarert serie i manifestet | Vald i rapporten 2026-10-24 |
-| ------------------------------------------------------------------------------ | ---------------------------- | --------------------------- |
-| [platform-data-model](../../platform-data-model/README.md)                     | `0.1.49.LATEST`              | `0.1.49.3`                  |
-| [custom-metadata-dao](../../custom-metadata-dao/README.md)                     | `0.1.49.LATEST`              | `0.1.49.3`                  |
-| [custom-permission-helper](../../custom-permission-helper/README.md)           | `0.1.49.LATEST`              | `0.1.49.3`                  |
-| [feature-toggle](../../feature-toggle/README.md)                               | `0.1.50.LATEST`              | `0.1.50.3`                  |
-| [record-type-cache](../../record-type-cache/README.md)                         | `0.1.17.LATEST`              | `0.1.17.3`                  |
-| [crm-platform-base](../../crm-platform-base/README.md)                         | `0.311.0.LATEST`             | `0.311.0.1`                 |
-| [crm-platform-reporting](../../crm-platform-reporting/README.md)               | `0.47.0.LATEST`              | `0.47.0.2`                  |
-| [crm-shared-flowComponents](../../crm-shared-flowComponents/README.md)         | `0.4.0.LATEST`               | `0.4.0.3`                   |
-| [crm-henvendelse-base](../../crm-henvendelse-base/README.md)                   | `0.42.0.LATEST`              | `0.42.0.1`                  |
-| [crm-platform-integration](../../crm-platform-integration/README.md)           | `0.176.0.LATEST`             | `0.176.0.1`                 |
-| [crm-platform-access-control](../../crm-platform-access-control/README.md)     | `0.179.0.LATEST`             | `0.179.0.1`                 |
-| [crm-thread-view](../../crm-thread-view/README.md)                             | `0.8.0.LATEST`               | `0.8.0.1`                   |
-| [crm-shared-timeline](../../crm-shared-timeline/README.md)                     | `1.45.0.LATEST`              | `1.45.0.3`                  |
-| [crm-community-base](../../crm-community-base/README.md)                       | `0.146.0.LATEST`             | `0.146.0.1`                 |
-| [crm-platform-email-scheduling](../../crm-platform-email-scheduling/README.md) | `1.8.0.LATEST`               | `1.8.0.2`                   |
-| [crm-journal-utilities](../../crm-journal-utilities/README.md)                 | `0.55.0.LATEST`              | `0.55.0.1`                  |
-| [crm-shared-user-notification](../../crm-shared-user-notification/README.md)   | `0.27.0.LATEST`              | `0.27.0.2`                  |
-| [crm-platform-oppgave](../../crm-platform-oppgave/README.md)                   | `0.84.0.LATEST`              | `0.84.0.1`                  |
-| [crm-henvendelse](../../crm-henvendelse/README.md)                             | `0.209.0.LATEST`             | `0.209.0.2`                 |
+| Pakke                                                                          | Deklarert serie 2026-10-24 | Vald i rapporten 2026-10-24 |
+| ------------------------------------------------------------------------------ | -------------------------- | --------------------------- |
+| [platform-data-model](../../platform-data-model/README.md)                     | `0.1.49.LATEST`            | `0.1.49.3`                  |
+| [custom-metadata-dao](../../custom-metadata-dao/README.md)                     | `0.1.49.LATEST`            | `0.1.49.3`                  |
+| [custom-permission-helper](../../custom-permission-helper/README.md)           | `0.1.49.LATEST`            | `0.1.49.3`                  |
+| [feature-toggle](../../feature-toggle/README.md)                               | `0.1.50.LATEST`            | `0.1.50.3`                  |
+| [record-type-cache](../../record-type-cache/README.md)                         | `0.1.17.LATEST`            | `0.1.17.3`                  |
+| [crm-platform-base](../../crm-platform-base/README.md)                         | `0.311.0.LATEST`           | `0.311.0.1`                 |
+| [crm-platform-reporting](../../crm-platform-reporting/README.md)               | `0.47.0.LATEST`            | `0.47.0.2`                  |
+| [crm-shared-flowComponents](../../crm-shared-flowComponents/README.md)         | `0.4.0.LATEST`             | `0.4.0.3`                   |
+| [crm-henvendelse-base](../../crm-henvendelse-base/README.md)                   | `0.42.0.LATEST`            | `0.42.0.1`                  |
+| [crm-platform-integration](../../crm-platform-integration/README.md)           | `0.176.0.LATEST`           | `0.176.0.1`                 |
+| [crm-platform-access-control](../../crm-platform-access-control/README.md)     | `0.179.0.LATEST`           | `0.179.0.1`                 |
+| [crm-thread-view](../../crm-thread-view/README.md)                             | `0.8.0.LATEST`             | `0.8.0.1`                   |
+| [crm-shared-timeline](../../crm-shared-timeline/README.md)                     | `1.45.0.LATEST`            | `1.45.0.3`                  |
+| [crm-community-base](../../crm-community-base/README.md)                       | `0.146.0.LATEST`           | `0.146.0.1`                 |
+| [crm-platform-email-scheduling](../../crm-platform-email-scheduling/README.md) | `1.8.0.LATEST`             | `1.8.0.2`                   |
+| [crm-journal-utilities](../../crm-journal-utilities/README.md)                 | `0.55.0.LATEST`            | `0.55.0.1`                  |
+| [crm-shared-user-notification](../../crm-shared-user-notification/README.md)   | `0.27.0.LATEST`            | `0.27.0.2`                  |
+| [crm-platform-oppgave](../../crm-platform-oppgave/README.md)                   | `0.84.0.LATEST`            | `0.84.0.1`                  |
+| [crm-henvendelse](../../crm-henvendelse/README.md)                             | `0.209.0.LATEST`           | `0.209.0.2`                 |
 
 ## Kva dei ulike pakkane bidreg med
 
@@ -242,8 +244,8 @@ i den genererte rapporten. Dette dokumentet erstattar ikkje den grafen.
 
 Salesforce-pakkeversjonane blir her samanlikna som fire tal:
 `major.minor.patch.build`. Eit eksakt bygg og ei symbolsk serie som
-`0.1.49.LATEST` er ulike ting. Preflight løyser serien til ein konkret versjon
-og held den kontrollerte ID-en i ein mellombels plan for same oppsettskøyring.
+`0.1.49.LATEST` er ulike ting. Avhengigheitssjekken løyser serien til ein
+konkret versjon og kan skrive ein validert versjonsplan med `--plan-file`.
 
 | Påkravd minimum | Vald versjon    | Resultat og handling                                          |
 | --------------- | --------------- | ------------------------------------------------------------- |
@@ -265,30 +267,25 @@ funksjonell oppførsel må vurderast og testast i den relevante Salesforce-org-e
 
 ## Preflight og autofiks
 
-Dette prosessdiagrammet gjeld normal installasjon/oppdatering som brukaren alt
-har godkjent. Her viser pilene **prosessrekkjefølgje**, ikkje pakkeavhengigheiter.
-Autofiks i standalone-modus avsluttar etter manifestretting utan å starte org-oppsett.
+`sf-project dependencies check` er ein eigen kontroll som les pakkemetadata frå
+Dev Hub, men ikkje installerer pakkar eller endrar orgar. Bruk `--apply` for å
+be om trygg manifestretting; utan flagget blir manifestet ikkje endra.
+`--report` og `--plan-file` kan skrive lokale filer også under ein dry run.
+Her viser pilene **prosessrekkjefølgje**, ikkje pakkeavhengigheiter.
 
 Diagramkjelde: [pakkeversjon-preflight.mmd](pakkeversjon-preflight.mmd).
 
 ```mermaid
 flowchart TB
-    START["Les manifest og pakkemetadata"] --> METADATA{"Metadata og deklarasjonar gyldige?"}
-    METADATA -->|"Nei"| STOP["Stopp utan oppsettsplan"]
-    METADATA -->|"Ja"| CHECK{"Minimum, deklarasjonar og rekkjefølgje OK?"}
-    CHECK -->|"Ja"| PASS["PASS<br/>Høgare versjonar er berre informasjon"]
-    PASS --> PLAN["Versjonsplan for denne køyringa"]
-    CHECK -->|"Nei, interaktiv køyring"| CHOICE{"Vis konkret problem og be om val"}
-    CHECK -->|"Nei, utan interaksjon og utan eksplisitt apply"| STOP
-    CHOICE -->|"s / Enter / EOF"| STOP
-    CHOICE -->|"c"| ACCEPT["Fortset uendra med åtvaring<br/>Problema er ikkje retta"]
-    ACCEPT --> PLAN
-    CHOICE -->|"f"| FIX["Foreslå oppgradering, manglande pakkar og rett rekkjefølgje"]
-    FIX --> VALIDATE{"Heile den foreslåtte grafen består?"}
-    VALIDATE -->|"Nei"| STOP
+    START["Les manifest og pakkemetadata"] --> CHECK{"Avhengigheitsgraf gyldig?"}
+    CHECK -->|"Ja"| REPORT["Rapporter resultat"]
+    CHECK -->|"Nei, utan apply"| REPORT
+    CHECK -->|"Nei, med apply"| FIX["Foreslå og valider trygge rettingar"]
+    FIX --> VALIDATE{"Heile grafen gyldig?"}
+    VALIDATE -->|"Nei"| REPORT
     VALIDATE -->|"Ja"| SAVE["Ta backup og skriv validert manifest"]
-    SAVE --> PLAN
-    PLAN --> SETUP["Fortset det godkjende org-oppsettet"]
+    SAVE --> REPORT
+    REPORT --> PLAN["Skriv valfri rapport og validert plan"]
 ```
 
 Autofiks vel versjonar som er identifiserte i avhengigheitsmetadata. Ved ulike
@@ -296,10 +293,9 @@ minimum oppgraderer han til det høgaste nødvendige kravet og kontrollerer nye
 avhengigheiter rekursivt. Han bevarer allereie høgare versjonar. Manifestet blir
 ikkje delvis skrive dersom valideringa feilar.
 
-`c` er ei eksplisitt aksept av risiko, ikkje ei retting eller ein ny PASS.
-Metadatafeil og ugyldige grafar kan ikkje omgåast gjennom dette valet.
-Sjå [preflight-scenario](../../bin/README.md#scenario-examples) for den faktiske
-terminaldialogen, backup, ikkje-interaktive køyringar og feilsøking.
+Ugyldige grafar blir rapporterte som feil; ei planfil blir berre skriven for
+ein gyldig graf. Sjå [CLI-referansen](../../tools/salesforce-project-cli/docs/cli-reference.md#dependencies-check)
+for flagg, rapportar og sideeffektar.
 
 ## Endringar, eigarskap og verifikasjon
 

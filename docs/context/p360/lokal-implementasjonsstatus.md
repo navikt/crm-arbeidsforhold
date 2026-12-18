@@ -5,6 +5,9 @@
 > Start i [P360-guiden](../../integrations/p360/README.md) for nyare kjeldegrenser.
 > Relative kodereferansar viser gjeldande `main`, ikkje nødvendigvis
 > kodeversjonen som vart undersøkt då; bruk git-historikken ved behov.
+> Seinare kode har ei flagg- og tilgangsstyrt Admin-retryhandling for
+> ikkje-migreringsjobbar. Sjå [gjeldande jobbstatus](../../integrations/p360/teknisk-oversikt.md#jobbstatus-og-retry);
+> den historiske omtalen av manglande handling nedanfor er ikkje dagens status.
 
 Oppdatert 2026-11-05 frå lokal kode, dokumentasjon og direkte Jira-kontroll.
 

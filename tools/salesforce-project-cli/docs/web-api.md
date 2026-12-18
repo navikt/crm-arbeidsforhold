@@ -1,6 +1,6 @@
 # Web API
 
-The local server is a privileged developer-tool adapter over the shared application services. It is not a network service and cannot bind beyond IPv4 loopback.
+The local HTTP server is a privileged developer-tool adapter over the shared application services. It binds only to IPv4 loopback.
 
 ## Lifecycle
 
@@ -9,7 +9,7 @@ Start the production dashboard with:
 ```bash
 sf-project web start --project-dir /path/to/project
 sf-project web start --project-dir /path/to/project --port 4310
-sf-project web start --project-dir /path/to/project --verbose --json
+sf-project --verbose web start --project-dir /path/to/project --json
 ```
 
 The CLI loads project configuration, creates the production facade, starts the server on `127.0.0.1`, and prints only the URL. The default port is `1717`; port `0` selects an available port. Built assets default to `web-dist`. The listening server keeps the process alive. The normal CLI path does not install explicit shutdown handlers; embedded callers receive a handle whose `close()` ends SSE responses and the HTTP server.
@@ -130,18 +130,23 @@ Unknown routes and disallowed static assets return `404`. Request `Content-Type`
 
 The top-level body must contain exactly `command` and `payload`; unknown fields are rejected. Payloads also use exact allowlists.
 
-| Command                | Allowed payload                                                                                                                                                                                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dependencies.clear`   | `{dryRun?: boolean}`                                                                                                                                                                                                                                  |
-| `dependencies.refresh` | `{targetOrg?: string, dryRun?: boolean}`                                                                                                                                                                                                              |
-| `packages.plan`        | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                                                              |
-| `packages.install`     | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                                                              |
-| `packages.update`      | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                                                              |
-| `org.create`           | `{alias: string, durationDays?: integer 1..30, postSteps?: PostStep[], usePool?: boolean, poolTag?: string, poolDevHub?: string, fallbackToCreate?: boolean, clearDependencySources?: boolean, refreshDependencySources?: boolean, dryRun?: boolean}` |
-| `org.delete`           | `{alias: string, confirmed?: boolean, dryRun?: boolean}`; real execution requires `confirmed: true`                                                                                                                                                   |
-| `project.configure`    | `{alias?: string, postSteps?: PostStep[], refreshDependencySources?: boolean, dryRun?: boolean}`                                                                                                                                                      |
+| Command                | Allowed payload                                                                                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dependencies.clear`   | `{dryRun?: boolean}`                                                                                                                                                                                               |
+| `dependencies.refresh` | `{targetOrg?: string, dryRun?: boolean}`                                                                                                                                                                           |
+| `packages.plan`        | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, mock?: boolean, mockScenario?: string}`                                                                                                           |
+| `packages.install`     | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, confirmMutation?: string, mock?: boolean, mockScenario?: string}`                                                                                 |
+| `packages.update`      | `{targetOrg?: string, installLatest?: boolean, dryRun?: boolean, confirmMutation?: string, mock?: boolean, mockScenario?: string}`                                                                                 |
+| `org.create`           | `{alias: string, durationDays?: integer 1..30, usePool?: boolean, poolTag?: string, poolDevHub?: string, fallbackToCreate?: boolean, dryRun?: boolean}`                                                            |
+| `workflow.run`         | `{name: string, alias: string, durationDays?: integer 1..30, postSteps?: PostStep[], usePool?: boolean, poolTag?: string, poolDevHub?: string, fallbackToCreate?: boolean, confirmed?: boolean, dryRun?: boolean}` |
+| `org.delete`           | `{alias: string, confirmed?: boolean, dryRun?: boolean, confirmMutation?: string}`; a real request requires `confirmed: true` or `confirmMutation`                                                                 |
+| `project.configure`    | `{alias?: string, postSteps?: PostStep[], skipPackages?: boolean, refreshDependencySources?: boolean, dryRun?: boolean, confirmMutation?: string}`                                                                 |
 
-`PostStep` is one of `deploy`, `permsets`, `data`, or `community`. Strings must be non-empty, at most 1,024 characters, and contain no control characters.
+`PostStep` names may select built-in steps (`deploy`, `permsets`, `data`, `community`, or `altinn-scenario-users`) or separately declared custom post-steps. The HTTP adapter checks their shape; the application rejects unknown names before running steps. Strings must be non-empty, at most 1,024 characters, and contain no control characters.
+
+`org.create` only acquires an org and rejects extra setup fields. `workflow.run` resolves a named workflow from `sf-project.config.json`; the web dashboard uses `scratch-setup` to compose acquisition and project configuration. Workflow steps remain subject to the same scratch-org checks as their standalone operations.
+
+The web adapter rejects live workflows containing `dependencies.refresh` before executing any step, because refresh clears local dependency sources. Dry runs remain available. Review and explicitly run such workflows through `sf-project` instead.
 
 Example dry-run request:
 
@@ -155,7 +160,7 @@ curl --fail-with-body \
   "$BASE_URL/api/v1/operations"
 ```
 
-Example confirmed scratch-org deletion:
+Example scratch-org deletion preview (no org is deleted):
 
 ```bash
 curl --fail-with-body \
@@ -163,7 +168,7 @@ curl --fail-with-body \
   -H "Authorization: Bearer $SESSION_TOKEN" \
   -H "Origin: $BASE_URL" \
   -H 'Content-Type: application/json' \
-  --data '{"command":"org.delete","payload":{"alias":"feature-org","confirmed":true}}' \
+  --data '{"command":"org.delete","payload":{"alias":"feature-org","dryRun":true}}' \
   "$BASE_URL/api/v1/operations"
 ```
 
@@ -178,13 +183,18 @@ curl --fail-with-body \
   "$BASE_URL/api/v1/operations/$OPERATION_ID/cancel"
 ```
 
-The server aborts the operation's in-flight command through the same `AbortSignal` threaded into the application service that is running; the operation then reaches a terminal state with a "canceled" message rather than a raw command error. Canceling an operation that is unknown or already `completed`/`failed` returns `409 {"cancelled":false}` without side effects.
+The server aborts the `AbortSignal` passed to the running service. The standard runner uses it to interrupt in-flight commands; a custom facade must honor the signal itself. An accepted cancellation does not roll back completed side effects or guarantee that a remote operation stopped. Check the eventual result and target state before retrying. Canceling an operation that is unknown or already `completed`/`failed` returns `409 {"cancelled":false}` without side effects.
 
 ## Mutation authorization
 
 Dry runs, package plan, dependency clear, and org creation do not trigger target preauthorization in the HTTP adapter. Real package install/update and dependency refresh resolve `targetOrg` or the configured default; project configure resolves its payload alias or configured default; org delete resolves its required alias. The server calls `getOrgStatus` and allows dispatch only when mutation policy is `allowed`.
 
-Production, Dev Hub, development, sandbox, and unknown orgs are read-only by default. The standard policy allows mutations only for scratch orgs; an HTTP caller must use the exact command-and-org confirmation contract exposed by the application service for an override. Server preauthorization is a defense in depth layer, not a substitute for service policy.
+Production, Dev Hub, development, sandbox, and unknown orgs are read-only by default. The standard policy allows mutations only for scratch orgs; an HTTP caller must use the exact command-and-org confirmation contract exposed by the application service for an override, where the payload accepts `confirmMutation`. This technical override does not grant authorization to bypass repository or organization rules. Server preauthorization is a defense in depth layer, not a substitute for service policy.
+
+Preauthorization checks the operation's selected org, not the effects of a
+configured custom post-step. Such a step runs its own executable and literal
+arguments and may target a different org or affect other resources. Inspect
+custom post-steps separately before starting `project.configure` or a workflow.
 
 When no target is in a web package/configure payload, preauthorization resolves `sf-project.config.json` `defaultOrgAlias`. This can differ from Salesforce CLI `target-org`; operators should configure targets explicitly to avoid checking one default and mutating another.
 
@@ -199,7 +209,7 @@ event: operation
 data: {"kind":"progress","operationId":"...","timestamp":"..."}
 ```
 
-Every accepted operation receives server-owned `operation-started` and exactly one replayable `operation-completed`. A rejected facade promise also produces a redacted `step-failed` followed by terminal failure. A canceled operation follows the same `step-failed`/`operation-completed` shape, but with a "canceled" message instead of a raw command diagnostic — see [Timeouts, retries, and cancellation](operations-and-troubleshooting.md#timeouts-retries-and-cancellation).
+Every accepted operation receives server-owned `operation-started` and, when its facade finishes, exactly one replayable `operation-completed`. A rejected facade promise also produces a redacted `step-failed` followed by terminal failure. For cancellation behavior and its limits, see [Timeouts, retries, and cancellation](operations-and-troubleshooting.md#timeouts-retries-and-cancellation).
 
 The stream has no heartbeat, SSE `id`, `Last-Event-ID` support, resume cursor, or automatic reconnect contract. Clients should treat disconnect as loss of the live stream and refetch operation history when appropriate.
 
