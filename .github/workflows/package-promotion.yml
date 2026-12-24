@@ -122,7 +122,7 @@ jobs:
                   echo "message=(CI) Updated to new version number ${version%.NEXT}" >> "$GITHUB_OUTPUT"
             - name: Create pull request
               id: cpr
-              uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
+              uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03
               with:
                   title: Added new package version ID
                   commit-message: ${{ steps.commit-message.outputs.message }}
